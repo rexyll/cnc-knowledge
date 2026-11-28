@@ -184,9 +184,10 @@ class EtcdProviderGrantFloorAuthorityTests(unittest.TestCase):
         )
 
     def test_bootstrap_is_explicit_and_only_accepts_an_empty_isolated_prefix(self):
+        empty_store = EtcdV3CoordinatorAuthorityStore(InMemoryEtcdV3Client())
         with self.assertRaises(ProviderGrantFloorConflict):
             EtcdProviderGrantFloorAuthority(
-                self.store, coordinator_namespace=self.namespace, bootstrap=False
+                empty_store, coordinator_namespace=self.namespace, bootstrap=False
             )
         with self.assertRaises(ProviderGrantFloorConflict):
             EtcdProviderGrantFloorAuthority(
