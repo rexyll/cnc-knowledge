@@ -1056,7 +1056,10 @@ class EtcdProviderGrantFloorAuthority:
                 if revoked is None or not isinstance(revocation_reason, str) or not revocation_reason.strip() or len(revocation_reason) > 256:
                     raise EtcdProviderGrantFloorError("Coordinator key revocation metadata is invalid")
                 reason = revocation_reason.strip()
-        if status == "RETIRING" and old.get("retiring_effective_at") is not None:
+        if (
+            provider and status == "RETIRING"
+            and old.get("retiring_effective_at") is not None
+        ):
             retiring = float(old["retiring_effective_at"])
         if (
             not provider and status == "RETIRING"
