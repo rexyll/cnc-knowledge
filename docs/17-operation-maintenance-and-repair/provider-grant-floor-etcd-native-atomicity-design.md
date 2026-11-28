@@ -279,3 +279,36 @@ Etcd业务COMMIT一旦确定完成，不得再把Witness intent标成ABORTED。�
 - 明确witness digest可以检测Etcd整群snapshot回滚，但不提供event正文，不单独具备状态重建能力。
 - 明确v1全局meta的串行化性能代价；txn容量限制不允许拆分单个状态转移。
 - 真实Etcd、RBAC、KMS/HSM、生产Coordinator、Provider与Grant-aware Restore均未实现或验收。
+
+## 14. Round100 Etcd-native Floor本地参考状态机实施结果
+
+Round100新增 `scripts/spare_parts_provider_grant_floor_etcd.py` 与专项测试 `tests/test_spare_parts_provider_grant_floor_etcd.py`。该实现直接通过仓库的 `CoordinatorAuthorityStore` / `EtcdV3CoordinatorAuthorityStore` KV/Txn端口运行，不把Round98 SQLite wrapper用作跨键业务事务；它是受限的Etcd-native参考服务，尚不是Production Unified schema-v2 authority。
+
+### 14.1 namespace、键与读取语义
+
+- 服务构造器只接受经隔离namespace校验的 `/cnc/migration/isolated/{single-id}/`，业务键位于其 `provider-grant-floor/v1/` 子树。显式bootstrap要求该prefix完全为空；未bootstrap的非空历史不会被自动接管。
+- scope identity由Provider/Tenant/scope的规范化JSON计算SHA-256；operation ID、Provider key和Coordinator key也分别映射为摘要路径段。Value保留完整identity，读取时核验identity与路径摘要对应关系。
+- 所有持久value使用严格canonical JSON；重复JSON key、非有限数、非对象或非canonical value均拒绝。
+- 单scope snapshot在一个read-only Etcd Txn中读取meta与scope，确保两者来自同一线性一致事务revision；写路径仍在最终业务Txn中Compare所有前置读取到的meta、scope、operation和trust value。
+- 每次提交前完整遍历并验证既有event hash chain，防止篡改旧事件后继续追加新事件；显式 `verify_event_chain()` 也返回sequence、revision、root及已验证事件数。
+
+### 14.2 签名命令、Receipt与原子写集
+
+- strict API只接受Coordinator Ed25519 signed FENCE / ACTIVATE envelope；直接调用无签名的 `reserve_fence()` / `reserve_activate()` 会拒绝。验签复用Round97/98已有命令字段和密钥生命周期语义，但trust lookup使用本次读取的确切trust value；该value在最终Txn中以精确VALUE Compare固定。
+- Provider signed Receipt使用已有canonical receipt解析器和Ed25519验签器，绑定Provider、Tenant、scope、action、Grant ID/generation、command及FENCE digest、Coordinator namespace/Leader/native Lease和命令时间窗。Receipt signer trust value也纳入最终Txn精确Compare。
+- FENCE/ACTIVATE reservation与Receipt confirmation均在一个Txn里Compare并Put scope、operation、append-only event和meta；trust key注册/退役/撤销同样在一个Txn里推进trust row、event和meta。meta authority revision、trust revision、event sequence与state root同一原子推进。
+- operation ID只绑定完全相同的signed envelope/claims；精确重放返回已有reservation或confirmation，不重复推进revision/event。Coordinator与Provider trust key生命周期只允许向RETIRING/REVOKED单向推进；对不同有效时间/不同key material复用身份会冲突。
+- 同scope并发reserve依赖scope revision与namespace meta CAS；trust key并发撤销/退役依赖同一Txn exact-value Compare，旧验签结论不能越过并发trust变化提交。
+- 默认事务预算为24个compare/op与192 KiB请求字节；若单笔状态转移超预算直接fail-closed，不拆分原子写集。
+
+### 14.3 未知结果与失败边界
+
+Mutating Txn响应丢失时归类为 `AuthorityStoreOutcomeUnknownError`。服务只检查本次Txn的完整预期写集（scope/operation/trust/event/meta）是否逐键逐值精确匹配；完整匹配才确认已提交。若精确读回不可用，保留OUTCOME_UNKNOWN分类；不创建新operation ID、不生成新generation，也不把部分写入解释为成功。确定的Compare失败则作为冲突交给调用方重新读取并重新验签。
+
+### 14.4 专项测试与已知限制
+
+Round100新增14个测试方法，覆盖显式空prefix bootstrap、FENCE→Receipt→ACTIVATE→Receipt、签名命令/Receipt exact replay、operation ID重绑拒绝、同scope CAS竞争、Coordinator与Provider key撤销竞态、Txn提交后响应丢失与精确读回不可用、无效Receipt、event tamper后阻断继续写、scope identity tamper、namespace与txn预算拒绝、Provider/Coordinator trust lifecycle前进和幂等。
+
+**验证：** [Knowledge Quality Run 46166245575](https://github.com/rexyll/cnc-knowledge/actions/runs/46166245575) 的两个必需Job均success；全库790项unittest运行、40项环境跳过，其余750项通过；CH12数值资源143项通过；strict knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0，且明确 `business_test_status=NOT_RUN`、`external_connections=NO`、`writes=NO`。
+
+**边界：** 所有Round100 Etcd测试均使用 `EtcdV3CoordinatorAuthorityStore + InMemoryEtcdV3Client` 单进程契约fake；没有真实Etcd server/Raft quorum、多主机、网络分区或snapshot恢复验证。完整event-chain逐笔复核为正确性优先的O(n)基线，不构成吞吐量验收。Round99域外Witness PREPARE/COMMIT/FINALIZE仍只是设计，未实现生产witness持久服务；Etcd整群旧snapshot回滚仍不能由Etcd自身meta/root检测。Production Unified schema-v2仍是唯一生产authority；未执行迁移、Grant-aware Restore、业务激活或Cutover，含Grant history的通用Restore继续fail-closed。
