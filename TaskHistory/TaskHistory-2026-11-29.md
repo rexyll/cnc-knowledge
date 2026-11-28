@@ -55,3 +55,23 @@
 - Knowledge structure and data quality：全库776项unittest运行，40项环境跳过，其余736项通过；knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线场景模拟30项、failed=0，明确business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - CH12 numerical resource tests：143项通过。
 - **结论：** Round99 Etcd-native Provider Grant Floor原子权威与域外Witness架构设计完成（DONE）。Etcd-native业务状态机、生产Witness持久服务、实际Etcd/RBAC/KMS/HSM、真实多节点和快照恢复演练均未实施；Production Unified schema-v2仍为唯一authority；Grant-aware Restore/Cutover仍不允许执行。
+
+## Round 100 — Etcd-native Provider Grant Floor本地参考状态机（2026-11-29，Asia/Shanghai）
+
+- **Repository / branch：** `rexyll/cnc-knowledge` / `main`；只在main提交，没有创建新分支。
+- **目标：** 将Round99冻结的Etcd-native atomicity设计落实为隔离namespace下的本地参考状态机和可复现契约测试；不修改Production Unified schema-v2 authority。
+- **主要交付：**
+  - 新增 `scripts/spare_parts_provider_grant_floor_etcd.py`。使用 `CoordinatorAuthorityStore` / `EtcdV3CoordinatorAuthorityStore` KV/Txn端口，新增 `EtcdProviderGrantFloorAuthority`、冲突/损坏异常类型和event-chain校验。
+  - 显式bootstrap只接受完全空的 `/cnc/migration/isolated/{single-id}/provider-grant-floor/v1/` prefix；未bootstrap或非空未锚定历史不自动接管。
+  - scope、operation ID、Provider key、Coordinator key以identity SHA-256作为路径段；存储值保留并校验完整原始identity，canonical JSON拒绝重复JSON key、非有限值及非canonical value。
+  - signed Coordinator FENCE/ACTIVATE envelope与Provider signed Receipt均验签；验签读取到的Coordinator/Provider trust row在最终业务Txn中用exact VALUE Compare固定。Coordinator/Provider key owner lifecycle支持ACTIVE到RETIRING/REVOKED单向变化。
+  - FENCE/ACTIVATE reservation和Receipt confirmation在一个Etcd Txn内Compare+Put scope、operation、event与meta；trust key变更在一个Txn内推进trust row、event与meta。authority/trust revision、event sequence和state-root不会跨两个事务拆分。
+  - exact operation replay不重复推进revision/event；同scope竞争由scope revision + namespace meta CAS仲裁。单scope snapshot用一个read-only Etcd Txn读取meta/scope，写前全量验证既有append-only event chain。
+  - mutating Txn结果未知只在预期scope/operation/trust/event/meta完整写集逐键逐值read-back匹配时确认；readback不可用仍保留OUTCOME_UNKNOWN，不换operation ID或generation。默认24个compare/op、192 KiB请求预算，超限拒绝且不拆分原子写集。
+  - 新增 `tests/test_spare_parts_provider_grant_floor_etcd.py` 共14个测试方法，覆盖FENCE→Receipt→ACTIVATE→Receipt、签名与receipt exact replay、operation ID冲突、同scope并发、Coordinator与Provider trust revoke race、Txn响应丢失、readback不可用、无效Receipt、事件链篡改后继续写拒绝、scope identity tamper、namespace/bootstrap与txn budget、trust lifecycle。
+- **提交记录：** 计划登记 `ab5eb701c72071e2f82151a49f1d07fa35f1492b` / `3278bb62496c7c6d00d32b8f016414dcb26eb703`；服务初始提交 `320d30dcbe2024d1bb3aaad272f7065247a28e29`；主要测试 `92aa923be622499229401961ee586995f0a283b8`；trust/event integrity `774d1dda7cde523563c3c90aa0fa2a6204126963`；linearizable snapshot `c99b93d63a5a117a2c853e48750f024a946fcdd3`；最终Coordinator timestamp语义修复 `68c412206671f1fa966e4b54a8a4ab3d03a1e004`。
+- **最终代码CI：** [Knowledge Quality Run 46166245575](https://github.com/rexyll/cnc-knowledge/actions/runs/46166245575)，head SHA `68c412206671f1fa966e4b54a8a4ab3d03a1e004`，两个必需Job均completed/success。Knowledge structure and data quality：790项unittest运行、40项跳过，全部其余750项通过；lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线场景30项、failed=0，business_test_status=NOT_RUN、external_connections=NO、writes=NO。CH12 numerical resource tests：143项通过。
+- **失败修复记录：** 初轮CI发现Receipt operation遗漏Coordinator/Lease claims、unknown read-back exception分类泄漏、bootstrap测试fixture复用、冲突异常未定义以及Coordinator retiring时间精确重放边界问题；全部修正后最终代码CI通过。最终实现还补充精确trust record复用、全event chain写前校验和同revision snapshot读取。
+- **文档同步：** 更新Etcd-native设计文档§14、CH17 README、根TaskPlan、CH17章节TaskPlan；本轮状态均登记DONE。
+- **限制：** Etcd契约测试仅使用 `EtcdV3CoordinatorAuthorityStore + InMemoryEtcdV3Client` 单进程fake；没有真实Etcd server/Raft/quorum、多主机/网络分区、生产RBAC/KMS/HSM或snapshot恢复验证。外部Witness PREPARE/COMMIT/FINALIZE仍是设计、非实现；Etcd整群旧snapshot rollback无法由自身meta/root检测。Production Unified schema-v2仍为唯一生产authority；没有迁移、Grant-aware Restore、业务激活或Cutover，含Grant history的通用Restore继续fail-closed。
+- **状态：** DONE（2026-11-29；Round100参考状态机、14项专项测试及代码CI通过）。
