@@ -425,9 +425,13 @@ class EtcdProviderGrantFloorAuthority:
             )
         try:
             result = self.store.transact(compare_list, success_puts)
-        except AuthorityStoreOutcomeUnknownError:
-            if self._exact_write_set(all_puts):
-                return next_meta
+        except AuthorityStoreOutcomeUnknownError as unknown:
+            try:
+                if self._exact_write_set(all_puts):
+                    return next_meta
+            except Exception as readback_error:
+                # Preserve OUTCOME_UNKNOWN when exact reconciliation is unavailable.
+                raise unknown from readback_error
             raise
         if not result.succeeded:
             raise ProviderGrantFloorConflict(
@@ -826,6 +830,11 @@ class EtcdProviderGrantFloorAuthority:
             "receipt_key_fingerprint": None,
             "receipt_trust_revision": None,
             "provider_applied_at_unix": None,
+            "coordinator_namespace": coordinator_namespace,
+            "leader_id": leader_id,
+            "leader_epoch": leader_epoch,
+            "native_lease_id": native_lease_id,
+            "lease_expires_at_unix": lease_expires_at_unix,
             "coordinator_signer_key_id": verified["key_id"],
             "coordinator_key_fingerprint": verified["fingerprint"],
             "coordinator_trust_revision": verified["trust_revision"],
