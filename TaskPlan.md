@@ -1556,4 +1556,7 @@
 - **测试：** 覆盖FENCE→Receipt→ACTIVATE→Receipt生命周期、同scope竞争、Coordinator/Provider trust key撤销与业务Txn竞争、同operation精确幂等/不同Envelope拒绝、提交后响应丢失、event/root完整性、非法namespace/身份路径和失败无部分写集。
 - **交付：** 新增Etcd-native Floor服务模块及专项unittest；更新CH17 Etcd设计文档、README、根/章节TaskPlan和TaskHistory；在main上运行Knowledge Quality CI。测试替身只能标记为单进程契约fake，不作为真实Etcd/Raft或生产witness验收。
 - **明确不做：** 不连接真实Etcd集群，不配置生产RBAC/KMS/HSM，不执行SQLite迁移、候选导入、Grant-aware Restore、业务激活或Cutover；含Grant history的通用Restore继续fail-closed。
-- **状态：** IN_PROGRESS（2026-11-29；先完成参考状态机和可复现本地契约测试，再依据CI与剩余实现边界结项）。
+- **实现完成：** 新增 `scripts/spare_parts_provider_grant_floor_etcd.py` 与14项专项测试。实现strict signed FENCE/ACTIVATE、Provider Receipt验签、Coordinator/Provider trust lifecycle、同Txn Compare+Put与event root、Txn unknown exact readback、线性一致snapshot读取及写前全链校验；新增服务与测试仅限隔离演练namespace。
+- **主要提交：** 根/章节计划登记 `ab5eb701c72071e2f82151a49f1d07fa35f1492b` / `3278bb62496c7c6d00d32b8f016414dcb26eb703`；服务模块 `320d30dcbe2024d1bb3aaad272f7065247a28e29`；最终实现修订 `68c412206671f1fa966e4b54a8a4ab3d03a1e004`。
+- **CI验收：** [Knowledge Quality Run 46166245575](https://github.com/rexyll/cnc-knowledge/actions/runs/46166245575) 两个必需Job均success；全库790项unittest运行、40项环境跳过（750项通过）；CH12数值资源143项通过；lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0，business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **状态：** DONE（2026-11-29；Etcd-native本地参考状态机及契约测试完成并通过main Quality CI；不代表真实Etcd/Raft或生产Witness已部署/验收）。
