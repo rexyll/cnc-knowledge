@@ -681,3 +681,19 @@ Provider Grant 回执来源认证的协议设计见 [Provider Grant Floor 回执
 - **最终文档同步CI：** [Knowledge Quality Run 46164006077](https://github.com/rexyll/cnc-knowledge/actions/runs/46164006077) 两个必需Job均success；全库776项运行、40项环境跳过；CH12数值资源143项通过；lint 0 errors / 5 warnings。
 
 - **最终复核：** [Knowledge Quality Run 46164190439](https://github.com/rexyll/cnc-knowledge/actions/runs/46164190439) 两个必需Job均success，覆盖最新Round99文档同步版本。
+
+
+### 第一百轮：Etcd-native Provider Grant Floor 本地参考状态机
+
+新增 [Etcd-native Grant Floor参考服务](../../scripts/spare_parts_provider_grant_floor_etcd.py)、[专项测试](../../tests/test_spare_parts_provider_grant_floor_etcd.py)，并扩展[Etcd-native原子权威设计文档](provider-grant-floor-etcd-native-atomicity-design.md) §14。
+
+- 服务直接调用 `CoordinatorAuthorityStore` KV/Txn端口，不依赖SQLite Floor业务事务；只接受隔离namespace下显式空prefix bootstrap。
+- scope、operation、Provider key、Coordinator key采用identity SHA-256路径；value保留完整identity并在读取时校验。canonical JSON严格拒绝重复key和非canonical对象。
+- 实现Coordinator signed FENCE/ACTIVATE reservation、Provider signed Receipt confirm，以及Coordinator/Provider trust key注册和单向退役/撤销。验签所使用的trust row在最终业务Txn中执行精确VALUE Compare。
+- scope/operation/trust/event/meta authority revision、trust revision、event sequence和state-root按单Txn Compare+Put；未知提交结果只有完整写集逐键逐值读回匹配才确认。精确读回不可用时保留OUTCOME_UNKNOWN。
+- 单scope snapshot通过一个read-only Etcd Txn读取meta和scope；每次写入前完整核验append-only event hash chain。默认txn预算24 ops / 192 KiB，超限拒绝且不拆分写集。
+- 专项测试14项，覆盖FENCE/ACTIVATE/Receipt全链、同scope竞争、两类trust撤销竞态、幂等与身份重绑、未知Txn、事件链和identity tamper、bootstrap及预算门禁。
+
+**验证：** [Knowledge Quality Run 46166245575](https://github.com/rexyll/cnc-knowledge/actions/runs/46166245575) 两个必需Job成功；全库790项运行、40项环境跳过；CH12数值资源143项通过；lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0。
+
+**边界：** Etcd行为只在 `EtcdV3CoordinatorAuthorityStore + InMemoryEtcdV3Client` 单进程fake上契约验证，未连接真实Etcd/Raft/quorum、多主机、生产RBAC、KMS/HSM或域外Witness。Etcd整群旧snapshot rollback不能由内部root检测；Production Unified schema-v2仍为唯一生产authority，Grant-aware Restore和Cutover未实现，含Grant history的通用Restore继续fail-closed。
