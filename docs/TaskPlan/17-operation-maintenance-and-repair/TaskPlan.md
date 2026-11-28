@@ -1660,4 +1660,8 @@
 - 对所有业务写入采用单Txn Compare+Put，包含meta authority/trust revision、event sequence、state-root和append-only event；Txn提交响应未知时仅在scope/operation/trust/event/meta所有预期值完整匹配时确认，不自动换operation ID或generation。
 - 专项测试覆盖正常FENCE/ACTIVATE链、同scope CAS竞争、trust key撤销并发、operation exact replay、unknown outcome精确读回、event hash-chain和identity/path tamper。
 - **验证边界：** 只使用仓库内EtcdV3CoordinatorAuthorityStore + InMemoryEtcdV3Client单进程契约fake。无真实Etcd server/quorum、多主机、生产RBAC/KMS/HSM或域外witness验证；Etcd整群旧snapshot rollback仍不可由自身meta/root检测。
-- **状态：** IN_PROGRESS（2026-11-29；Etcd业务状态机与专项测试实施中）。
+- **实现：** 新增 `scripts/spare_parts_provider_grant_floor_etcd.py`：严格隔离namespace与显式空前缀bootstrap、hashed key/value identity校验、canonical JSON、signed Coordinator FENCE/ACTIVATE reservation、signed Provider Receipt confirmation、Provider/Coordinator trust lifecycle、single-Txn Compare+Put、meta/event root、未知结果完整写集读回、单Txn snapshot读取和写前完整event-chain校验。
+- **测试：** 新增 `tests/test_spare_parts_provider_grant_floor_etcd.py` 共14项，覆盖完整FENCE/ACTIVATE签收据生命周期、exact replay、operation ID冲突、同scope CAS、Coordinator/Provider trust revoke race、提交后响应丢失、readback不可用、event tamper/identity tamper、bootstrap/namespace与txn budget。
+- **验证：** [Knowledge Quality Run 46166245575](https://github.com/rexyll/cnc-knowledge/actions/runs/46166245575) 两个必需Job均success；全库790项unittest运行、40项环境跳过；CH12 143项通过；lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0，且business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **限制：** 仅 `EtcdV3CoordinatorAuthorityStore + InMemoryEtcdV3Client` 单进程契约fake；不证明真实Etcd/Raft/quorum、多主机、生产RBAC/KMS/HSM或域外Witness。Etcd整体旧snapshot rollback仍须域外witness；本轮未实现witness adapter、SQLite迁移、Grant-aware Restore、业务激活或Cutover。Production Unified schema-v2仍是唯一生产authority，Grant history通用Restore继续fail-closed。
+- **状态：** DONE（2026-11-29；本地Etcd-native参考状态机和契约测试通过main Quality CI）。
