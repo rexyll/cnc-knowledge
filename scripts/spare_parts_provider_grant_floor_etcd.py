@@ -129,7 +129,10 @@ class EtcdProviderGrantFloorAuthority:
             raise EtcdProviderGrantFloorError(
                 "store must implement linearizable_get and atomic transact"
             )
-        SQLiteProviderGrantFloorAuthority._namespace(coordinator_namespace)
+        try:
+            SQLiteProviderGrantFloorAuthority._namespace(coordinator_namespace)
+        except ProviderGrantFloorError as exc:
+            raise EtcdProviderGrantFloorError(str(exc)) from exc
         self.store = store
         self.coordinator_namespace = coordinator_namespace
         self.prefix = (
