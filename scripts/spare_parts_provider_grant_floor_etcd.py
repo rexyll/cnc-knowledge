@@ -1058,7 +1058,11 @@ class EtcdProviderGrantFloorAuthority:
                 reason = revocation_reason.strip()
         if status == "RETIRING" and old.get("retiring_effective_at") is not None:
             retiring = float(old["retiring_effective_at"])
-        if not provider and status == "RETIRING" and old.get("retiring_effective_at") is not None:
+        if (
+            not provider and status == "RETIRING"
+            and retiring_effective_at is None
+            and old.get("retiring_effective_at") is not None
+        ):
             retiring = float(old["retiring_effective_at"])
         if old["status"] == status:
             if (
