@@ -1650,3 +1650,14 @@
 - **最终文档同步CI：** [Knowledge Quality Run 46164006077](https://github.com/rexyll/cnc-knowledge/actions/runs/46164006077) 两个必需Job均success，覆盖最终TaskPlan/README/TaskHistory同步。
 
 - **最新文档复核：** [Knowledge Quality Run 46164190439](https://github.com/rexyll/cnc-knowledge/actions/runs/46164190439) 两个必需Job均success，覆盖更新后的TaskHistory与CH17结项文档。
+
+
+### 第一百轮：Etcd-native Provider Grant Floor 本地参考状态机
+
+- 新增独立Etcd-native参考服务，基于 `CoordinatorAuthorityStore` KV/Txn端口，不依赖SQLite Floor业务事务；scope、operation、meta、trust metadata、append-only event与state-root在单个Txn中原子推进。
+- 限定namespace为 `/cnc/migration/isolated/{single-id}/provider-grant-floor/v1/`；scope、operation、Provider key、Coordinator key path只采用规范化身份的SHA-256摘要，value保留并核验完整原始identity。
+- 实现显式空namespace bootstrap、Coordinator command signer与Provider Receipt signer的owner注册/单向生命周期、signed FENCE/ACTIVATE reservation和signed Receipt confirmation；验签所使用的trust record在最终Txn中执行exact VALUE Compare，避免trust revoke race。
+- 对所有业务写入采用单Txn Compare+Put，包含meta authority/trust revision、event sequence、state-root和append-only event；Txn提交响应未知时仅在scope/operation/trust/event/meta所有预期值完整匹配时确认，不自动换operation ID或generation。
+- 专项测试覆盖正常FENCE/ACTIVATE链、同scope CAS竞争、trust key撤销并发、operation exact replay、unknown outcome精确读回、event hash-chain和identity/path tamper。
+- **验证边界：** 只使用仓库内EtcdV3CoordinatorAuthorityStore + InMemoryEtcdV3Client单进程契约fake。无真实Etcd server/quorum、多主机、生产RBAC/KMS/HSM或域外witness验证；Etcd整群旧snapshot rollback仍不可由自身meta/root检测。
+- **状态：** IN_PROGRESS（2026-11-29；Etcd业务状态机与专项测试实施中）。
