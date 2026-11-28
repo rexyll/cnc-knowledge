@@ -1544,3 +1544,16 @@
 - **最终文档同步CI：** [Knowledge Quality Run 46164006077](https://github.com/rexyll/cnc-knowledge/actions/runs/46164006077) 对最终main文档提交 `df6c807f495b805f71ad351594c0a87c265f606f` 验证通过，两个必需Job均success；全库776项运行、40项环境跳过，CH12 143项通过，lint 0 errors / 5 warnings。
 
 - **最新文档复核：** [Knowledge Quality Run 46164190439](https://github.com/rexyll/cnc-knowledge/actions/runs/46164190439) 已验证最新Round99结项文档与TaskHistory同步提交，两个必需Job均success。
+
+
+### 第一百轮任务计划：Etcd-native Provider Grant Floor 本地参考状态机
+
+- **背景：** 第九十九轮只完成Etcd-native原子权威架构设计。现有Etcd KV/Txn adapter仍是底层存储端口，尚没有把Provider Grant Floor签名命令、Provider Receipt和业务状态机落在同一Txn中的服务实现。
+- **目标：** 新增独立的Etcd-native Floor参考服务，直接使用 `CoordinatorAuthorityStore` / `EtcdV3CoordinatorAuthorityStore`，不复用SQLite业务事务；严格限制在 `/cnc/migration/isolated/{single-id}/provider-grant-floor/v1/` 演练子树，不修改Production Unified schema-v2 authority。
+- **数据与键：** 按规范化Provider/Tenant/scope、operation ID、Provider/Coordinator key身份生成SHA-256路径段；值使用规范化JSON并读回核对原始身份。实现meta、scope、operation、trust key和append-only event记录，meta保存authority/trust revision、event sequence与state root。
+- **原子业务操作：** 实现显式空namespace bootstrap、Coordinator/Provider公钥owner注册和单向退役/撤销、Coordinator signed command FENCE/ACTIVATE reservation、Provider signed Receipt confirmation。每次状态改变必须在单个Txn中Compare+Put meta、scope/operation/trust/event；签名验证所依赖trust row必须以精确VALUE Compare固定。
+- **未知结果和审计：** Mutating Txn OUTCOME_UNKNOWN时不自动换ID或生成新generation；仅在所有预期键、事件和meta/root精确读回匹配时确认成功。提供完整event-chain验证；明确Etcd整体旧snapshot回滚仍需要域外witness，本轮不实现生产witness。
+- **测试：** 覆盖FENCE→Receipt→ACTIVATE→Receipt生命周期、同scope竞争、Coordinator/Provider trust key撤销与业务Txn竞争、同operation精确幂等/不同Envelope拒绝、提交后响应丢失、event/root完整性、非法namespace/身份路径和失败无部分写集。
+- **交付：** 新增Etcd-native Floor服务模块及专项unittest；更新CH17 Etcd设计文档、README、根/章节TaskPlan和TaskHistory；在main上运行Knowledge Quality CI。测试替身只能标记为单进程契约fake，不作为真实Etcd/Raft或生产witness验收。
+- **明确不做：** 不连接真实Etcd集群，不配置生产RBAC/KMS/HSM，不执行SQLite迁移、候选导入、Grant-aware Restore、业务激活或Cutover；含Grant history的通用Restore继续fail-closed。
+- **状态：** IN_PROGRESS（2026-11-29；先完成参考状态机和可复现本地契约测试，再依据CI与剩余实现边界结项）。
