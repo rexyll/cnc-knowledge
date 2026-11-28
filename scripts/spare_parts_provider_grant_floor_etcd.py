@@ -19,6 +19,7 @@ from typing import Any, Mapping
 from scripts.spare_parts_provider_authority_store import (
     AuthorityStoreCompare,
     AuthorityStoreEntry,
+    AuthorityStoreGet,
     AuthorityStoreOutcomeUnknownError,
     AuthorityStorePut,
     CoordinatorAuthorityStore,
@@ -291,8 +292,20 @@ class EtcdProviderGrantFloorAuthority:
             if entry is None or entry.value != self._canonical(meta):
                 raise EtcdProviderGrantFloorCorruption("Etcd Floor bootstrap read-back mismatch")
 
-    def _read_meta(self) -> tuple[dict[str, Any], AuthorityStoreEntry]:
-        entry, _ = self._get(self.meta_key)
+    def _transactional_get(self, *keys: bytes) -> tuple[AuthorityStoreEntry | None, ...]:
+        """Read exact keys from one linearizable Etcd transaction revision."""
+        if not keys:
+            return ()
+        result = self.store.transact((), [AuthorityStoreGet(key) for key in keys])
+        if not result.succeeded or len(result.reads) != len(keys):
+            raise EtcdProviderGrantFloorCorruption(
+                "Etcd transactional read returned an incomplete result"
+            )
+        return result.reads
+
+    def _parse_meta_entry(
+        self, entry: AuthorityStoreEntry | None
+    ) -> tuple[dict[str, Any], AuthorityStoreEntry]:
         if entry is None:
             raise EtcdProviderGrantFloorConflict(
                 "Etcd Floor namespace is not bootstrapped; explicit empty-prefix bootstrap required"
@@ -326,6 +339,10 @@ class EtcdProviderGrantFloorAuthority:
         ):
             raise EtcdProviderGrantFloorCorruption("Etcd Floor meta identity or counters are invalid")
         return meta, entry
+
+    def _read_meta(self) -> tuple[dict[str, Any], AuthorityStoreEntry]:
+        entry, _ = self._get(self.meta_key)
+        return self._parse_meta_entry(entry)
 
     def _validate_event_head(self, meta: Mapping[str, Any]) -> None:
         # Validate the full append-only chain before any new mutation. Checking
@@ -494,20 +511,25 @@ class EtcdProviderGrantFloorAuthority:
             "last_fence_operation_id": None,
         }
 
-    def _read_scope(
-        self, key: ProviderGrantScopeKey
-    ) -> tuple[dict[str, Any], AuthorityStoreEntry | None]:
-        path = self._scope_key(key)
-        entry, _ = self._get(path)
+    def _scope_from_entry(
+        self, key: ProviderGrantScopeKey, entry: AuthorityStoreEntry | None
+    ) -> dict[str, Any]:
         if entry is None:
-            return self._empty_scope(key), None
+            return self._empty_scope(key)
         record = self._decode(entry.value)
         if any(record.get(field) != value for field, value in self._key_identity(key).items()):
             raise EtcdProviderGrantFloorCorruption("scope value identity does not match hashed path")
         required = set(self._empty_scope(key))
         if set(record) != required:
             raise EtcdProviderGrantFloorCorruption("scope value schema is not exact")
-        return record, entry
+        return record
+
+    def _read_scope(
+        self, key: ProviderGrantScopeKey
+    ) -> tuple[dict[str, Any], AuthorityStoreEntry | None]:
+        path = self._scope_key(key)
+        entry, _ = self._get(path)
+        return self._scope_from_entry(key, entry), entry
 
     @staticmethod
     def _snapshot(key: ProviderGrantScopeKey, row: Mapping[str, Any], authority_revision: int):
@@ -542,9 +564,12 @@ class EtcdProviderGrantFloorAuthority:
             SQLiteProviderGrantFloorAuthority._integer(
                 minimum_revision, "minimum_revision", minimum=0
             )
-        meta, _ = self._read_meta()
+        meta_entry, scope_entry = self._transactional_get(
+            self.meta_key, self._scope_key(key)
+        )
+        meta, _ = self._parse_meta_entry(meta_entry)
         self._validate_event_head(meta)
-        row, _ = self._read_scope(key)
+        row = self._scope_from_entry(key, scope_entry)
         result = self._snapshot(key, row, int(meta["authority_revision"]))
         if minimum_revision is not None and result.revision < minimum_revision:
             raise ProviderGrantFloorRevisionRegression(
