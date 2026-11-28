@@ -11,7 +11,6 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
-import math
 import re
 import time
 from dataclasses import dataclass
@@ -19,7 +18,6 @@ from typing import Any, Mapping
 
 from scripts.spare_parts_provider_authority_store import (
     AuthorityStoreCompare,
-    AuthorityStoreConflictError,
     AuthorityStoreEntry,
     AuthorityStoreOutcomeUnknownError,
     AuthorityStorePut,
@@ -87,19 +85,23 @@ class _Row(dict):
 
 
 class _CoordinatorTrustLookup:
-    """Adapts exact Etcd trust-key reads to the existing pure command verifier."""
+    """Supplies the exact trust record whose value will be compared at commit."""
 
-    def __init__(self, authority: "EtcdProviderGrantFloorAuthority"):
-        self.authority = authority
+    def __init__(self, trust_row: Mapping[str, Any]):
+        self.trust_row = dict(trust_row)
 
     def execute(self, sql: str, params: tuple[str, str]):
         if "provider_grant_floor_coordinator_keys" not in sql:
             raise EtcdProviderGrantFloorError("unsupported verifier trust lookup")
         issuer_id, key_id = params
-        entry, _ = self.authority._get(
-            self.authority._coordinator_key(issuer_id, key_id)
-        )
-        return _Row({}) if entry is None else _Row(self.authority._decode(entry.value))
+        if (
+            self.trust_row.get("issuer_id") != issuer_id
+            or self.trust_row.get("key_id") != key_id
+        ):
+            raise EtcdProviderGrantFloorCorruption(
+                "Coordinator trust value identity does not match its hashed key path"
+            )
+        return _Row(dict(self.trust_row))
 
 
 class EtcdProviderGrantFloorAuthority:
@@ -326,24 +328,32 @@ class EtcdProviderGrantFloorAuthority:
         return meta, entry
 
     def _validate_event_head(self, meta: Mapping[str, Any]) -> None:
-        sequence = int(meta["event_sequence"])
-        root = meta["state_root_sha256"]
-        if sequence == 0:
-            if root != _ZERO_ROOT:
-                raise EtcdProviderGrantFloorCorruption("empty event log has a non-zero root")
-            return
-        entry, _ = self._get(self._event_key(sequence))
-        if entry is None:
-            raise EtcdProviderGrantFloorCorruption("Etcd Floor meta references a missing event")
-        event = self._decode(entry.value)
-        stored_root = event.pop("root_sha256", None)
-        if (
-            event.get("sequence") != sequence
-            or event.get("previous_root_sha256") is None
-            or stored_root != root
-            or self._event_root(event) != root
-        ):
-            raise EtcdProviderGrantFloorCorruption("Etcd Floor event head does not match meta root")
+        # Validate the full append-only chain before any new mutation. Checking
+        # only the head would allow a tampered earlier event to be buried by a
+        # later, otherwise well-formed event.
+        sequence_limit = int(meta["event_sequence"])
+        expected_root = _ZERO_ROOT
+        for sequence in range(1, sequence_limit + 1):
+            entry, _ = self._get(self._event_key(sequence))
+            if entry is None:
+                raise EtcdProviderGrantFloorCorruption(
+                    f"Etcd Floor meta references missing event {sequence}"
+                )
+            event = self._decode(entry.value)
+            stored_root = event.pop("root_sha256", None)
+            if (
+                event.get("sequence") != sequence
+                or event.get("previous_root_sha256") != expected_root
+                or stored_root != self._event_root(event)
+            ):
+                raise EtcdProviderGrantFloorCorruption(
+                    f"Etcd Floor event chain failed at sequence {sequence}"
+                )
+            expected_root = stored_root
+        if expected_root != meta["state_root_sha256"]:
+            raise EtcdProviderGrantFloorCorruption(
+                "Etcd Floor event-chain root does not match meta root"
+            )
 
     @classmethod
     def _event_root(cls, event_without_root: Mapping[str, Any]) -> str:
@@ -786,9 +796,13 @@ class EtcdProviderGrantFloorAuthority:
         if trust_entry is None:
             raise ProviderGrantFloorConflict("Coordinator command signer key is not trusted")
         trust_row = self._decode(trust_entry.value)
+        if trust_row.get("issuer_id") != issuer_id or trust_row.get("key_id") != key_id:
+            raise EtcdProviderGrantFloorCorruption(
+                "Coordinator trust value identity does not match its hashed key path"
+            )
         verifier = object.__new__(SQLiteProviderGrantFloorAuthority)
         verified = SQLiteProviderGrantFloorAuthority._verify_coordinator_command(
-            verifier, _CoordinatorTrustLookup(self), command_envelope,
+            verifier, _CoordinatorTrustLookup(trust_row), command_envelope,
             key=key, action=action, grant_id=grant_id, generation=generation,
             command_digest=command_digest, fence_command_digest=fence_command_digest,
             coordinator_namespace=coordinator_namespace, leader_id=leader_id,
@@ -977,6 +991,11 @@ class EtcdProviderGrantFloorAuthority:
         if entry is None:
             raise ProviderGrantFloorConflict("unknown trust key")
         old = self._decode(entry.value)
+        identity_field = "provider_id" if provider else "issuer_id"
+        if old.get(identity_field) != identity or old.get("key_id") != key_id:
+            raise EtcdProviderGrantFloorCorruption(
+                "trust key value identity does not match its hashed key path"
+            )
         if status not in {"RETIRING", "REVOKED"}:
             raise EtcdProviderGrantFloorError("trust key may only transition to RETIRING or REVOKED")
         now = time.time()
@@ -1119,6 +1138,13 @@ class EtcdProviderGrantFloorAuthority:
         if trust_entry is None:
             raise ProviderGrantFloorConflict("Provider receipt signer key is not trusted")
         trust_row = self._decode(trust_entry.value)
+        if (
+            trust_row.get("provider_id") != operation["provider_id"]
+            or trust_row.get("key_id") != signature_key_id
+        ):
+            raise EtcdProviderGrantFloorCorruption(
+                "Provider receipt trust value identity does not match its hashed key path"
+            )
         try:
             public_key = base64.b64decode(trust_row["public_key_base64"], validate=True)
         except (ValueError, base64.binascii.Error) as exc:
