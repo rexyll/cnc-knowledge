@@ -61,6 +61,10 @@ class EtcdProviderGrantFloorCorruption(EtcdProviderGrantFloorError):
     """An identity, canonical encoding, meta, or event-chain invariant failed."""
 
 
+class EtcdProviderGrantFloorConflict(ProviderGrantFloorConflict):
+    """A scope revision, identity, trust-key or operation CAS conflict."""
+
+
 @dataclass(frozen=True)
 class EtcdProviderGrantFloorEvent:
     sequence: int
@@ -1261,6 +1265,7 @@ class EtcdProviderGrantFloorAuthority:
 
 __all__ = [
     "EtcdProviderGrantFloorAuthority",
+    "EtcdProviderGrantFloorConflict",
     "EtcdProviderGrantFloorCorruption",
     "EtcdProviderGrantFloorError",
     "EtcdProviderGrantFloorEvent",
