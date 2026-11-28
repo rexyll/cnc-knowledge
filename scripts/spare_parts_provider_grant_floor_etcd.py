@@ -95,7 +95,7 @@ class _CoordinatorTrustLookup:
         entry, _ = self.authority._get(
             self.authority._coordinator_key(issuer_id, key_id)
         )
-        return _Row(self.authority._decode(entry.value) if entry is not None else {} if False else {}) if entry is None else _Row(self.authority._decode(entry.value))
+        return _Row({}) if entry is None else _Row(self.authority._decode(entry.value))
 
 
 class EtcdProviderGrantFloorAuthority:
@@ -349,6 +349,7 @@ class EtcdProviderGrantFloorAuthority:
     def _commit(
         self,
         *,
+        expected_meta_entry: AuthorityStoreEntry | None = None,
         event_type: str,
         puts: list[tuple[bytes, dict[str, Any]]],
         expected: list[tuple[bytes, AuthorityStoreEntry | None]],
@@ -358,6 +359,10 @@ class EtcdProviderGrantFloorAuthority:
         trust_change: bool = False,
     ) -> dict[str, Any]:
         meta, meta_entry = self._read_meta()
+        if expected_meta_entry is not None and meta_entry.value != expected_meta_entry.value:
+            raise ProviderGrantFloorConflict(
+                "Etcd Floor namespace meta changed during validation; reread and revalidate"
+            )
         self._validate_event_head(meta)
         expected_map: dict[bytes, AuthorityStoreEntry | None] = {self.meta_key: meta_entry}
         for key_path, entry in expected:
@@ -587,7 +592,7 @@ class EtcdProviderGrantFloorAuthority:
                 raise EtcdProviderGrantFloorError(
                     "FENCE requires a signed FENCE command without a previous FENCE digest"
                 )
-            digest = hashlib.sha256(self._canonical(envelope)).hexdigest()
+            digest = hashlib.sha256(json.dumps(envelope, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
             return self._reserve(
                 "FENCE", operation_id=operation_id, key=key, command_envelope=envelope,
                 grant_id=claims["grant_id"], command_digest=digest,
@@ -665,6 +670,10 @@ class EtcdProviderGrantFloorAuthority:
         expected_revision = SQLiteProviderGrantFloorAuthority._integer(
             expected_revision, "expected_revision", minimum=0
         )
+        if coordinator_namespace != self.coordinator_namespace:
+            raise ProviderGrantFloorConflict(
+                "Coordinator signed command namespace does not match this isolated Etcd Floor prefix"
+            )
         if (
             command_expires_at_unix <= command_issued_at_unix
             or command_expires_at_unix > lease_expires_at_unix
@@ -708,7 +717,7 @@ class EtcdProviderGrantFloorAuthority:
                 authority_revision=int(existing["authority_revision"]),
             )
 
-        meta, _ = self._read_meta()
+        meta, meta_entry = self._read_meta()
         row, scope_entry = self._read_scope(key)
         if int(row["revision"]) != expected_revision:
             raise ProviderGrantFloorConflict(
@@ -823,6 +832,7 @@ class EtcdProviderGrantFloorAuthority:
             "coordinator_issuer_id": issuer_id,
         }
         self._commit(
+            expected_meta_entry=meta_entry,
             event_type=f"{action}_RESERVED",
             puts=[
                 (self._scope_key(key), next_scope),
@@ -884,7 +894,7 @@ class EtcdProviderGrantFloorAuthority:
             ):
                 raise ProviderGrantFloorConflict("Coordinator key ID is already bound to different key material")
             return dict(row)
-        meta, _ = self._read_meta()
+        meta, meta_entry = self._read_meta()
         row = {
             "issuer_id": issuer_id, "key_id": key_id, "algorithm": "ED25519",
             "public_key_base64": encoded, "public_key_sha256": fingerprint,
@@ -894,6 +904,7 @@ class EtcdProviderGrantFloorAuthority:
             "created_at": time.time(),
         }
         self._commit(
+            expected_meta_entry=meta_entry,
             event_type="COORDINATOR_KEY_REGISTERED",
             puts=[(path, row)], expected=[(path, None)],
             subject_key_sha256=hashlib.sha256(path).hexdigest(), trust_change=True,
@@ -922,7 +933,7 @@ class EtcdProviderGrantFloorAuthority:
             ):
                 raise ProviderGrantFloorConflict("Provider receipt key ID is already bound to different key material")
             return dict(row)
-        meta, _ = self._read_meta()
+        meta, meta_entry = self._read_meta()
         row = {
             "provider_id": provider_id, "key_id": key_id, "algorithm": "ED25519",
             "public_key_base64": encoded, "public_key_sha256": fingerprint,
@@ -932,6 +943,7 @@ class EtcdProviderGrantFloorAuthority:
             "created_at": time.time(),
         }
         self._commit(
+            expected_meta_entry=meta_entry,
             event_type="PROVIDER_RECEIPT_KEY_REGISTERED",
             puts=[(path, row)], expected=[(path, None)],
             subject_key_sha256=hashlib.sha256(path).hexdigest(), trust_change=True,
@@ -984,6 +996,8 @@ class EtcdProviderGrantFloorAuthority:
                 if revoked is None or not isinstance(revocation_reason, str) or not revocation_reason.strip() or len(revocation_reason) > 256:
                     raise EtcdProviderGrantFloorError("Coordinator key revocation metadata is invalid")
                 reason = revocation_reason.strip()
+        if status == "RETIRING" and old.get("retiring_effective_at") is not None:
+            retiring = float(old["retiring_effective_at"])
         if old["status"] == status:
             if (
                 old.get("retiring_effective_at") == retiring
@@ -1018,9 +1032,10 @@ class EtcdProviderGrantFloorAuthority:
             "revocation_effective_at": revoked,
             "revocation_reason": reason,
         })
-        meta, _ = self._read_meta()
+        meta, meta_entry = self._read_meta()
         next_row["trust_revision"] = int(meta["trust_revision"]) + 1
         self._commit(
+            expected_meta_entry=meta_entry,
             event_type=("PROVIDER_RECEIPT_KEY_" if provider else "COORDINATOR_KEY_") + status,
             puts=[(path, next_row)], expected=[(path, entry)],
             subject_key_sha256=hashlib.sha256(path).hexdigest(), trust_change=True,
@@ -1172,7 +1187,7 @@ class EtcdProviderGrantFloorAuthority:
                 "last_activation_command_digest": operation["command_digest"],
                 "last_activation_receipt_digest": verified.receipt_digest,
             })
-        meta, _ = self._read_meta()
+        meta, meta_entry = self._read_meta()
         next_operation = dict(operation)
         next_operation.update({
             "state": "CONFIRMED",
@@ -1185,6 +1200,7 @@ class EtcdProviderGrantFloorAuthority:
             "authority_revision": int(meta["authority_revision"]) + 1,
         })
         self._commit(
+            expected_meta_entry=meta_entry,
             event_type=f"{operation['action']}_RECEIPT_CONFIRMED",
             puts=[
                 (self._scope_key(key), next_scope),
