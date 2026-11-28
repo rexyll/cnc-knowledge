@@ -385,6 +385,13 @@ class EtcdProviderGrantFloorAuthorityTests(unittest.TestCase):
         )
         with self.assertRaises(EtcdProviderGrantFloorCorruption):
             self.authority.verify_event_chain()
+        with self.assertRaises(EtcdProviderGrantFloorCorruption):
+            self.authority.admin_register_provider_receipt_key(
+                provider_id="provider-a",
+                key_id="new-key-after-tamper",
+                public_key=self._public_key(Ed25519PrivateKey.generate()),
+                not_before=time.time() - 1.0,
+            )
 
         fresh_client = InMemoryEtcdV3Client()
         fresh_store = EtcdV3CoordinatorAuthorityStore(fresh_client)
@@ -429,6 +436,28 @@ class EtcdProviderGrantFloorAuthorityTests(unittest.TestCase):
             )
         self.assertEqual(self.authority.snapshot(self.key).state, "IDLE")
         self.assertIsNone(self.authority.operation_status("over-budget-fence"))
+
+    def test_coordinator_key_retirement_replay_is_idempotent(self):
+        first = self.authority.admin_set_coordinator_command_key_status(
+            issuer_id=self.coordinator_issuer,
+            key_id=self.coordinator_key_id,
+            status="RETIRING",
+        )
+        before = self.authority._read_meta()[0]
+        second = self.authority.admin_set_coordinator_command_key_status(
+            issuer_id=self.coordinator_issuer,
+            key_id=self.coordinator_key_id,
+            status="RETIRING",
+        )
+        self.assertEqual(first, second)
+        self.assertEqual(self.authority._read_meta()[0], before)
+        with self.assertRaises(ProviderGrantFloorConflict):
+            self.authority.admin_set_coordinator_command_key_status(
+                issuer_id=self.coordinator_issuer,
+                key_id=self.coordinator_key_id,
+                status="RETIRING",
+                retiring_effective_at=time.time() + 5.0,
+            )
 
     def test_trust_key_lifecycle_is_forward_only_and_idempotent(self):
         first = self.authority.admin_set_provider_receipt_key_status(
