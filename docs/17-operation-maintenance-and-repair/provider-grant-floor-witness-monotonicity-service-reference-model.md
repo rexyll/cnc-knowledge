@@ -61,3 +61,9 @@ The current state payload is deliberately narrow and exact: `checkpoint_digest`,
 ## CI verification
 
 The implementation and strict state/receipt validation passed [Knowledge Quality run 46258604499](https://github.com/rexyll/cnc-knowledge/actions/runs/46258604499): both required jobs succeeded; the full unit suite ran 888 tests with 40 environment skips. The next implementation step is a compatibility adapter for the Round107 MonotonicityWitness protocol and failure-semantics tests against MonotonicityGuardedAnchor.
+
+## Round107 adapter integration
+
+Added `scripts/spare_parts_provider_grant_floor_witness_service_adapter.py` to implement the Round107 initialize/read/advance protocol shape over the Round109 service fake. The adapter maps Round107 protocol record digests to service-native record digests: callers retain the legacy protocol digest while service CAS uses the service digest. Guarded Anchor integration tests cover normal prepare/commit, exact retry after a proven pre-commit failure, recovery after a committed response is lost, and fail-closed behavior when the service is unavailable.
+
+Validation: [Knowledge Quality run 46259289180](https://github.com/rexyll/cnc-knowledge/actions/runs/46259289180) passed both required jobs. Full unit suite: 905 tests, 40 environment skips. CH12 numerical resource suite: 143 tests passed. Round109 remains in progress; next verify multiple adapter instances, concurrent CAS and process-restart limitations.
