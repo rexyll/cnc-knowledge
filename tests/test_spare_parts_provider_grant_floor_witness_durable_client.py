@@ -289,5 +289,28 @@ class DurableWitnessClientTests(unittest.TestCase):
             rotated_journal.close()
 
 
+    def test_advance_commit_lost_response_recovers_after_client_restart(self):
+        self._initialize("advance-recovery-init")
+        head = self.service.get_head(WITNESS, NAMESPACE)
+        payload = {
+            "expected_sequence": head.sequence,
+            "expected_record_digest": head.record_digest,
+            "next_state": {**INITIAL_STATE, "checkpoint_digest": "e" * 64},
+        }
+        self.service.inject_failure_once("after_commit_response_lost")
+        with self.assertRaises(WitnessUnavailable):
+            self.client.submit(
+                request_id="advance-lost-response", operation="AdvanceCAS",
+                witness_id=WITNESS, namespace_id=NAMESPACE, payload=payload,
+            )
+        self.assertEqual(self.journal.get_request("advance-lost-response").state, "OUTCOME_UNKNOWN")
+        self.journal.close()
+        self.journal = SQLiteClientRequestJournal(self.path)
+        self.client = DurableWitnessClient(self.journal, self.service, trust=self.trust)
+        recovered = self.client.recover_request("advance-lost-response")
+        self.assertEqual(recovered.state, "COMMITTED")
+        self.assertEqual(self.service.get_head(WITNESS, NAMESPACE).sequence, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
