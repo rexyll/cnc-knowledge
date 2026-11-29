@@ -301,3 +301,15 @@
 - **CI：** [Knowledge Quality run 46260863461](https://github.com/rexyll/cnc-knowledge/actions/runs/46260863461)，两个必需Job成功；全库918项运行、40项环境跳过；CH12数值资源测试143项通过。
 - **下一步：** 实现journal与Round109服务fake的端到端coordinator：先持久化再发送；超时后GetRequest；固定service/epoch/key/trust revision验签；服务证明未提交后原样重试；跨进程重启故障注入。
 - **状态：** IN PROGRESS。服务fake仍为进程内volatile；SQLite journal不是独立高水位根；未连接生产authority，不执行迁移、Restore、激活或Cutover。
+
+
+## Round110 端到端客户端恢复联测（2026-11-29）
+
+- 新增 `scripts/spare_parts_provider_grant_floor_witness_durable_client.py`：DurableWitnessClient实现先落盘后发送；重启恢复时优先GetRequest；服务明确未提交后才使用原request_id和原canonical payload重试。
+- receipt校验使用调用方固定公钥，并绑定service_id、service_epoch、key_id、trust_revision、policy_revision、request_id、request_digest、operation、witness/namespace和record digest。
+- 如果服务已有提交结果但receipt/trust验证失败，journal状态保持OUTCOME_UNKNOWN，不写入COMMITTED，也不盲目重发。
+- Round109 `MonotonicityWitnessServiceAdapter` 增加可选SQLite journal集成，Round107 Guarded Anchor可沿用现有协议形状。
+- 专项联测覆盖Initialize、AdvanceCAS、提交前失败、提交后响应丢失后重启恢复、服务不可用后重启恢复和epoch不匹配。
+- **CI：** [Knowledge Quality run 46261609378](https://github.com/rexyll/cnc-knowledge/actions/runs/46261609378)，两个必需Job成功；全库925项运行、40项环境跳过；CH12资源测试143项通过。
+- **下一步：** journal损坏/事件链删改、trust revision和key rotation、多个客户端进程并发恢复、adapter journal与DurableWitnessClient状态语义一致性审查。
+- **状态：** IN PROGRESS。服务fake仍是volatile；本地journal不是独立防回滚authority；未连接生产authority，不执行迁移、Restore、激活或Cutover。
