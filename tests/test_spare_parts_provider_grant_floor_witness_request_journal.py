@@ -183,5 +183,19 @@ class SQLiteClientRequestJournalTests(unittest.TestCase):
             self.journal.verify_integrity(item.request_id)
 
 
+    def test_find_request_refuses_to_reuse_a_tampered_journal(self):
+        item = self.prepare()
+        self.journal._db.execute("DROP TRIGGER journal_events_no_update")
+        self.journal._db.execute(
+            "UPDATE journal_events SET details_json=? WHERE request_id=? AND sequence=1",
+            (b'{"request_digest":"' + b"f" * 64 + b'"}', item.request_id),
+        )
+        with self.assertRaises(RequestJournalCorruption):
+            self.journal.find_request(
+                operation="Initialize", witness_id=WITNESS,
+                namespace_id=NAMESPACE, payload=PAYLOAD,
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
