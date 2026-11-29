@@ -1789,3 +1789,12 @@
 - **状态：** DONE（单机SQLite持久化参考实现，不是生产EWA）。6项专项测试全部通过：checkpoint重开、pending重启恢复/继续Commit、commit exact replay、checkpoint载荷篡改拒绝、SQLite backup/restore、两个Adapter实例并发Prepare精确重放。
 - **CI：** [Knowledge Quality Run 46253164725](https://github.com/rexyll/cnc-knowledge/actions/runs/46253164725)，head `08a6f02a76615ecda6d85ada1cc8b31d1fa62231`，两个必需Job均success；全库856项运行、40项跳过；CH12 143项通过；lint 0 errors / 5 warnings；结构/data 0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO。
 - **未完成的生产资格验证：** 断电/WAL崩溃、进程kill故障注入、真实跨进程/跨主机线性一致、Anchor自身rollback的独立外部检测、磁盘满/IO故障、Trust Registry持久化与认证、KMS/HSM、mTLS/RBAC及物理独立故障域。
+
+
+### 第一百零七轮任务计划：Anchor 独立单调性见证
+
+- 新增外部Monotonicity Witness契约和Guard Wrapper，记录Anchor checkpoint及pending transition完整状态摘要。
+- 每次受保护操作前比对外部单调记录；Anchor状态变化后CAS推进外部记录。Anchor提交成功但外部CAS失败/未知时，后续访问必须fail-closed，不自动猜测或回滚。
+- 专项测试覆盖Anchor旧快照回滚、prepare前快照回滚、外部见证记录缺失和外部CAS故障未知结果。
+- InMemory见证仅为volatile test fake；生产部署必须使用独立回滚/故障域中的持久、线性化、受认证单调CAS服务。
+- **状态：** IN_PROGRESS，待CI验证。

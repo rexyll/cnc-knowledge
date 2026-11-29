@@ -772,3 +772,6 @@ Anchor状态机强制PREPARED→COMMITTED→FINALIZED或PREPARED→ABORTED；每
 **Round106** SQLite Anchor Adapter已加入，支持checkpoint/pending/history持久化、重启恢复、WAL配置、backup API恢复及并发Adapter实例写串行化。6项专项测试通过。CI：[Knowledge Quality Run 46253164725](https://github.com/rexyll/cnc-knowledge/actions/runs/46253164725)，全库856项运行、40项跳过，CH12 143项通过，lint 0 errors / 5 warnings，结构/data 0 errors，CH17离线模拟30项且failed=0。
 
 边界仍是单机SQLite参考实现；不证明Anchor自身不可回滚、断电/WAL故障恢复或生产独立故障域；Trust Registry未持久化；跨存储不具备原子事务。Production Unified schema-v2仍为唯一authority。
+
+
+Round107新增 [Anchor独立单调性见证设计](provider-grant-floor-witness-external-anchor-monotonicity-witness.md) 和对应参考实现/测试。它保护checkpoint与pending transition状态摘要，并在每次受保护操作前核对独立单调记录；状态变化后CAS推进。旧Anchor快照、pending回滚、外部见证缺失和外部CAS未知结果均应fail-closed。当前InMemory witness仅用于测试，不能作为生产防回滚服务。

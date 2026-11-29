@@ -1693,3 +1693,13 @@
 - **CI：** [Knowledge Quality Run 46253164725](https://github.com/rexyll/cnc-knowledge/actions/runs/46253164725)，最终head `08a6f02a76615ecda6d85ada1cc8b31d1fa62231`，两个必需Job均success；全库856项unittest运行、40项跳过；CH12 143项通过；lint 0 errors / 5 warnings；结构/data 0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO。
 - **边界：** 只验证正常关闭/重开和SQLite backup API恢复，不等于断电/WAL崩溃认证；Trust Registry仍由调用方注入且InMemory实现volatile；Anchor整库回滚仍需独立域外monotonic witness检测；单机SQLite不构成生产EWA或独立故障域。跨Witness/Anchor/Etcd无共同原子事务。
 - **安全边界：** Production Unified schema-v2仍为唯一生产authority；未连接生产Witness/Etcd，不执行迁移、Restore、激活或Cutover；含Grant history的通用Restore继续fail-closed。
+
+
+### 第一百零七轮任务计划：Anchor 独立单调性见证
+
+- **目标：** 为Round106 SQLite Anchor引入Anchor数据库之外的Monotonicity Witness，识别Anchor旧快照回滚和pending状态回滚。
+- **实现：** 定义独立见证接口，记录严格递增序号、Anchor checkpoint digest、pending transition身份/摘要、前序记录摘要和本记录摘要；所有受保护读写先核对外部记录，状态变化后以CAS推进外部见证。
+- **未知结果策略：** Anchor事务提交后若外部CAS失败或响应未知，不自动修复；后续访问检测到状态不一致即fail-closed，必须通过独立证据和受控流程人工协调。
+- **测试：** 恢复到commit前旧快照、恢复到prepare前快照、外部见证记录缺失、Anchor已提交但外部CAS不可用。
+- **限制：** InMemory见证仅为测试fake；生产见证必须位于独立故障/回滚域并提供持久线性化CAS、鉴权和防删除防回滚。第二个同机SQLite文件不满足该条件。
+- **状态：** IN_PROGRESS，待CI验证。

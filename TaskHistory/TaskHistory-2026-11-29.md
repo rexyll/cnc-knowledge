@@ -176,3 +176,13 @@
 - **限制：** 当前Trust Registry由调用方注入，InMemory实现volatile；SQLite backup/restore仅测试API恢复，不等于断电/WAL崩溃认证；Anchor自身整库回滚无法由该库内数据自证，需独立域外monotonic witness；单机SQLite不构成生产EWA/独立物理故障域；跨Witness/Anchor/Etcd无共同原子事务。
 - **安全边界：** Production Unified schema-v2仍为唯一生产authority；未接入生产Witness/Etcd，不执行迁移、Restore、激活或Cutover；含Grant history的通用Restore继续fail-closed。
 - **状态：** DONE（单机持久化参考适配器及6项专项测试、全库Knowledge Quality CI通过main；生产资格验证明确留待后续）。
+
+
+## CNC Knowledge Base — Round107（Anchor 独立单调性见证，2026-11-29，Asia/Shanghai）
+
+- **目标：** 解决Round106 Anchor SQLite数据库整库恢复到旧快照时无法自证未回滚的问题。
+- **新增设计：** `docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-anchor-monotonicity-witness.md`。定义独立单调见证记录、CAS推进、状态摘要、未知结果fail-closed和生产独立故障域要求。
+- **新增实现：** `scripts/spare_parts_provider_grant_floor_witness_monotonicity.py`。提供`MonotonicityWitness`接口、`MonotonicityGuardedAnchor` wrapper和仅供测试使用的`InMemoryMonotonicityWitness`。见证记录同时绑定checkpoint与pending transition，避免仅prepare阶段发生回滚而checkpoint digest未变时漏检。
+- **新增测试：** `tests/test_spare_parts_provider_grant_floor_witness_monotonicity.py`，覆盖commit后恢复旧Anchor快照、prepare前快照恢复、见证记录缺失、Anchor提交后外部CAS不可用导致未知结果等场景。
+- **安全限制：** 内存见证仅为测试fake，不提供重启持久性或生产独立故障域。生产见证必须由独立回滚/故障域中的持久线性化CAS服务提供；同机第二个SQLite文件不够。Anchor与见证之间仍无分布式原子事务，未知结果必须fail-closed并人工协调。
+- **状态：** IN_PROGRESS，待专项和全库CI验证。
