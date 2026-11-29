@@ -1574,4 +1574,11 @@
 - **并发与恢复：** 测试同namespace不同intent竞争、同intent exact replay、COMMIT/ABORT竞争、提交后响应丢失、服务重启后恢复PREPARED/COMMITTED、Etcd/Witness状态不匹配、Etcd FINALIZE后Witness cleanup重放及跨namespace隔离。
 - **交付：** 新增Witness模块与专项测试；增强Round100 Etcd Floor strict-witness注入路径；更新Etcd设计文档、CH17 README、根/章节TaskPlan与TaskHistory；主分支完整Knowledge Quality CI验收。
 - **限制：** 不连接真实Etcd/Raft/quorum、不部署独立主机/KMS/HSM/RBAC，不执行快照恢复/生产RPO验收。SQLite Witness文件若与Etcd处于同一主机/回滚域，不能视为满足生产域外耐久要求；生产Witness需独立故障域、访问控制、备份与恢复演练。Production Unified schema-v2仍为唯一生产authority；Grant-aware Restore/Cutover继续禁止，含Grant history的通用Restore保持fail-closed。
-- **状态：** IN_PROGRESS（2026-11-29；先完成协议实现和故障注入测试，再以最终main CI结项）。
+- **实现完成：** 新增 `scripts/spare_parts_provider_grant_floor_witness.py`，实现独立SQLite持久化参考Witness、单namespace pending intent、PREPARE/COMMIT/ABORT/FINALIZED、exact replay及重启恢复；新增Etcd strict-witness协议并接入Round100 Floor，完成Witness PREPARE→Etcd PREPARE→Etcd业务COMMIT→Witness COMMIT→Etcd FINALIZE→Witness FINALIZED。
+- **安全补强：** Etcd COMMIT/ABORT通过同intent/meta Compare竞争；明确PREPARE compare失败和Etcd ABORT写入不可变abort marker，只有marker/intent/previous head/current meta全精确匹配才允许重启后Witness ABORT。Etcd整群回滚、marker缺失或read-back不确定一律隔离；不复用已ABORTED intent。
+- **重启恢复：** 校验Etcd meta与Witness PREPARED/COMMITTED/FINALIZED可恢复状态；覆盖Etcd PREPARE后、Etcd COMMIT后、Etcd FINALIZE后及ABORT marker后进程退出。pending期间普通写与snapshot fail-closed，幂等查询先reconcile。
+- **专项测试：** 新增 `tests/test_spare_parts_provider_grant_floor_witness.py`，覆盖Witness持久重启、跨namespace、完整FENCE/ACTIVATE signed Receipt流程、各阶段未知结果、ABORT/COMMIT仲裁与marker恢复、pending门禁；与Round100全库测试共同验收。
+- **CI验收：** [Knowledge Quality Run 46241436503](https://github.com/rexyll/cnc-knowledge/actions/runs/46241436503) 两个必需Job均success；全库813项unittest运行、40项环境跳过（773项通过）；CH12数值资源143项通过；lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0，business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **限制：** 当前SQLite Witness仅为本地持久化参考，非独立主机/备份故障域、非抗本机快照回滚anchor；proof为结构化digest证据，未接KMS/HSM签名attestation。Etcd行为仅用InMemoryEtcdV3Client契约fake验证，不代表真实Raft/quorum、多主机、RBAC或生产RPO/restore演练。Production Unified schema-v2仍为唯一生产authority；Grant-aware Restore/Cutover未实施，含Grant history的通用Restore继续fail-closed。
+- **主要提交：** Witness服务 `7f66e4247e4b9229624aade78ea298ca9d763d0b`；Etcd strict-witness接入 `4b4d787dc9eec56bbb2526ba53a16059eb1e726b`；Witness/Etcd故障测试 `69aa90c3d0c8747752f5c2dde743f4df627142f1`；abort marker `7540fe409a3c7947de4439f1dcbc599be6c9ac44`；最新重启/ABORT验收代码 `11d3902f1c4e5bff5d0f4184b50079faad83a6a2`。
+- **状态：** DONE（2026-11-29；strict-witness本地参考协议及故障注入测试通过主分支Knowledge Quality CI；生产外部Witness仍未部署）。
