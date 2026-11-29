@@ -1706,3 +1706,28 @@
 - **专项测试：** 16项全部通过；含同一公钥改标为另一个key ID时签名验证失败的替换攻击测试。
 - **最终代码CI：** [Knowledge Quality Run 46242883695](https://github.com/rexyll/cnc-knowledge/actions/runs/46242883695)，代码提交329a7e4b799fbc156a88d834d0fadcb73ae035e9。两个必需Job均completed/success；全库829项unittest运行、40项环境跳过、789项通过；CH12数值资源143项通过；knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0，business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - **主要限制：** 本轮只实现独立Attestation协议模块，尚未集成Round101 SQLite Witness状态转换与Etcd Floor写入成功门禁；不提供生产私钥KMS/HSM、信任注册表持久化/轮换/撤销、域外minimum revision/root anchor、独立物理/备份故障域或真实Etcd/Raft/quorum验证。签名不能防止Witness数据库及签名记录整体恢复旧快照。Production Unified schema-v2仍为唯一生产authority；Grant-aware Restore/Cutover未实现，含Grant历史的通用Restore继续fail-closed。
+
+
+
+### 第一百零三轮任务计划：Witness Ed25519 Attestation 接入 Etcd Strict-Witness
+
+- 背景：Round102已定义独立Witness Attestation协议，但尚未接入SQLite Witness状态转换和Etcd Floor成功门禁。
+- 目标：将PREPARED、COMMITTED、ABORTED、FINALIZED四阶段签名证明与SQLite Witness状态变更置于同一事务；Etcd strict-witness逐阶段验签并在启动恢复前审核完整签名历史。
+- Signer：构造器接收witness_id、attestation_key_id和进程内Ed25519 private key；三者必须同时提供。数据库只保存Signer身份、公钥SHA-256 fingerprint及trust revision，不保存private key；Signer身份固定。
+- 原子性：PREPARE、COMMIT、ABORT、FINALIZE更新head/intent及其签名Envelope必须在同一BEGIN IMMEDIATE事务中提交；签名失败回滚状态。签名记录按namespace、intent、phase唯一且只追加。
+- Etcd门禁：新增require_signed_witness_attestations和witness_attestation_trust_key；强制模式要求strict Witness、Signer已启用，且域外TrustKey与SQLite pinned identity完全匹配。
+- 阶段验签：成功或unknown-outcome精确读回后，验证签名及intent、operation、nullable command digest、event digest、前后sequence/root、namespace和phase绑定。
+- 启动审核：审核所有intent的phase序列、签名、单调witness revision，以及当前Witness head revision与最后一条Attestation revision相等；缺失、额外、乱序或不一致均fail-closed。
+- 管理事件：没有Coordinator命令的信任密钥注册事件允许operation_id和command_digest_sha256为null，其余关键claims仍必须签名。
+- 限制：仅本地SQLite和Etcd InMemory契约Fake；不提供KMS/HSM、生产TrustKey轮换/撤销、域外anti-rollback anchor或独立物理/备份故障域，不连接真实Etcd/Raft，不执行Restore/Cutover。
+- 验收：全库Knowledge Quality CI两个必需Job通过；覆盖四阶段签名、历史审核、缺失/错误TrustKey、unsigned Witness拒绝、签名tamper和Signer不可替换。
+
+
+### 第一百零三轮完成状态（2026-11-29）
+
+- 状态：DONE；SQLite Witness四阶段签名原子持久化、Etcd逐阶段验签及启动历史审核已实现。
+- 最终代码提交：feafa4ab4421cb542e67bacaffa85a8ea415bf6c。
+- 最终CI：[Knowledge Quality Run 46244437063](https://github.com/rexyll/cnc-knowledge/actions/runs/46244437063)，两个必需Job均success。
+- 全库834项unittest运行、40项环境跳过、794项通过；CH12数值资源143项通过；knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO。
+- 安全边界：private key仅进程内注入；外部TrustKey由调用方提供；无KMS/HSM、生产TrustKey注册表轮换/撤销、域外revision/root anchor或独立物理/备份故障域。Witness数据库与签名表整体恢复旧快照时，签名不能自行检测整体回滚。
+- Etcd仍为InMemory契约Fake，不代表真实Raft/quorum；Production Unified schema-v2仍为唯一生产authority；Grant-aware Restore/Cutover未实现，含Grant history的通用Restore继续fail-closed。

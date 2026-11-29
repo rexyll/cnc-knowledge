@@ -410,3 +410,13 @@ ABORT marker是Etcd内的恢复证据，并不是域外信任锚；它本身会�
 见[Witness签名证明协议 v1](provider-grant-floor-witness-attestation-protocol.md)。Round102新增独立claims/envelope格式和RFC 8785 + domain-separated Ed25519验签实现，绑定Witness、namespace、intent、operation、command/event digest、前后sequence/root、Witness revision、phase/head/pending。验证方必须从域外受信注册表提供(witness_id,key_id,public_key,fingerprint,trust_revision)，Envelope不得自带公钥建立信任。
 
 当前实现尚未接入Round101 SQLite Witness schema与Etcd strict-witness成功门禁；因此不能把独立样例验签表述为现有Floor调用已获得签名Witness保证。签名也不能防止Witness数据库及签名记录整体回滚；域外minimum revision/root、独立物理/备份故障域、KMS/HSM和真实Etcd/Raft仍未实现。
+
+
+
+## 17. Round103 Witness Ed25519 Attestation 与 Etcd Strict-Witness 集成
+
+新增[集成设计说明](provider-grant-floor-witness-etcd-signed-attestation-integration.md)。Round103让SQLite Witness通过进程内注入的Ed25519 signer，在PREPARED、COMMITTED、ABORTED、FINALIZED状态转换的同一SQLite事务里持久化RFC8785 canonical Envelope、digest及Witness revision；签名失败会回滚状态。DB不保存private key，并固定witness_id、key_id、公钥fingerprint与trust revision；attestation表有UPDATE/DELETE拒绝触发器。
+
+EtcdProviderGrantFloorAuthority新增require_signed_witness_attestations和witness_attestation_trust_key。强制模式核对外部TrustKey与SQLite pinned identity，在每个Witness阶段和unknown-outcome精确读回后验签，并在启动时审核整个namespace的phase链、签名完整性、跨intent revision单调性及当前head revision与最后签名revision相等。管理类事件可将operation_id/command_digest_sha256明确标为null。
+
+该集成目前只在本地SQLite + InMemoryEtcdV3Client契约Fake上验证；无生产KMS/HSM、TrustKey注册表轮换/撤销、域外minimum revision/root anchor、独立物理/备份故障域或真实Etcd/Raft/quorum/Restore演练。

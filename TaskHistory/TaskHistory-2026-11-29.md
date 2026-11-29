@@ -111,3 +111,17 @@
 - **关键安全修正：** 签名输入采用domain separator + ASCII key_id + 分隔符 + RFC8785 canonical claims；额外测试证明将Envelope key_id替换为同一公钥的别名后验签失败，防止key lifecycle语义被元数据重标记绕过。
 - **提交：** Round102协议及测试最终代码提交329a7e4b799fbc156a88d834d0fadcb73ae035e9；遵守只在main操作，未创建分支。
 - **状态：** DONE（2026-11-29；代码与16项专项测试、CH17资源检查及全库Knowledge Quality CI通过）。
+
+
+
+## CNC Knowledge Base — Round 103（Witness签名证明接入Etcd Strict-Witness，2026-11-29，Asia/Shanghai）
+
+- Repository/branch：rexyll/cnc-knowledge / main；只在main操作，未创建新分支。
+- 实现：SQLite Witness构造器支持witness_id、attestation_key_id及进程内Ed25519 private key；数据库固定Signer identity与public-key fingerprint，不保存private key。PREPARED/COMMITTED/ABORTED/FINALIZED签名Envelope、digest和Witness revision与head/intent状态在同一SQLite事务提交。
+- 防篡改：新增append-only witness_attestations表及UPDATE/DELETE触发器；Signer identity表也禁止普通UPDATE/DELETE。启动历史审核核对每个intent预期phase链、签名、immutable claims、revision单调性及最后签名revision与Witness当前head revision相等。
+- Etcd集成：Etcd Floor强制模式要求外部WitnessAttestationTrustKey与SQLite pinned signer identity完全匹配；每阶段成功或unknown-outcome精确读回后验签。无Coordinator命令的管理员事件允许operation_id/command_digest_sha256为null。
+- 测试覆盖：完整签名生命周期、历史phase审核、缺失/错误TrustKey、拒绝unsigned Witness、attestation tamper、Signer身份不可替换，以及既有Etcd lost-response、restart recovery、COMMIT/ABORT仲裁和pending fail-closed用例。
+- 主要提交：SQLite签名持久化 9c13557e8bfa5bba0f400cad1dd802242f7e3678；Etcd TrustKey门禁 e9d03fc1ec6b6e80fc75bcc31c4131d6deeca05f；admin-null claims修正 b7105218621f5aad6a3b477269f435457d1403e4；集成测试 d804eb3fd3bf2794e181b2c78d7a4e4354febf65；Signer重启恢复 9a3e5e62fc32f61fe61c85441151f158d80c3533；验签导入修复 1733f5c31eb2d16813909dd53d400ee7773d4ffb；Signer固定及head revision审计 feafa4ab4421cb542e67bacaffa85a8ea415bf6c。
+- 最终CI：[Knowledge Quality Run 46244437063](https://github.com/rexyll/cnc-knowledge/actions/runs/46244437063)，最终代码HEAD feafa4ab4421cb542e67bacaffa85a8ea415bf6c，两个必需Job均success；全库834项运行、40项跳过、794项通过；CH12 143项通过；lint 0 errors / 5 warnings；结构/data 0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO。
+- 边界：仅本地SQLite和Etcd InMemory契约Fake；无KMS/HSM、生产TrustKey注册表/rotation/revocation、域外anti-rollback anchor、独立物理/备份故障域或真实Etcd/Raft/quorum。整库旧快照回滚不能由同一回滚域内的签名表自证。Production Unified schema-v2仍为唯一生产authority；Grant-aware Restore/Cutover未实现，含Grant history的通用Restore继续fail-closed。
+- 状态：DONE（2026-11-29；代码、集成测试和全库Knowledge Quality CI通过main）。

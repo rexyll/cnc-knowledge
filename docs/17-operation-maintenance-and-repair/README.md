@@ -723,3 +723,15 @@ Provider Grant 回执来源认证的协议设计见 [Provider Grant Floor 回执
 
 
 **Round102验收：** [Knowledge Quality Run 46242883695](https://github.com/rexyll/cnc-knowledge/actions/runs/46242883695) 两个必需Job均success；全库829项运行、40项环境跳过、789项通过；Witness attestation专项16项通过；CH12数值资源143项通过；knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0。
+
+
+
+### 第一百零三轮：Witness Ed25519 Attestation接入Etcd Strict-Witness
+
+新增[集成设计说明](provider-grant-floor-witness-etcd-signed-attestation-integration.md)。SQLite Witness使用进程内Ed25519 signer，为PREPARED、COMMITTED、ABORTED、FINALIZED状态在同一SQLite事务内写入签名Envelope、digest及Witness revision；private key不落盘，Signer身份固定，签名记录只追加。
+
+Etcd Floor强制模式要求调用方提供域外WitnessAttestationTrustKey，并与SQLite pinned signer identity完全一致；每阶段成功或unknown-outcome精确读回后验签。启动时审核全部intent的phase序列、签名、immutable claims、revision单调性及最后签名revision与当前head revision相等。管理员事件无Coordinator命令时，operation_id和command_digest_sha256允许为null。
+
+验证：[Knowledge Quality Run 46244437063](https://github.com/rexyll/cnc-knowledge/actions/runs/46244437063)，全库834项运行、40项环境跳过、794项通过；CH12数值资源143项通过；lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0。
+
+边界：当前是本地SQLite + Etcd InMemory契约Fake；无生产KMS/HSM、TrustKey rotation/revocation、域外anti-rollback anchor、独立物理故障域或真实Etcd/Raft验收。

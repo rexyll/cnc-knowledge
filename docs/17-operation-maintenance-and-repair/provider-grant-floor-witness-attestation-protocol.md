@@ -56,3 +56,10 @@ attestation字段集合精确包括：format、witness_id、namespace_id、inten
 专项测试覆盖四种phase/head正向样例、claims/signature篡改、未知signer、fingerprint、上下文绑定、最低revision、重复JSON key、未知字段、bool/float整数伪装、namespace隔离、sequence +1、phase一致性和canonical digest稳定性。
 
 这些测试只证明本地格式、Ed25519签名及输入校验契约；不证明真实Witness物理隔离、私钥保护、不可回滚checkpoint或跨系统持久事务。
+
+
+## 8. Round103 状态机集成补充
+
+Round103将本协议接入SQLite Witness和Etcd strict-witness：Witness状态转换与签名Envelope在同一SQLite事务内提交，签名失败则整个状态转换回滚；Etcd强制模式使用域外TrustKey验证每个phase，并在启动时审核完整phase历史、revision单调性和最后签名revision与当前head的一致性。
+
+管理员trust-key注册事件可能没有operation_id或Coordinator command digest，因此这两个claims字段允许明确为null；event、intent、namespace、head、phase仍必填且受签名保护。详细边界见[Etcd Strict-Witness集成说明](provider-grant-floor-witness-etcd-signed-attestation-integration.md)。
