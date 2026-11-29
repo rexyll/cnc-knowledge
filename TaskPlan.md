@@ -1845,3 +1845,9 @@
 ## Round111 Root Commit可信时间证明协议（ADR-111-002）
 
 为避免把Root机器时钟或文件mtime冒充可信提交时间，CH17新增两阶段RFC 3161证据设计：Root CommitCAS前为immutable request/envelope取得intent token，提交后为最终Root position/commit digest取得post-commit token；两份证据由Continuity Anchor绑定，提供有精度区间的commit-time bracket。必须设计Time Authority持久GetTimestampRequest、原nonce精确恢复、签名/证书/accuracy/serial与独立防回滚验证。RFC 3161 token格式为候选，不代表TSA服务选型；不实施生产服务。由CH17子计划维护ADR-111-002、ASSET-000100与16项ASSET-000101故障矩阵。R111-11作为strict time-attested profile及age-SLO门禁保持BLOCKING。
+
+
+### Round111 Root Commit可信时间证明设计 — 文档CI验收（2026-11-29）
+
+- `d868ee655c02c31de97e205ef97037b87f35a42e` 的 [Knowledge Quality run 46277392974](https://github.com/rexyll/cnc-knowledge/actions/runs/46277392974) 两个必需Job成功：全库976测试通过/40环境skip，CH12 143项通过，lint 0 errors（204 Markdown、665内部链接），CH17离线模拟30/0失败。
+- 该run只验证文档与仓库结构，不验证Time Authority/TSA真实时间准确度、证书、durable timestamp ledger或生产Root/Anchor；ADR仍未批准，R111-11继续BLOCKING。

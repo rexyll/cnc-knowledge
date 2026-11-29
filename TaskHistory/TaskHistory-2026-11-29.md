@@ -519,3 +519,11 @@
 - **幂等/恢复：** RFC 3161 nonce仅做request-response相关性；项目还需要Time Authority的durable request ledger和GetTimestampRequest按原time_request_id返回原DER token。post-commit token缺失时保持ROOT_COMMITTED_PENDING_TIME_PROOF，不重复Root CommitCAS、不追加Anchor、不确认COMMITTED。
 - **交付：** 新增ADR正文、资源说明ASSET-000100和16条时间证据故障矩阵ASSET-000101；同步生产架构ADR、CH17 TaskPlan、Root TaskPlan、README和历史记录。
 - **状态/边界：** 设计草案，PROPOSED / NOT_APPROVED；未选择TSA vendor、trust policy、UTC source、accuracy阈值或多TSA方案。未调用真实TSA、未部署外部服务、未改Root/Anchor实现。R111-11对strict time-attested profile与time-based SLO为BLOCKING；R111-03/09/10继续BLOCKING；ASSET-000093～000095状态不变。
+
+
+### Round111 Root Commit可信时间证明设计 — 仓库CI验收（2026-11-29）
+
+- **提交：** `d868ee655c02c31de97e205ef97037b87f35a42e`；[Knowledge Quality run 46277392974](https://github.com/rexyll/cnc-knowledge/actions/runs/46277392974) completed/success，Knowledge structure and data quality与CH12 numerical resource tests两个必需Job均成功。
+- **验收数据：** 全库 `Ran 976 tests` / `OK (skipped=40)`；CH12 143项通过；strict knowledge validation `RESULT: PASS (0 errors)`，204 Markdown files、665 internal links；CH17离线模拟 `simulated=30; failed=0; business_test_status=NOT_RUN; external_connections=NO; writes=NO`。
+- **限制：** 此CI验证文档、索引、链接及既有测试，不是TSA token签发/验证测试，不验证真实UTC准确度、Time Authority serial/ledger防回滚、独立管理域或Root/Anchor分布式恢复。
+- **设计状态：** ADR-111-002和ASSET-000100仍PROPOSED / NOT_APPROVED；ASSET-000101 16项时间证明故障矩阵仍PROPOSED_NOT_APPROVED / NOT_RUN；R111-11继续对strict time-attested profile和时间年龄SLO保持BLOCKING。

@@ -1980,3 +1980,11 @@
 - **时间区间：** commit time只报告`[intent.genTime - intent.accuracy, commit.genTime + commit.accuracy]`。只有当前监控时钟也有有界不确定度时才计算age interval；重叠阈值状态为INDETERMINATE。
 - **资源：** ADR/正文见`provider-grant-floor-witness-root-commit-time-attestation-adr.md`；资源说明ASSET-000100；16项故障矩阵ASSET-000101。
 - **状态：** PROPOSED / NOT_APPROVED；TSA vendor/UTC source/accuracy policy/多TSA门槛/serial防回滚/独立管理域均未选定；无本地实现或实时TSA调用。R111-11为strict time-attested profile与age-SLO的BLOCKING风险，R111-03/09/10保持BLOCKING。
+
+
+### Round111 Root Commit可信时间证明 ADR-111-002 — 文档CI验收（2026-11-29）
+
+- **提交：** `d868ee655c02c31de97e205ef97037b87f35a42e`；[Knowledge Quality run 46277392974](https://github.com/rexyll/cnc-knowledge/actions/runs/46277392974)两个必需Job success。
+- **验证：** 全库976项测试通过、40项环境skip；CH12 143项通过；strict knowledge validation 0 errors（204 Markdown、665内部链接）；CH17离线模拟30项、0失败、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **范围：** CI验证ADR、资源矩阵、任务计划、索引和README的仓库结构/链接质量，不验证TSA真实时钟、证书链、Token生成或分布式Root/Anchor。
+- **状态：** ADR-111-002与ASSET-000100/000101仍PROPOSED / NOT_APPROVED；16项故障矩阵仍PROPOSED_NOT_APPROVED / NOT_RUN。R111-11对strict time-attested profile和age-based SLO继续BLOCKING。

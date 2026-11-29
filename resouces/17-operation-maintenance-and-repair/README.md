@@ -749,5 +749,5 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 ## Round111 — Root Commit可信时间证明（ADR-111-002）
 
-- [provider-grant-floor-witness-root-commit-time-attestation.md](./provider-grant-floor-witness-root-commit-time-attestation.md) — 两阶段RFC 3161 intent/post-commit证据、Root/Continuity绑定、time interval和运维边界。对应ASSET-000100；PROPOSED / NOT_APPROVED。
+- [provider-grant-floor-witness-root-commit-time-attestation.md](./provider-grant-floor-witness-root-commit-time-attestation.md) — 两阶段RFC 3161 intent/post-commit证据、Root/Continuity绑定、time interval和运维边界。对应ASSET-000100；PROPOSED / NOT_APPROVED；文档/索引通过Knowledge Quality run 46277392974（976测试/40环境skip，CH12 143，lint 0 errors）。
 - [provider-grant-floor-witness-root-commit-time-attestation-failure-matrix-v1.csv](./provider-grant-floor-witness-root-commit-time-attestation-failure-matrix-v1.csv) — 16项时间权威、nonce/idempotency、token验证、serial回滚、Anchor绑定和年龄区间故障场景。对应ASSET-000101；全部PROPOSED_NOT_APPROVED / NOT_RUN。

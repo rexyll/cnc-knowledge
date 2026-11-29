@@ -218,5 +218,5 @@
 
 | provider-grant-floor-witness-root-continuity-operations-observability.md | 运维观测/失败分类设计说明 / ASSET-000099 | 项目原创 | 2026-11-29 | 原创，可在项目内使用 | CH17 / Round111 / Root Continuity operations | 只读backlog预检、verified状态/position指标、typed失败分类、人工暂停/恢复约束及backlog age限制；Knowledge Quality run 46276043088通过（976测试/40环境skip，CH12 143，0 lint errors）；非生产控制面 |
 
-| provider-grant-floor-witness-root-commit-time-attestation.md | Root commit可信时间证明资源说明 / ASSET-000100 | 项目原创设计 | 2026-11-29 | 原创协议设计，待评审批准 | CH17 / Round111 / ADR-111-002 | RFC 3161两阶段intent/post-commit证据、误差区间、Time Authority耐久幂等、Root/Continuity证据绑定和NTS边界；未选TSA、未实现或生产验收 |
+| provider-grant-floor-witness-root-commit-time-attestation.md | Root commit可信时间证明资源说明 / ASSET-000100 | 项目原创设计 | 2026-11-29 | 原创协议设计，待评审批准 | CH17 / Round111 / ADR-111-002 | RFC 3161两阶段intent/post-commit证据、误差区间、Time Authority耐久幂等、Root/Continuity证据绑定和NTS边界；Knowledge Quality run 46277392974两个必需Job通过（976测试/40环境skip，CH12 143，lint 0 errors）；未选TSA、未实现或生产验收 |
 | provider-grant-floor-witness-root-commit-time-attestation-failure-matrix-v1.csv | Root commit可信时间证明故障矩阵 / ASSET-000101 | 项目原创设计场景 | 2026-11-29 | 原创场景，待批准和执行 | CH17 / Round111 / ADR-111-002 | 16项覆盖时间请求响应丢失、TSA outage、nonce/imprint/signature/policy/accuracy、serial回滚、证书撤销、证据归档、Anchor digest和监控时钟不确定；全部PROPOSED_NOT_APPROVED / NOT_RUN |

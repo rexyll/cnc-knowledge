@@ -167,3 +167,7 @@ R111-11 remains BLOCKING for the strict time-attested profile and all age-based 
 ## 10. Status
 
 PROPOSED / NOT APPROVED. No TSA vendor, independent time service, trust policy or accuracy bound is selected. No live timestamp service or external network was contacted. No cloud resources, PKI, HSM/KMS, production data, migration, Restore, activation or Cutover were used.
+
+### 10.1 Repository documentation validation
+
+The ADR, task-plan and resource-index changes in main commit `d868ee655c02c31de97e205ef97037b87f35a42e` passed both required jobs in [Knowledge Quality run 46277392974](https://github.com/rexyll/cnc-knowledge/actions/runs/46277392974): 976 repository tests passed (40 environment-gated skips), CH12 numerical-resource tests 143 passed, strict knowledge validation 0 errors (204 Markdown files / 665 internal links), and CH17 offline simulation 30 scenarios / 0 failures with `business_test_status=NOT_RUN`, no external connections and no writes. This validates repository integrity and the documentation change only. It does not approve the proposed Time Authority, TSA profile, accuracy bounds, failure matrix or production protocol.
