@@ -251,7 +251,7 @@ class SQLiteRootContinuityAnchor:
                    (position, commit_id, commit_digest, root_previous_digest,
                     anchor_previous_digest, entry_digest)
                    VALUES(?,?,?,?,?,?)""",
-                (position, commit_id, commit_digest, previous_root_digest, head_digest, entry_digest),
+                (position, commit_id, commit_digest, previous_root_digest, anchor_head_digest, entry_digest),
             )
             connection.execute(
                 "UPDATE anchor_meta SET head_position=?, head_digest=?, head_root_digest=? WHERE singleton=1",
