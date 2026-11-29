@@ -95,3 +95,13 @@ Validation: [Knowledge Quality run 46262626337](https://github.com/rexyll/cnc-kn
 The latest suite covers client restart after lost Initialize and AdvanceCAS responses, service outage recovery, pre-commit exact replay, concurrent independent clients, request/event tampering and event deletion, record payload tampering, trust epoch/policy revision mismatch, signing-key rotation with old-trust rejection and new-trust recovery, and Round107 adapter journal recovery for Initialize and AdvanceCAS across journal reopen.
 
 Latest validation: [Knowledge Quality run 46263008402](https://github.com/rexyll/cnc-knowledge/actions/runs/46263008402), both required jobs succeeded; 936 unit tests ran with 40 environment skips; CH12 numerical resource suite passed 143 tests.
+
+## Round110 completion
+
+Round110 is complete. The local SQLite request journal, persist-before-send coordinator, GetRequest-first recovery, exact same-request replay, receipt/trust verification, restart recovery for Initialize and AdvanceCAS, optional Round107 adapter integration, multi-client concurrency, journal tamper detection, event deletion detection, and signing-key rotation tests are implemented. Final validation: [Knowledge Quality run 46263404626](https://github.com/rexyll/cnc-knowledge/actions/runs/46263404626), both required jobs succeeded; 937 unit tests ran with 40 environment skips; CH12 numerical resource tests passed 143 tests.
+
+Limitations remain explicit: the service is still a volatile in-process fake, and local SQLite does not prevent whole-file rewrite, tail truncation, or snapshot rollback by an actor with filesystem access.
+
+## Round111 plan — Production-readiness architecture and threat model
+
+Produce an architecture decision record, trust-boundary diagram, threat model, failure matrix, operations/DR checklist, and production acceptance criteria for an independently administered monotonicity witness service. Compare Etcd/Raft and managed consistency-store options; define quorum, linearizable CAS, service epochs, independent high-water protection, PKI/mTLS, RBAC/ABAC, KMS/HSM, immutable audit, backup/DR and SLO/RPO/RTO. Design and offline review only; no production deployment or connection.
