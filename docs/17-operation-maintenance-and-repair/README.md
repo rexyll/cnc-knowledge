@@ -945,3 +945,11 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 
 
 **ADR-111-004仓库校验：** [Knowledge Quality run 46282207458](https://github.com/rexyll/cnc-knowledge/actions/runs/46282207458)两个必需Job通过；全库1008项测试运行/40项skip，CH12 143项，lint 0 errors，207 Markdown/683 links，CH17离线30项/0失败。该CI不代表真实Provider、QTSP或生产环境验收。
+
+
+### Round111-TAI-03 — Provider候选筛选与C1/C2技术PoC
+
+- [Provider候选筛选与技术PoC协议](./provider-grant-floor-witness-time-authority-provider-poc-and-candidate-screening-protocol.md) — 定义S0～S5候选筛选阶段、C1/C2 operation ID/状态/恢复语义、NOT_ACCEPTED权威证明、故障注入和证据包要求；PROPOSED / NOT APPROVED。
+- [Provider技术PoC矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-provider-poc-matrix-v1.csv) — POC-001～POC-042，共42项；所有状态均PROPOSED_NOT_APPROVED / NOT_RUN；没有候选服务和真实测试结果，对C1/C2的支持仍待供应商证据与实测。
+
+**本轮限制：** 未明确业务法域、用途、数据驻留、SLO、预算等S0输入；不发正式RFP、不选供应商、不执行外部签发测试。C3普通RFC 3161在响应结果未知时仍不得自动重发。

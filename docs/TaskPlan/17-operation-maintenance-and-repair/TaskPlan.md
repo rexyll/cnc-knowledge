@@ -2049,3 +2049,13 @@
 - **验收：** 全库1008项测试运行、40项环境skip；CH12数值资源143项通过；strict knowledge lint 0 errors、5项既有非阻断warning；知识结构检查207 Markdown files、683 internal links、0 errors；CH17离线模拟30项、0失败、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - **资源登记：** KNOW-000062、SRC-000416～SRC-000428、ASSET-000104（PA-001～PA-035）、ASSET-000105（ARCH-001～ARCH-040）。
 - **状态边界：** 该CI只验证仓库文档/来源/索引/CSV结构和已有自动化测试。供应商问卷尚未发给供应商，矩阵40项均PROPOSED_NOT_APPROVED / NOT_RUN；未调用真实TSA、未验证真实C1/C2、未评估QTSP/Trusted List、未创建HSM/证书或部署生产服务。ADR-111-002/003/004仍PROPOSED / NOT APPROVED；R111-11仍BLOCKING。
+
+
+### Round111-TAI-03 — Provider候选筛选与C1/C2技术PoC协议（2026-11-30）
+
+- **目标：** 将ADR-111-004的Provider尽调和生产验收要求转化为候选筛选阶段、C1/C2接口语义、可注入故障的PoC执行协议和独立证据包规范。
+- **交付物：** `provider-grant-floor-witness-time-authority-provider-poc-and-candidate-screening-protocol.md`；ASSET-000106 / POC-001～POC-042技术PoC矩阵。
+- **关键规则：** 先完成业务/法务profile基线，再核验具体服务身份和合同；strict profile仅允许经真实故障注入验证的C1/C2。C1同ID同字节必须返回同一operation/原始Token；C2必须允许客户端预选ID并在首次响应丢失后查询。NOT_ACCEPTED必须是同namespace/epoch的权威强一致证明；普通404、缓存未命中、超时、认证失败和跨epoch NotFound均为UNKNOWN。响应结果未知时禁止换ID或静默切换Provider。
+- **验证边界：** 本轮只完成供应商中立的筛选与PoC设计。42项全部PROPOSED_NOT_APPROVED / NOT_RUN；未选候选、未联系供应商、未调用真实TSA、未创建测试凭据/证书/密钥或生产资源。
+- **下一步：** 业务/法务批准S0用途、法域、数据驻留、SLO、RPO/RTO、保留期与预算后，才能形成候选名单、发出PA问卷并约定真实故障注入。R111-11继续BLOCKING；ADR-111-002/003/004均PROPOSED / NOT APPROVED。
+- **状态：** IN_PROGRESS（筛选及PoC协议草案完成；候选筛选和真实PoC未执行）。

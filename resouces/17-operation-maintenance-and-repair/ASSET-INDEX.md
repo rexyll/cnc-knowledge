@@ -230,3 +230,5 @@
 | provider-grant-floor-witness-time-authority-provider-due-diligence-questionnaire-v1.csv | Provider供应商尽调问卷 / ASSET-000104 | 项目原创 | 2026-11-29 | 原创问卷，可在项目内使用；答案和证据待供应商提供 | CH17 / Round111-TAI-02 / ADR-111-004 / KNOW-000062 | PA-001～PA-035共35项，覆盖法定服务身份、标准profile、C1/C2、UTC/Accuracy、serial唯一性、HSM/PKI、DR、审计、合同与退出；未选供应商、未评价。 |
 | provider-grant-floor-witness-time-authority-production-acceptance-matrix-v1.csv | Time Authority生产部署验收矩阵 / ASSET-000105 | 项目原创设计场景 | 2026-11-29 | 原创验收门禁草案，待批准和执行 | CH17 / Round111-TAI-02 / ADR-111-004 / KNOW-000062 | ARCH-001～ARCH-040共40项，覆盖六个信任域、C1/C2恢复、evidence archive、UTC/Accuracy、HSM/证书、HA/DR、独立评估和Go-live；全部PROPOSED_NOT_APPROVED / NOT_RUN。 |
 
+
+| provider-grant-floor-witness-time-authority-provider-poc-matrix-v1.csv | Provider候选筛选与C1/C2技术PoC矩阵 / ASSET-000106 | 项目原创测试场景 | 2026-11-30 | 原创PoC验收草案，待批准和真实供应商执行 | CH17 / Round111-TAI-03 / ADR-111-003/004 | POC-001～POC-042共42项，覆盖需求/服务身份、C1/C2稳定operation ID、响应丢失、权威NOT_ACCEPTED、节点/区域故障转移、provider epoch、账本灾备、原始DER回取、serial/nonce/imprint、Accuracy、PKI、安全审计和退出；全部PROPOSED_NOT_APPROVED / NOT_RUN，无供应商测试证据。 |

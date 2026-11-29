@@ -779,3 +779,11 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 
 **ASSET-000104/000105仓库校验：** [Knowledge Quality run 46282207458](https://github.com/rexyll/cnc-knowledge/actions/runs/46282207458)两个必需Job成功，CSV和来源索引通过仓库检查。尽调问卷未评价；40项生产门禁仍PROPOSED_NOT_APPROVED / NOT_RUN。
+
+
+## Round111-TAI-03 — Provider候选筛选与C1/C2技术PoC（ASSET-000106）
+
+- [provider-grant-floor-witness-time-authority-provider-poc-matrix-v1.csv](./provider-grant-floor-witness-time-authority-provider-poc-matrix-v1.csv) — POC-001～POC-042共42项，覆盖候选硬门禁、C1/C2幂等与查询、响应丢失、节点/区域/epoch故障、NOT_ACCEPTED证明、原始DER回取、时间与PKI、安全、灾备和退出；全部PROPOSED_NOT_APPROVED / NOT_RUN。
+- 配套正文：[Time Authority Provider候选筛选与C1/C2技术PoC协议](../../docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-provider-poc-and-candidate-screening-protocol.md)。
+
+**状态边界：** 仅建立筛选/测试规范；未选供应商、未发问卷、未执行真实POC、未调用外部端点。任何仓库CI通过仅能验证文档、CSV和现有本地测试，不得解释为供应商能力通过。
