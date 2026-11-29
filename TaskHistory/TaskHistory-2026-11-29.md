@@ -313,3 +313,12 @@
 - **CI：** [Knowledge Quality run 46261609378](https://github.com/rexyll/cnc-knowledge/actions/runs/46261609378)，两个必需Job成功；全库925项运行、40项环境跳过；CH12资源测试143项通过。
 - **下一步：** journal损坏/事件链删改、trust revision和key rotation、多个客户端进程并发恢复、adapter journal与DurableWitnessClient状态语义一致性审查。
 - **状态：** IN PROGRESS。服务fake仍是volatile；本地journal不是独立防回滚authority；未连接生产authority，不执行迁移、Restore、激活或Cutover。
+
+
+## Round110 adapter GetRequest-first恢复补强（2026-11-29）
+
+- 可选SQLite journal的Round107 adapter路径在任何重放前先用原request_id查询GetRequest；已有结果则验签后更新journal；只有服务明确返回WitnessNotFound才重放原请求；服务不可用则保留OUTCOME_UNKNOWN并fail-closed。
+- 新增测试：首次Initialize在commit后丢失响应，adapter通过GetRequest恢复；关闭并重开journal后再次调用相同Initialize，find_request返回同一request_id，GetRequest-first恢复，不分配替代ID。
+- **CI：** [Knowledge Quality run 46262085892](https://github.com/rexyll/cnc-knowledge/actions/runs/46262085892)，两个必需Job成功；全库926项运行、40项环境跳过；CH12 143项通过。
+- **下一步：** 事件链删除/重排/合法重算篡改、service epoch/key/trust/policy revision轮换、跨进程并发恢复及journal损坏隔离。
+- **状态：** IN PROGRESS。服务fake仍为volatile；SQLite journal不是独立防回滚authority。
