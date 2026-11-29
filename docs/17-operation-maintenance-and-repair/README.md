@@ -871,3 +871,8 @@ Round110客户端durable request journal及端到端恢复实现已完成。覆�
 ### Round111：生产就绪架构与威胁模型（计划）
 
 形成独立单调见证服务的Architecture Decision Record、威胁模型、信任边界图、故障矩阵、运维与灾备清单和生产验收标准。评估Etcd/Raft/一致性数据库、quorum、独立高水位、PKI/mTLS、RBAC/ABAC、KMS/HSM、不可变审计、备份恢复及SLO/RPO/RTO。只做架构设计与离线验证，不部署、不接入生产。
+
+
+### Round110补充：服务代际（service epoch）fencing
+
+客户端对GetRequest、Initialize、AdvanceCAS、GetHead和GetRecord都传入固定service ID/epoch；服务端在同一临界区、检查request id缓存和head/写入前验证。这样旧epoch响应丢失后，即使替换为无历史记录的新epoch服务，也不能把新实例的NotFound误认为旧请求未提交。错误epoch首发在服务端产生任何写入前拒绝。最新 [Knowledge Quality run 46263869417](https://github.com/rexyll/cnc-knowledge/actions/runs/46263869417) 两个必需Job通过；全库938项运行、40项环境跳过；CH12资源测试143项通过。fake epoch仍非生产持久信任根。
