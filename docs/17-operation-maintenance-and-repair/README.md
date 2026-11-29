@@ -826,3 +826,10 @@ Round109已完成：本地volatile服务参考模型、Round107 MonotonicityWitn
 ### Round110：客户端Durable Request Journal（实施中）
 
 已新增 `scripts/spare_parts_provider_grant_floor_witness_request_journal.py` 和 `tests/test_spare_parts_provider_grant_floor_witness_request_journal.py`，提供SQLite本地请求持久化、RFC8785规范请求、与Round109服务一致的request digest、append-only事件链、状态生命周期、服务明确未提交后的原ID精确重试授权、重启恢复和完整性校验。实现边界见 `provider-grant-floor-witness-client-request-journal.md`。最新代码提交 `8b8700dbe6fd878d54086691dbe90b12d2438cb2` 的Knowledge Quality两个必需Job通过，919项运行、40项环境跳过；CH12资源测试Job成功。尚未接入Round109 adapter发送流程。
+
+
+### Round110：Durable Client Request Journal（实施中）
+
+新增SQLite本地客户端请求journal模块和专项测试，采用WAL及FULL同步；请求先持久化，再允许调用服务。请求ID和RFC8785 canonical payload摘要不可变；状态以append-only事件hash chain记录；未知结果只能在服务明确证明未提交后使用原ID和原请求重试。增加不可变触发器、canonical request/event链重算和篡改检测。参考说明见 `provider-grant-floor-witness-request-journal-reference-model.md`。
+
+最新Knowledge Quality run `46260863461` 两个必需Job均success，全库918项运行、40项环境跳过；CH12数值资源测试143项通过。Round109 adapter的request-id factory惰性分配问题也已修复并加入回归断言。当前仅完成journal原语，尚未完成journal与服务端GetRequest、receipt验签及精确重试的端到端coordinator；不将journal状态写入等同于已验证服务receipt。Round110状态：IN PROGRESS。
