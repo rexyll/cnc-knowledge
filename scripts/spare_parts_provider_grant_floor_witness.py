@@ -1163,6 +1163,89 @@ class EtcdProviderGrantFloorWitnessProtocol:
             evidence_sha256=self._proof_digest(evidence),
         )
 
+    def reconcile_committed_head(self) -> dict[str, Any] | None:
+        """Finish a durable COMMITTED intent after Etcd FINALIZE/process restart.
+
+        PREPARED + Etcd PREPARE only is intentionally not auto-aborted: the
+        caller must replay the original signed command and exact transaction plan.
+        """
+        meta, entry = self._read_meta()
+        if meta.get("pending_witness_intent") is not None:
+            descriptor = meta["pending_witness_intent"]
+            if not isinstance(descriptor, dict) or not isinstance(descriptor.get("intent_id"), str):
+                raise ProviderGrantFloorWitnessCorruption("Etcd pending Witness descriptor is malformed")
+            record = self.witness.get_intent(self.namespace_id, descriptor["intent_id"])
+            if record is None:
+                raise ProviderGrantFloorWitnessCorruption("Etcd has a pending intent missing from Witness")
+            intent = record.intent
+            if descriptor != self._descriptor(intent):
+                raise ProviderGrantFloorWitnessCorruption("Etcd pending intent does not match durable Witness record")
+            if (
+                meta.get("event_sequence") == intent.previous_sequence
+                and meta.get("state_root_sha256") == intent.previous_root_sha256
+            ):
+                raise ProviderGrantFloorWitnessOutcomeUnknown(
+                    "Etcd PREPARE is durable but business COMMIT is not visible; replay the original signed command"
+                )
+            if (
+                meta.get("event_sequence") != intent.next_sequence
+                or meta.get("state_root_sha256") != intent.next_root_sha256
+            ):
+                raise ProviderGrantFloorWitnessCorruption("Etcd committed head does not match pending intent")
+            if record.status == "PREPARED":
+                self._witness_commit(intent)
+            elif record.status != "COMMITTED":
+                raise ProviderGrantFloorWitnessCorruption(
+                    "Etcd COMMIT head is inconsistent with Witness lifecycle"
+                )
+            proof = self._finalize_etcd(intent, meta, entry)
+            self._witness_finalize(intent, proof)
+            final_meta, _ = self._read_meta()
+            return final_meta
+
+        head = self.witness.get_head(self.namespace_id)
+        if head.pending_intent_id is None:
+            if (
+                head.head_sequence != meta.get("last_witnessed_sequence")
+                or head.head_root_sha256 != meta.get("last_witnessed_root_sha256")
+            ):
+                raise ProviderGrantFloorWitnessCorruption("Etcd final witness head differs from durable Witness head")
+            return meta
+        record = self.witness.get_intent(self.namespace_id, head.pending_intent_id)
+        if record is None or record.status != "COMMITTED":
+            raise ProviderGrantFloorWitnessCorruption(
+                "Witness has an unresolved pending intent without matching Etcd COMMITTED evidence"
+            )
+        intent = record.intent
+        if (
+            meta.get("event_sequence") != intent.next_sequence
+            or meta.get("state_root_sha256") != intent.next_root_sha256
+            or meta.get("last_witnessed_sequence") != intent.next_sequence
+            or meta.get("last_witnessed_root_sha256") != intent.next_root_sha256
+        ):
+            raise ProviderGrantFloorWitnessCorruption(
+                "Etcd FINALIZE is not reflected in the namespace meta head"
+            )
+        evidence = {
+            "kind": "ETCD_FINALIZE_CONFIRMED",
+            "namespace_id": intent.namespace_id,
+            "intent_id": intent.intent_id,
+            "next_sequence": intent.next_sequence,
+            "next_root_sha256": intent.next_root_sha256,
+            "etcd_revision": entry.mod_revision,
+            "meta_sha256": hashlib.sha256(entry.value).hexdigest(),
+        }
+        proof = EtcdWitnessFinalizeProof(
+            namespace_id=intent.namespace_id,
+            intent_id=intent.intent_id,
+            next_sequence=intent.next_sequence,
+            next_root_sha256=intent.next_root_sha256,
+            etcd_revision=entry.mod_revision,
+            evidence_sha256=self._proof_digest(evidence),
+        )
+        self._witness_finalize(intent, proof)
+        return meta
+
     def commit_floor_transition(
         self,
         intent: ProviderGrantFloorWitnessIntent,
@@ -1181,6 +1264,34 @@ class EtcdProviderGrantFloorWitnessProtocol:
             raise ProviderGrantFloorWitnessConflict("intent ID is bound to different contents")
         if stored_record is not None and stored_record.status == "ABORTED":
             raise ProviderGrantFloorWitnessConflict("ABORTED intent cannot be replayed")
+        if stored_record is not None and stored_record.status == "COMMITTED":
+            current, current_entry = self._read_meta()
+            if (
+                current.get("event_sequence") == intent.next_sequence
+                and current.get("state_root_sha256") == intent.next_root_sha256
+                and current.get("pending_witness_intent") is None
+                and current.get("last_witnessed_sequence") == intent.next_sequence
+                and current.get("last_witnessed_root_sha256") == intent.next_root_sha256
+            ):
+                evidence = {
+                    "kind": "ETCD_FINALIZE_CONFIRMED",
+                    "namespace_id": intent.namespace_id,
+                    "intent_id": intent.intent_id,
+                    "next_sequence": intent.next_sequence,
+                    "next_root_sha256": intent.next_root_sha256,
+                    "etcd_revision": current_entry.mod_revision,
+                    "meta_sha256": hashlib.sha256(current_entry.value).hexdigest(),
+                }
+                proof = EtcdWitnessFinalizeProof(
+                    namespace_id=intent.namespace_id,
+                    intent_id=intent.intent_id,
+                    next_sequence=intent.next_sequence,
+                    next_root_sha256=intent.next_root_sha256,
+                    etcd_revision=current_entry.mod_revision,
+                    evidence_sha256=self._proof_digest(evidence),
+                )
+                self._witness_finalize(intent, proof)
+                return current
         if stored_record is not None and stored_record.status == "FINALIZED":
             current, _ = self._read_meta()
             if (
