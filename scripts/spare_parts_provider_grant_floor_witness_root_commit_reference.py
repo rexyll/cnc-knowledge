@@ -527,8 +527,9 @@ class SQLiteRootAuthority:
             "record_digest": record_digest, "key_id": request["key_id"],
             "trust_revision": request["trust_revision"], "policy_revision": request["policy_revision"],
         }
+        # Persist only the immutable canonical request, never mutable Root row metadata.
         return {
-            "envelope_version": 1, "request": dict(request), "record": record,
+            "envelope_version": 1, "request": dict(request["request"]), "record": record,
             "candidate_receipt_claim": candidate_claim,
         }
 
