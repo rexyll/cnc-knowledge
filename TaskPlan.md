@@ -1811,3 +1811,5 @@
 
 
 **Round111启动（2026-11-29）：** 已开始独立单调见证服务生产就绪架构、ADR与威胁模型设计；仅进行文档、离线比较和合成验收场景定义，不部署或连接生产服务。交付见 `docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-production-readiness-architecture-and-threat-model.md` 及CH17的Round111资源CSV。
+
+**Round111同步Root提交协议加固：** 修正“单库事务”与跨故障域高水位协议之间的表述冲突，明确Root是namespace commit authority、Witness DB仅为可重建projection；增加PrepareRequest永久幂等预留、PutIfAbsent不可变envelope、BindEnvelope、Root CommitCAS、Root Continuity Anchor和COMMITTED门槛状态机。新增ASSET-000095 32项同步提交崩溃矩阵；ASSET-000094更新为33项验收门禁，增加G1-04 Root连续性/Root-of-roots保护。R111-09（跨域提交窗口）与R111-10（Root自身回滚/最终信任锚）均为BLOCKING。全部资源仍PROPOSED_NOT_APPROVED / NOT_RUN；无实现、部署、生产连接或生产授权。
