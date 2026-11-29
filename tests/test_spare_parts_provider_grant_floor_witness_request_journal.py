@@ -45,7 +45,7 @@ class SQLiteClientRequestJournalTests(unittest.TestCase):
         item = self.prepare()
         self.assertEqual(item.state, "PENDING")
         self.assertEqual(item.event_count, 1)
-        self.assertIn(b'"request_id"', item.canonical_request) is False
+        self.assertNotIn(b'"request_id"', item.canonical_request)
         self.assertEqual(self.journal.list_unresolved(), (item,))
         self.assertTrue(self.journal.verify_integrity(item.request_id))
 
