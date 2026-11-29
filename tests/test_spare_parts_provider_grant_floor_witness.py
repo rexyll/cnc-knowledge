@@ -552,7 +552,7 @@ class EtcdWitnessFloorIntegrationTests(unittest.TestCase):
             public_key=self._public(signer), not_before=time.time() - 1,
         )
         witness = SQLiteProviderGrantFloorWitnessAuthority(self.base / "late-witness.sqlite")
-        with self.assertRaises(ProviderGrantFloorWitnessConflict):
+        with self.assertRaises(EtcdProviderGrantFloorConflict):
             EtcdProviderGrantFloorAuthority(
                 raw_store, coordinator_namespace=raw_namespace,
                 witness_store=witness, require_witness=True, bootstrap_witness=True,
