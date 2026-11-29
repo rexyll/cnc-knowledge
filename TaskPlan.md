@@ -1560,3 +1560,18 @@
 - **主要提交：** 根/章节计划登记 `ab5eb701c72071e2f82151a49f1d07fa35f1492b` / `3278bb62496c7c6d00d32b8f016414dcb26eb703`；服务模块 `320d30dcbe2024d1bb3aaad272f7065247a28e29`；最终实现修订 `68c412206671f1fa966e4b54a8a4ab3d03a1e004`。
 - **CI验收：** [Knowledge Quality Run 46166245575](https://github.com/rexyll/cnc-knowledge/actions/runs/46166245575) 两个必需Job均success；全库790项unittest运行、40项环境跳过（750项通过）；CH12数值资源143项通过；lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0，business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - **状态：** DONE（2026-11-29；Etcd-native本地参考状态机及契约测试完成并通过main Quality CI；不代表真实Etcd/Raft或生产Witness已部署/验收）。
+
+
+### 第一百零一轮任务计划：Etcd Floor 域外 Witness 持久化与逐笔提交协议参考实现
+
+- **背景：** Round99定义了每笔Grant Floor写入的Witness PREPARE、Etcd PREPARE/COMMIT、Witness COMMIT、Etcd FINALIZE严格耐久模式；Round100完成Etcd-native Floor单Txn业务状态机，但普通模式仍不能防止Etcd整群snapshot回滚，也尚未把域外Witness纳入每笔写入的调用成功边界。
+- **目标：** 新增独立的Witness持久化参考Authority，并把可选strict-witness模式接入Round100 Etcd-native Floor写入路径。每个namespace最多一个pending intent；所有动作以同一immutable intent ID和完整digest推进，任何不确定步骤均不得另起intent。
+- **Witness存储：** 定义Witness intent record / namespace head与状态机；提供显式bootstrap、PREPARE、COMMIT、ABORT、FINALIZED清理、精确读取和审计查询。优先使用独立SQLite文件与BEGIN IMMEDIATE、WAL、FULL同步和CAS，支持重启后恢复intent/head。SQLite只是本地持久化参考实现，不声称抵抗同主机/同备份域的rollback。
+- **Intent绑定：** 绑定namespace/schema、protocol version、intent ID、previous/next sequence/root、operation ID、command digest、canonical event digest和记录时间。next sequence必须严格+1；root与规范event payload验证一致；完整重复调用幂等，不同内容复用intent ID冲突。
+- **Etcd参与方：** Etcd PREPARE在meta写pending intent descriptor；Etcd COMMIT将scope/operation/trust/event与新meta root在单Txn原子提交且保留pending intent；Etcd FINALIZE只在Witness COMMITTED后清除pending并记录last-witnessed head。正常Floor写路径在pending intent存在时必须fail-closed。Etcd ABORT与COMMIT通过同intent/pending/previous-state Compare竞争，最多一方成功。
+- **Witness ABORT门禁：** 只有Etcd PREPARE明确Compare失败且failure-branch snapshot能证明previous meta仍完整不变，或Etcd ABORT Txn成功且完整读回后，才生成并持久化ABORT proof；绝不允许仅凭未知Etcd PREPARE后一次空Range标记ABORTED。Etcd COMMIT一经确认，Witness intent永不可ABORT。
+- **Unknown outcome：** 为Witness PREPARE/COMMIT/ABORT/FINALIZE以及Etcd PREPARE/COMMIT/ABORT/FINALIZE模拟结果丢失；用原intent ID和完整预期写集精确读回。读回仍不可用时明确OUTCOME_UNKNOWN并保持pending/隔离，不能返回成功或释放写闸。
+- **并发与恢复：** 测试同namespace不同intent竞争、同intent exact replay、COMMIT/ABORT竞争、提交后响应丢失、服务重启后恢复PREPARED/COMMITTED、Etcd/Witness状态不匹配、Etcd FINALIZE后Witness cleanup重放及跨namespace隔离。
+- **交付：** 新增Witness模块与专项测试；增强Round100 Etcd Floor strict-witness注入路径；更新Etcd设计文档、CH17 README、根/章节TaskPlan与TaskHistory；主分支完整Knowledge Quality CI验收。
+- **限制：** 不连接真实Etcd/Raft/quorum、不部署独立主机/KMS/HSM/RBAC，不执行快照恢复/生产RPO验收。SQLite Witness文件若与Etcd处于同一主机/回滚域，不能视为满足生产域外耐久要求；生产Witness需独立故障域、访问控制、备份与恢复演练。Production Unified schema-v2仍为唯一生产authority；Grant-aware Restore/Cutover继续禁止，含Grant history的通用Restore保持fail-closed。
+- **状态：** IN_PROGRESS（2026-11-29；先完成协议实现和故障注入测试，再以最终main CI结项）。
