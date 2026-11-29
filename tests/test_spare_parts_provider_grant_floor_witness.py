@@ -654,9 +654,10 @@ class EtcdWitnessFloorIntegrationTests(unittest.TestCase):
         original_protocol._commit_etcd = original_commit
         new_authority = EtcdProviderGrantFloorAuthority(
             self.store, coordinator_namespace=self.namespace,
-            witness_store=SQLiteProviderGrantFloorWitnessAuthority(self.base / "witness.sqlite"),
+            witness_store=self.open_witness(),
             require_witness=True,
-        )
+            require_signed_witness_attestations=True,
+            witness_attestation_trust_key=self.witness_trust_key,        )
         with self.assertRaises(ProviderGrantFloorWitnessOutcomeUnknown):
             new_authority.reconcile_witness_pending()
         self.assertEqual(self.witness.get_intent(
@@ -714,9 +715,10 @@ class EtcdWitnessFloorIntegrationTests(unittest.TestCase):
         restarted = EtcdProviderGrantFloorAuthority(
             self.store,
             coordinator_namespace=self.namespace,
-            witness_store=SQLiteProviderGrantFloorWitnessAuthority(self.base / "witness.sqlite"),
+            witness_store=self.open_witness(),
             require_witness=True,
-        )
+            require_signed_witness_attestations=True,
+            witness_attestation_trust_key=self.witness_trust_key,        )
         reconciled = restarted.reconcile_witness_pending()
         self.assertIsNone(reconciled["pending_witness_intent"])
         record = self.witness.get_intent(self.namespace, intent.intent_id)
@@ -781,9 +783,10 @@ class EtcdWitnessFloorIntegrationTests(unittest.TestCase):
         restarted = EtcdProviderGrantFloorAuthority(
             self.store,
             coordinator_namespace=self.namespace,
-            witness_store=SQLiteProviderGrantFloorWitnessAuthority(self.base / "witness.sqlite"),
+            witness_store=self.open_witness(),
             require_witness=True,
-        )
+            require_signed_witness_attestations=True,
+            witness_attestation_trust_key=self.witness_trust_key,        )
         restarted.reconcile_witness_pending()
         self.assertEqual(self.witness.get_intent(self.namespace, intent.intent_id).status, "ABORTED")
         self.assertIsNone(self.witness.get_head(self.namespace).pending_intent_id)
