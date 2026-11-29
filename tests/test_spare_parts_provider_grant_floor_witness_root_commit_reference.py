@@ -160,9 +160,14 @@ class RootCommitReferenceTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "ROOT_COMMITTED_PENDING_CONTINUITY")
         self.assertEqual(self.root.get_head(WITNESS, NAMESPACE, NAMESPACE_GENERATION)[0], 1)
+        with self.assertRaisesRegex(RootCommitConflict, "unanchored Root commit"):
+            self.coordinator.get_confirmed_head(WITNESS, NAMESPACE, NAMESPACE_GENERATION)
         committed = self.coordinator.recover("pending-continuity")
         self.assertEqual(committed["status"], "COMMITTED")
         self.assertEqual(self.anchor.head()[0], 1)
+        self.assertEqual(self.coordinator.get_confirmed_head(
+            WITNESS, NAMESPACE, NAMESPACE_GENERATION
+        )[0], 1)
 
     def test_continuity_anchor_rejects_gap_and_recovery_appends_in_root_order(self):
         with self.assertRaises(SimulatedCrash):
