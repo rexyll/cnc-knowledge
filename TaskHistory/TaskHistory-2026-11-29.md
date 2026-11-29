@@ -209,5 +209,5 @@
 - **技术选型：** 对Etcd、独立云托管服务和硬件信任根进行条件式评估；Etcd仅作为首个参考候选，必须处于独立账号/运维/备份域，并由另一个独立高水位根保护，不能把Etcd自身快照当作反回滚根。
 - **故障矩阵：** 新增MW-01～MW-35，覆盖成员故障、失去quorum、网络分区、CAS竞争、幂等键复用、响应丢失、Anchor旧快照、服务自身备份回滚、mTLS/RBAC、双人审批、签名密钥轮换、审计篡改、磁盘故障和恢复。
 - **限制：** 本轮仅协议设计；未实现远程服务/客户端adapter，未配置真实PKI/RBAC/KMS/HSM/硬件根，未运行多区集群、灾备或故障注入测试；无生产SLA或RPO/RTO声明。Production Unified schema-v2仍为唯一生产authority；不执行迁移、Restore、激活或Cutover。
-- **状态：** IN_PROGRESS（文档完成，待CI验收）。
+- **最终验证：** [Knowledge Quality Run 46255927941](https://github.com/rexyll/cnc-knowledge/actions/runs/46255927941) 两个必需Job均success；全库872项unittest运行、40项环境跳过；CH12数值资源测试通过；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO；knowledge lint 0 errors；结构/data检查0 errors。
 

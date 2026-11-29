@@ -1722,4 +1722,4 @@
 - **交付：** `docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-monotonicity-service-protocol.md`；同步CH17任务计划、README和TaskHistory。
 - **验收：** 明确数据模型/API/权限/信任域/HA/恢复/技术选型；定义Anchor↔服务故障矩阵；清晰标注全部设计项尚未实现或执行；Knowledge Quality CI通过。
 - **限制：** 仅协议设计，不创建服务/适配器，不配置真实PKI、Etcd、云服务、KMS/HSM或硬件根，不执行生产迁移、Restore、激活或Cutover。Production Unified schema-v2仍是唯一生产authority。
-- **状态：** IN_PROGRESS（协议文档已形成，待CI验收）。
+- **最终验证：** [Knowledge Quality Run 46255927941](https://github.com/rexyll/cnc-knowledge/actions/runs/46255927941) 两个必需Job均success；全库872项unittest运行、40项环境跳过；CH12数值资源测试通过；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO；knowledge lint 0 errors；结构/data检查0 errors。
