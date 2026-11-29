@@ -198,3 +198,16 @@
 - **安全限制：** InMemory witness volatile，仅为测试fake；生产仍需独立故障/回滚域中的durable linearizable CAS服务，具备认证、审计、防回滚、防删除。Anchor提交与外部CAS无共同原子事务；未知结果不自动协调。未接入生产业务。
 - **生产边界：** Production Unified schema-v2仍是唯一authority；未执行迁移、Restore、激活或Cutover。
 - **状态：** DONE（协议参考实现与CI通过；生产单调见证服务未交付）。
+
+
+
+## CNC Knowledge Base — Round108（独立单调见证远程服务生产级协议，2026-11-29，Asia/Shanghai）
+
+- **Repository / branch：** rexyll/cnc-knowledge / main；仅在main操作，未创建分支。
+- **目标：** 将Round107的MonotonicityWitness接口契约细化为可实现、可验收的远程服务协议，明确服务自身的线性一致性、身份授权、签名回执、幂等未知结果、HA和灾备边界。
+- **交付：** 新增`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-monotonicity-service-protocol.md`。定义不可变单调记录模型、GetHead/Initialize/AdvanceCAS/GetRequest/Audit API、quorum线性化CAS、exact request_id重试和签名receipt；定义mTLS、SAN/EKU、RBAC/ABAC、双人审批、KMS/HSM签名密钥轮换；定义3/5节点多数派、无quorum fail-closed、隔离恢复、独立高水位根、备份防回滚和RPO/RTO UNKNOWN原则。
+- **技术选型：** 对Etcd、独立云托管服务和硬件信任根进行条件式评估；Etcd仅作为首个参考候选，必须处于独立账号/运维/备份域，并由另一个独立高水位根保护，不能把Etcd自身快照当作反回滚根。
+- **故障矩阵：** 新增MW-01～MW-35，覆盖成员故障、失去quorum、网络分区、CAS竞争、幂等键复用、响应丢失、Anchor旧快照、服务自身备份回滚、mTLS/RBAC、双人审批、签名密钥轮换、审计篡改、磁盘故障和恢复。
+- **限制：** 本轮仅协议设计；未实现远程服务/客户端adapter，未配置真实PKI/RBAC/KMS/HSM/硬件根，未运行多区集群、灾备或故障注入测试；无生产SLA或RPO/RTO声明。Production Unified schema-v2仍为唯一生产authority；不执行迁移、Restore、激活或Cutover。
+- **状态：** IN_PROGRESS（文档完成，待CI验收）。
+

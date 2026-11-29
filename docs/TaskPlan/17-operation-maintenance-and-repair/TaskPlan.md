@@ -1806,3 +1806,16 @@
 - **回滚验证：** Anchor commit后恢复旧快照被拒绝；恢复到prepare前的快照（checkpoint digest未变化但pending丢失）被拒绝；外部见证记录缺失被拒绝；Anchor提交后外部CAS故障导致未知结果，后续访问fail-closed。
 - **CI：** [Knowledge Quality Run 46254273077](https://github.com/rexyll/cnc-knowledge/actions/runs/46254273077)，最终head `2d01333aa78105253a3bcb859f2149af5107756d`，两个必需Job均success；全库872项运行、40项跳过；lint 0 errors / 5 warnings；结构/data 0 errors；CH17离线模拟30项、failed=0。
 - **限制：** InMemory见证不持久且不是生产独立故障域；生产服务的durable linearizable CAS、防回滚、防删除、鉴权审计尚未实现；跨Anchor/见证无原子事务，未知结果保持fail-closed。
+
+
+
+### 第一百零八轮：独立单调见证远程服务生产级协议
+
+- **背景：** Round107的MonotonicityWitness仅有接口和volatile内存fake；生产需要一个位于Anchor/Witness之外、独立管理和恢复的远程单调CAS服务。
+- **协议：** 新增provider-grant-floor-witness-monotonicity-service-protocol.md，定义按(witness_id, namespace_id)分区的不可变记录链、RFC8785 JCS与domain-separated digest、线性一致GetHead/Initialize/AdvanceCAS/GetRequest/Audit API、quorum事务、幂等request_id及lost-response恢复。
+- **身份与权限：** 定义mTLS workload身份、SAN/EKU/证书撤销校验、deny-by-default RBAC/ABAC、namespace级授权、双人审批、break-glass审计，以及服务签名密钥KMS/HSM和双签轮换要求。
+- **HA/灾备：** 定义3/5节点多数派边界、无quorum fail-closed、隔离恢复、不可变备份、外部高水位根和服务epoch防回滚；RPO/RTO保持UNKNOWN，不能将本地备份视为单调根。
+- **选型：** 对Etcd、独立云托管服务、硬件信任根进行条件式比较；建议Etcd作为首个参考候选，但必须独立账号/运维/备份域，并另设外部高水位根。
+- **故障矩阵：** 定义MW-01至MW-35，覆盖quorum、分区、CAS竞争、幂等、响应丢失、Anchor回滚、服务备份回滚、mTLS/RBAC、密钥轮换、审计、磁盘故障和恢复。
+- **限制：** 本轮只有协议设计，未实现远程服务、客户端adapter、真实PKI/RBAC、KMS/HSM、硬件根、多区集群或故障注入；未声明生产可用性/RPO/RTO。Production Unified schema-v2仍为唯一生产authority，不执行迁移、Restore、激活或Cutover。
+- **状态：** IN_PROGRESS，待Knowledge Quality CI验收。

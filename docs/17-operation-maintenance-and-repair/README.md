@@ -780,3 +780,10 @@ Round107新增 [Anchor独立单调性见证设计](provider-grant-floor-witness-
 Round107 [Anchor独立单调性见证设计](provider-grant-floor-witness-external-anchor-monotonicity-witness.md)及参考实现已通过CI。它把Anchor checkpoint和pending transition共同纳入外部状态摘要，因此也能检测仅回滚prepare pending而checkpoint本身未变的旧快照。最终CI：[Knowledge Quality Run 46254273077](https://github.com/rexyll/cnc-knowledge/actions/runs/46254273077)，全库872项运行、40项跳过，0测试失败；lint 0 errors / 5 warnings；CH17离线模拟30项、failed=0。
 
 注意：当前InMemoryMonotonicityWitness只用于测试，不能在生产提供独立回滚保护。
+
+
+
+## Provider Grant Floor — Round108
+
+- [独立单调见证远程服务生产级协议](provider-grant-floor-witness-monotonicity-service-protocol.md)：定义远程线性一致CAS、幂等与签名回执、mTLS/RBAC、HA/灾备、独立高水位根、技术选型和MW-01～MW-35故障注入矩阵。
+- **边界：** 仅协议设计，远程服务和生产适配器尚未实现；真实PKI/RBAC/KMS/HSM/硬件根、多区quorum和RPO/RTO演练均未验证。Production Unified schema-v2仍是唯一生产authority。

@@ -1713,3 +1713,13 @@
 - **最终CI：** [Knowledge Quality Run 46254273077](https://github.com/rexyll/cnc-knowledge/actions/runs/46254273077)，head `2d01333aa78105253a3bcb859f2149af5107756d`，两个必需Job均success；全库872项unittest运行、40项跳过；CH12 numerical resource job success；knowledge lint 0 errors / 5 warnings；结构/data 0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO。
 - **限制：** InMemoryMonotonicityWitness只证明接口/状态机测试行为，不具备重启持久性或独立故障域。生产必须由独立域外、持久、线性化CAS、抗回滚/删除、具备认证与审计的服务提供。Anchor操作与外部见证CAS无共同原子事务；未知结果必须fail-closed并人工协调。
 - **生产边界：** 未接入生产Witness/Etcd/Production Unified；不执行迁移、Restore、激活或Cutover。Production Unified schema-v2仍是唯一生产authority。
+
+
+
+## Round108 增量任务：独立单调见证远程服务协议
+
+- **目标：** 将Round107 MonotonicityWitness契约细化为远程服务协议，冻结线性一致CAS、幂等请求/未知结果、签名回执、mTLS、RBAC/ABAC、多副本HA、备份灾备、独立高水位根及故障注入矩阵。
+- **交付：** `docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-monotonicity-service-protocol.md`；同步CH17任务计划、README和TaskHistory。
+- **验收：** 明确数据模型/API/权限/信任域/HA/恢复/技术选型；定义Anchor↔服务故障矩阵；清晰标注全部设计项尚未实现或执行；Knowledge Quality CI通过。
+- **限制：** 仅协议设计，不创建服务/适配器，不配置真实PKI、Etcd、云服务、KMS/HSM或硬件根，不执行生产迁移、Restore、激活或Cutover。Production Unified schema-v2仍是唯一生产authority。
+- **状态：** IN_PROGRESS（协议文档已形成，待CI验收）。
