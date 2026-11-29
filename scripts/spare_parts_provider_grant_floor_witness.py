@@ -922,26 +922,125 @@ class EtcdProviderGrantFloorWitnessProtocol:
                 and failed_meta.get("event_sequence") == intent.previous_sequence
                 and failed_meta.get("state_root_sha256") == intent.previous_root_sha256
             ):
-                evidence = {
-                    "kind": "ETCD_PREPARE_COMPARE_FAILED",
-                    "namespace_id": intent.namespace_id,
-                    "intent_id": intent.intent_id,
-                    "etcd_revision": result.revision,
-                    "meta_sha256": hashlib.sha256(failed_entry.value).hexdigest(),
-                }
-                proof = EtcdWitnessAbortProof(
-                    namespace_id=intent.namespace_id,
-                    intent_id=intent.intent_id,
-                    kind="ETCD_PREPARE_COMPARE_FAILED",
-                    previous_sequence=intent.previous_sequence,
-                    previous_root_sha256=intent.previous_root_sha256,
-                    etcd_revision=result.revision,
-                    evidence_sha256=self._proof_digest(evidence),
-                )
+                proof = self._persist_prepare_abort_marker(intent, failed_entry)
                 self._witness_abort(intent, proof)
             raise ProviderGrantFloorWitnessConflict(
                 "Etcd PREPARE compare failed; Witness intent was ABORTED only after same-Txn failure evidence"
             )
+
+    def _abort_marker_key(self, intent: ProviderGrantFloorWitnessIntent) -> bytes:
+        return (
+            self.prefix + b"witness/aborted/"
+            + hashlib.sha256(intent.intent_id.encode("utf-8")).hexdigest().encode("ascii")
+        )
+
+    def _proof_from_abort_marker(
+        self,
+        intent: ProviderGrantFloorWitnessIntent,
+        meta_entry: AuthorityStoreEntry,
+        marker_entry: AuthorityStoreEntry,
+    ) -> EtcdWitnessAbortProof:
+        try:
+            marker = json.loads(marker_entry.value.decode("utf-8"))
+        except Exception as exc:
+            raise ProviderGrantFloorWitnessCorruption("Etcd abort marker is invalid JSON") from exc
+        if (
+            not isinstance(marker, dict)
+            or _canonical(marker) != marker_entry.value
+            or marker.get("namespace_id") != intent.namespace_id
+            or marker.get("intent_id") != intent.intent_id
+            or marker.get("intent_sha256") != intent.intent_sha256
+            or marker.get("previous_sequence") != intent.previous_sequence
+            or marker.get("previous_root_sha256") != intent.previous_root_sha256
+            or marker.get("kind") not in {"ETCD_PREPARE_COMPARE_FAILED", "ETCD_ABORT_TXN_CONFIRMED"}
+        ):
+            raise ProviderGrantFloorWitnessCorruption("Etcd abort marker identity/content mismatch")
+        meta_sha256 = hashlib.sha256(meta_entry.value).hexdigest()
+        if marker.get("meta_sha256") != meta_sha256:
+            raise ProviderGrantFloorWitnessCorruption("Etcd abort marker does not bind current meta")
+        evidence = {
+            "kind": marker["kind"],
+            "namespace_id": intent.namespace_id,
+            "intent_id": intent.intent_id,
+            "etcd_revision": marker_entry.mod_revision,
+            "meta_sha256": meta_sha256,
+            "marker_sha256": hashlib.sha256(marker_entry.value).hexdigest(),
+        }
+        return EtcdWitnessAbortProof(
+            namespace_id=intent.namespace_id,
+            intent_id=intent.intent_id,
+            kind=marker["kind"],
+            previous_sequence=intent.previous_sequence,
+            previous_root_sha256=intent.previous_root_sha256,
+            etcd_revision=marker_entry.mod_revision,
+            evidence_sha256=self._proof_digest(evidence),
+        )
+
+    def _persist_prepare_abort_marker(
+        self,
+        intent: ProviderGrantFloorWitnessIntent,
+        unchanged_meta_entry: AuthorityStoreEntry,
+    ) -> EtcdWitnessAbortProof:
+        marker_key = self._abort_marker_key(intent)
+        marker = {
+            "namespace_id": intent.namespace_id,
+            "intent_id": intent.intent_id,
+            "intent_sha256": intent.intent_sha256,
+            "kind": "ETCD_PREPARE_COMPARE_FAILED",
+            "previous_sequence": intent.previous_sequence,
+            "previous_root_sha256": intent.previous_root_sha256,
+            "meta_sha256": hashlib.sha256(unchanged_meta_entry.value).hexdigest(),
+        }
+        marker_value = _canonical(marker)
+        compares = [
+            AuthorityStoreCompare(self.meta_key, "VALUE", "EQUAL", unchanged_meta_entry.value),
+            AuthorityStoreCompare(marker_key, "VERSION", "EQUAL", 0),
+        ]
+        puts = [AuthorityStorePut(marker_key, marker_value)]
+        try:
+            result = self.store.transact(compares, puts, [AuthorityStoreGet(self.meta_key)])
+        except AuthorityStoreOutcomeUnknownError as unknown:
+            try:
+                current_meta, current_entry = self._read_meta()
+                marker_entry, _ = self.store.linearizable_get(marker_key)
+                if (
+                    current_entry.value == unchanged_meta_entry.value
+                    and marker_entry is not None
+                    and marker_entry.value == marker_value
+                ):
+                    return self._proof_from_abort_marker(intent, current_entry, marker_entry)
+                if current_entry.value == unchanged_meta_entry.value and marker_entry is None:
+                    retry = self.store.transact(compares, puts, [AuthorityStoreGet(self.meta_key)])
+                    if retry.succeeded:
+                        current_meta, current_entry = self._read_meta()
+                        marker_entry, _ = self.store.linearizable_get(marker_key)
+                        if marker_entry is not None and marker_entry.value == marker_value:
+                            return self._proof_from_abort_marker(intent, current_entry, marker_entry)
+                raise unknown
+            except AuthorityStoreOutcomeUnknownError:
+                raise
+            except Exception as readback_error:
+                raise unknown from readback_error
+        if not result.succeeded:
+            current_meta, current_entry = self._read_meta()
+            marker_entry, _ = self.store.linearizable_get(marker_key)
+            if marker_entry is None or marker_entry.value != marker_value:
+                raise ProviderGrantFloorWitnessConflict(
+                    "Etcd PREPARE abort marker lost its exact meta Compare"
+                )
+            if (
+                current_meta.get("event_sequence") != intent.previous_sequence
+                or current_meta.get("state_root_sha256") != intent.previous_root_sha256
+                or current_meta.get("pending_witness_intent") is not None
+            ):
+                raise ProviderGrantFloorWitnessCorruption(
+                    "Etcd PREPARE abort marker no longer references the unchanged previous head"
+                )
+        current_meta, current_entry = self._read_meta()
+        marker_entry, _ = self.store.linearizable_get(marker_key)
+        if marker_entry is None or marker_entry.value != marker_value:
+            raise ProviderGrantFloorWitnessCorruption("Etcd PREPARE abort marker read-back mismatch")
+        return self._proof_from_abort_marker(intent, current_entry, marker_entry)
 
     def _write_etcd_abort(
         self,
@@ -953,10 +1052,7 @@ class EtcdProviderGrantFloorWitnessProtocol:
     ) -> EtcdWitnessAbortProof:
         abort_meta = dict(prepared_meta)
         abort_meta["pending_witness_intent"] = None
-        marker_key = (
-            self.prefix + b"witness/aborted/"
-            + hashlib.sha256(intent.intent_id.encode("utf-8")).hexdigest().encode("ascii")
-        )
+        marker_key = self._abort_marker_key(intent)
         marker = {
             "namespace_id": intent.namespace_id,
             "intent_id": intent.intent_id,
@@ -964,6 +1060,7 @@ class EtcdProviderGrantFloorWitnessProtocol:
             "kind": "ETCD_ABORT_TXN_CONFIRMED",
             "previous_sequence": intent.previous_sequence,
             "previous_root_sha256": intent.previous_root_sha256,
+            "meta_sha256": hashlib.sha256(_canonical(abort_meta)).hexdigest(),
         }
         compares = [
             AuthorityStoreCompare(self.meta_key, "VALUE", "EQUAL", prepared_entry.value),
@@ -999,23 +1096,13 @@ class EtcdProviderGrantFloorWitnessProtocol:
             if current_entry.value != _canonical(abort_meta) or marker_entry is None or marker_entry.value != _canonical(marker):
                 raise ProviderGrantFloorWitnessCorruption("Etcd ABORT exact read-back mismatch")
             revision = result.revision
-        evidence = {
-            "kind": "ETCD_ABORT_TXN_CONFIRMED",
-            "namespace_id": intent.namespace_id,
-            "intent_id": intent.intent_id,
-            "etcd_revision": revision,
-            "meta_sha256": hashlib.sha256(_canonical(abort_meta)).hexdigest(),
-            "marker_sha256": hashlib.sha256(_canonical(marker)).hexdigest(),
-        }
-        return EtcdWitnessAbortProof(
-            namespace_id=intent.namespace_id,
-            intent_id=intent.intent_id,
-            kind="ETCD_ABORT_TXN_CONFIRMED",
-            previous_sequence=intent.previous_sequence,
-            previous_root_sha256=intent.previous_root_sha256,
-            etcd_revision=revision,
-            evidence_sha256=self._proof_digest(evidence),
-        )
+        current_meta, current_entry = self._read_meta()
+        marker_entry, _ = self.store.linearizable_get(marker_key)
+        if marker_entry is None:
+            raise ProviderGrantFloorWitnessOutcomeUnknown(
+                "Etcd ABORT has no exact durable marker read-back"
+            )
+        return self._proof_from_abort_marker(intent, current_entry, marker_entry)
 
     def _commit_etcd(
         self,
