@@ -313,8 +313,14 @@ class InMemoryExternalWitnessAnchor:
                 if verified.phase != "PREPARED" or verified.previous_sequence != cp.head_sequence or verified.previous_root_sha256 != cp.head_root_sha256:
                     raise ExternalAnchorConflict("new intent must PREPARE from the exact anchored head")
             else:
-                if verified.intent_id != cp.pending_intent_id or verified.phase == "PREPARED":
+                if verified.intent_id != cp.pending_intent_id:
                     raise ExternalAnchorConflict("phase does not continue the anchored pending intent")
+                if cp.last_phase == "PREPARED" and verified.phase not in {"COMMITTED", "ABORTED"}:
+                    raise ExternalAnchorConflict("PREPARED may only advance to COMMITTED or ABORTED")
+                if cp.last_phase == "COMMITTED" and verified.phase != "FINALIZED":
+                    raise ExternalAnchorConflict("COMMITTED may only advance to FINALIZED")
+                if cp.last_phase not in {"PREPARED", "COMMITTED"}:
+                    raise ExternalAnchorConflict("anchored pending intent has an invalid prior phase")
                 if verified.phase == "FINALIZED":
                     if verified.next_sequence != cp.head_sequence or verified.next_root_sha256 != cp.head_root_sha256:
                         raise ExternalAnchorCorruption("FINALIZED phase does not match committed anchored head")

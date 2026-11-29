@@ -147,6 +147,35 @@ class ExternalAnchorReferenceTests(unittest.TestCase):
         self.assertEqual(sum(x[0] == "ok" for x in outcomes), 1)
         self.assertEqual(sum(x[0] == "conflict" for x in outcomes), 1)
 
+
+    def test_phase_lifecycle_requires_prepared_then_commit_then_finalize(self):
+        prepared = self.envelope("PREPARED", 1)
+        cp1 = self.anchor_one(prepared, "prep")
+        finalized_too_early = self.envelope("FINALIZED", 2)
+        with self.assertRaises(ExternalAnchorConflict):
+            self.anchor.prepare(_WITNESS, _NAMESPACE, "finalize-early", finalized_too_early,
+                expected_anchor_revision=cp1.anchor_revision,
+                expected_checkpoint_digest=cp1.checkpoint_digest)
+        committed = self.envelope("COMMITTED", 2)
+        cp2 = self.anchor_one(committed, "commit")
+        self.assertEqual((cp2.head_sequence, cp2.pending_intent_id), (1, "intent-105"))
+        finalized = self.envelope("FINALIZED", 3)
+        cp3 = self.anchor_one(finalized, "finalize")
+        self.assertEqual((cp3.witness_revision, cp3.head_sequence, cp3.pending_intent_id), (3, 1, None))
+        self.assertEqual(cp3.last_phase, "FINALIZED")
+
+    def test_abort_is_terminal_and_preserves_previous_head(self):
+        cp1 = self.anchor_one(self.envelope("PREPARED", 1), "prep")
+        aborted = self.envelope("ABORTED", 2)
+        cp2 = self.anchor_one(aborted, "abort", cp1)
+        self.assertEqual((cp2.head_sequence, cp2.head_root_sha256), (0, _ZERO))
+        self.assertIsNone(cp2.pending_intent_id)
+        self.assertEqual(cp2.last_phase, "ABORTED")
+        with self.assertRaises(ExternalAnchorConflict):
+            self.anchor.prepare(_WITNESS, _NAMESPACE, "late-finalize", self.envelope("FINALIZED", 3),
+                expected_anchor_revision=cp2.anchor_revision,
+                expected_checkpoint_digest=cp2.checkpoint_digest)
+
     def test_initial_registration_requires_distinct_approvers_and_expected_revision(self):
         registry = InMemoryExternalTrustRegistry()
         with self.assertRaises(ExternalAnchorError):
