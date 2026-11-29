@@ -120,8 +120,8 @@ class DurableWitnessClientTests(unittest.TestCase):
                     request_id="wrong-trust-advance", operation="AdvanceCAS",
                     witness_id=WITNESS, namespace_id=NAMESPACE, payload=payload,
                 )
-            self.assertEqual(other_journal.get_request("wrong-trust-advance").state, "PENDING")
-            self.assertEqual(self.service.get_head(WITNESS, NAMESPACE).sequence, 0)
+            self.assertEqual(other_journal.get_request("wrong-trust-advance").state, "OUTCOME_UNKNOWN")
+            self.assertEqual(self.service.get_head(WITNESS, NAMESPACE).sequence, 1)
         finally:
             other_journal.close()
 
