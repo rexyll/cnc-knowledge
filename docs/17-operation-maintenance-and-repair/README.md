@@ -807,3 +807,8 @@ Round109本地服务模型专项测试已纳入全库CI并通过：最新Knowled
 ### Round109：Round107接口适配与Guarded Anchor联测
 
 已新增 `scripts/spare_parts_provider_grant_floor_witness_service_adapter.py`，实现Round107 `MonotonicityWitness` initialize/read/advance协议适配。由于Round107和服务端采用不同record digest格式，适配器维护协议digest到服务digest的映射：Guarded Anchor继续使用原协议digest，远程服务CAS比较服务digest。故障联测覆盖正常prepare/commit、提交前失败后用原request_id精确重试、提交后响应丢失通过GetRequest恢复，以及服务不可用fail-closed。
+
+
+### Round109：多适配器、并发CAS与未知请求重试
+
+已验证多个独立适配器实例共享同一服务；新实例可读取service head并重建Round107 protocol digest与service digest映射。两个适配器基于相同旧head并发AdvanceCAS时只有一个成功。适配器在进程内保留未决request_id；GetRequest不可用时保留该ID，恢复后先查询原请求，只有服务证明未提交才使用相同ID和相同请求重试。此客户端缓存不具备跨进程持久性。
