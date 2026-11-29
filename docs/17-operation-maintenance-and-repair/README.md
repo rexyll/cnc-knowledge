@@ -802,3 +802,8 @@ Round108已经冻结远程服务协议。下一步先构建仅供测试的进程
 
 
 Round109本地服务模型专项测试已纳入全库CI并通过：最新Knowledge Quality run `46258604499` 两个必需Job均success，888项unit tests运行、40项环境跳过。实现严格校验checkpoint digest与pending三元组（全空或全有），回执验签绑定固定service/key identity、epoch和request digest；审计校验重算immutable record chain与audit chain。下一步为Round107接口适配及Guarded Anchor故障语义联测。模型仍是volatile test fake。
+
+
+### Round109：Round107接口适配与Guarded Anchor联测
+
+已新增 `scripts/spare_parts_provider_grant_floor_witness_service_adapter.py`，实现Round107 `MonotonicityWitness` initialize/read/advance协议适配。由于Round107和服务端采用不同record digest格式，适配器维护协议digest到服务digest的映射：Guarded Anchor继续使用原协议digest，远程服务CAS比较服务digest。故障联测覆盖正常prepare/commit、提交前失败后用原request_id精确重试、提交后响应丢失通过GetRequest恢复，以及服务不可用fail-closed。
