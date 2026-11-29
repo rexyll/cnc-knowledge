@@ -1820,3 +1820,17 @@
 - **限制：** 本轮只有协议设计，未实现远程服务、客户端adapter、真实PKI/RBAC、KMS/HSM、硬件根、多区集群或故障注入；未声明生产可用性/RPO/RTO。Production Unified schema-v2仍为唯一生产authority，不执行迁移、Restore、激活或Cutover。
 - **最终验证：** [Knowledge Quality Run 46255927941](https://github.com/rexyll/cnc-knowledge/actions/runs/46255927941) 两个必需Job均success；全库872项unittest运行、40项环境跳过；CH12数值资源测试通过；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO；knowledge lint 0 errors；结构/data检查0 errors。
 - **状态：** DONE（2026-11-29；协议设计文档及main Knowledge Quality CI通过；远程服务与生产认证尚未实现）。
+
+
+### 第一百零九轮任务计划：独立单调见证服务本地契约参考实现
+
+- 基于Round108远程服务协议，新增仅供测试的进程内服务端模型，补齐Round107最小Witness接口未覆盖的request_id、GetRequest、签名receipt、append-only audit及服务epoch。
+- 服务API：显式Initialize(expected_absent)、线性化GetHead、AdvanceCAS(expected_sequence, expected_record_digest, next_state, request_id)、GetRequest、AuditRange。CAS必须在单个临界区内原子追加记录、幂等结果和receipt；sequence由服务端生成。
+- 数据模型：按(witness_id, namespace_id)分区；JCS + domain-separated digest；record链、完整pending tuple、service epoch、policy/trust revision及签名key ID。严格拒绝重复JSON key、未知字段、非法identity、bool/float整数、非规范digest和partial pending tuple。
+- 幂等：相同request_id及相同canonical request返回原receipt；相同request_id不同内容返回IDEMPOTENCY_KEY_REUSE且不修改head。提交后响应丢失通过GetRequest精确恢复；未提交则只允许原请求原ID重试。
+- Receipt：Ed25519内存测试签名；绑定service/epoch/namespace/request digest、前后sequence与record digest、commit index、policy/trust revision及key_id。验签公钥必须由调用方固定配置。
+- 故障注入：提交前拒绝、提交后丢失响应、服务不可用；测试不得模拟为生产quorum或真实网络。
+- 并发：同一expected head的N路AdvanceCAS最多一个成功；GetHead/GetRequest/AuditRange受一致性锁保护；跨namespace独立。
+- **限制：** 进程内volatile test fake；不提供远程API、真实PKI/mTLS/RBAC、KMS/HSM、Etcd/Raft/quorum、持久化、独立高水位根或生产资格。不得连接Production Unified/真实业务。
+- **安全边界：** Production Unified schema-v2仍为唯一生产authority；不执行迁移、Restore、激活或Cutover；含Grant history的通用Restore保持fail-closed。
+- **状态：** PLANNED（Round109；待实现和Knowledge Quality CI验证）。
