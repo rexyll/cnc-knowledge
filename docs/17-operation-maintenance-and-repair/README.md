@@ -790,3 +790,7 @@ Round107 [Anchor独立单调性见证设计](provider-grant-floor-witness-extern
 
 
 - **Round108质量验证：** [Knowledge Quality Run 46255927941](https://github.com/rexyll/cnc-knowledge/actions/runs/46255927941) 两个必需Job均success；全库872项unittest运行、40项环境跳过；CH17离线模拟30项、failed=0；lint和结构/data检查均0 errors。该CI不代表远程服务或生产故障演练已完成。
+
+### Round109：独立单调见证服务本地契约参考实现（计划）
+
+Round108已经冻结远程服务协议。下一步先构建仅供测试的进程内服务端契约模型，覆盖显式bootstrap、线性化CAS、request_id幂等、GetRequest未知结果恢复、Ed25519签名receipt、append-only audit和并发单赢家。该模型用于验证协议核心语义，不提供远程服务、持久性、真实quorum、mTLS/RBAC/KMS/HSM或独立高水位根，不能作为生产monotonicity service。Production Unified schema-v2仍为唯一生产authority；不执行迁移、Restore、激活或Cutover。
