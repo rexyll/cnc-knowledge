@@ -220,6 +220,52 @@ class MonotonicityWitnessServiceAdapterTests(SQLiteExternalWitnessAnchorTests):
             journal.close()
 
 
+    def test_adapter_journal_reopens_and_recovers_advance_after_commit_response_loss(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = f"{directory}/adapter-advance-journal.sqlite3"
+            service = InMemoryMonotonicityWitnessService(
+                service_id="round110-adapter-advance-service", service_epoch=10,
+                key_id="round110-adapter-advance-key", private_key=bytes.fromhex("66" * 32),
+                trust_revision=3, policy_revision=6,
+            )
+            journal = SQLiteClientRequestJournal(path)
+            ids = iter(("advance-journal-init", "advance-journal-request", "must-not-be-consumed"))
+            adapter = MonotonicityWitnessServiceAdapter(
+                service, trusted_public_key=service.public_key,
+                expected_service_id="round110-adapter-advance-service", expected_service_epoch=10,
+                expected_key_id="round110-adapter-advance-key",
+                request_id_factory=lambda: next(ids), request_journal=journal,
+            )
+            initial = adapter.initialize(self.cp, None)
+            envelope = self.envelope()
+            pending = self.anchor.prepare(
+                _WITNESS, _NAMESPACE, "journal-advance-transition", envelope,
+                expected_anchor_revision=0, expected_checkpoint_digest=self.cp.checkpoint_digest,
+            )
+            checkpoint = self.anchor.get_checkpoint(_WITNESS, _NAMESPACE)
+            service.inject_failure_once("after_commit_response_lost")
+            advanced = adapter.advance(initial.sequence, initial.record_digest, checkpoint, pending)
+            self.assertEqual(advanced.sequence, 1)
+            self.assertEqual(journal.get_request("advance-journal-request").state, "COMMITTED")
+            journal.close()
+
+            journal = SQLiteClientRequestJournal(path)
+            adapter_after_restart = MonotonicityWitnessServiceAdapter(
+                service, trusted_public_key=service.public_key,
+                expected_service_id="round110-adapter-advance-service", expected_service_epoch=10,
+                expected_key_id="round110-adapter-advance-key",
+                request_id_factory=lambda: (_ for _ in ()).throw(AssertionError("new ID must not be allocated")),
+                request_journal=journal,
+            )
+            recovered = adapter_after_restart.advance(
+                initial.sequence, initial.record_digest, checkpoint, pending,
+            )
+            self.assertEqual(recovered, advanced)
+            self.assertEqual(service.get_request("advance-journal-request").record.sequence, 1)
+            self.assertEqual(journal.get_request("advance-journal-request").state, "COMMITTED")
+            journal.close()
+
+
 if __name__ == "__main__":
     import unittest
     unittest.main()
