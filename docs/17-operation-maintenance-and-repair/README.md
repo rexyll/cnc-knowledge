@@ -697,3 +697,19 @@ Provider Grant 回执来源认证的协议设计见 [Provider Grant Floor 回执
 **验证：** [Knowledge Quality Run 46166245575](https://github.com/rexyll/cnc-knowledge/actions/runs/46166245575) 两个必需Job成功；全库790项运行、40项环境跳过；CH12数值资源143项通过；lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0。
 
 **边界：** Etcd行为只在 `EtcdV3CoordinatorAuthorityStore + InMemoryEtcdV3Client` 单进程fake上契约验证，未连接真实Etcd/Raft/quorum、多主机、生产RBAC、KMS/HSM或域外Witness。Etcd整群旧snapshot rollback不能由内部root检测；Production Unified schema-v2仍为唯一生产authority，Grant-aware Restore和Cutover未实现，含Grant history的通用Restore继续fail-closed。
+
+
+### 第一百零一轮：Etcd Floor 域外 Witness 持久化与逐笔提交协议
+
+新增 [Witness 持久化参考服务](../../scripts/spare_parts_provider_grant_floor_witness.py)、[Witness/Etcd故障测试](../../tests/test_spare_parts_provider_grant_floor_witness.py)，并将可选strict-witness路径接入 [Etcd-native Floor服务](../../scripts/spare_parts_provider_grant_floor_etcd.py)。
+
+- 独立SQLite文件保存namespace monotonic head与不可变intent，支持显式bootstrap、单namespace pending锁、PREPARE/COMMIT/ABORT/FINALIZED、exact replay及进程重启后查询；SQLite启用WAL与 `synchronous=FULL`。
+- Etcd Floor strict-witness写入路径为：Witness PREPARE → Etcd PREPARE → Etcd业务COMMIT → Witness COMMIT → Etcd FINALIZE → Witness FINALIZED。业务COMMIT仍由单个Etcd Txn原子写scope/operation/trust/event/meta，并在最终完成前持续保留pending intent。
+- Etcd COMMIT与ABORT以同intent及previous meta Compare仲裁；Etcd PREPARE未知时不允许仅凭空Range ABORT。新增持久ABORT marker，只有marker与当前meta、intent digest和previous head精确匹配后，才恢复Witness ABORT。
+- 服务重启时校验Etcd meta与Witness head/intent所有合法中间态；支持Etcd COMMIT后Witness响应丢失、Etcd FINALIZE后Witness cleanup前退出及ABORT marker后Witness ABORT前退出。缺少证据时保持OUTCOME_UNKNOWN/pending fail-closed。
+- strict-witness构造器禁止为已有非空Etcd history bootstrap或adopt新Witness。普通Floor写入、snapshot及幂等查询在pending intent存在时先尝试安全reconciliation，不能绕过pending门禁。
+- 专项测试覆盖持久化重启、跨namespace隔离、签名FENCE/ACTIVATE与Provider Receipt全链、Witness/Etcd各阶段unknown、COMMIT/ABORT竞争、ABORT marker重启恢复、最终清理与恢复状态。
+
+**验证：** [Knowledge Quality Run 46241436503](https://github.com/rexyll/cnc-knowledge/actions/runs/46241436503) 两个必需Job均success；全库813项测试运行、40项环境跳过；CH12 143项通过；lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0。
+
+**边界：** SQLite Witness是本地持久化参考，不是独立物理/备份故障域的生产monotonic anchor；proof目前是结构化digest证据，不是KMS/HSM签名attestation。只使用Etcd内存契约fake，不证明真实Etcd/Raft/quorum、多主机或快照恢复。Production Unified schema-v2仍为唯一生产authority；Grant-aware Restore/Cutover未实现，含Grant history的通用Restore继续fail-closed。
