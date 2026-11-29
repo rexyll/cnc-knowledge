@@ -1906,3 +1906,13 @@
 - **验证：** 最终 [Knowledge Quality run 46268102235](https://github.com/rexyll/cnc-knowledge/actions/runs/46268102235) 两个必需Job均success；全库952项unit tests运行（40项环境skip）；CH12数值资源测试143项通过；knowledge lint 0 errors / 5 warnings；CH17离线模拟30项、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。POC本地测试通过不改变ASSET-000093/094/095正式场景的PROPOSED_NOT_APPROVED / NOT_RUN状态。
 - **限制：** 不创建云资源、不配置PKI/KMS/HSM、不部署etcd或其他服务、不接生产、不执行迁移/Restore/激活/Cutover。本地Root/Continuity仍共享同机/用户/备份权限，不是独立故障域或分布式共识。
 - **状态：** IN PROGRESS（本地协议参考模型与全库CI验证完成；下一步继续与Round110 durable client接口集成、设计Root日志/continuity异步积压恢复并完成Root Continuity真实独立性设计评审）。
+
+
+### Round111 durable client adapter integration
+
+- **Implementation:** added `scripts/spare_parts_provider_grant_floor_witness_root_durable_client.py` and `tests/test_spare_parts_provider_grant_floor_witness_root_durable_client.py`.
+- **Protocol compatibility:** Round110 journal remains Witness Service v1. Round111 uses a separate Root request format/digest because Root additionally binds service ID/epoch/cluster, namespace generation, expected head and key/trust/policy revisions. The shared Root helper constructs the exact canonical bytes consumed by both Root and its client journal.
+- **Recovery:** persist-before-send; GetRequest-first; existing requests resume by original ID; only same-generation authoritative absence enables exact same-ID retry; COMMITTED requires Root/Continuity evidence read-back and verified chain.
+- **Coverage:** six Root crash points, client journal reopen, generation fencing, transport unknown, terminal CAS conflict, concurrent clients and event-chain tamper detection.
+- **Resources:** ASSET-000097, `resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-durable-client-integration.md`.
+- **Status:** implementation added; Knowledge Quality CI for the latest main head is pending. No production endpoint or external network was contacted. R111-09 / R111-10 remain BLOCKING and formal matrix assets remain PROPOSED_NOT_APPROVED / NOT_RUN.
