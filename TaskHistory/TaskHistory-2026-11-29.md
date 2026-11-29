@@ -242,3 +242,14 @@
 - **过程纠错：** CI曾发现namespace正则定义遗漏和一条旧测试断言仍使用嵌套旧state字段；均已修正。修正后通过提交的CI结果如上，早期失败运行不计入验收。
 - **下一步：** 新增Round107 MonotonicityWitness接口适配器，验证Initialize/Read/Advance到本地服务API的映射，并对Guarded Anchor执行提交前失败、提交后响应丢失、CAS冲突和恢复未知结果的故障语义联测。
 - **状态：** IN PROGRESS。实现仍为进程内volatile fake；不具备生产持久性、独立故障域、真实quorum、mTLS/RBAC、KMS/HSM或独立高水位根；未接入生产authority，不执行迁移、Restore、激活或Cutover。
+
+
+## Round 109 — Round107接口适配与故障语义联测（2026-11-29）
+
+- **新增适配器：** `scripts/spare_parts_provider_grant_floor_witness_service_adapter.py`，实现Round107 `MonotonicityWitness` 的initialize/read/advance协议形状。
+- **摘要兼容：** Round107 protocol record digest与服务端record digest不同；适配器转换并映射两种摘要。Guarded Anchor接口仍暴露Round107 digest，服务端AdvanceCAS仍使用服务digest，避免将服务端内部格式泄漏给既有Guarded Anchor。
+- **Guarded Anchor联测：** 正常prepare/commit；提交前失败后GetRequest证明未提交并以原request_id和原请求精确重试；提交后响应丢失后通过原request_id恢复；服务不可用时不返回旧head并fail-closed。
+- **CI验收：** [Knowledge Quality run 46259289180](https://github.com/rexyll/cnc-knowledge/actions/runs/46259289180)，两个必需Job均success；全库905项单元测试运行、40项环境跳过；CH12数值资源测试143项通过。
+- **过程纠错：** 第一版适配器直接透传服务digest导致与Round107 Guarded Anchor摘要不兼容；CI捕获后已增加双摘要映射并重新通过。早期失败运行不计入最终验收。
+- **下一步：** 测试两个独立适配器实例共享同一服务时的head读取、CAS竞争和未知结果恢复；明确进程重启后请求ID的持久化限制；完善服务协议边界文档。
+- **状态：** IN PROGRESS。所有实现仍是进程内volatile test fake；没有远程网络、持久性、真实quorum、mTLS/RBAC、KMS/HSM或独立高水位根；未接入生产authority，不执行迁移、Restore、激活或Cutover。
