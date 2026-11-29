@@ -1751,3 +1751,21 @@
 
 
 **Round109多适配器与重试验证更新：** 已验证两个独立适配器实例共享同一服务时，可从服务head重建协议digest→服务digest映射；同一旧head上的并发CAS严格单赢家。适配器还会在进程内保留未知请求的原request_id，服务恢复后优先GetRequest，确认未提交时只重试同一request_id/同一请求。此映射和未决request_id仅为内存状态，进程重启后的客户端请求恢复仍需持久化实现。最新CI run `46259766192` 两个必需Job均success；全库908项运行、40项环境跳过；CH12资源测试通过。Round109继续IN PROGRESS。
+
+
+### Round109结项与Round110计划
+
+- **Round109状态：DONE（2026-11-29）。** 本地服务模型、Round107接口适配器、故障注入、签名回执、严格状态/审计链验证、多适配器摘要恢复、并发单赢家和进程内未知请求ID重试均已实现并测试。
+- **最终质量门禁：** [Knowledge Quality run 46259935065](https://github.com/rexyll/cnc-knowledge/actions/runs/46259935065)，两个必需Job均success；全库908项单元测试运行、40项环境跳过；CH12数值资源Job成功。
+- **未解决生产差距：** 服务端仍是进程内volatile fake；适配器未决request_id缓存不跨进程重启。没有真实远程服务、持久化、quorum、mTLS/RBAC、KMS/HSM或独立高水位根。
+
+### 第一百一十轮任务计划：客户端Durable Request Journal本地参考模型
+
+- **目标：** 在Round109服务模型之外，新增独立客户端请求journal参考实现，验证进程重启后对未知结果的安全恢复。
+- **数据：** SQLite本地journal保存request_id、operation、witness/namespace、canonical request bytes/digest、expected head、创建序号、状态（PENDING/COMMITTED/REJECTED/OUTCOME_UNKNOWN）及已验证receipt摘要；原始请求一旦登记不可修改。
+- **流程：** 发送前先事务性落盘PENDING；请求超时后先用原request_id调用GetRequest；已提交则验签并确认请求摘要；服务明确未提交才重发同一request_id和同一canonical request；服务不可用则保持OUTCOME_UNKNOWN并fail-closed；禁止生成替代ID或猜测sequence。
+- **恢复：** 重启后扫描PENDING/OUTCOME_UNKNOWN，按原request_id逐项恢复；journal损坏、request内容摘要不符、服务epoch/key/trust revision不符均隔离并fail-closed。
+- **限制：** 仅本地测试SQLite journal与模拟服务；不保存私钥/凭证，不连接生产服务，不把本地磁盘journal称为独立防回滚authority。生产客户端journal仍需独立防篡改/备份治理。
+- **验收：** 崩溃前落盘、发送前崩溃、服务提交后响应丢失、journal重启恢复、相同请求重放、request_id复用、journal篡改、服务不可用、签名与epoch变化、并发恢复等专项测试；Knowledge Quality两个必需Job通过。
+- **安全边界：** 不接入Production Unified/SQLite Witness/Etcd业务authority；不执行迁移、Restore、激活或Cutover。
+- **状态：** PLANNED（Round110）。
