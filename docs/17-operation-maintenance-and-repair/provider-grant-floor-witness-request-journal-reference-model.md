@@ -74,3 +74,10 @@ The Round110 implementation now includes `scripts/spare_parts_provider_grant_flo
 The Round109 Round107-protocol adapter also supports optional SQLite journal integration. End-to-end tests cover Initialize, AdvanceCAS, pre-commit failure, post-commit lost response followed by journal reopen, service outage followed by recovery, and epoch mismatch. Validation: [Knowledge Quality run 46261609378](https://github.com/rexyll/cnc-knowledge/actions/runs/46261609378), both required jobs successful; full suite 925 tests with 40 environment skips; CH12 numerical tests 143 passed.
 
 Remaining review: journal corruption and event deletion, trust/key rotation, concurrent recovery across independent client processes, and consistency between the optional adapter-journal path and the standalone DurableWitnessClient coordinator.
+
+
+## Adapter journal recovery ordering
+
+When the optional SQLite journal is enabled on the Round107 adapter, every replay now begins with GetRequest using the original request ID. A committed result is verified and recorded; only an explicit not-found result authorizes sending the exact journaled request again. An unavailable GetRequest leaves the journal unresolved and fails closed. A restart test closes/reopens SQLite after a committed response is lost, then confirms the adapter finds the same request ID and recovers the result without allocating a replacement ID.
+
+Validation: [Knowledge Quality run 46262085892](https://github.com/rexyll/cnc-knowledge/actions/runs/46262085892), both required jobs successful; 926 full-suite tests with 40 environment skips; CH12 numerical resource suite passed 143 tests.
