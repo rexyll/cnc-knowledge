@@ -43,7 +43,7 @@ This is a candidate for a controlled proof-of-concept, not authorization to depl
 - Unknown outcomes are resolved from the original service/cluster/namespace generation against both Root and continuity evidence. Absence from a new generation is never proof of non-commit in the old generation.
 - A service signature over a candidate claim is not, by itself, proof of commit. A successful acknowledgement requires a Root commit record and its matching continuity-anchor evidence.
 - If quorum, active-epoch proof, linearizable read-back, trusted signing, authorization or required audit evidence is unavailable, fail closed.
-- Backup restore is admitted only after comparison with a separately protected minimum epoch/high-water root.
+- Backup restore is admitted only after comparison with the separately protected Root high-water and the complete contiguous Root Continuity Anchor suffix; a local service or Root snapshot cannot self-admit.
 - A digest detects divergence; it cannot reconstruct lost business records or replace immutable content backup.
 
 ## 2. Scope, authority and non-goals
