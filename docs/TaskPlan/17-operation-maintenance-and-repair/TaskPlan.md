@@ -2001,3 +2001,10 @@
 - **验收标准：** 不将本地journal幂等冒充上游签发幂等；未知结果不产生第二个token；NotFound必须同代、权威、一致；原DER可精确恢复；签名/nonce/imprint/policy/accuracy/serial/归档和Root/Anchor绑定均有验收证据。
 - **边界：** 不选TSA/UTC来源/精度阈值或多TSA门槛；不实现TA，不连接网络或生产服务；所有矩阵保持PROPOSED_NOT_APPROVED / NOT_RUN。
 - **状态：** DONE（设计文档与矩阵已完成；不表示接口实现或生产批准）。R111-11仍BLOCKING，ADR-111-002/003仍PROPOSED / NOT APPROVED。
+
+
+### Round111 Time Authority接口契约与耐久恢复语义 — 仓库CI最终验收（2026-11-29）
+
+- **提交：** `b137b6825544053584abb7dbdd4b1253805103d9`；[Knowledge Quality run 46279076967](https://github.com/rexyll/cnc-knowledge/actions/runs/46279076967)两个必需Job均completed/success。
+- **验收：** 全库976项测试运行、40项环境skip；CH12数值资源143项通过；strict knowledge lint 0 errors（205 Markdown、673 internal links）；CH17离线模拟30项/0失败，无外部连接、无业务写入。
+- **边界：** 仅仓库质量与本地合成检查；未调用真实TSA、未验证provider C1/C2能力、远端原token恢复、可信UTC或生产Root/Anchor。ASSET-000102仍PROPOSED_NOT_APPROVED / NOT_RUN；ADR-111-003仍PROPOSED / NOT APPROVED；R111-11继续BLOCKING。

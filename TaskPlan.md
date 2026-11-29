@@ -1854,3 +1854,7 @@
 
 
 **Round111 Time Authority接口契约（ADR-111-003，2026-11-29）：** 将Root可信时间证明的TA边界细化为provider-neutral接口、耐久ledger状态机与上游provider能力等级。关键约束：本地journal幂等不证明远端TSA exactly-once；RFC 3161 nonce只作响应关联，普通request/response在签发后响应丢失时不能自动恢复原DER。C1原生幂等键与C2按客户端稳定ID的耐久查询为严格profile候选；C3普通RFC 3161在SUBMISSION_UNKNOWN后保持OUTCOME_UNKNOWN、禁止自动重发。同步更正serial只需唯一且跨崩溃保持，不代表RFC要求数值单调；Accuracy可选，未提供时可由版本化TSA policy提供边界。交付ADR-111-003、ASSET-000102 27项提案矩阵。仅设计，未实现/未选供应商/未调用TSA；R111-11继续BLOCKING。
+
+
+**Round111 Time Authority接口契约（ADR-111-003）— 仓库CI最终验收（2026-11-29）：** 提交 `b137b6825544053584abb7dbdd4b1253805103d9` 的 [Knowledge Quality run 46279076967](https://github.com/rexyll/cnc-knowledge/actions/runs/46279076967) completed/success，两个必需Job均成功：全库976项测试运行、40项环境skip；CH12数值资源测试143项通过；Knowledge lint 0 errors（205 Markdown files、673 internal links）；CH17离线模拟30项、0失败、business_test_status=NOT_RUN、external_connections=NO、writes=NO。  
+本次只验证仓库文档、链接、既有测试和离线合成检查；27项ASSET-000102矩阵仍全部PROPOSED_NOT_APPROVED / NOT_RUN。CI没有调用真实TSA、没有测试远端C1/C2幂等/查询承诺、没有验证可信UTC、原DER远端恢复或生产Root/Anchor。ADR-111-003仍PROPOSED / NOT APPROVED；R111-11仍BLOCKING。

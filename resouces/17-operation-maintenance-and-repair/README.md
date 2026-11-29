@@ -757,3 +757,6 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 - [provider-grant-floor-witness-time-authority-interface-contract-v1.csv](./provider-grant-floor-witness-time-authority-interface-contract-v1.csv) — 27项provider-neutral TA接口/耐久恢复验收场景；重点验证C1/C2/C3上游能力差异、普通RFC 3161响应丢失后的OUTCOME_UNKNOWN、原DER精确恢复、authority epoch/ledger回滚、nonce/serial/accuracy语义；全部PROPOSED_NOT_APPROVED / NOT_RUN。对应ASSET-000102。
 - [provider-grant-floor-witness-time-authority-interface-contract.md](../../docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-interface-contract.md) — 配套接口/状态机/安全边界文档；不代表供应商选型、实现或生产批准。
+
+
+**ADR-111-003 仓库校验：** [Knowledge Quality run 46279076967](https://github.com/rexyll/cnc-knowledge/actions/runs/46279076967)两个必需Job成功；全库976项测试运行（40项环境skip）、CH12 143项、lint 0 errors（205 Markdown/673 links）、CH17离线30项/0失败。仅仓库与离线合成检查；27项矩阵仍PROPOSED_NOT_APPROVED / NOT_RUN。

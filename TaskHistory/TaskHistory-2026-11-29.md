@@ -537,3 +537,7 @@
 - **交付：** 新增ADR-111-003接口契约文档、ASSET-000102 27项契约/故障验收矩阵；同步ADR-111-002补充说明、CH17 TaskPlan、章节README、资源README、ASSET索引及根TaskPlan。
 - **边界：** 仅协议/接口设计，无代码实现、无供应商选型、无真实TSA调用、无PKI/HSM/KMS或生产Root/Anchor连接。所有27项矩阵状态为PROPOSED_NOT_APPROVED / NOT_RUN；R111-11仍BLOCKING，不能宣称strict time-attested profile或age-SLO已验收。
 - **CI：** 本次文档提交push后由Knowledge Quality workflow自动验证；提交和workflow结果以本文件后续验收记录为准，不将仓库lint/测试等同于远端TSA语义验证。
+
+
+**Round111 Time Authority接口契约（ADR-111-003）— 仓库CI最终验收（2026-11-29）：** 提交 `b137b6825544053584abb7dbdd4b1253805103d9` 的 [Knowledge Quality run 46279076967](https://github.com/rexyll/cnc-knowledge/actions/runs/46279076967) completed/success，两个必需Job均成功：全库976项测试运行、40项环境skip；CH12数值资源测试143项通过；Knowledge lint 0 errors（205 Markdown files、673 internal links）；CH17离线模拟30项、0失败、business_test_status=NOT_RUN、external_connections=NO、writes=NO。  
+本次只验证仓库文档、链接、既有测试和离线合成检查；27项ASSET-000102矩阵仍全部PROPOSED_NOT_APPROVED / NOT_RUN。CI没有调用真实TSA、没有测试远端C1/C2幂等/查询承诺、没有验证可信UTC、原DER远端恢复或生产Root/Anchor。ADR-111-003仍PROPOSED / NOT APPROVED；R111-11仍BLOCKING。

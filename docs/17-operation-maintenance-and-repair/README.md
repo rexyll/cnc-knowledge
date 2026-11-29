@@ -923,3 +923,6 @@ Added `RootContinuityReconciler` and bounded Root proof listing, with the Anchor
 
 - [Time Authority接口契约与耐久请求恢复模型](./provider-grant-floor-witness-time-authority-interface-contract.md) — 定义provider-neutral API、RESERVED/SUBMISSION_UNKNOWN/TOKEN_DURABLE等状态、C1/C2/C3上游能力级别，以及普通RFC 3161响应丢失时必须fail-closed的边界；PROPOSED / NOT APPROVED。
 - [Time Authority接口与恢复契约验收矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-interface-contract-v1.csv) — 27项验收/故障场景，覆盖幂等、并发、远端响应丢失、NotFound可信性、nonce/serial/accuracy、证书、DER归档和Root/Anchor恢复；ASSET-000102，全部PROPOSED_NOT_APPROVED / NOT_RUN。
+
+
+ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run 46279076967](https://github.com/rexyll/cnc-knowledge/actions/runs/46279076967)（两个必需Job成功；976项测试/40项环境skip，CH12 143项，lint 0 errors，CH17离线30/0失败）。该结果不代表真实TSA接入或生产时间证明验收。
