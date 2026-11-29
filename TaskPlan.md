@@ -1684,3 +1684,12 @@
 - **限制：** Trust Registry仍由调用方注入，当前InMemory registry本身不持久化；Anchor数据库自身回滚不能仅靠该数据库内部数据检测；单机SQLite不构成多主机线性一致或独立物理/备份故障域；跨Witness/Anchor/Etcd无共同原子事务。
 - **生产门槛：** 后续必须增加进程终止/WAL故障注入、备份恢复、Anchor独立回滚外部检测、多进程竞争、磁盘满/IO错误及跨存储unknown-outcome演练。不得把本轮称为生产EWA。
 - **状态：** IN_PROGRESS，等待专项与全库CI验证。
+
+
+### 第一百零六轮完成状态（2026-11-29）
+
+- **状态：** DONE（单机持久化参考适配器范围）；新增SQLite Anchor Adapter与6项专项测试，验证checkpoint重开、pending重启恢复/继续commit、commit精确重放、checkpoint篡改拒绝、SQLite backup/restore和两个Adapter实例并发精确Prepare重放。
+- **代码提交：** `6b89018edb96456142e11f0bb66774fe175efdd5`；追加并发/备份测试提交 `08a6f02a76615ecda6d85ada1cc8b31d1fa62231`。
+- **CI：** [Knowledge Quality Run 46253164725](https://github.com/rexyll/cnc-knowledge/actions/runs/46253164725)，最终head `08a6f02a76615ecda6d85ada1cc8b31d1fa62231`，两个必需Job均success；全库856项unittest运行、40项跳过；CH12 143项通过；lint 0 errors / 5 warnings；结构/data 0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO。
+- **边界：** 只验证正常关闭/重开和SQLite backup API恢复，不等于断电/WAL崩溃认证；Trust Registry仍由调用方注入且InMemory实现volatile；Anchor整库回滚仍需独立域外monotonic witness检测；单机SQLite不构成生产EWA或独立故障域。跨Witness/Anchor/Etcd无共同原子事务。
+- **安全边界：** Production Unified schema-v2仍为唯一生产authority；未连接生产Witness/Etcd，不执行迁移、Restore、激活或Cutover；含Grant history的通用Restore继续fail-closed。

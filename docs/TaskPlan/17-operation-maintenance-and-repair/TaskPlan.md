@@ -1782,3 +1782,10 @@
 - 专项测试覆盖checkpoint重启、pending重启后继续commit、commit exact replay、checkpoint载荷篡改拒绝。
 - Trust Registry仍是外部注入依赖，InMemory实现不具备持久化；不宣称跨库原子性或Anchor数据库自身不可回滚。
 - **状态：** IN_PROGRESS；待CI验证。生产门槛包括WAL/进程崩溃、备份恢复、独立Anchor rollback witness、多进程、磁盘/IO故障与跨存储unknown-outcome演练。
+
+
+### 第一百零六轮完成状态（2026-11-29）
+
+- **状态：** DONE（单机SQLite持久化参考实现，不是生产EWA）。6项专项测试全部通过：checkpoint重开、pending重启恢复/继续Commit、commit exact replay、checkpoint载荷篡改拒绝、SQLite backup/restore、两个Adapter实例并发Prepare精确重放。
+- **CI：** [Knowledge Quality Run 46253164725](https://github.com/rexyll/cnc-knowledge/actions/runs/46253164725)，head `08a6f02a76615ecda6d85ada1cc8b31d1fa62231`，两个必需Job均success；全库856项运行、40项跳过；CH12 143项通过；lint 0 errors / 5 warnings；结构/data 0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO。
+- **未完成的生产资格验证：** 断电/WAL崩溃、进程kill故障注入、真实跨进程/跨主机线性一致、Anchor自身rollback的独立外部检测、磁盘满/IO故障、Trust Registry持久化与认证、KMS/HSM、mTLS/RBAC及物理独立故障域。

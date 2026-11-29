@@ -39,3 +39,10 @@ Each adapter operation is one SQLite transaction. This does not create an atomic
 The dedicated tests cover checkpoint reopen, pending transition reopen and resume, exact commit replay after restart, and tampered checkpoint payload rejection. Additional production qualification must cover process-kill fault injection at each transaction boundary, WAL checkpoint/backup restore, filesystem/device failure, concurrent processes, disk-full/I/O errors, Anchor backup rollback against an independent monotonic witness, and the cross-store unknown-outcome matrix.
 
 Production Unified schema-v2 remains the only production authority. Grant-aware Restore/Cutover remains unimplemented; generic Restore involving Grant history remains fail-closed.
+
+
+## 7. Round106 test results
+
+The six dedicated tests pass: checkpoint reopen; pending transition reopen and resume; exact commit replay after restart; checkpoint payload tamper rejection; SQLite online backup/restore with a pending transition; and concurrent Prepare replay through two adapter instances. The repository Knowledge Quality run passed both required jobs: 856 unit tests executed with 40 environment skips; CH12 numerical resource tests 143 passed; knowledge lint 0 errors / 5 warnings; structure/data checks 0 errors; CH17 offline simulation 30 scenarios, failed=0, external_connections=NO, writes=NO.
+
+These results establish only the tested single-host SQLite reference behavior. They do not certify power-loss durability, abrupt process termination at every transaction boundary, cross-host linearizability, or anti-rollback of the Anchor database itself.

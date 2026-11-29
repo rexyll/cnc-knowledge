@@ -164,3 +164,15 @@
 - **设计文档：** `docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-anchor-sqlite-adapter.md`。
 - **限制：** Trust Registry仍由调用方注入，InMemory registry不持久化；Anchor数据库自身整库回滚不能由库内数据检测；两个SQLite文件不构成独立故障域；跨Witness/Anchor/Etcd不具备共同原子事务；当前测试不等于断电/WAL认证。生产Unified schema-v2仍为唯一authority；未接入生产Witness/Etcd，不执行迁移、Restore、激活或Cutover。
 - **状态：** IN_PROGRESS，待CI验证。
+
+
+## CNC Knowledge Base — Round106（SQLite External Witness Anchor 持久化适配器，2026-11-29，Asia/Shanghai）
+
+- **Repository / branch：** rexyll/cnc-knowledge / main；仅在main操作，未创建分支。
+- **交付：** 新增`SQLiteExternalWitnessAnchor`，将Round105 checkpoint、pending签名Envelope和transition history持久化到独立SQLite文件；WAL、`synchronous=FULL`、busy timeout；每个写操作在`BEGIN IMMEDIATE`事务中重新加载状态、执行原状态机并写回；checkpoint摘要和pending Envelope在重开时重验；不保存私钥。
+- **专项测试：** 6项全部通过，分别覆盖checkpoint重开、pending重启恢复并继续commit、commit exact replay、checkpoint篡改拒绝、SQLite backup/restore恢复pending、两个Adapter实例并发Prepare精确重放。
+- **提交：** 实现/文档/任务计划 `6b89018edb96456142e11f0bb66774fe175efdd5`；追加backup与并发测试 `08a6f02a76615ecda6d85ada1cc8b31d1fa62231`。
+- **最终CI：** [Knowledge Quality Run 46253164725](https://github.com/rexyll/cnc-knowledge/actions/runs/46253164725)，head `08a6f02a76615ecda6d85ada1cc8b31d1fa62231`，两个必需Job均success；全库856项unittest运行、40项跳过；CH12数值资源143项通过；knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **限制：** 当前Trust Registry由调用方注入，InMemory实现volatile；SQLite backup/restore仅测试API恢复，不等于断电/WAL崩溃认证；Anchor自身整库回滚无法由该库内数据自证，需独立域外monotonic witness；单机SQLite不构成生产EWA/独立物理故障域；跨Witness/Anchor/Etcd无共同原子事务。
+- **安全边界：** Production Unified schema-v2仍为唯一生产authority；未接入生产Witness/Etcd，不执行迁移、Restore、激活或Cutover；含Grant history的通用Restore继续fail-closed。
+- **状态：** DONE（单机持久化参考适配器及6项专项测试、全库Knowledge Quality CI通过main；生产资格验证明确留待后续）。

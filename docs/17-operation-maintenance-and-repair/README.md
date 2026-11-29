@@ -765,3 +765,10 @@ Anchor状态机强制PREPARED→COMMITTED→FINALIZED或PREPARED→ABORTED；每
 新增[SQLite持久化适配器](../../scripts/spare_parts_provider_grant_floor_witness_external_anchor_sqlite.py)、[专项测试](../../tests/test_spare_parts_provider_grant_floor_witness_external_anchor_sqlite.py)与[设计/验证边界说明](provider-grant-floor-witness-external-anchor-sqlite-adapter.md)。适配器将Round105 checkpoint、pending signed envelope及transition history存入独立SQLite数据库；每次写操作在`BEGIN IMMEDIATE`中重新加载状态并执行Round105状态机，WAL + `synchronous=FULL`，重启时重验checkpoint digest和pending签名。私钥不落库。
 
 **边界：** Trust Registry仍由调用方注入，当前InMemory registry不持久化；Anchor自身整库回滚无法由库内数据自证；单机SQLite不构成独立物理/备份故障域；跨Witness/Anchor/Etcd无共同原子事务。本轮专项测试仅验证关闭/重开恢复，不等同于断电/WAL故障认证。生产Unified schema-v2仍为唯一authority，未连接生产业务，也不执行迁移、Restore、激活或Cutover。
+
+
+### 第一百零六轮完成状态
+
+**Round106** SQLite Anchor Adapter已加入，支持checkpoint/pending/history持久化、重启恢复、WAL配置、backup API恢复及并发Adapter实例写串行化。6项专项测试通过。CI：[Knowledge Quality Run 46253164725](https://github.com/rexyll/cnc-knowledge/actions/runs/46253164725)，全库856项运行、40项跳过，CH12 143项通过，lint 0 errors / 5 warnings，结构/data 0 errors，CH17离线模拟30项且failed=0。
+
+边界仍是单机SQLite参考实现；不证明Anchor自身不可回滚、断电/WAL故障恢复或生产独立故障域；Trust Registry未持久化；跨存储不具备原子事务。Production Unified schema-v2仍为唯一authority。
