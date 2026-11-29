@@ -1840,3 +1840,6 @@
 
 
 **CI验收更新：** 最新提交 `5cf26ab0910dc6a17206b6de37f2fcf74db0a5cf` 的Knowledge Quality run `46258604499` 两个必需Job通过；888项unit tests运行、40项环境跳过。模型覆盖完整pending tuple、固定服务key身份、记录链/审计链完整性和并发单赢家。**状态仍为IN PROGRESS**，后续需完成Round107接口适配和Guarded Anchor故障语义联测。
+
+
+**Round109接口适配验收：** 已新增服务到Round107 `MonotonicityWitness` 的适配器，显式维护服务记录摘要与旧协议摘要映射，服务端CAS比较仍使用服务摘要。Guarded Anchor联测覆盖prepare/commit、提交前失败后原request_id重试、提交后响应丢失精确恢复、服务不可用fail-closed。最新CI run `46259289180` 两个必需Job成功；全库905项运行、40项环境跳过；CH12资源测试143项通过。**状态：IN PROGRESS**；后续审查跨适配器实例、重启与并发CAS边界。
