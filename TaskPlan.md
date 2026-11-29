@@ -1805,3 +1805,6 @@
 - **限制：** 仅设计与离线验证；不创建云资源、不配置PKI/KMS/HSM、不部署Etcd/Raft、不接入生产业务、不执行迁移/Restore/激活/Cutover。
 - **验收：** 每个威胁都有检测/阻断/恢复策略、证据和责任边界；设计与Round108/109/110接口保持兼容；Knowledge Quality两个必需Job通过。
 - **状态：** PLANNED（Round111）。
+
+
+**Round110 epoch fencing补充验收：** 发现并修复旧service generation已提交但响应丢失、服务端volatile幂等缓存随实例替换而丢失时，不能把新epoch的GetRequest(NotFound)解释为旧请求未提交。现在DurableWitnessClient与Round107 adapter对GetRequest、Initialize、AdvanceCAS、GetHead和GetRecord传递固定service_id/service_epoch；本地服务在同一锁内、查幂等缓存/读head/写入前原子校验。旧epoch请求不会跨epoch重放；错误epoch首发不产生服务端写入。最新CI run `46263869417` 两个必需Job通过：938项运行、40项环境跳过；CH12 143项通过。Round110保持DONE；本地fake epoch仍不是耐久单调信任根。
