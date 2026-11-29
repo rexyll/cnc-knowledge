@@ -171,3 +171,16 @@ PROPOSED / NOT APPROVED. No TSA vendor, independent time service, trust policy o
 ### 10.1 Repository documentation validation
 
 The ADR, task-plan and resource-index changes in main commit `d868ee655c02c31de97e205ef97037b87f35a42e` passed both required jobs in [Knowledge Quality run 46277392974](https://github.com/rexyll/cnc-knowledge/actions/runs/46277392974): 976 repository tests passed (40 environment-gated skips), CH12 numerical-resource tests 143 passed, strict knowledge validation 0 errors (204 Markdown files / 665 internal links), and CH17 offline simulation 30 scenarios / 0 failures with `business_test_status=NOT_RUN`, no external connections and no writes. This validates repository integrity and the documentation change only. It does not approve the proposed Time Authority, TSA profile, accuracy bounds, failure matrix or production protocol.
+
+
+## 11. Provider-neutral Time Authority contract clarification (ADR-111-003)
+
+The detailed API and recovery contract is maintained in [Time Authority interface and durable recovery model](./provider-grant-floor-witness-time-authority-interface-contract.md). The following points refine, rather than replace, this ADR:
+
+1. **RFC 3161 nonce is correlation, not an idempotency key.** A request nonce must be echoed when supplied, but RFC 3161 does not require a second submission carrying the same nonce to return the same serial, genTime or DER token. A local TA journal therefore cannot prove recovery of a remote token lost before durable archival.
+2. **A poll handle is not automatically a durable operation ID.** The optional RFC 3161 TCP polling flow does not satisfy this contract when the handle is only available in the response that may itself be lost. The provider must support lookup by a client-preselected stable ID, or an equivalent recoverable operation reference.
+3. **Provider capability is a strict-profile gate.** C1 (native upstream idempotency) and C2 (durable lookup by client-preselected ID) are candidates for strict automated recovery. C3 (ordinary RFC 3161 request/response without durable lookup) must remain OUTCOME_UNKNOWN after an ambiguous submission and cannot automatically resend.
+4. **Serial semantics must not be overstated.** RFC 3161 requires a unique serial for each token from a given TSA and requires that uniqueness to survive service interruption/crash. It does not require the serial integer to increase monotonically. Numeric serial high-water/rollback detection is an additional TSA-specific policy/control, not an RFC guarantee.
+5. **Accuracy may be supplied outside the token.** RFC 3161 defines Accuracy as optional and says that, when absent, accuracy may be available through other means such as the TSA policy. The verifier must resolve a bounded value from the pinned policy or mark the time interval unavailable; it must not silently assume zero uncertainty.
+
+ADR-111-003 remains PROPOSED / NOT APPROVED. The capability matrix ASSET-000102 is also PROPOSED_NOT_APPROVED / NOT_RUN. No live TSA, provider adapter, token verifier or Root/Anchor change is implemented by this design update.

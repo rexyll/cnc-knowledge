@@ -527,3 +527,13 @@
 - **验收数据：** 全库 `Ran 976 tests` / `OK (skipped=40)`；CH12 143项通过；strict knowledge validation `RESULT: PASS (0 errors)`，204 Markdown files、665 internal links；CH17离线模拟 `simulated=30; failed=0; business_test_status=NOT_RUN; external_connections=NO; writes=NO`。
 - **限制：** 此CI验证文档、索引、链接及既有测试，不是TSA token签发/验证测试，不验证真实UTC准确度、Time Authority serial/ledger防回滚、独立管理域或Root/Anchor分布式恢复。
 - **设计状态：** ADR-111-002和ASSET-000100仍PROPOSED / NOT_APPROVED；ASSET-000101 16项时间证明故障矩阵仍PROPOSED_NOT_APPROVED / NOT_RUN；R111-11继续对strict time-attested profile和时间年龄SLO保持BLOCKING。
+
+
+## Round111 Time Authority接口契约与耐久恢复语义（2026-11-29）
+
+- **目标：** 将ADR-111-002中的Time Authority要求细化为provider-neutral API、状态机、远端能力等级和上线验收门槛；重点分析普通RFC 3161在“远端已签发、响应/原DER未持久化”窗口是否可安全恢复。
+- **标准核验：** RFC 3161 §2.1要求每个新token的serial唯一，并明确该属性在服务中断/崩溃后保持；§2.4.1/2.4.2规定nonce可选、若请求含nonce则token必须原样回显，Accuracy字段可选且缺失时可从TSA policy等其他渠道取得精度；§3.3只定义可选poll transport。RFC 3161没有定义本项目的应用层稳定request ID和原token查询接口。RFC 5816允许ESSCertIDv2；RFC 8915保护NTP同步包，不替代commit专属token。
+- **关键纠偏：** 相同nonce不保证TSA返回相同serial、genTime或DER token；本地TA journal不能恢复其持久化前丢失的远端签名副作用。新增C1原生上游幂等键、C2按客户端预选ID的durable lookup、C3普通RFC 3161三档能力；C3在SUBMISSION_UNKNOWN后必须保持OUTCOME_UNKNOWN且禁止自动重发。poll handle若只存在于丢失的初次响应，也不能算C2。
+- **交付：** 新增ADR-111-003接口契约文档、ASSET-000102 27项契约/故障验收矩阵；同步ADR-111-002补充说明、CH17 TaskPlan、章节README、资源README、ASSET索引及根TaskPlan。
+- **边界：** 仅协议/接口设计，无代码实现、无供应商选型、无真实TSA调用、无PKI/HSM/KMS或生产Root/Anchor连接。所有27项矩阵状态为PROPOSED_NOT_APPROVED / NOT_RUN；R111-11仍BLOCKING，不能宣称strict time-attested profile或age-SLO已验收。
+- **CI：** 本次文档提交push后由Knowledge Quality workflow自动验证；提交和workflow结果以本文件后续验收记录为准，不将仓库lint/测试等同于远端TSA语义验证。

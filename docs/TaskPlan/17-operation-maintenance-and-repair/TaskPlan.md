@@ -1988,3 +1988,16 @@
 - **验证：** 全库976项测试通过、40项环境skip；CH12 143项通过；strict knowledge validation 0 errors（204 Markdown、665内部链接）；CH17离线模拟30项、0失败、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - **范围：** CI验证ADR、资源矩阵、任务计划、索引和README的仓库结构/链接质量，不验证TSA真实时钟、证书链、Token生成或分布式Root/Anchor。
 - **状态：** ADR-111-002与ASSET-000100/000101仍PROPOSED / NOT_APPROVED；16项故障矩阵仍PROPOSED_NOT_APPROVED / NOT_RUN。R111-11对strict time-attested profile和age-based SLO继续BLOCKING。
+
+
+### Round111 Time Authority接口契约与耐久恢复语义（ADR-111-003）
+
+- **目标：** 将ADR-111-002的时间证明要求拆解为供应商无关的TA API和可验证恢复契约，识别RFC 3161原生能力与项目额外要求的边界。
+- **范围：** 定义ReserveTimeRequest、BeginSubmission、GetTimeRequest、GetTimeEvidence；绑定authority ID/epoch、Root service generation、phase、原始DER、nonce、request digest及固定policy/provider profile。
+- **能力分级：** C1上游原生幂等键；C2按客户端预选稳定ID的耐久操作查询；C3普通RFC 3161 request/response。C3在SUBMISSION_UNKNOWN后不得自动重发；初次响应里一次性返回的poll handle若不能按稳定ID恢复，不满足C2。
+- **状态/恢复：** RESERVED必须先持久化；BeginSubmission在发送前持久化SUBMISSION_UNKNOWN；只有权威同代NotAccepted可支持首次/精确重试；TOKEN_DURABLE必须先保存和精确读回原DER；post-token未知时保持ROOT_COMMITTED_PENDING_TIME_PROOF。
+- **标准边界：** RFC 3161要求serial对每个token唯一且跨崩溃保持，但不要求数值单调；nonce只用于请求/响应匹配；Accuracy是可选字段，缺失时可由版本化TSA policy等其他渠道限定。RFC 5816补充ESSCertIDv2，RFC 8915不是commit专属时间戳。
+- **交付：** provider-grant-floor-witness-time-authority-interface-contract.md；ASSET-000102及provider-grant-floor-witness-time-authority-interface-contract-v1.csv（27项提案场景）。
+- **验收标准：** 不将本地journal幂等冒充上游签发幂等；未知结果不产生第二个token；NotFound必须同代、权威、一致；原DER可精确恢复；签名/nonce/imprint/policy/accuracy/serial/归档和Root/Anchor绑定均有验收证据。
+- **边界：** 不选TSA/UTC来源/精度阈值或多TSA门槛；不实现TA，不连接网络或生产服务；所有矩阵保持PROPOSED_NOT_APPROVED / NOT_RUN。
+- **状态：** DONE（设计文档与矩阵已完成；不表示接口实现或生产批准）。R111-11仍BLOCKING，ADR-111-002/003仍PROPOSED / NOT APPROVED。

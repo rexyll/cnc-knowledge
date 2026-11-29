@@ -917,3 +917,9 @@ Added `RootContinuityReconciler` and bounded Root proof listing, with the Anchor
 ### Round111：Root Commit可信时间证明（ADR-111-002）
 
 新增[Root Commit Trusted Time Attestation ADR](./provider-grant-floor-witness-root-commit-time-attestation-adr.md)，提出Root CommitCAS前intent timestamp、CommitCAS后Root commit timestamp的双证据区间；intent digest进入Root commit core，post-token bundle digest由Continuity Anchor绑定。文档明确Time Authority必须支持原request ID/nonce的持久GetTimestampRequest、TSA accuracy/签名/证书/撤销校验和独立防回滚；RFC 3161为候选令牌格式而非服务选型，NTS不能替代提交专属时间戳。相关资源为ASSET-000100与16项ASSET-000101故障矩阵，均为PROPOSED / NOT_APPROVED或PROPOSED_NOT_APPROVED / NOT_RUN；未实现或连接真实TSA，R111-11仍BLOCKING。文档与索引通过[Knowledge Quality run 46277392974](https://github.com/rexyll/cnc-knowledge/actions/runs/46277392974)：976测试/40环境skip，CH12 143，lint 0 errors，204 Markdown/665 links，CH17离线30/0失败。该CI不等于时间证明或生产验收。
+
+
+### Round111 — Time Authority接口与恢复契约（ADR-111-003）
+
+- [Time Authority接口契约与耐久请求恢复模型](./provider-grant-floor-witness-time-authority-interface-contract.md) — 定义provider-neutral API、RESERVED/SUBMISSION_UNKNOWN/TOKEN_DURABLE等状态、C1/C2/C3上游能力级别，以及普通RFC 3161响应丢失时必须fail-closed的边界；PROPOSED / NOT APPROVED。
+- [Time Authority接口与恢复契约验收矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-interface-contract-v1.csv) — 27项验收/故障场景，覆盖幂等、并发、远端响应丢失、NotFound可信性、nonce/serial/accuracy、证书、DER归档和Root/Anchor恢复；ASSET-000102，全部PROPOSED_NOT_APPROVED / NOT_RUN。

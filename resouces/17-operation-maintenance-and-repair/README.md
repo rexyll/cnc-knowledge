@@ -751,3 +751,9 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 - [provider-grant-floor-witness-root-commit-time-attestation.md](./provider-grant-floor-witness-root-commit-time-attestation.md) — 两阶段RFC 3161 intent/post-commit证据、Root/Continuity绑定、time interval和运维边界。对应ASSET-000100；PROPOSED / NOT_APPROVED；文档/索引通过Knowledge Quality run 46277392974（976测试/40环境skip，CH12 143，lint 0 errors）。
 - [provider-grant-floor-witness-root-commit-time-attestation-failure-matrix-v1.csv](./provider-grant-floor-witness-root-commit-time-attestation-failure-matrix-v1.csv) — 16项时间权威、nonce/idempotency、token验证、serial回滚、Anchor绑定和年龄区间故障场景。对应ASSET-000101；全部PROPOSED_NOT_APPROVED / NOT_RUN。
+
+
+## Round111 — Time Authority接口与恢复契约（ADR-111-003）
+
+- [provider-grant-floor-witness-time-authority-interface-contract-v1.csv](./provider-grant-floor-witness-time-authority-interface-contract-v1.csv) — 27项provider-neutral TA接口/耐久恢复验收场景；重点验证C1/C2/C3上游能力差异、普通RFC 3161响应丢失后的OUTCOME_UNKNOWN、原DER精确恢复、authority epoch/ledger回滚、nonce/serial/accuracy语义；全部PROPOSED_NOT_APPROVED / NOT_RUN。对应ASSET-000102。
+- [provider-grant-floor-witness-time-authority-interface-contract.md](../../docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-interface-contract.md) — 配套接口/状态机/安全边界文档；不代表供应商选型、实现或生产批准。

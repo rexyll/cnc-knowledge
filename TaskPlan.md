@@ -1851,3 +1851,6 @@
 
 - `d868ee655c02c31de97e205ef97037b87f35a42e` 的 [Knowledge Quality run 46277392974](https://github.com/rexyll/cnc-knowledge/actions/runs/46277392974) 两个必需Job成功：全库976测试通过/40环境skip，CH12 143项通过，lint 0 errors（204 Markdown、665内部链接），CH17离线模拟30/0失败。
 - 该run只验证文档与仓库结构，不验证Time Authority/TSA真实时间准确度、证书、durable timestamp ledger或生产Root/Anchor；ADR仍未批准，R111-11继续BLOCKING。
+
+
+**Round111 Time Authority接口契约（ADR-111-003，2026-11-29）：** 将Root可信时间证明的TA边界细化为provider-neutral接口、耐久ledger状态机与上游provider能力等级。关键约束：本地journal幂等不证明远端TSA exactly-once；RFC 3161 nonce只作响应关联，普通request/response在签发后响应丢失时不能自动恢复原DER。C1原生幂等键与C2按客户端稳定ID的耐久查询为严格profile候选；C3普通RFC 3161在SUBMISSION_UNKNOWN后保持OUTCOME_UNKNOWN、禁止自动重发。同步更正serial只需唯一且跨崩溃保持，不代表RFC要求数值单调；Accuracy可选，未提供时可由版本化TSA policy提供边界。交付ADR-111-003、ASSET-000102 27项提案矩阵。仅设计，未实现/未选供应商/未调用TSA；R111-11继续BLOCKING。
