@@ -1821,3 +1821,6 @@
 
 
 **Round111 Durable Root Client集成最终验收（2026-11-29）：** 新增Root专用SQLite request journal与`DurableRootCommitClient`，并将`build_root_request`/`root_request_digest`统一为Root与客户端共同使用的canonical构造路径；Round110 Witness Service v1 journal格式保持兼容。恢复流程坚持persist-before-send、GetRequest-first、同代权威NotFound后原ID/原canonical bytes精确重试，Root/Continuity exact proof验证后才在客户端记录COMMITTED。并发测试暴露并修复了journal终态重复转移、Root迟到BindEnvelope、迟到build_envelope状态竞态和request ID regex转义问题；失败运行保留于TaskHistory。最终 [Knowledge Quality run 46269488349](https://github.com/rexyll/cnc-knowledge/actions/runs/46269488349) 两个必需Job成功：全库962项测试运行（40项环境skip）、CH12 143项通过、knowledge lint 0 errors、CH17离线模拟30项/0失败/无外部连接/无业务写入。此成果限单机本地参考模型，不代表分布式/生产服务；下一步为Root提交到Continuity的有序积压协调与中断恢复。R111-09/R111-10仍BLOCKING，ASSET-000093/094/095仍PROPOSED_NOT_APPROVED / NOT_RUN。
+
+
+**Round111 Root Continuity backlog reconciler进展（2026-11-29）：** 新增`RootContinuityReconciler`/`RootContinuityBatchResult`及Root有界proof读取接口。Continuity Anchor的durable head_position为唯一恢复游标；每轮先校验Root/Anchor完整链，再按position递增追加限定批次，结束时再次核验并报告remaining backlog。Anchor重复append只有在position、commit_id、commit_digest和Root predecessor digest完全一致时才幂等；乱序、不同证据、Root/Anchor篡改、Root恢复落后于Anchor均fail-closed。新增专项测试覆盖2/2/1批次排空、空积压、中途崩溃重启、参数边界、缺口/乱序、精确重放、双协调器并发和篡改。资源登记ASSET-000098。当前CI待验收；本地fake不构成分布式/生产协调服务，R111-09/R111-10继续BLOCKING。

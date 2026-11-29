@@ -730,3 +730,8 @@ python scripts/spare_parts_fixture_validator.py --root . \
 ## Round111 — Durable Root Client本地集成
 
 - [provider-grant-floor-witness-root-durable-client-integration.md](./provider-grant-floor-witness-root-durable-client-integration.md) — Round111 Root专用客户端journal与恢复适配器边界文档；与Round110 Witness Service v1 journal格式分离；只记录本地合成模型，不代表生产远程客户端或独立防回滚信任根。对应ASSET-000097。
+
+
+## Round111 — Root Continuity backlog reconciler
+
+- [provider-grant-floor-witness-root-continuity-reconciler.md](./provider-grant-floor-witness-root-continuity-reconciler.md) — Root提交日志到Continuity Anchor有界积压协调器；Anchor head作为唯一持久恢复游标，记录有序批次、崩溃恢复、精确幂等、并发收敛和fail-closed限制。对应ASSET-000098。

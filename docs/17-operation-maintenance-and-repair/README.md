@@ -897,3 +897,8 @@ Round110客户端durable request journal及端到端恢复实现已完成。覆�
 ### Round111 Durable Root Client — final local CI evidence
 
 The Root-specific durable client adapter preserves Round110 journal compatibility while storing the exact Round111 Root canonical request. It implements persist-before-send, GetRequest-first recovery, same-generation exact retry, Root/Continuity verification before client COMMITTED, and concurrency-safe same-evidence replay. The final [Knowledge Quality run 46269488349](https://github.com/rexyll/cnc-knowledge/actions/runs/46269488349) passed both required jobs: 962 tests (40 environment skips), CH12 143 tests, knowledge checks 0 errors, and CH17 offline simulation 30/30 with no external connections or writes. This remains a local reference model, not production approval; R111-09/R111-10 are still BLOCKING.
+
+
+### Round111：Root Commit → Continuity backlog reconciler
+
+新增资源说明 [provider-grant-floor-witness-root-continuity-reconciler.md](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-continuity-reconciler.md)，实现和专项测试分别位于 `../../scripts/spare_parts_provider_grant_floor_witness_root_commit_reference.py` 与 `../../tests/test_spare_parts_provider_grant_floor_witness_root_continuity_reconciler.py`。`SQLiteRootAuthority.list_commit_proofs()` 提供经摘要检查的有界Root日志切片；`RootContinuityReconciler.run_once(batch_size)` 从连续性锚当前head位置派生恢复游标，按Root position顺序最多处理限定数量commit。Anchor append要求request ID、position、commit digest及Root前驱digest完全一致才允许幂等重放；冲突和缺口fail-closed。专项测试覆盖批次2/2/1、空积压、批次中断与重启、有界参数、乱序提交、精确重放、双协调器并发收敛、Root/Anchor篡改及旧Root恢复。当前代码与测试CI尚在执行，最终结果以最新main-head workflow为准。仍是单机本地fake，R111-09/R111-10继续BLOCKING。

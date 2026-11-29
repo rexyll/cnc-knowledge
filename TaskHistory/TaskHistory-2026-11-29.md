@@ -467,3 +467,14 @@
 - **Implementation outcome:** Root-specific durable client journal and adapter now use byte-identical canonical request construction to the Root, retain Round110 journal compatibility, enforce persist-before-send/GetRequest-first/exact same-generation same-ID retry, and mark local COMMITTED only after Root plus exact continuity evidence verifies. The local synthetic integration suite has 9 test methods; Root reference suite now also checks monotonic exact-envelope replay.
 - **Next work:** design/implement ordered Root-commit-to-continuity backlog reconciliation and validate interrupted batch recovery. R111-09/R111-10 remain BLOCKING; ASSET-000093/094/095 remain `PROPOSED_NOT_APPROVED / NOT_RUN`.
 - **Security boundary unchanged:** all stores remain local and share host/filesystem/administrative control; no remote Root, independent failure domain, WORM, enterprise PKI/mTLS, RBAC/ABAC, HSM/KMS, Root-of-roots, production DR or production integration has been proven.
+
+
+## Round111 Root Continuity backlog reconciler (2026-11-29)
+
+- **Implementation:** added a bounded Root-to-Continuity backlog worker. Root proof slices are validated against canonical commit JSON and commit digest; batches are capped at 1024.
+- **Durable cursor:** Continuity Anchor `head_position` is the only resume cursor. Each append is individually durable; after interruption, the next run resumes at the first position after the Anchor head.
+- **Strict replay:** append idempotency now checks Root position, commit ID, commit digest and Root predecessor digest. Same ID at another position, or another ID/evidence at an occupied position, is rejected.
+- **Concurrent recovery:** separate local workers use SQLite transactional append and confirm already-present entries only when all Root evidence matches.
+- **Tests:** added `tests/test_spare_parts_provider_grant_floor_witness_root_continuity_reconciler.py` covering bounded 2/2/1 batches, empty backlog, mid-batch restart, range bounds, out-of-order gaps, exact replay, two workers, Root/Anchor tamper and stale Root restore.
+- **CI:** source commit `d11e18a057571125021369f95e9afbb520b9dc10` first passed the existing suite; new test commit `72b33c62f5255ac658056e9e4d5b1b071bc1a2f6` is under validation. Final acceptance will cite the completed latest main-head run, not an intermediate code-only run.
+- **Boundary:** all stores remain same-host local fakes. No network scheduler, cross-host coordination, WORM, PKI/mTLS, KMS/HSM or Root-of-roots has been implemented. R111-09 / R111-10 remain BLOCKING; formal matrices are still PROPOSED_NOT_APPROVED / NOT_RUN.

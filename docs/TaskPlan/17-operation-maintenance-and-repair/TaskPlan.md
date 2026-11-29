@@ -1928,3 +1928,14 @@
 - **Resources:** ASSET-000097, `resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-durable-client-integration.md`.
 - **Next:** ordered Root commit / Continuity backlog reconciliation with bounded batches and interruption recovery.
 - **Status:** local client integration complete for the reference-model contract; Round111 remains IN PROGRESS. R111-09/R111-10 remain BLOCKING; formal matrices remain PROPOSED_NOT_APPROVED / NOT_RUN. No production network or external service was contacted.
+
+
+### Round111 Root Continuity backlog reconciliation
+
+- **Implementation:** added `RootContinuityReconciler` and `RootContinuityBatchResult` in `scripts/spare_parts_provider_grant_floor_witness_root_commit_reference.py`; Root exposes bounded `list_commit_proofs(after_position, limit)`.
+- **Cursor:** the Anchor's durable `head_position` is the sole resume cursor; no second work queue/cursor is introduced. Each run verifies Root and Anchor chains before and after a bounded batch.
+- **Ordering/idempotency:** process strictly increasing Root positions. Anchor append replay requires exact position, commit ID, commit digest and Root predecessor digest; an occupied position with different evidence is an integrity failure. Concurrent local workers may confirm only an exact pre-existing entry.
+- **Recovery:** each Anchor append is durable. A mid-batch process interruption resumes after the current Anchor head; missing predecessor, tamper and stale Root restore remain fail-closed.
+- **Coverage:** added `tests/test_spare_parts_provider_grant_floor_witness_root_continuity_reconciler.py` for 2/2/1 bounded drain, empty backlog, interruption/restart, limits, out-of-order append, exact replay, two workers, Root/Anchor tamper and stale Root snapshot.
+- **Resource:** ASSET-000098, `resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-continuity-reconciler.md`.
+- **Status:** implementation/tests added; latest main-head CI pending. Local fake only. R111-09 / R111-10 remain BLOCKING; formal matrices remain PROPOSED_NOT_APPROVED / NOT_RUN.
