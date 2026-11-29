@@ -1742,3 +1742,6 @@
 
 
 **Round109实施状态更新：** 已新增 `scripts/spare_parts_provider_grant_floor_witness_service.py` 与专项测试 `tests/test_spare_parts_provider_grant_floor_witness_service.py`，并新增 `docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-monotonicity-service-reference-model.md`。目前实现为进程内volatile test fake，覆盖显式bootstrap、双字段CAS、request_id幂等、提交前/提交后响应丢失故障注入、Ed25519回执及固定公钥验签、审计链、并发单赢家和调用方状态对象隔离。状态改为 IN PROGRESS；全库CI尚待最新提交验证。生产边界保持不变。
+
+
+**Round109质量门禁更新：** 最新提交 `5cf26ab0910dc6a17206b6de37f2fcf74db0a5cf` 的 Knowledge Quality workflow run `46258604499` 两个必需Job均success；全库单元测试888项运行、40项环境跳过。已覆盖严格checkpoint/pending完整元组、回执固定key_id校验、immutable record chain重算及调用方对象隔离。Round109仍为IN PROGRESS；下一步完成与Round107 MonotonicityWitness协议的适配器验证及故障语义联测。
