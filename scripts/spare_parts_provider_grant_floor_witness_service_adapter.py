@@ -327,6 +327,21 @@ class MonotonicityWitnessServiceAdapter:
             expected_sequence, expected_record_digest,
         )
         service_expected_digest = self._service_digests.get(mapping_key)
+        if service_expected_digest is None and self.request_journal is not None:
+            prior = self.request_journal.find_advance_request(
+                witness_id=checkpoint.witness_id, namespace_id=checkpoint.namespace_id,
+                expected_sequence=expected_sequence, next_state=state,
+            )
+            if prior is not None:
+                stored_request = json.loads(prior.canonical_request.decode("utf-8"))
+                service_expected_digest = stored_request["payload"]["expected_record_digest"]
+                historical = self.service.get_record(
+                    checkpoint.witness_id, checkpoint.namespace_id, expected_sequence,
+                )
+                observed = self._record(historical)
+                if observed.record_digest != expected_record_digest:
+                    raise ExternalAnchorError("journaled AdvanceCAS does not match the Round107 expected record")
+                self._service_digests[mapping_key] = service_expected_digest
         if service_expected_digest is None:
             current = self.service.get_head(checkpoint.witness_id, checkpoint.namespace_id)
             observed = self._record(current)
