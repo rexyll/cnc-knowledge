@@ -6,6 +6,9 @@ from scripts.spare_parts_provider_grant_floor_witness_external_anchor_sqlite imp
 from scripts.spare_parts_provider_grant_floor_witness_monotonicity import InMemoryMonotonicityWitness, MonotonicityGuardedAnchor
 from tests.test_spare_parts_provider_grant_floor_witness_external_anchor_sqlite import SQLiteExternalWitnessAnchorTests
 
+_WITNESS = "witness-round106"
+_NAMESPACE = "/cnc/migration/isolated/round106-anchor/"
+
 
 class MonotonicityGuardTests(SQLiteExternalWitnessAnchorTests):
     def _backup(self, path: Path) -> None:
