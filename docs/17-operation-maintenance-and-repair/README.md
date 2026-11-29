@@ -794,3 +794,8 @@ Round107 [Anchor独立单调性见证设计](provider-grant-floor-witness-extern
 ### Round109：独立单调见证服务本地契约参考实现（计划）
 
 Round108已经冻结远程服务协议。下一步先构建仅供测试的进程内服务端契约模型，覆盖显式bootstrap、线性化CAS、request_id幂等、GetRequest未知结果恢复、Ed25519签名receipt、append-only audit和并发单赢家。该模型用于验证协议核心语义，不提供远程服务、持久性、真实quorum、mTLS/RBAC/KMS/HSM或独立高水位根，不能作为生产monotonicity service。Production Unified schema-v2仍为唯一生产authority；不执行迁移、Restore、激活或Cutover。
+
+
+### Round109：独立单调见证服务本地契约参考实现（实施中）
+
+已新增本地volatile参考模块 `scripts/spare_parts_provider_grant_floor_witness_service.py`、专项测试 `tests/test_spare_parts_provider_grant_floor_witness_service.py` 及边界说明 `provider-grant-floor-witness-monotonicity-service-reference-model.md`。当前模型提供显式bootstrap、双字段CAS、request_id幂等与GetRequest未知结果恢复、Ed25519回执/固定公钥验签、append-only审计链、故障注入和并发单赢家。此模型仅为进程内test fake；不具备持久化、独立故障域、真实quorum或生产认证授权能力。
