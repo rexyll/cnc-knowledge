@@ -85,6 +85,12 @@ def _identity(value: Any, field: str) -> str:
     return value
 
 
+def _namespace(value: Any) -> str:
+    if not isinstance(value, str) or len(value) > 192 or not NAMESPACE.fullmatch(value):
+        raise WitnessServiceError("namespace_id must be one isolated migration namespace")
+    return value
+
+
 def _integer(value: Any, field: str, minimum: int = 0) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < minimum or value > (1 << 63) - 1:
         raise WitnessServiceError(f"{field} must be a bounded non-negative integer")
@@ -267,7 +273,7 @@ class InMemoryMonotonicityWitnessService:
         self, witness_id: str, namespace_id: str, state: Mapping[str, Any] | bytes | str,
         *, request_id: str, expected_absent: bool = True,
     ) -> RequestResult:
-        wid, ns, rid = _identity(witness_id, "witness_id"), _identity(namespace_id, "namespace_id"), _identity(request_id, "request_id")
+        wid, ns, rid = _identity(witness_id, "witness_id"), _namespace(namespace_id), _identity(request_id, "request_id")
         if expected_absent is not True:
             raise WitnessServiceError("initialize requires expected_absent=true")
         normalized = _state(state)
