@@ -11,6 +11,8 @@ import json
 from dataclasses import dataclass
 from typing import Any, Mapping
 
+import rfc8785
+
 from scripts.spare_parts_provider_grant_floor_witness_request_journal import (
     JournalRequest,
     RequestJournalError,
@@ -24,6 +26,8 @@ from scripts.spare_parts_provider_grant_floor_witness_service import (
     WitnessNotFound,
     WitnessServiceError,
     WitnessUnavailable,
+    RECORD_DOMAIN,
+    STATE_DOMAIN,
     verify_service_receipt,
 )
 
@@ -104,6 +108,21 @@ class DurableWitnessClient:
                 expected_request_id=item.request_id,
                 expected_request_digest=item.request_digest,
             )
+            record = result.record
+            state_digest = hashlib.sha256(
+                STATE_DOMAIN + rfc8785.dumps(record.state)
+            ).hexdigest()
+            record_fields = {
+                "format": record.format, "witness_id": record.witness_id,
+                "namespace_id": record.namespace_id, "service_epoch": record.service_epoch,
+                "sequence": record.sequence, "state": record.state,
+                "state_digest": record.state_digest,
+                "previous_record_digest": record.previous_record_digest,
+                "commit_index": record.commit_index,
+            }
+            record_digest = hashlib.sha256(
+                RECORD_DOMAIN + rfc8785.dumps(record_fields)
+            ).hexdigest()
             if (
                 result.request_id != item.request_id
                 or result.request_digest != item.request_digest
@@ -112,11 +131,17 @@ class DurableWitnessClient:
                 or claims["namespace_id"] != item.namespace_id
                 or claims["trust_revision"] != self.trust.trust_revision
                 or claims["policy_revision"] != self.trust.policy_revision
-                or result.record.record_digest != claims["record_digest"]
-                or result.record.witness_id != item.witness_id
-                or result.record.namespace_id != item.namespace_id
+                or record.record_digest != claims["record_digest"]
+                or record.witness_id != item.witness_id
+                or record.namespace_id != item.namespace_id
+                or record.service_epoch != self.trust.service_epoch
+                or record.sequence != claims["sequence"]
+                or record.previous_record_digest != claims["previous_record_digest"]
+                or record.commit_index != claims["commit_index"]
+                or record.state_digest != state_digest
+                or record.record_digest != record_digest
             ):
-                raise WitnessIntegrityError("service result or pinned trust context does not match journal request")
+                raise WitnessIntegrityError("service record, receipt or pinned trust context does not match journal request")
         except WitnessIntegrityError:
             self._mark_unknown_if_pending(item, "service outcome exists but receipt/trust verification failed")
             raise
