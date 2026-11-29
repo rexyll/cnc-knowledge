@@ -425,7 +425,11 @@ class SQLiteRootAuthority:
         )
         result = dict(zip(names, row))
         result["service_epoch"] = int(result["service_epoch"])
-        result["request"] = _decode_json(bytes(result.pop("request_json")))
+        canonical_request = _decode_json(bytes(result.pop("request_json")))
+        result["request"] = canonical_request
+        # Flatten the immutable request envelope for the state-machine helpers.
+        for key, value in canonical_request.items():
+            result.setdefault(key, value)
         return result
 
     def _select_request(self, connection: sqlite3.Connection, request_id: str) -> dict[str, Any]:
