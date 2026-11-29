@@ -593,8 +593,17 @@ class EtcdWitnessFloorIntegrationTests(unittest.TestCase):
             [AuthorityStoreCompare(self.authority.meta_key, "VALUE", "EQUAL", old_entry.value)],
             [AuthorityStorePut(self.authority.meta_key, self.authority._canonical(changed))],
         )
-        with self.assertRaises(ProviderGrantFloorWitnessConflict):
+        original_abort = protocol._witness_abort
+        protocol._witness_abort = lambda *args, **kwargs: (_ for _ in ()).throw(
+            SystemExit("simulated process stop after Etcd PREPARE abort marker")
+        )
+        with self.assertRaises(SystemExit):
             protocol._prepare_etcd(intent, old_meta, old_entry)
+        protocol._witness_abort = original_abort
+        record = self.witness.get_intent(self.namespace, intent.intent_id)
+        self.assertEqual(record.status, "PREPARED")
+        reconciled = protocol.reconcile_committed_head()
+        self.assertIsNone(reconciled["pending_witness_intent"])
         record = self.witness.get_intent(self.namespace, intent.intent_id)
         self.assertEqual(record.status, "ABORTED")
         self.assertEqual(self.witness.get_head(self.namespace).head_sequence, old_meta["event_sequence"])
@@ -642,9 +651,18 @@ class EtcdWitnessFloorIntegrationTests(unittest.TestCase):
         proof = protocol._write_etcd_abort(
             intent, prepared, prepared_entry, (), self.authority._event_key(intent.next_sequence)
         )
-        protocol._witness_abort(intent, proof)
+        original_abort = protocol._witness_abort
+        protocol._witness_abort = lambda *args, **kwargs: (_ for _ in ()).throw(
+            SystemExit("simulated process stop after Etcd ABORT")
+        )
+        with self.assertRaises(SystemExit):
+            protocol._witness_abort(intent, proof)
+        protocol._witness_abort = original_abort
         self.assertIsNone(self.authority._read_meta()[0]["pending_witness_intent"])
+        self.assertEqual(self.witness.get_intent(self.namespace, intent.intent_id).status, "PREPARED")
+        protocol.reconcile_committed_head()
         self.assertEqual(self.witness.get_intent(self.namespace, intent.intent_id).status, "ABORTED")
+        self.assertIsNone(self.witness.get_head(self.namespace).pending_intent_id)
 
 
 if __name__ == "__main__":
