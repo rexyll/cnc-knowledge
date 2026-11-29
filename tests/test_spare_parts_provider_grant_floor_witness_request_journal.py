@@ -152,5 +152,13 @@ class SQLiteClientRequestJournalTests(unittest.TestCase):
         self.assertTrue(self.journal.verify_integrity())
 
 
+    def test_journal_digest_matches_service_request_digest_contract(self):
+        from scripts.spare_parts_provider_grant_floor_witness_service import InMemoryMonotonicityWitnessService
+        item = self.prepare()
+        service = InMemoryMonotonicityWitnessService()
+        expected = service._request_digest("Initialize", WITNESS, NAMESPACE, PAYLOAD)
+        self.assertEqual(item.request_digest, expected)
+
+
 if __name__ == "__main__":
     unittest.main()
