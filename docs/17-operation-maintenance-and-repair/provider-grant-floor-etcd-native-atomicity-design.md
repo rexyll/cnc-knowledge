@@ -312,3 +312,94 @@ Round100新增14个测试方法，覆盖显式空prefix bootstrap、FENCE→Rece
 **验证：** [Knowledge Quality Run 46166245575](https://github.com/rexyll/cnc-knowledge/actions/runs/46166245575) 的两个必需Job均success；全库790项unittest运行、40项环境跳过，其余750项通过；CH12数值资源143项通过；strict knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0，且明确 `business_test_status=NOT_RUN`、`external_connections=NO`、`writes=NO`。
 
 **边界：** 所有Round100 Etcd测试均使用 `EtcdV3CoordinatorAuthorityStore + InMemoryEtcdV3Client` 单进程契约fake；没有真实Etcd server/Raft quorum、多主机、网络分区或snapshot恢复验证。完整event-chain逐笔复核为正确性优先的O(n)基线，不构成吞吐量验收。Round99域外Witness PREPARE/COMMIT/FINALIZE仍只是设计，未实现生产witness持久服务；Etcd整群旧snapshot回滚仍不能由Etcd自身meta/root检测。Production Unified schema-v2仍是唯一生产authority；未执行迁移、Grant-aware Restore、业务激活或Cutover，含Grant history的通用Restore继续fail-closed。
+
+
+## 15. Round101 域外Witness持久化参考实现与严格逐笔提交结果
+
+Round101新增 `scripts/spare_parts_provider_grant_floor_witness.py`，并将其可选strict-witness提交协议接入Round100 `EtcdProviderGrantFloorAuthority`。该实现以独立SQLite文件作为本地持久化Witness参考服务，严格路径为：
+
+`Witness PREPARE → Etcd PREPARE → Etcd业务COMMIT → Witness COMMIT → Etcd FINALIZE → Witness FINALIZED`
+
+调用方只有在完整流程最终收敛后才获得Floor操作成功结果。任一阶段遇到无法精确判断的结果时，保持pending intent与写隔离；不允许新operation ID、intent ID或generation覆盖旧状态。
+
+### 15.1 Witness状态模型和持久化
+
+`SQLiteProviderGrantFloorWitnessAuthority`使用单独的持久SQLite文件，表为namespace head与intent record两类：
+
+- namespace head保存单调head sequence/root、pending intent ID及本地CAS revision；
+- intent record保存不可变canonical intent、完整event JSON、PREPARED/COMMITTED/ABORTED/FINALIZED状态、ABORT/FINALIZE proof digest和更新时间；
+- 每个namespace至多一个pending intent；不同namespace可以独立推进；
+- 显式bootstrap只允许全新Witness namespace。已有namespace不允许自动重置或接管；
+- 每次mutation在 `BEGIN IMMEDIATE` 中核对head并推进；SQLite启用WAL与 `synchronous=FULL`，用于本地进程重启后的持久恢复；
+- `prepare()`必须绑定当前previous sequence/root，next sequence严格等于previous+1；next root由domain-separated canonical event正文重算。相同intent完全一致重放幂等，复用ID而内容不同时冲突；
+- `commit()`推进Witness head到next sequence/root，但持续持有pending intent；直到Etcd FINALIZE已精确证明，`finalize()`才清除pending并将intent置为FINALIZED；
+- `abort()`必须提供与namespace/intent/previous sequence/root匹配的Etcd proof；只允许PREPARED状态ABORT。COMMITTED/FINALIZED绝不允许回退为ABORTED。ABORTED intent ID永不复用。
+
+### 15.2 Etcd strict-witness写入路径
+
+Round100 Floor构造器增加可选的 `witness_store`、`require_witness`、`bootstrap_witness`参数。strict模式必须显式注入Witness；新Witness只能和全新空Etcd Floor同时bootstrap。已有Etcd历史不得通过“bootstrap Witness”自动生成信任头部或adopt为可信状态。
+
+对于每笔Floor业务/信任变更：
+
+1. 从当前meta、scope、operation、trust与规范event构造唯一immutable Witness intent。intent ID由namespace、event sequence/type、operation ID及event digest确定；重试继续使用同一intent。
+2. Witness PREPARE先将intent写入独立SQLite，并对namespace pending锁做CAS。
+3. Etcd PREPARE通过meta exact VALUE Compare写入pending intent descriptor，不改变业务scope/operation和event sequence。
+4. Etcd COMMIT通过同一个Txn Compare pending meta、业务key、trust row和event key，并原子写scope/operation/trust/event/meta新root；保留pending intent descriptor，阻止普通Floor写越过该intent。
+5. Witness COMMIT以同一intent推进域外head到next sequence/root，但继续保持pending。
+6. Etcd FINALIZE只有在Etcd COMMIT状态和Witness COMMITTED已确认后才能通过meta exact Compare清空pending，并记录last-witnessed sequence/root。
+7. Witness FINALIZED持久记录Etcd FINALIZE证明后，清除Witness pending lock。只有Etcd pending为空且Witness pending为空、两边head一致时，才结束本次调用。
+
+普通Floor mutation在strict-witness模式的pending intent存在时fail-closed；snapshot、operation status与幂等trust操作会先尝试安全reconciliation。无Witness配置的Floor对象看到Etcd pending intent时拒绝普通读写，不会绕过pending门禁。
+
+### 15.3 ABORT、COMMIT竞争与持久ABORT证明
+
+Etcd COMMIT与Etcd ABORT使用同一个prepared meta value、同一intent ID、同一previous state和相关业务Compare竞争。Etcd只有一个Txn能成功；COMMIT确定后不可再ABORT。
+
+为覆盖“Etcd ABORT已经提交，但进程在Witness ABORT前退出”的窗口，Round101在Etcd同一隔离prefix写入按intent hash定位的不可变 `witness/aborted/{intent-id-sha256}` marker。marker绑定namespace、intent ID与intent digest、previous sequence/root、ABORT类型以及ABORT后的exact meta SHA-256；它在Etcd ABORT Txn中和清空pending的meta一起原子写入。对于Etcd PREPARE明确Compare失败的路径，也先通过meta exact Compare写入 `ETCD_PREPARE_COMPARE_FAILED` marker，再允许Witness ABORT。
+
+恢复时：
+- 只有Witness仍为PREPARED、Etcd pending已清空、sequence/root仍精确等于intent previous head，且marker的规范内容、intent digest和当前meta SHA-256逐项匹配，才可据此重放同一Witness ABORT；
+- Etcd pending为空但marker缺失时，不能把它解释为ABORT成功，继续返回OUTCOME_UNKNOWN并保持Witness pending；
+- marker存在但namespace/intent/meta/root不匹配时作为完整性错误隔离；
+- Etcd COMMIT已推进next head时，任何ABORT marker或ABORT尝试均不允许覆盖COMMIT。
+
+ABORT marker是Etcd内的恢复证据，并不是域外信任锚；它本身会随Etcd整体snapshot一起回滚，必须和独立Witness持久head联合判断。
+
+### 15.4 Unknown outcome与重启恢复矩阵
+
+| 停止/响应丢失位置 | 安全恢复动作 | 禁止行为 |
+|---|---|---|
+| Witness PREPARE提交后 | 精确读取原intent；若仍PREPARED，继续原intent对应Etcd PREPARE | 不生成第二个intent |
+| Etcd PREPARE响应未知 | exact read-back；若pending descriptor匹配则继续；若仍是完整previous state则用原Txn和原intent重试 | 不因一次空Range就ABORT |
+| Etcd PREPARE明确Compare失败 | failure branch的Txn快照必须证明previous sequence/root不变，再写入精确ABORT marker，随后Witness ABORT | 不接受独立Range拼接的“失败证明” |
+| ABORT marker提交后、Witness ABORT前 | marker与当前previous meta完整匹配后重放原Witness ABORT | marker不存在时不释放pending |
+| Etcd COMMIT响应未知 | 同一revision/事务读取完整业务写集、event与meta；完整匹配才推进Witness COMMIT | 不按部分写入成功处理 |
+| Witness COMMIT响应未知 | 精确读回Witness intent/head；COMMITTED且next head一致才继续 | 不回滚Etcd业务COMMIT |
+| Etcd FINALIZE响应未知 | 精确读取pending为空、last-witnessed head等于next head；必要时重放同meta Compare | 不在最终状态不明时返回成功 |
+| Etcd FINALIZE后、Witness清理前 | Witness COMMITTED head与Etcd final meta一致时，重放Witness FINALIZED清理 | 不要求创建新intent |
+| 任意步骤read-back不可用 | 保留对应OUTCOME_UNKNOWN/pending并隔离，待相同intent再次精确恢复 | 不自动生成新ID/generation、不猜测ABORT或COMMIT |
+
+服务重启时，构造器核对Etcd meta、Witness namespace head与intent record允许的中间状态；PREPARED/COMMITTED合法中间状态可恢复，不一致或缺少记录时拒绝自动adopt。PREPARED但Etcd尚未PREPARE时，必须由调用方以原operation ID、原signed envelope重放业务计划；不通过摘要单独重建业务写集。
+
+### 15.5 Round101测试与验收
+
+新增 `tests/test_spare_parts_provider_grant_floor_witness.py`，覆盖：
+- Witness bootstrap、唯一pending、不同namespace隔离、intent规范化与previous/next root校验；
+- PREPARE/COMMIT/ABORT/FINALIZED精确幂等、禁止COMMITTED后ABORT、SQLite实例重建与进程重启；
+- 完整FENCE→Receipt→ACTIVATE→Receipt strict-witness端到端状态推进；
+- Witness/Etcd PREPARE、COMMIT、ABORT、FINALIZE响应丢失和exact read-back；
+- Etcd PREPARE明确Compare失败、Etcd ABORT先胜、Etcd COMMIT/ABORT同intent Compare竞争；
+- Etcd COMMIT后Witness COMMIT响应前退出、Etcd FINALIZE后Witness清理前退出、ABORT marker写入后Witness ABORT前退出；
+- pending intent对普通Floor写和snapshot的fail-closed保护、重启后精确reconciliation、已有未锚定Etcd历史拒绝Witness自动bootstrap/adoption。
+
+**最终代码CI：** [Knowledge Quality Run 46241436503](https://github.com/rexyll/cnc-knowledge/actions/runs/46241436503)，两个必需Job均success；全库813项unittest运行、40项环境跳过（其余773项通过）；CH12数值资源143项通过；knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0，并明确 `business_test_status=NOT_RUN`、`external_connections=NO`、`writes=NO`。
+
+### 15.6 本地参考的安全与耐久边界
+
+这套Round101实现是可重启的本地逐笔协议参考，不是已部署的生产外部Witness：
+- SQLite Witness文件与Etcd测试fake分开存储，但运行在同一CI主机/进程故障域。若真实部署把Witness文件放在Etcd同一主机、同一卷或同一备份/快照回滚域，Etcd与Witness可能被一起回滚，不能提供域外反回滚保证。
+- `synchronous=FULL`/WAL是本地SQLite持久化配置，不证明物理设备、独立机房、远程副本或备份恢复后的单调性。
+- 当前Etcd/Witness proof是由参考协议构造的结构化证据与digest，不是带KMS/HSM密钥的数字签名/远程证明。生产Witness接口必须通过独立服务身份、mTLS/RBAC或签名证明验证调用者与Etcd结果，不能仅信任可由本进程构造的proof对象。
+- 整个测试只使用 `EtcdV3CoordinatorAuthorityStore + InMemoryEtcdV3Client`，不等于真实Etcd服务器/Raft quorum/多主机/网络分区验证。未配置生产RBAC/KMS/HSM，未执行快照恢复或RPO演练。
+- 域外sequence/root只负责检测状态回退，不能仅凭digest重建scope、operation、trust key或event正文；没有可信事件正文/备份时必须维持写隔离并逐scope受控恢复。
+- Production Unified schema-v2仍是唯一生产authority；本轮不执行SQLite迁移、Grant-aware Restore、业务激活或Cutover；含Grant history的通用Restore继续fail-closed。
