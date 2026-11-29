@@ -259,13 +259,28 @@ class SQLiteRootContinuityAnchor:
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             existing = connection.execute(
-                "SELECT position, commit_digest FROM anchor_entries WHERE commit_id=?",
+                """SELECT position, commit_digest, root_previous_digest
+                   FROM anchor_entries WHERE commit_id=?""",
                 (commit_id,),
             ).fetchone()
-            if existing:
-                if int(existing[0]) != position or existing[1] != commit_digest:
+            occupied = connection.execute(
+                """SELECT commit_id, commit_digest, root_previous_digest
+                   FROM anchor_entries WHERE position=?""",
+                (position,),
+            ).fetchone()
+            exact = (
+                int(existing[0]) == position
+                and existing[1] == commit_digest
+                and existing[2] == previous_root_digest
+            ) if existing else False
+            if existing or occupied:
+                if not exact or occupied is None or occupied != (
+                    commit_id, commit_digest, previous_root_digest
+                ):
                     connection.rollback()
-                    raise RootCommitIntegrityError("Root commit ID is already anchored with different evidence")
+                    raise RootCommitIntegrityError(
+                        "continuity position or Root commit ID is already occupied by different evidence"
+                    )
                 connection.commit()
                 return self.get_entry(position)
             head_position, anchor_head_digest, root_head_digest = connection.execute(
@@ -736,6 +751,58 @@ class SQLiteRootAuthority:
             "previous_root_digest": request["previous_root_digest"],
         }
 
+    def list_commit_proofs(
+        self, *, after_position: int, limit: int,
+    ) -> tuple[int, tuple[dict[str, Any], ...]]:
+        """Return a bounded, contiguous Root-log slice after a durable cursor."""
+        cursor = _integer(after_position, "after_position")
+        count = _integer(limit, "limit", 1)
+        if count > 1024:
+            raise RootCommitError("limit must not exceed 1024")
+        with self._connect() as connection:
+            connection.execute("BEGIN")
+            meta = connection.execute(
+                "SELECT root_position, root_digest FROM root_meta WHERE singleton=1"
+            ).fetchone()
+            root_position, root_digest = int(meta[0]), str(meta[1])
+            if cursor > root_position:
+                connection.rollback()
+                raise RootCommitError("after_position is ahead of the Root high-water")
+            rows = connection.execute(
+                """SELECT position, commit_id, previous_root_digest, commit_digest, commit_json
+                   FROM root_log WHERE position>? ORDER BY position LIMIT ?""",
+                (cursor, count),
+            ).fetchall()
+            connection.commit()
+        proofs: list[dict[str, Any]] = []
+        expected_position = cursor + 1
+        for row in rows:
+            position = int(row[0])
+            if position != expected_position:
+                raise RootCommitIntegrityError("Root proof slice contains a position gap")
+            commit = _decode_json(bytes(row[4]))
+            commit_digest = commit.pop("commit_digest", None)
+            if (
+                commit.get("root_position") != position
+                or commit.get("commit_id") != row[1]
+                or commit.get("previous_root_digest") != row[2]
+                or commit_digest != row[3]
+                or _digest(ROOT_COMMIT_DOMAIN, commit) != row[3]
+            ):
+                raise RootCommitIntegrityError("Root proof slice contains invalid commit evidence")
+            proofs.append({
+                "root_position": position,
+                "commit_id": str(row[1]),
+                "commit_digest": str(row[3]),
+                "previous_root_digest": str(row[2]),
+            })
+            expected_position += 1
+        if rows and int(rows[-1][0]) > root_position:
+            raise RootCommitIntegrityError("Root proof slice exceeds declared Root high-water")
+        if root_position < cursor:
+            raise RootCommitIntegrityError("Root high-water is behind the requested continuity cursor")
+        return root_position, tuple(proofs)
+
     def get_request_status(
         self, request_id: str, *, expected_service_id: str, expected_service_epoch: int,
         expected_cluster_id: str, continuity: SQLiteRootContinuityAnchor,
@@ -930,6 +997,114 @@ class SQLiteServingProjection:
         return (0, ZERO, 0) if row is None else (int(row[0]), str(row[1]), int(row[2]))
 
 
+@dataclass(frozen=True)
+class RootContinuityBatchResult:
+    """Durable progress observed by one bounded Root-to-Continuity reconciliation pass."""
+
+    start_position: int
+    end_position: int
+    root_head_position: int
+    reconciled_positions: tuple[int, ...]
+    remaining_commits: int
+    batch_limit: int
+
+    @property
+    def complete(self) -> bool:
+        return self.remaining_commits == 0
+
+    @property
+    def more_pending(self) -> bool:
+        return self.remaining_commits > 0
+
+
+class RootContinuityReconciler:
+    """Ordered, bounded and restartable Root-log-to-Continuity backlog worker."""
+
+    MAX_BATCH_SIZE = 1024
+
+    def __init__(
+        self, root: SQLiteRootAuthority, continuity: SQLiteRootContinuityAnchor,
+    ) -> None:
+        self.root = root
+        self.continuity = continuity
+
+    @staticmethod
+    def _same_proof(entry: Mapping[str, Any], proof: Mapping[str, Any]) -> bool:
+        return (
+            entry.get("position") == proof.get("root_position")
+            and entry.get("commit_id") == proof.get("commit_id")
+            and entry.get("commit_digest") == proof.get("commit_digest")
+            and entry.get("root_previous_digest") == proof.get("previous_root_digest")
+        )
+
+    def _append_or_confirm(self, proof: Mapping[str, Any]) -> None:
+        try:
+            self.continuity.append(proof)
+            return
+        except RootContinuityGap:
+            # A concurrent worker may have advanced the same durable prefix
+            # after this worker read its cursor. Accept only the exact entry.
+            head_position, _ = self.continuity.head()
+            position = int(proof["root_position"])
+            if head_position < position:
+                raise
+            entry = self.continuity.get_entry(position)
+            if not self._same_proof(entry, proof):
+                raise RootCommitIntegrityError(
+                    "concurrent continuity progress contains different Root evidence"
+                )
+
+    def run_once(
+        self, *, batch_size: int = 32, crash_after: int | None = None,
+    ) -> RootContinuityBatchResult:
+        """Reconcile at most batch_size Root positions; cursor is the durable anchor head.
+
+        crash_after is a test-only deterministic interruption after the Nth proof
+        in this batch has been confirmed in the continuity ledger.
+        """
+        size = _integer(batch_size, "batch_size", 1)
+        if size > self.MAX_BATCH_SIZE:
+            raise RootCommitError(
+                f"batch_size must not exceed {self.MAX_BATCH_SIZE}"
+            )
+        if crash_after is not None:
+            crash_after = _integer(crash_after, "crash_after", 1)
+            if crash_after > size:
+                raise RootCommitError("crash_after must not exceed batch_size")
+
+        # Validate both complete chains before deriving an append cursor. This
+        # also detects Root restore-behind-anchor and pre-existing tampering.
+        self.root.verify_against_continuity(self.continuity)
+        start_position, _ = self.continuity.head()
+        _, proofs = self.root.list_commit_proofs(
+            after_position=start_position, limit=size
+        )
+        reconciled: list[int] = []
+        for proof in proofs:
+            self._append_or_confirm(proof)
+            reconciled.append(int(proof["root_position"]))
+            if crash_after is not None and len(reconciled) == crash_after:
+                raise SimulatedCrash(
+                    "simulated continuity reconciliation interruption after "
+                    f"Root position {proof['root_position']}"
+                )
+
+        # Recheck the complete Root and Anchor chains after appends. A worker
+        # racing this pass may have advanced farther; that is safe and visible.
+        root_head_position, _ = self.root.verify_against_continuity(self.continuity)
+        end_position, _ = self.continuity.head()
+        if end_position > root_head_position:
+            raise RootCommitIntegrityError("continuity head is ahead of the Root log")
+        return RootContinuityBatchResult(
+            start_position=start_position,
+            end_position=end_position,
+            root_head_position=root_head_position,
+            reconciled_positions=tuple(reconciled),
+            remaining_commits=root_head_position - end_position,
+            batch_limit=size,
+        )
+
+
 class RootCommitCoordinator:
     """Coordinates the local Root, immutable archive, continuity anchor and projection fakes."""
 
@@ -1017,6 +1192,7 @@ __all__ = [
     "RootCommitCoordinator", "RootCommitError", "RootCommitIntegrityError",
     "RootContinuityGap", "RootGenerationMismatch", "SQLiteRootAuthority",
     "SQLiteRootContinuityAnchor",
+    "RootContinuityBatchResult", "RootContinuityReconciler",
     "build_root_request", "root_request_digest",
     "SQLiteServingProjection", "SimulatedCrash", "ZERO",
 ]
