@@ -15,6 +15,7 @@ import rfc8785
 
 from scripts.spare_parts_provider_grant_floor_witness_request_journal import (
     JournalRequest,
+    RequestJournalConflict,
     RequestJournalError,
     SQLiteClientRequestJournal,
 )
@@ -172,9 +173,16 @@ class DurableWitnessClient:
 
         current = self.journal.get_request(item.request_id)
         if current.state == "OUTCOME_UNKNOWN":
-            current = self.journal.authorize_exact_retry(
-                item.request_id, service_proved_not_committed=True
-            )
+            try:
+                current = self.journal.authorize_exact_retry(
+                    item.request_id, service_proved_not_committed=True
+                )
+            except RequestJournalConflict:
+                # Another client process may have authorized the exact same
+                # immutable request after its own GetRequest-not-found result.
+                current = self.journal.get_request(item.request_id)
+                if current.state != "PENDING":
+                    raise
         try:
             result = self._send_exact(current)
         except WitnessConflict as exc:
