@@ -424,7 +424,7 @@ class InMemoryMonotonicityWitnessService:
 
 def verify_service_receipt(
     receipt: ServiceReceipt, *, trusted_public_key: bytes,
-    expected_service_id: str, expected_service_epoch: int,
+    expected_service_id: str, expected_service_epoch: int, expected_key_id: str,
     expected_request_id: str, expected_request_digest: str,
 ) -> Mapping[str, Any]:
     """Verify against an out-of-band pinned public key; never trust receipt key material."""
@@ -467,6 +467,8 @@ def verify_service_receipt(
         raise WitnessIntegrityError(str(exc)) from exc
     if claims["service_epoch"] != expected_service_epoch:
         raise WitnessIntegrityError("receipt service epoch mismatch")
+    if claims["key_id"] != expected_key_id:
+        raise WitnessIntegrityError("receipt signing key ID mismatch")
     if claims["request_id"] != expected_request_id or claims["request_digest"] != expected_request_digest:
         raise WitnessIntegrityError("receipt request binding mismatch")
     if not isinstance(receipt.signature, bytes) or len(receipt.signature) != 64:
