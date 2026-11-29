@@ -1,0 +1,67 @@
+# Provider Grant Floor Witness — Durable Client Request Journal Reference Model
+
+## Purpose
+
+Round110 adds a local SQLite client request journal for the Round108/109 monotonicity-witness protocol. Its narrow purpose is to preserve the exact request identity and canonical payload across a client-process restart, so an unknown outcome is never resolved by inventing a replacement request ID or reconstructing a different request.
+
+This is a local test reference model. It is not a production client, remote transport, or independent anti-rollback authority.
+
+## Persisted request identity
+
+Each immutable request row binds:
+
+- request ID;
+- operation (Initialize or AdvanceCAS);
+- witness ID and isolated migration namespace;
+- RFC 8785 canonical request bytes and request digest;
+- local creation time in Unix milliseconds.
+
+The canonical request binds protocol format, operation, witness, namespace, and the complete operation payload. The request ID is the idempotency key and is deliberately not embedded in the canonical payload digest.
+
+## State machine and event journal
+
+State changes are append-only events chained by SHA-256:
+
+- PENDING: request bytes and request ID were committed to SQLite before network/service invocation;
+- OUTCOME_UNKNOWN: the client cannot determine whether the service committed;
+- COMMITTED: a caller has supplied a receipt digest after independently validating the service receipt;
+- REJECTED: terminal rejection.
+
+A retry from OUTCOME_UNKNOWN to PENDING is permitted only when the caller explicitly asserts that the service proved the original request was not committed. The exact canonical request and original request ID remain unchanged. The journal does not itself authenticate that evidence; a future service-client coordinator must verify GetRequest and its authenticated result before authorizing retry.
+
+SQLite uses WAL and synchronous=FULL for file-backed journals. Request and event rows have update/delete triggers. verify_integrity rechecks canonical request bytes, request digest, event sequence, event hash chain, state transitions, and event-specific bindings.
+
+## Crash and recovery contract
+
+1. Create the journal request and commit the transaction.
+2. Only then invoke the service using the stored request ID and canonical payload.
+3. If the response is lost or the service is unavailable, append OUTCOME_UNKNOWN.
+4. After process restart, enumerate PENDING and OUTCOME_UNKNOWN requests.
+5. Query GetRequest with the original request ID before any retry.
+6. If a committed result is returned, verify the receipt against the independently pinned service identity, epoch, key ID and public key, and compare its request digest with the journal.
+7. If the service explicitly proves no committed result exists, authorize retry of the exact stored request with the same request ID.
+8. If the service is unavailable, the response is ambiguous, or trust metadata differs, keep the request unresolved and fail closed.
+
+The current module implements the durable journal primitives and state transitions; it does not yet implement steps 2–7 as a complete transport/client coordinator. mark_committed accepts a receipt digest only and must not be interpreted as receipt verification.
+
+## Integrity and trust limits
+
+- A local SQLite hash chain detects accidental or unsophisticated local edits, but a privileged attacker able to replace the database and recompute all hashes can rewrite it. It is not an independently protected high-water mark.
+- SQLite triggers are defense-in-depth, not tamper-proof storage.
+- The journal stores no private key, credential, or trusted public key.
+- Service ID, epoch, key ID, trust revision, and policy revision must be pinned and checked by the eventual client coordinator; this local journal alone does not establish trust continuity.
+- Process restart persistence applies to the local journal only. The Round109 in-memory service fake remains volatile and loses its records and idempotency cache when its process is recreated.
+- No production service, production authority, migration, Restore, activation, or Cutover is involved.
+
+## Validation
+
+The Round110 unit tests cover write-before-send state (PENDING), canonical request idempotency and ID-reuse rejection, reopen/recovery of OUTCOME_UNKNOWN, proof-gated exact retry, terminal committed/rejected states, immutable-row triggers, request-row tampering, event-chain tampering, namespace/operation/digest validation, and concurrent duplicate preparation.
+
+Latest Knowledge Quality validation for the lazy request-ID allocation regression fix: run 46260863461, both required jobs successful; full suite 918 tests with 40 environment skips; CH12 numerical resource tests successful (143 tests).
+
+## Remaining work
+
+- Add a coordinator that connects the journal to the service fake and performs GetRequest recovery, pinned receipt verification, exact retry, and journal state updates end to end.
+- Persist and compare service identity/epoch/key/trust/policy revision in the client's trust configuration; changes must fail closed.
+- Exercise process restart at each crash boundary, including after service commit but before journal COMMITTED.
+- Keep the distinction between a durable client journal and a durable, independently administered monotonicity service explicit.
