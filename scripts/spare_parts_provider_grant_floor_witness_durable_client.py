@@ -178,9 +178,11 @@ class DurableWitnessClient:
                     item.request_id, service_proved_not_committed=True
                 )
             except RequestJournalConflict:
-                # Another client process may have authorized the exact same
-                # immutable request after its own GetRequest-not-found result.
+                # Another client process may have advanced the same immutable
+                # request while this process was handling GetRequest.
                 current = self.journal.get_request(item.request_id)
+                if current.state in {"COMMITTED", "REJECTED"}:
+                    return current
                 if current.state != "PENDING":
                     raise
         try:
