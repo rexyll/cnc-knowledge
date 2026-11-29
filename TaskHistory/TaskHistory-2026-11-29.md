@@ -253,3 +253,13 @@
 - **过程纠错：** 第一版适配器直接透传服务digest导致与Round107 Guarded Anchor摘要不兼容；CI捕获后已增加双摘要映射并重新通过。早期失败运行不计入最终验收。
 - **下一步：** 测试两个独立适配器实例共享同一服务时的head读取、CAS竞争和未知结果恢复；明确进程重启后请求ID的持久化限制；完善服务协议边界文档。
 - **状态：** IN PROGRESS。所有实现仍是进程内volatile test fake；没有远程网络、持久性、真实quorum、mTLS/RBAC、KMS/HSM或独立高水位根；未接入生产authority，不执行迁移、Restore、激活或Cutover。
+
+
+## Round 109 多适配器与客户端未知请求恢复（2026-11-29）
+
+- **多实例摘要恢复：** 两个独立 `MonotonicityWitnessServiceAdapter` 实例共享一个本地服务；新实例即使没有本地digest映射，也能从当前service head重算Round107 protocol digest并恢复service digest映射。
+- **并发CAS：** 两个适配器基于同一旧head并发调用AdvanceCAS，服务锁序列化提交，严格只有一个成功，另一个得到CAS conflict。
+- **未决request_id：** 适配器在进程内缓存(operation, witness, namespace, request digest)到request_id映射。若操作结果未知且GetRequest不可用，后续同一请求继续使用原request_id；服务恢复后先查GetRequest，若明确不存在才重试原request_id和原canonical request。该缓存不跨进程重启，也不替代生产客户端durable request journal。
+- **CI验收：** [Knowledge Quality run 46259766192](https://github.com/rexyll/cnc-knowledge/actions/runs/46259766192)，两个必需Job均success；全库908项单元测试运行、40项环境跳过；CH12数值资源测试Job成功。
+- **下一步：** 评审客户端durable request journal与服务端持久化/共识边界；补齐进程重启后的unknown-outcome限制说明；完成Round109最终文档审查和全库CI。
+- **状态：** IN PROGRESS。模型及适配器均为进程内volatile test fake；未实现持久化服务、真实quorum、远程API、mTLS/RBAC、KMS/HSM或独立高水位根；未接入生产authority，不执行迁移、Restore、激活或Cutover。
