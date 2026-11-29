@@ -215,7 +215,7 @@ class MonotonicityWitnessServiceTests(unittest.TestCase):
         result.record.state["checkpoint_digest"] = "e" * 64
         head = self.service.get_head(WITNESS, NS_A)
         self.assertEqual(head.state["checkpoint_digest"], "a" * 64)
-        head.state["checkpoint"]["digest"] = "d" * 64
+        head.state["checkpoint_digest"] = "d" * 64
         self.assertEqual(self.service.get_head(WITNESS, NS_A).state["checkpoint_digest"], "a" * 64)
 
 
