@@ -186,3 +186,15 @@
 - **新增测试：** `tests/test_spare_parts_provider_grant_floor_witness_monotonicity.py`，覆盖commit后恢复旧Anchor快照、prepare前快照恢复、见证记录缺失、Anchor提交后外部CAS不可用导致未知结果等场景。
 - **安全限制：** 内存见证仅为测试fake，不提供重启持久性或生产独立故障域。生产见证必须由独立回滚/故障域中的持久线性化CAS服务提供；同机第二个SQLite文件不够。Anchor与见证之间仍无分布式原子事务，未知结果必须fail-closed并人工协调。
 - **状态：** IN_PROGRESS，待专项和全库CI验证。
+
+
+## CNC Knowledge Base — Round107（Anchor 独立单调性见证，2026-11-29，Asia/Shanghai）
+
+- **目标：** 使Round106 Anchor整库旧快照回滚可由Anchor数据库之外的单调见证识别。
+- **新增实现：** `scripts/spare_parts_provider_grant_floor_witness_monotonicity.py`，提供MonotonicityWitness协议、MonotonicityGuardedAnchor和仅用于测试的InMemoryMonotonicityWitness。状态摘要覆盖checkpoint digest与pending transition ID/attestation digest/expected checkpoint digest；受保护读写前核对外部记录，状态改变后以CAS推进外部序号和hash chain。
+- **专项测试：** commit后旧快照恢复、prepare前快照恢复、外部见证记录缺失、Anchor操作提交后外部CAS故障导致未知结果等场景均按预期拒绝/保持fail-closed。
+- **首轮CI问题：** Run 46254170408中4项新测试因fixture常量未定义失败；已修复并提交 `2d01333aa78105253a3bcb859f2149af5107756d`，最终CI通过。
+- **最终CI：** [Knowledge Quality Run 46254273077](https://github.com/rexyll/cnc-knowledge/actions/runs/46254273077)，head `2d01333aa78105253a3bcb859f2149af5107756d`，两个必需Job均success；全库872项unittest运行、40项环境跳过；knowledge lint 0 errors / 5 warnings；结构/data 0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO；CH12 numerical resource job success。
+- **安全限制：** InMemory witness volatile，仅为测试fake；生产仍需独立故障/回滚域中的durable linearizable CAS服务，具备认证、审计、防回滚、防删除。Anchor提交与外部CAS无共同原子事务；未知结果不自动协调。未接入生产业务。
+- **生产边界：** Production Unified schema-v2仍是唯一authority；未执行迁移、Restore、激活或Cutover。
+- **状态：** DONE（协议参考实现与CI通过；生产单调见证服务未交付）。

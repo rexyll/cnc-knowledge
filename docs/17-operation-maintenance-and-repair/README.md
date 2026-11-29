@@ -775,3 +775,8 @@ Anchor状态机强制PREPARED→COMMITTED→FINALIZED或PREPARED→ABORTED；每
 
 
 Round107新增 [Anchor独立单调性见证设计](provider-grant-floor-witness-external-anchor-monotonicity-witness.md) 和对应参考实现/测试。它保护checkpoint与pending transition状态摘要，并在每次受保护操作前核对独立单调记录；状态变化后CAS推进。旧Anchor快照、pending回滚、外部见证缺失和外部CAS未知结果均应fail-closed。当前InMemory witness仅用于测试，不能作为生产防回滚服务。
+
+
+Round107 [Anchor独立单调性见证设计](provider-grant-floor-witness-external-anchor-monotonicity-witness.md)及参考实现已通过CI。它把Anchor checkpoint和pending transition共同纳入外部状态摘要，因此也能检测仅回滚prepare pending而checkpoint本身未变的旧快照。最终CI：[Knowledge Quality Run 46254273077](https://github.com/rexyll/cnc-knowledge/actions/runs/46254273077)，全库872项运行、40项跳过，0测试失败；lint 0 errors / 5 warnings；CH17离线模拟30项、failed=0。
+
+注意：当前InMemoryMonotonicityWitness只用于测试，不能在生产提供独立回滚保护。

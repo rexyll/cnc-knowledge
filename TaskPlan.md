@@ -1703,3 +1703,13 @@
 - **测试：** 恢复到commit前旧快照、恢复到prepare前快照、外部见证记录缺失、Anchor已提交但外部CAS不可用。
 - **限制：** InMemory见证仅为测试fake；生产见证必须位于独立故障/回滚域并提供持久线性化CAS、鉴权和防删除防回滚。第二个同机SQLite文件不满足该条件。
 - **状态：** IN_PROGRESS，待CI验证。
+
+
+### 第一百零七轮完成状态（2026-11-29）
+
+- **状态：** DONE（独立单调性见证协议参考模型；非生产部署）。新增MonotonicityWitness契约、MonotonicityGuardedAnchor和volatile InMemory测试fake；保护状态包括Anchor checkpoint及pending transition摘要。
+- **专项验证：** 4项新场景通过：commit后恢复旧Anchor快照、恢复prepare前快照、外部见证记录缺失、Anchor操作提交后外部CAS不可用时fail-closed。专项文件同时继承Round106适配器测试，合计执行相关用例。
+- **首轮CI修正：** Run 46254170408失败，原因是新测试未在本文件定义fixture的`_WITNESS`/`_NAMESPACE`常量；已修复并提交 `2d01333aa78105253a3bcb859f2149af5107756d`。不得将首轮失败隐藏。
+- **最终CI：** [Knowledge Quality Run 46254273077](https://github.com/rexyll/cnc-knowledge/actions/runs/46254273077)，head `2d01333aa78105253a3bcb859f2149af5107756d`，两个必需Job均success；全库872项unittest运行、40项跳过；CH12 numerical resource job success；knowledge lint 0 errors / 5 warnings；结构/data 0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO。
+- **限制：** InMemoryMonotonicityWitness只证明接口/状态机测试行为，不具备重启持久性或独立故障域。生产必须由独立域外、持久、线性化CAS、抗回滚/删除、具备认证与审计的服务提供。Anchor操作与外部见证CAS无共同原子事务；未知结果必须fail-closed并人工协调。
+- **生产边界：** 未接入生产Witness/Etcd/Production Unified；不执行迁移、Restore、激活或Cutover。Production Unified schema-v2仍是唯一生产authority。

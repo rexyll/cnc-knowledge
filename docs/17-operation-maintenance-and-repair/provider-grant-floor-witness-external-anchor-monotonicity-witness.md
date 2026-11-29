@@ -43,3 +43,10 @@ The current wrapper and tests do not establish production availability, cross-re
 Dedicated tests cover an old Anchor snapshot restored after a completed transition, a snapshot restored to before `prepare`, missing external witness state, and a simulated external CAS outage after the Anchor operation has committed. The expected result in all mismatch/unknown-outcome cases is fail-closed.
 
 Production Unified schema-v2 remains the only production authority. The Round107 adapter is a protocol reference only; it is not wired into production migration, Restore, activation or Cutover.
+
+
+## 7. Round107 test results
+
+The guarded-anchor tests pass for: restoring an old Anchor snapshot after commit; restoring a snapshot from before `prepare` (where the checkpoint itself is unchanged but pending state is lost); missing external witness state; and an Anchor mutation that commits while external witness CAS is unavailable. All mismatch/unknown-outcome cases fail closed. Final Knowledge Quality CI [Run 46254273077](https://github.com/rexyll/cnc-knowledge/actions/runs/46254273077) passed both required jobs: 872 unit tests executed with 40 environment skips; knowledge lint 0 errors / 5 warnings; structure/data checks 0 errors; CH17 offline simulation 30 scenarios, failed=0, external_connections=NO, writes=NO. CH12 numerical resource job completed successfully.
+
+The in-memory witness is only a volatile test fake. Production rollback protection still requires a separately protected durable linearizable monotonic CAS service. This round does not deliver or certify such a service.
