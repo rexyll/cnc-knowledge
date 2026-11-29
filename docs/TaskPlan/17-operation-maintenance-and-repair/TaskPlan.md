@@ -1881,9 +1881,9 @@
 
 ### Round110结项与Round111计划
 
-**Round110：DONE。** Durable Request Journal、DurableWitnessClient、Round109 adapter journal集成、GetRequest-first恢复、Initialize/AdvanceCAS跨重启恢复、固定trust验签、key rotation、并发恢复及篡改检测均已完成。最终 [Knowledge Quality run 46263404626](https://github.com/rexyll/cnc-knowledge/actions/runs/46263404626) 两个必需Job通过；937项运行、40项环境跳过；CH12数值资源测试143项通过。
+**Round110：DONE（2026-11-29）。** Durable Request Journal、DurableWitnessClient、Round109 adapter journal集成、GetRequest-first恢复、Initialize/AdvanceCAS跨重启恢复、固定trust验签、key rotation、trust/policy revision校验、并发恢复、journal篡改检测及service-epoch-fenced recovery均已完成。服务身份/epoch作为原子前置条件覆盖GetRequest、Initialize、AdvanceCAS、GetHead和GetRecord，避免新epoch的空请求缓存被误判为旧epoch未提交。最终 [Knowledge Quality run 46263869417](https://github.com/rexyll/cnc-knowledge/actions/runs/46263869417) 两个必需Job通过；938项运行、40项环境跳过；CH12数值资源测试143项通过；knowledge lint 0 errors。
 
 **Round111计划：独立单调见证服务生产就绪架构与威胁模型。** 对比Etcd/Raft/托管一致性存储；设计独立故障域、quorum、PKI/mTLS、RBAC/ABAC、KMS/HSM、独立高水位、审计、备份灾备、SLO/RPO/RTO；交付ADR、威胁模型、故障矩阵和生产验收标准。只做设计与离线验证，不部署或接入生产。
 
 
-**Round110服务epoch边界加固：** DurableWitnessClient与Round107 adapter对GetRequest及Initialize/AdvanceCAS重放显式携带固定service ID/epoch；参考服务在同一锁区间内、幂等结果查询/重放/写入之前检查服务身份与epoch precondition，GetHead/GetRecord也受相同代际约束。新增测试覆盖：旧epoch已提交但响应丢失，替换成空状态的新epoch实例时，旧客户端不得把新实例的NotFound当作旧请求未提交证明，也不得跨epoch重放；错误固定epoch在首发前被拒绝且无服务端写入。**本轮待CI验证；状态仍为IN_PROGRESS。** 该fake epoch不是持久单调信任根；生产远程服务必须在认证API和服务端原子操作内强制epoch precondition。
+**Round110服务epoch边界加固验收：** DurableWitnessClient与Round107 adapter对GetRequest及Initialize/AdvanceCAS重放显式携带固定service ID/epoch；参考服务在同一锁区间内、幂等结果查询/重放/写入之前检查服务身份与epoch precondition，GetHead/GetRecord也受相同代际约束。新增测试覆盖旧epoch已提交但响应丢失后替换成空状态新epoch实例，旧客户端仍保持OUTCOME_UNKNOWN且不跨epoch重放；错误固定epoch在首发前被拒绝且无服务端写入。最终 [Knowledge Quality run 46263869417](https://github.com/rexyll/cnc-knowledge/actions/runs/46263869417) 两个必需Job通过；938项运行、40项环境跳过；CH12 143项通过。**状态：DONE（作为Round110最后一项验收）。** fake epoch不是持久单调信任根；生产远程服务必须在认证API和服务端原子操作内强制epoch precondition。

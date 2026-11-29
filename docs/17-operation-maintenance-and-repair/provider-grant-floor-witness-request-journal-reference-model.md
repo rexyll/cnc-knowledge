@@ -74,7 +74,7 @@ The Round110 implementation now includes `scripts/spare_parts_provider_grant_flo
 
 The Round109 Round107-protocol adapter also supports optional SQLite journal integration. Durable client and adapter calls carry an expected service ID and epoch on GetRequest, Initialize, AdvanceCAS, GetHead, and GetRecord; the reference service validates these preconditions inside the same lock as lookup/replay/mutation. An epoch mismatch is rejected before treating a missing request as proof of non-commit. End-to-end tests cover Initialize, AdvanceCAS, pre-commit failure, post-commit lost response followed by journal reopen, service outage followed by recovery, and epoch mismatch. Validation: [Knowledge Quality run 46261609378](https://github.com/rexyll/cnc-knowledge/actions/runs/46261609378), both required jobs successful; full suite 925 tests with 40 environment skips; CH12 numerical tests 143 passed.
 
-Remaining review: journal corruption and event deletion, trust/key rotation, concurrent recovery across independent client processes, and consistency between the optional adapter-journal path and the standalone DurableWitnessClient coordinator.
+Remaining production gaps: the Round109 service is still an in-memory volatile fake, and its constructor-supplied epoch is not a durable monotonic authority. The local SQLite journal cannot prevent whole-file rewrite, tail truncation, deletion, or snapshot rollback by an actor with filesystem access. A production service must implement authenticated service-ID/epoch preconditions atomically, retain idempotency outcomes across the required recovery horizon, and protect its epoch/high-water state in an independently administered failure domain.
 
 
 ## Adapter journal recovery ordering
@@ -99,7 +99,7 @@ Latest validation: [Knowledge Quality run 46263008402](https://github.com/rexyll
 
 ## Round110 completion
 
-Round110 is complete. The local SQLite request journal, persist-before-send coordinator, GetRequest-first recovery, exact same-request replay, receipt/trust verification, restart recovery for Initialize and AdvanceCAS, optional Round107 adapter integration, multi-client concurrency, journal tamper detection, event deletion detection, and signing-key rotation tests are implemented. Final validation: [Knowledge Quality run 46263404626](https://github.com/rexyll/cnc-knowledge/actions/runs/46263404626), both required jobs succeeded; 937 unit tests ran with 40 environment skips; CH12 numerical resource tests passed 143 tests.
+Round110 is complete. The local SQLite request journal, persist-before-send coordinator, GetRequest-first recovery, exact same-request replay, receipt/trust verification, restart recovery for Initialize and AdvanceCAS, optional Round107 adapter integration, multi-client concurrency, journal tamper detection, event deletion detection, signing-key rotation tests, and service-epoch-fenced recovery are implemented. Final validation: [Knowledge Quality run 46263869417](https://github.com/rexyll/cnc-knowledge/actions/runs/46263869417), both required jobs succeeded; 938 unit tests ran with 40 environment skips; CH12 numerical resource tests passed 143 tests; knowledge lint reported 0 errors.
 
 Limitations remain explicit: the service is still a volatile in-process fake, and local SQLite does not prevent whole-file rewrite, tail truncation, or snapshot rollback by an actor with filesystem access.
 

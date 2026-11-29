@@ -370,3 +370,13 @@
 - **回归测试：** 错误固定epoch首发前拒绝且不产生服务端写入；模拟旧epoch在响应丢失前已提交，再用空状态新epoch实例恢复，客户端保持OUTCOME_UNKNOWN且新实例不产生记录。
 - **安全边界：** 仅为本地volatile fake的原子条件校验。生产远程API必须在认证请求和服务端原子事务中强制expected service ID/epoch；客户端单独预检查无法消除TOCTOU。fake构造时指定的epoch不是耐久或独立单调信任根。
 - **状态：** IN_PROGRESS，待专项测试与Knowledge Quality CI验证。
+
+
+## Round110 服务epoch边界验收结果（2026-11-29）
+
+- **修复提交：** `4b463cf399bda6f8ded672e784031578f562d210` 实现服务端expected service ID/epoch原子前置条件；`735ca7bfc0b14106b3788e51f1530fc2534f500a` 修正tampering测试double对新参数的透传。
+- **首轮问题：** run 46263825737仅有一个既有TamperingReadService测试double未接收新增关键字参数，导致TypeError；修复后未再出现同类失败。
+- **最终CI：** [Knowledge Quality run 46263869417](https://github.com/rexyll/cnc-knowledge/actions/runs/46263869417)，两个必需Job均success；全库938项测试运行、40项环境跳过；CH12数值资源143项通过；knowledge lint 0 errors（结构/data检查通过）。
+- **验收结论：** 旧epoch请求提交后丢失响应，切换到空状态新epoch服务时，旧客户端不能因新实例GetRequest未找到而重放；journal继续OUTCOME_UNKNOWN，替代服务不产生记录。错误固定epoch的初始请求在服务端原子边界被拒绝，保持PENDING且无副作用。
+- **Round110状态：DONE。** 仅代表本地参考模型和测试范围完成，不代表生产服务已交付。
+- **生产限制：** 服务fake仍为volatile；epoch数值不具备持久单调性或独立信任根；真实服务需在认证API/原子事务中强制expected service ID/epoch，并用独立故障域保护epoch与高水位。SQLite本地hash chain不能防御具备文件权限者整体重写、tail truncation或旧快照回滚。
