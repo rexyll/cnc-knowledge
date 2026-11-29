@@ -210,3 +210,6 @@
 - Artifact [15174705258](https://github.com/rexyll/cnc-knowledge/actions/runs/45944091683/artifacts/15174705258)，SHA-256 `52fd565b6eeb804b4ad07e9071c588acf4368ed098e36de6f1d20ca9f1d2f88a`。
 - [Quality Run 45944091695](https://github.com/rexyll/cnc-knowledge/actions/runs/45944091695)：539 unittest（508 passed、31 skipped），CH12 143，strict lint 0 errors/5 existing warnings，结构0 errors。
 - 工程supporting evidence；ASSET-000092正式30项仍`PROPOSED_NOT_APPROVED / NOT_RUN`。
+
+
+| provider-grant-floor-witness-root-durable-client-integration.md | 本地参考模型边界文档 / ASSET-000097 | 项目原创 | 2026-11-29 | 原创，可在项目内使用 | CH17 / Round111 / Root commit + Durable client | 记录Root专用canonical request、Round110/111 journal格式隔离、GetRequest-first、精确重试、连续性确认、崩溃恢复测试和明确的非生产限制；CI验收状态以后续main-head workflow记录为准 |
