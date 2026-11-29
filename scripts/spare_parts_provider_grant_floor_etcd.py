@@ -631,11 +631,11 @@ class EtcdProviderGrantFloorAuthority:
         entry, _ = self._get(path)
         return self._scope_from_entry(key, entry), entry
 
-    @staticmethod
     def _reconcile_witness_before_read(self) -> None:
         if self.witness_protocol is not None:
             self.reconcile_witness_pending()
 
+    @staticmethod
     def _snapshot(key: ProviderGrantScopeKey, row: Mapping[str, Any], authority_revision: int):
         return ProviderGrantFloorSnapshot(
             key=key,
