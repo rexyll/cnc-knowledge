@@ -172,6 +172,14 @@ class EtcdProviderGrantFloorAuthority:
                 raise EtcdProviderGrantFloorError(
                     "bootstrap_witness requires an explicitly supplied Witness authority"
                 )
+            if (
+                initial_meta.get("event_sequence") != 0
+                or initial_meta.get("state_root_sha256") != _ZERO_ROOT
+                or initial_meta.get("pending_witness_intent") is not None
+            ):
+                raise EtcdProviderGrantFloorConflict(
+                    "Witness bootstrap is allowed only alongside a brand-new empty Etcd Floor"
+                )
             witness_store.bootstrap_namespace(coordinator_namespace)
         self.witness_protocol = None
         if witness_store is not None:
