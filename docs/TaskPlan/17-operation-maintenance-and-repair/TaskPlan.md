@@ -1871,3 +1871,6 @@
 
 
 **Round110 adapter重启恢复：** 可选journal adapter现执行GetRequest-first，服务查明原请求已提交时先验签并恢复，不会盲目重新发送；只有GetRequest明确未找到才使用journal内原ID和原payload调用。新增journal reopen + commit-response-lost + original-ID reuse测试。最新CI `46262085892` 两个必需Job成功，全库926项运行、40项环境跳过，CH12 143项通过。**状态：IN PROGRESS**，下一步覆盖journal事件链删除/重排、trust/key轮换及并发恢复。
+
+
+**Round110并发恢复修复：** 两个独立客户端连接并发恢复同一OUTCOME_UNKNOWN请求时，若另一客户端已提交，当前客户端重新读取journal并接受已验证的COMMITTED/REJECTED终态，不再重复授权或发送。新增初始事件删除检测和trust_revision mismatch fail-closed测试；adapter journal在重启后可通过请求意图定位原request_id并恢复Initialize/AdvanceCAS。最新CI `46262626337` 两个必需Job通过，全库934项运行、40项环境跳过，CH12资源Job成功。**状态：IN PROGRESS**，继续进行最终安全边界和跨实例测试。
