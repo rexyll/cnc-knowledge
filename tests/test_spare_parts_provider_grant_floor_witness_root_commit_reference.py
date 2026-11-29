@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from scripts.spare_parts_provider_grant_floor_witness_root_commit_reference import (
+    EnvelopeReference,
     ImmutableEnvelopeArchive,
     RootCommitConflict,
     RootCommitCoordinator,
@@ -128,6 +129,52 @@ class RootCommitReferenceTests(unittest.TestCase):
                 expected_sequence=0, expected_record_digest=ZERO,
                 payload=self.payload("b"),
             )
+
+    def test_exact_envelope_binding_is_idempotent_after_root_commit_and_terminal_abort(self):
+        self.root.prepare_request(
+            request_id="binding-forward-replay", witness_id=WITNESS,
+            namespace_id=NAMESPACE, namespace_generation=NAMESPACE_GENERATION,
+            operation="AdvanceCAS", expected_sequence=0,
+            expected_record_digest=ZERO, payload=self.payload("a"),
+        )
+        envelope = self.root.build_envelope("binding-forward-replay")
+        reference = self.archive.put_if_absent(envelope)
+        self.root.bind_envelope("binding-forward-replay", reference)
+        committed = self.root.commit_cas("binding-forward-replay", self.archive)
+        self.assertEqual(committed["status"], "ROOT_COMMITTED_PENDING_CONTINUITY")
+
+        # A delayed/restarted coordinator may re-enter BindEnvelope only after
+        # the first coordinator advanced this exact request to Root commit.
+        replay = self.root.bind_envelope("binding-forward-replay", reference)
+        self.assertEqual(replay["status"], "ROOT_COMMITTED_PENDING_CONTINUITY")
+        self.assertEqual(replay["envelope_ref"], reference.uri)
+        self.assertEqual(replay["envelope_digest"], reference.digest)
+
+        wrong_digest = "f" * 64 if reference.digest != "f" * 64 else "e" * 64
+        wrong_reference = EnvelopeReference(
+            uri="sha256:" + wrong_digest, digest=wrong_digest, version=wrong_digest
+        )
+        with self.assertRaises(RootCommitIntegrityError):
+            self.root.bind_envelope("binding-forward-replay", wrong_reference)
+        self.assertEqual(
+            self.root._get_request("binding-forward-replay")["status"],
+            "ROOT_COMMITTED_PENDING_CONTINUITY",
+        )
+
+        # A governance abort after a prior bind keeps the tombstone; an exact
+        # retry of that bind cannot reverse the abort.
+        self.root.prepare_request(
+            request_id="binding-aborted", witness_id=WITNESS,
+            namespace_id=NAMESPACE, namespace_generation=NAMESPACE_GENERATION,
+            operation="AdvanceCAS", expected_sequence=0,
+            expected_record_digest=ZERO, payload=self.payload("b"),
+        )
+        aborted_envelope = self.root.build_envelope("binding-aborted")
+        aborted_reference = self.archive.put_if_absent(aborted_envelope)
+        self.root.bind_envelope("binding-aborted", aborted_reference)
+        self.root.abort_request("binding-aborted")
+        replay_aborted = self.root.bind_envelope("binding-aborted", aborted_reference)
+        self.assertEqual(replay_aborted["status"], "ABORTED")
 
     def test_unreferenced_archive_object_is_not_a_commit(self):
         with self.assertRaises(SimulatedCrash):
