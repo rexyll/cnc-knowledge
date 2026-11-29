@@ -833,3 +833,10 @@ Round109已完成：本地volatile服务参考模型、Round107 MonotonicityWitn
 新增SQLite本地客户端请求journal模块和专项测试，采用WAL及FULL同步；请求先持久化，再允许调用服务。请求ID和RFC8785 canonical payload摘要不可变；状态以append-only事件hash chain记录；未知结果只能在服务明确证明未提交后使用原ID和原请求重试。增加不可变触发器、canonical request/event链重算和篡改检测。参考说明见 `provider-grant-floor-witness-request-journal-reference-model.md`。
 
 最新Knowledge Quality run `46260863461` 两个必需Job均success，全库918项运行、40项环境跳过；CH12数值资源测试143项通过。Round109 adapter的request-id factory惰性分配问题也已修复并加入回归断言。当前仅完成journal原语，尚未完成journal与服务端GetRequest、receipt验签及精确重试的端到端coordinator；不将journal状态写入等同于已验证服务receipt。Round110状态：IN PROGRESS。
+
+
+### Round110：Durable Client Request Journal（端到端集成）
+
+已新增 `DurableWitnessClient`，将Round110 SQLite journal与Round109服务fake连接：先事务性持久化request_id和canonical payload，再发送；未知结果先GetRequest；服务明确未提交后才以原request_id和原payload重试；提交结果必须使用固定公钥验签，并核对service ID、epoch、key ID、trust revision、policy revision及request digest。receipt或trust验证失败时保持OUTCOME_UNKNOWN，禁止将不可信结果标记为COMMITTED。Round109适配器也增加了可选journal模式。
+
+端到端测试覆盖Initialize、AdvanceCAS、pre-commit失败精确重试、commit后响应丢失重启恢复、服务不可用重启恢复和epoch不匹配。最新Knowledge Quality run `46261609378` 两个必需Job均success；全库925项运行、40项环境跳过；CH12 143项通过。Round110仍在实施中，待增加journal损坏与key/trust revision变化测试。
