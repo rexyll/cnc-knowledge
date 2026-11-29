@@ -199,5 +199,16 @@ class MonotonicityWitnessServiceTests(unittest.TestCase):
             )
 
 
+    def test_returned_state_cannot_mutate_committed_head(self):
+        initial_state = {"checkpoint": {"digest": "a" * 64}}
+        result = self.service.initialize(WITNESS, NS_A, initial_state, request_id="isolated-state")
+        initial_state["checkpoint"]["digest"] = "f" * 64
+        result.record.state["checkpoint"]["digest"] = "e" * 64
+        head = self.service.get_head(WITNESS, NS_A)
+        self.assertEqual(head.state["checkpoint"]["digest"], "a" * 64)
+        head.state["checkpoint"]["digest"] = "d" * 64
+        self.assertEqual(self.service.get_head(WITNESS, NS_A).state["checkpoint"]["digest"], "a" * 64)
+
+
 if __name__ == "__main__":
     unittest.main()
