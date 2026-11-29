@@ -260,8 +260,7 @@ class RootCommitReferenceTests(unittest.TestCase):
         replay = self.submit("governance-abort")
         self.assertEqual(replay["status"], "ABORTED")
         self.assertEqual(self.root.get_head(WITNESS, NAMESPACE, NAMESPACE_GENERATION), (0, ZERO))
-        with self.assertRaises(RootCommitConflict):
-            self.root.abort_request("governance-abort")
+        self.assertEqual(self.root.abort_request("governance-abort")["status"], "ABORTED")
 
     def test_candidate_receipt_claim_is_not_a_committed_receipt(self):
         with self.assertRaises(SimulatedCrash):
