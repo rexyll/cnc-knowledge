@@ -160,5 +160,18 @@ class SQLiteClientRequestJournalTests(unittest.TestCase):
         self.assertEqual(item.request_digest, expected)
 
 
+    def test_middle_event_deletion_is_detected(self):
+        item = self.prepare()
+        self.journal.mark_outcome_unknown(item.request_id, reason="response timeout")
+        self.journal.authorize_exact_retry(item.request_id, service_proved_not_committed=True)
+        self.journal._db.execute("DROP TRIGGER journal_events_no_delete")
+        self.journal._db.execute(
+            "DELETE FROM journal_events WHERE request_id=? AND sequence=2",
+            (item.request_id,),
+        )
+        with self.assertRaises(RequestJournalCorruption):
+            self.journal.verify_integrity(item.request_id)
+
+
 if __name__ == "__main__":
     unittest.main()
