@@ -31,7 +31,8 @@ from scripts.spare_parts_provider_grant_floor_witness_root_commit_reference impo
 )
 
 ZERO = "0" * 64
-IDENTITY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\\Z")
+DIGEST = re.compile(r"[0-9a-f]{64}\Z")
+IDENTITY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 JOURNAL_FORMAT = "cnc-root-commit-client-journal-v1"
 EVENT_DOMAIN = b"cnc-root-commit-client-journal-event-v1\x00"
 UNRESOLVED = {"PENDING", "OUTCOME_UNKNOWN"}
@@ -366,8 +367,8 @@ class SQLiteRootCommitClientJournal:
     ) -> RootClientJournalRequest:
         if isinstance(root_position, bool) or not isinstance(root_position, int) or root_position < 1:
             raise RootClientJournalError("root_position must be a positive integer")
-        if not isinstance(commit_digest, str) or len(commit_digest) != 64:
-            raise RootClientJournalError("commit_digest must be a SHA-256 hex digest")
+        if not isinstance(commit_digest, str) or not DIGEST.fullmatch(commit_digest):
+            raise RootClientJournalError("commit_digest must be a lowercase SHA-256 hex digest")
         current = self.get_request(request_id)
         if current.state == "COMMITTED":
             events = self._last_details(request_id)
