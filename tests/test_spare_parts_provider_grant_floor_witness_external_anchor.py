@@ -192,9 +192,9 @@ class ExternalAnchorReferenceTests(unittest.TestCase):
                 effective_anchor_revision=1, expected_revision=1, approvers=("a", "b"))
         with self.assertRaises(ExternalAnchorError):
             self.registry.rotate(new_key, old_signature=old_sig, new_signature=new_sig,
-                effective_anchor_revision=5, expected_revision=1, approvers=("a", "a"))
+                effective_anchor_revision=1, expected_revision=1, approvers=("a", "a"))
         self.assertEqual(self.registry.rotate(new_key, old_signature=old_sig, new_signature=new_sig,
-            effective_anchor_revision=5, expected_revision=1, approvers=("a", "b")), 2)
+            effective_anchor_revision=1, expected_revision=1, approvers=("a", "b")), 2)
         self.assertEqual(self.registry.get_record(_WITNESS, self.old_key.key_id).status, "RETIRING")
         self.assertEqual(self.registry.get_active(_WITNESS), new_key)
         with self.assertRaises(ExternalTrustRegistryError):
@@ -205,7 +205,7 @@ class ExternalAnchorReferenceTests(unittest.TestCase):
         new_private, new_key = _key(b"round105-next", "key-105c", 2)
         claims = _rotation_claims(self.old_key, new_key, 1)
         self.registry.rotate(new_key, old_signature=sign_key_rotation(claims, private_key=self.old_private),
-            new_signature=sign_key_rotation(claims, private_key=new_private), effective_anchor_revision=3,
+            new_signature=sign_key_rotation(claims, private_key=new_private), effective_anchor_revision=1,
             expected_revision=1, approvers=("a", "b"))
         new_envelope = self.envelope(private=new_private, key=new_key)
         with self.assertRaises(ExternalAnchorConflict):
