@@ -887,3 +887,8 @@ Round110客户端durable request journal及端到端恢复实现已完成。覆�
 ### Round111：同步Root提交协议本地参考模型
 
 新增[同步Root提交协议本地参考模型](provider-grant-floor-witness-root-commit-reference-model.md)，对应实现位于`../../scripts/spare_parts_provider_grant_floor_witness_root_commit_reference.py`，专项测试位于`../../tests/test_spare_parts_provider_grant_floor_witness_root_commit_reference.py`。该模型用本地SQLite Root/连续性锚/读模型和内容寻址文件归档覆盖请求预留、不可变envelope、Root CommitCAS、连续性追加、投影重放及六个进程崩溃点。它是单机可丢弃测试fake，不构成etcd/Raft、跨主机一致性、独立管理域、WORM、真实HSM/PKI或生产Root-of-roots；正式验收矩阵仍保持PROPOSED_NOT_APPROVED / NOT_RUN。专项测试已通过 [Knowledge Quality run 46268102235](https://github.com/rexyll/cnc-knowledge/actions/runs/46268102235)：全库952项unit tests、CH12 143项数值资源测试、knowledge lint 0 errors / 5 warnings；本地POC测试通过不改变企业正式矩阵的NOT_RUN状态。
+
+
+### Round111：Durable Root Client本地集成
+
+新增资源说明 [provider-grant-floor-witness-root-durable-client-integration.md](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-durable-client-integration.md)，实现位于 `../../scripts/spare_parts_provider_grant_floor_witness_root_durable_client.py`，专项测试位于 `../../tests/test_spare_parts_provider_grant_floor_witness_root_durable_client.py`。Root专用SQLite客户端journal持久化与Root端逐字节相同的canonical request、Root专用digest及append-only事件链；DurableRootCommitClient实现persist-before-send、GetRequest-first、仅同一service ID/epoch/cluster明确NotFound后允许同ID精确重试，并在Root commit及精确Continuity entry验证后才写入客户端COMMITTED。Round110旧journal和DurableWitnessClient格式保持不变，避免跨协议错误复用摘要。新增测试覆盖六个崩溃点重启恢复、未锚定commit续接、epoch变化、GetRequest不可用、CAS终态、ID复用、并发客户端与journal篡改。边界仍是本地fake，无真实网络服务、跨主机故障域、PKI/mTLS、HSM或Root-of-roots。CI正在对最新main提交重新执行；通过前不登记验收完成。
