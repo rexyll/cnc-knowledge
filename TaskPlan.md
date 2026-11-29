@@ -1739,3 +1739,6 @@
 - **限制：** 仅进程内volatile模型；不提供网络/gRPC/HTTP服务、真实Etcd/Raft/quorum、跨进程持久性、mTLS/PKI/RBAC真实身份认证、KMS/HSM、独立高水位根或生产SLA/RPO/RTO。不得把本地锁称为分布式线性一致。
 - **安全边界：** 不接入Production Unified、SQLite Witness或Etcd业务authority；不执行迁移、Restore、业务激活或Cutover；含Grant history的通用Restore继续fail-closed。
 - **验收：** 专项测试覆盖bootstrap、CAS冲突、幂等命中/ID复用、提交前失败、提交后响应丢失精确恢复、签名/claims篡改、trust key错配、审计链篡改、并发单赢家和namespace隔离；全库Knowledge Quality CI两个必需Job通过后结项。
+
+
+**Round109实施状态更新：** 已新增 `scripts/spare_parts_provider_grant_floor_witness_service.py` 与专项测试 `tests/test_spare_parts_provider_grant_floor_witness_service.py`，并新增 `docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-monotonicity-service-reference-model.md`。目前实现为进程内volatile test fake，覆盖显式bootstrap、双字段CAS、request_id幂等、提交前/提交后响应丢失故障注入、Ed25519回执及固定公钥验签、审计链、并发单赢家和调用方状态对象隔离。状态改为 IN PROGRESS；全库CI尚待最新提交验证。生产边界保持不变。
