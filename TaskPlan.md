@@ -1745,3 +1745,6 @@
 
 
 **Round109质量门禁更新：** 最新提交 `5cf26ab0910dc6a17206b6de37f2fcf74db0a5cf` 的 Knowledge Quality workflow run `46258604499` 两个必需Job均success；全库单元测试888项运行、40项环境跳过。已覆盖严格checkpoint/pending完整元组、回执固定key_id校验、immutable record chain重算及调用方对象隔离。Round109仍为IN PROGRESS；下一步完成与Round107 MonotonicityWitness协议的适配器验证及故障语义联测。
+
+
+**Round109接口适配更新：** 新增 `scripts/spare_parts_provider_grant_floor_witness_service_adapter.py`，将Round109服务API适配到Round107 `MonotonicityWitness` 的initialize/read/advance形状。适配器明确转换服务端record digest与Round107 protocol digest，CAS仍使用服务端digest；回执绑定固定服务/key identity。已对Guarded Anchor执行正常prepare/commit、提交前失败后原request_id精确重试、提交后响应丢失GetRequest恢复、服务不可用时fail-closed联测。最新CI run `46259289180` 两个必需Job成功：全库905项运行、40项环境跳过；CH12资源测试143项通过。Round109仍为IN PROGRESS，下一步继续审查适配器重启恢复和跨实例并发边界。
