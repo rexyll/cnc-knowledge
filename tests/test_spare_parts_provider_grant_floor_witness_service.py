@@ -117,20 +117,20 @@ class MonotonicityWitnessServiceTests(unittest.TestCase):
         result = self.initialize()
         claims = verify_service_receipt(
             result.receipt, trusted_public_key=self.service.public_key,
-            expected_service_id="test-service", expected_service_epoch=7,
+            expected_service_id="test-service", expected_service_epoch=7, expected_key_id="test-key",
             expected_request_id=result.request_id, expected_request_digest=result.request_digest,
         )
         self.assertEqual(claims["sequence"], 0)
         with self.assertRaises(WitnessIntegrityError):
             verify_service_receipt(
                 result.receipt, trusted_public_key=bytes.fromhex("22" * 32),
-                expected_service_id="test-service", expected_service_epoch=7,
+                expected_service_id="test-service", expected_service_epoch=7, expected_key_id="test-key",
                 expected_request_id=result.request_id, expected_request_digest=result.request_digest,
             )
         with self.assertRaises(WitnessIntegrityError):
             verify_service_receipt(
                 result.receipt, trusted_public_key=self.service.public_key,
-                expected_service_id="other-service", expected_service_epoch=7,
+                expected_service_id="other-service", expected_service_epoch=7, expected_key_id="test-key",
                 expected_request_id=result.request_id, expected_request_digest=result.request_digest,
             )
 
@@ -142,7 +142,7 @@ class MonotonicityWitnessServiceTests(unittest.TestCase):
         with self.assertRaises(WitnessIntegrityError):
             verify_service_receipt(
                 tampered, trusted_public_key=self.service.public_key,
-                expected_service_id="test-service", expected_service_epoch=7,
+                expected_service_id="test-service", expected_service_epoch=7, expected_key_id="test-key",
                 expected_request_id=result.request_id, expected_request_digest=result.request_digest,
             )
 
