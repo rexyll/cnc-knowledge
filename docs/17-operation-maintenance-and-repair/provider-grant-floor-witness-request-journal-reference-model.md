@@ -42,7 +42,7 @@ SQLite uses WAL and synchronous=FULL for file-backed journals. Request and event
 7. If the service explicitly proves no committed result exists, authorize retry of the exact stored request with the same request ID.
 8. If the service is unavailable, the response is ambiguous, or trust metadata differs, keep the request unresolved and fail closed.
 
-The current module implements the durable journal primitives and state transitions; it does not yet implement steps 2–7 as a complete transport/client coordinator. mark_committed accepts a receipt digest only and must not be interpreted as receipt verification.
+End-to-end coordinator: `scripts/spare_parts_provider_grant_floor_witness_durable_client.py` implements persist-before-send, GetRequest-first recovery, receipt verification against a pinned service ID/epoch/key ID/public key/trust revision/policy revision, and exact same-ID replay only after GetRequest proves non-commit. `mark_committed` remains a low-level journal primitive that accepts a digest; the coordinator calls it only after receipt verification. Direct callers must not treat the journal API itself as a signature verifier.
 
 ## Integrity and trust limits
 
@@ -88,3 +88,10 @@ Validation: [Knowledge Quality run 46262085892](https://github.com/rexyll/cnc-kn
 Added coverage for deletion of the first event after bypassing SQLite triggers, trust-revision mismatch, and two independent SQLite connections recovering the same OUTCOME_UNKNOWN request concurrently. The concurrency test exposed a race where one client had already committed while another still attempted retry authorization; the client now reloads the journal after a transition conflict and accepts a terminal COMMITTED/REJECTED state rather than resending. The Round107 adapter's optional journal path also locates the original request by operation, witness, namespace and canonical payload, then uses GetRequest-first recovery after restart for Initialize and AdvanceCAS.
 
 Validation: [Knowledge Quality run 46262626337](https://github.com/rexyll/cnc-knowledge/actions/runs/46262626337), both required jobs successful; full suite 934 tests with 40 environment skips; CH12 numerical resource job successful.
+
+
+## Expanded validation
+
+The latest suite covers client restart after lost Initialize and AdvanceCAS responses, service outage recovery, pre-commit exact replay, concurrent independent clients, request/event tampering and event deletion, record payload tampering, trust epoch/policy revision mismatch, signing-key rotation with old-trust rejection and new-trust recovery, and Round107 adapter journal recovery for Initialize and AdvanceCAS across journal reopen.
+
+Latest validation: [Knowledge Quality run 46263008402](https://github.com/rexyll/cnc-knowledge/actions/runs/46263008402), both required jobs succeeded; 936 unit tests ran with 40 environment skips; CH12 numerical resource suite passed 143 tests.
