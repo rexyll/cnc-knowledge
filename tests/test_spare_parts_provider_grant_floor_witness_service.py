@@ -19,6 +19,15 @@ NS_A = "/cnc/migration/isolated/round109-a/"
 NS_B = "/cnc/migration/isolated/round109-b/"
 
 
+def anchor_state(checkpoint="a" * 64, pending=None):
+    values = {"checkpoint_digest": checkpoint, "pending_transition_id": None,
+              "pending_attestation_digest": None, "pending_expected_checkpoint_digest": None}
+    if pending is not None:
+        values.update({"pending_transition_id": pending[0], "pending_attestation_digest": pending[1],
+                       "pending_expected_checkpoint_digest": pending[2]})
+    return values
+
+
 class MonotonicityWitnessServiceTests(unittest.TestCase):
     def setUp(self) -> None:
         self.service = InMemoryMonotonicityWitnessService(
@@ -28,7 +37,7 @@ class MonotonicityWitnessServiceTests(unittest.TestCase):
 
     def initialize(self, namespace: str = NS_A, request_id: str = "init-1"):
         return self.service.initialize(
-            WITNESS, namespace, {"checkpoint_digest": "a" * 64, "pending": None},
+            WITNESS, namespace, anchor_state(),
             request_id=request_id, expected_absent=True,
         )
 
@@ -36,13 +45,13 @@ class MonotonicityWitnessServiceTests(unittest.TestCase):
         return self.service.advance_cas(
             WITNESS, namespace, expected_sequence=head.sequence,
             expected_record_digest=head.record_digest,
-            next_state=state or {"checkpoint_digest": "b" * 64, "pending": {"id": "t-1"}},
+            next_state=state or anchor_state("b" * 64, ("t-1", "c" * 64, "a" * 64)),
             request_id=request_id,
         )
 
     def test_initialize_requires_explicit_absence_and_is_idempotent(self):
         with self.assertRaises(WitnessServiceError):
-            self.service.initialize(WITNESS, NS_A, {"x": 1}, request_id="bad", expected_absent=False)
+            self.service.initialize(WITNESS, NS_A, anchor_state(), request_id="bad", expected_absent=False)
         first = self.initialize()
         replay = self.initialize()
         self.assertEqual(first, replay)
@@ -55,7 +64,7 @@ class MonotonicityWitnessServiceTests(unittest.TestCase):
         first = self.initialize()
         before = self.service.get_head(WITNESS, NS_A)
         with self.assertRaisesRegex(WitnessConflict, "IDEMPOTENCY_KEY_REUSE"):
-            self.service.initialize(WITNESS, NS_A, {"checkpoint_digest": "f" * 64}, request_id="init-1")
+            self.service.initialize(WITNESS, NS_A, anchor_state("f" * 64), request_id="init-1")
         self.assertEqual(self.service.get_head(WITNESS, NS_A), before)
         self.assertEqual(self.service.get_request("init-1"), first)
 
@@ -64,7 +73,7 @@ class MonotonicityWitnessServiceTests(unittest.TestCase):
         with self.assertRaisesRegex(WitnessConflict, "expected head mismatch"):
             self.service.advance_cas(
                 WITNESS, NS_A, expected_sequence=first.record.sequence,
-                expected_record_digest="f" * 64, next_state={"x": 2}, request_id="stale",
+                expected_record_digest="f" * 64, next_state=anchor_state("b" * 64), request_id="stale",
             )
         second = self.advance(first.record)
         self.assertEqual(second.record.sequence, 1)
@@ -146,7 +155,7 @@ class MonotonicityWitnessServiceTests(unittest.TestCase):
         with self.assertRaises(WitnessConflict):
             self.service.advance_cas(
                 WITNESS, NS_B, expected_sequence=0, expected_record_digest=b.record.record_digest,
-                next_state={"x": 3}, request_id="init-a",
+                next_state=anchor_state("c" * 64), request_id="init-a",
             )
 
     def test_concurrent_cas_has_exactly_one_winner(self):
@@ -159,7 +168,7 @@ class MonotonicityWitnessServiceTests(unittest.TestCase):
                 return self.service.advance_cas(
                     WITNESS, NS_A, expected_sequence=first.record.sequence,
                     expected_record_digest=first.record.record_digest,
-                    next_state={"winner": index}, request_id=f"race-{index}",
+                    next_state=anchor_state(f"{index + 1:064x}"), request_id=f"race-{index}",
                 )
             except WitnessConflict:
                 return None
@@ -189,25 +198,25 @@ class MonotonicityWitnessServiceTests(unittest.TestCase):
         with self.assertRaisesRegex(WitnessServiceError, "duplicate JSON key"):
             self.service.initialize(WITNESS, NS_A, '{"x":1,"x":2}', request_id="dup")
         with self.assertRaises(WitnessServiceError):
-            self.service.initialize(WITNESS, "/cnc/production/", {"x": 1}, request_id="bad-ns")
+            self.service.initialize(WITNESS, "/cnc/production/", anchor_state(), request_id="bad-ns")
         first = self.initialize()
         with self.assertRaises(WitnessServiceError):
             self.service.advance_cas(
                 WITNESS, NS_A, expected_sequence=True,
-                expected_record_digest=first.record.record_digest, next_state={"x": 2},
+                expected_record_digest=first.record.record_digest, next_state=anchor_state("b" * 64),
                 request_id="bool-sequence",
             )
 
 
     def test_returned_state_cannot_mutate_committed_head(self):
-        initial_state = {"checkpoint": {"digest": "a" * 64}}
+        initial_state = anchor_state()
         result = self.service.initialize(WITNESS, NS_A, initial_state, request_id="isolated-state")
-        initial_state["checkpoint"]["digest"] = "f" * 64
-        result.record.state["checkpoint"]["digest"] = "e" * 64
+        initial_state["checkpoint_digest"] = "f" * 64
+        result.record.state["checkpoint_digest"] = "e" * 64
         head = self.service.get_head(WITNESS, NS_A)
-        self.assertEqual(head.state["checkpoint"]["digest"], "a" * 64)
+        self.assertEqual(head.state["checkpoint_digest"], "a" * 64)
         head.state["checkpoint"]["digest"] = "d" * 64
-        self.assertEqual(self.service.get_head(WITNESS, NS_A).state["checkpoint"]["digest"], "a" * 64)
+        self.assertEqual(self.service.get_head(WITNESS, NS_A).state["checkpoint_digest"], "a" * 64)
 
 
     def test_record_state_tampering_is_detected_even_if_audit_entry_is_unchanged(self):
@@ -215,6 +224,13 @@ class MonotonicityWitnessServiceTests(unittest.TestCase):
         self.service._records[(WITNESS, NS_A)][0].state["checkpoint_digest"] = "f" * 64
         with self.assertRaises(WitnessIntegrityError):
             self.service.verify_audit(WITNESS, NS_A)
+
+
+    def test_partial_pending_tuple_is_rejected(self):
+        invalid = anchor_state()
+        invalid["pending_transition_id"] = "transition-1"
+        with self.assertRaisesRegex(WitnessServiceError, "entirely present"):
+            self.service.initialize(WITNESS, NS_A, invalid, request_id="partial-pending")
 
 
 if __name__ == "__main__":
