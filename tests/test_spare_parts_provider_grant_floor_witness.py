@@ -28,6 +28,7 @@ from scripts.spare_parts_provider_grant_floor_witness import (
     EtcdWitnessAbortProof,
     EtcdWitnessFinalizeProof,
     ProviderGrantFloorWitnessConflict,
+    ProviderGrantFloorWitnessError,
     ProviderGrantFloorWitnessIntent,
     ProviderGrantFloorWitnessOutcomeUnknown,
     SQLiteProviderGrantFloorWitnessAuthority,
