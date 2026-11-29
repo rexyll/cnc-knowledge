@@ -338,7 +338,9 @@ class SQLiteClientRequestJournal:
 
     def verify_integrity(self, request_id: str | None = None) -> bool:
         with self._lock:
-            self._db.execute("PRAGMA quick_check")
+            quick_check = self._db.execute("PRAGMA quick_check").fetchone()[0]
+            if quick_check != "ok":
+                raise RequestJournalCorruption("SQLite quick_check failed")
             if request_id is None:
                 rows = self._db.execute("SELECT request_id FROM journal_requests ORDER BY request_id").fetchall()
                 request_ids = [row["request_id"] for row in rows]
@@ -353,6 +355,12 @@ class SQLiteClientRequestJournal:
                     decoded = json.loads(canonical.decode("utf-8"))
                 except (UnicodeError, json.JSONDecodeError) as exc:
                     raise RequestJournalCorruption("stored canonical request is not valid JSON") from exc
+                if not isinstance(decoded, dict) or set(decoded) != {"format", "operation", "witness_id", "namespace_id", "payload"}:
+                    raise RequestJournalCorruption("stored canonical request fields are invalid")
+                if (decoded["format"] != FORMAT or decoded["operation"] != row["operation"]
+                        or decoded["witness_id"] != row["witness_id"]
+                        or decoded["namespace_id"] != row["namespace_id"]):
+                    raise RequestJournalCorruption("request columns do not match canonical request")
                 if _canonical(decoded) != canonical or _request_digest(canonical) != row["request_digest"]:
                     raise RequestJournalCorruption("stored canonical request or digest was modified")
                 events = self._db.execute(
@@ -368,10 +376,30 @@ class SQLiteClientRequestJournal:
                         "details": details, "previous_event_digest": event["previous_event_digest"],
                         "created_at_ns": event["created_at_ns"],
                     }
-                    if (event["sequence"] != expected_sequence
+                    expected_states = {
+                        "REQUEST_PERSISTED": "PENDING",
+                        "OUTCOME_UNKNOWN": "OUTCOME_UNKNOWN",
+                        "RETRY_AUTHORIZED": "PENDING",
+                        "COMMITTED": "COMMITTED",
+                        "REJECTED": "REJECTED",
+                    }
+                    if (event["event_type"] not in expected_states
+                            or event["state"] != expected_states[event["event_type"]]
+                            or event["sequence"] != expected_sequence
                             or event["previous_event_digest"] != previous
                             or _event_digest(fields) != event["event_digest"]):
-                        raise RequestJournalCorruption("journal event hash chain is invalid")
+                        raise RequestJournalCorruption("journal event hash chain or event type is invalid")
+                    if event["event_type"] == "REQUEST_PERSISTED" and (
+                            event["sequence"] != 1 or details.get("request_digest") != row["request_digest"]):
+                        raise RequestJournalCorruption("initial event does not bind the persisted request digest")
+                    if event["event_type"] == "RETRY_AUTHORIZED" and (
+                            details.get("evidence") != "SERVICE_PROVED_NOT_COMMITTED"
+                            or details.get("request_id") != rid):
+                        raise RequestJournalCorruption("retry event lacks exact non-commit evidence")
+                    if event["event_type"] == "COMMITTED" and (
+                            not isinstance(details.get("receipt_digest"), str)
+                            or not DIGEST.fullmatch(details["receipt_digest"])):
+                        raise RequestJournalCorruption("committed event has an invalid receipt digest")
                     previous = event["event_digest"]
                     expected_sequence += 1
                 if not events or events[0]["event_type"] != "REQUEST_PERSISTED" or events[0]["state"] != "PENDING":
