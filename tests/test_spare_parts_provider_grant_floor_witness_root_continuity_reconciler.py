@@ -12,7 +12,6 @@ from scripts.spare_parts_provider_grant_floor_witness_root_commit_reference impo
     RootCommitIntegrityError,
     RootContinuityGap,
     RootContinuityReconciler,
-    RootGenerationMismatch,
     SQLiteRootAuthority,
     SQLiteRootContinuityAnchor,
     SQLiteServingProjection,
@@ -158,7 +157,7 @@ class RootContinuityReconcilerTests(unittest.TestCase):
         self.assertEqual(self.anchor.get_entry(2)["commit_id"], second["request_id"])
 
     def test_anchor_idempotency_requires_exact_commit_and_predecessor_evidence(self):
-        committed = self._commit_root_only("anchor-exact-replay", "a")
+        self._commit_root_only("anchor-exact-replay", "a")
         proof = self.root.get_commit_proof("anchor-exact-replay")
         first = self.anchor.append(proof)
         replay = self.anchor.append(proof)
@@ -217,10 +216,7 @@ class RootContinuityReconcilerTests(unittest.TestCase):
     def test_root_restore_behind_anchor_or_anchor_ahead_is_fail_closed(self):
         self._commit_root_only("restore-check", "a")
         self.reconciler.run_once(batch_size=1)
-        stale_path = self.directory / "stale-root.sqlite3"
-        with sqlite3.connect(self.root_path) as source, sqlite3.connect(stale_path) as target:
-            source.backup(target)
-        # Rebuild a genuine pre-commit Root snapshot from an independent empty DB.
+        # Rebuild a Root snapshot at position zero to model restoring a stale backup.
         empty_path = self.directory / "empty-root.sqlite3"
         empty = SQLiteRootAuthority(
             empty_path, service_id=SERVICE_ID,
