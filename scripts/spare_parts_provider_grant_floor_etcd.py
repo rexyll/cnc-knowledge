@@ -37,6 +37,9 @@ from scripts.spare_parts_provider_grant_floor import (
     _DIGEST_RE,
     _ID_RE,
 )
+from scripts.spare_parts_provider_grant_floor_witness_attestation import (
+    WitnessAttestationTrustKey,
+)
 from scripts.spare_parts_provider_grant_receipt import (
     ProviderGrantReceiptError,
     ProviderReceiptTrustKey,
@@ -128,6 +131,8 @@ class EtcdProviderGrantFloorAuthority:
         witness_store: Any | None = None,
         require_witness: bool = False,
         bootstrap_witness: bool = False,
+        require_signed_witness_attestations: bool = False,
+        witness_attestation_trust_key: WitnessAttestationTrustKey | None = None,
     ) -> None:
         if not callable(getattr(store, "linearizable_get", None)) or not callable(
             getattr(store, "transact", None)
@@ -167,6 +172,31 @@ class EtcdProviderGrantFloorAuthority:
             raise EtcdProviderGrantFloorError(
                 "require_witness=True requires an independent Witness authority"
             )
+        if not isinstance(require_signed_witness_attestations, bool):
+            raise EtcdProviderGrantFloorError("require_signed_witness_attestations must be boolean")
+        if require_signed_witness_attestations:
+            if not require_witness or witness_store is None:
+                raise EtcdProviderGrantFloorError(
+                    "signed Witness attestations require strict Witness mode"
+                )
+            if not isinstance(witness_attestation_trust_key, WitnessAttestationTrustKey):
+                raise EtcdProviderGrantFloorError(
+                    "signed Witness mode requires an out-of-band WitnessAttestationTrustKey"
+                )
+            if not getattr(witness_store, "attestation_signer_enabled", False):
+                raise EtcdProviderGrantFloorError(
+                    "strict signed Witness mode refuses an unsigned local Witness authority"
+                )
+            signer_identity = witness_store.attestation_signer_identity
+            if signer_identity is None or (
+                signer_identity["witness_id"] != witness_attestation_trust_key.witness_id
+                or signer_identity["key_id"] != witness_attestation_trust_key.key_id
+                or signer_identity["public_key_sha256"] != witness_attestation_trust_key.public_key_sha256
+                or signer_identity["trust_revision"] != witness_attestation_trust_key.trust_revision
+            ):
+                raise EtcdProviderGrantFloorError(
+                    "out-of-band Witness trust key does not match the SQLite-pinned signer identity"
+                )
         if bootstrap_witness:
             if witness_store is None:
                 raise EtcdProviderGrantFloorError(
@@ -299,7 +329,11 @@ class EtcdProviderGrantFloorAuthority:
                 meta_key=self.meta_key,
                 max_transaction_operations=max_transaction_operations,
                 max_transaction_bytes=max_transaction_bytes,
+                attestation_trust_key=witness_attestation_trust_key,
+                require_signed_attestations=require_signed_witness_attestations,
             )
+            if require_signed_witness_attestations:
+                self.witness_protocol.verify_attestation_history()
         elif bootstrap_witness:
             raise EtcdProviderGrantFloorError("Witness bootstrap requested without a Witness store")
 
