@@ -142,5 +142,78 @@ class DurableWitnessClientTests(unittest.TestCase):
         self.assertEqual(self.service.get_head(WITNESS, NAMESPACE).sequence, 1)
 
 
+    def test_policy_revision_mismatch_keeps_committed_outcome_untrusted(self):
+        payload = {
+            "expected_absent": True,
+            "state": {**INITIAL_STATE, "checkpoint_digest": "d" * 64},
+        }
+        wrong_trust = PinnedServiceTrust(
+            service_id="round110-service", service_epoch=11,
+            key_id="round110-key", public_key=self.service.public_key,
+            trust_revision=3, policy_revision=6,
+        )
+        wrong_client = DurableWitnessClient(self.journal, self.service, trust=wrong_trust)
+        with self.assertRaises(WitnessIntegrityError):
+            wrong_client.submit(
+                request_id="wrong-policy-1", operation="Initialize",
+                witness_id=WITNESS, namespace_id=NAMESPACE, payload=payload,
+            )
+        self.assertEqual(self.journal.get_request("wrong-policy-1").state, "OUTCOME_UNKNOWN")
+        recovered = self.client.recover_request("wrong-policy-1")
+        self.assertEqual(recovered.state, "COMMITTED")
+
+    def test_record_payload_tampering_after_commit_does_not_mark_journal_committed(self):
+        class TamperingReadService(InMemoryMonotonicityWitnessService):
+            def get_request(inner_self, request_id):
+                result = super(TamperingReadService, inner_self).get_request(request_id)
+                result.record.state["checkpoint_digest"] = "f" * 64
+                return result
+
+        service = TamperingReadService(
+            service_id="round110-service", service_epoch=11,
+            key_id="round110-key", private_key=bytes.fromhex("44" * 32),
+            trust_revision=3, policy_revision=5,
+        )
+        journal = SQLiteClientRequestJournal(self.path.parent / "tamper-client.sqlite3")
+        try:
+            service.initialize(
+                WITNESS, NAMESPACE, INITIAL_STATE,
+                request_id="tampered-result-1", expected_absent=True,
+            )
+            journal.prepare_request(
+                request_id="tampered-result-1", operation="Initialize",
+                witness_id=WITNESS, namespace_id=NAMESPACE,
+                payload={"expected_absent": True, "state": INITIAL_STATE},
+            )
+            journal.mark_outcome_unknown("tampered-result-1", reason="simulated lost response")
+            client = DurableWitnessClient(journal, service, trust=self.trust)
+            with self.assertRaises(WitnessIntegrityError):
+                client.recover_request("tampered-result-1")
+            self.assertEqual(journal.get_request("tampered-result-1").state, "OUTCOME_UNKNOWN")
+        finally:
+            journal.close()
+
+    def test_two_clients_concurrently_recover_one_request_idempotently(self):
+        import concurrent.futures
+        self.journal.prepare_request(
+            request_id="parallel-recovery-1", operation="Initialize",
+            witness_id=WITNESS, namespace_id=NAMESPACE,
+            payload={"expected_absent": True, "state": INITIAL_STATE},
+        )
+        second_journal = SQLiteClientRequestJournal(self.path)
+        second_client = DurableWitnessClient(second_journal, self.service, trust=self.trust)
+        try:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(
+                    lambda client: client.recover_request("parallel-recovery-1"),
+                    (self.client, second_client),
+                ))
+            self.assertEqual([item.state for item in results], ["COMMITTED", "COMMITTED"])
+            self.assertEqual(self.service.get_head(WITNESS, NAMESPACE).sequence, 0)
+            self.assertTrue(self.journal.verify_integrity("parallel-recovery-1"))
+        finally:
+            second_journal.close()
+
+
 if __name__ == "__main__":
     unittest.main()
