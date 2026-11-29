@@ -48,6 +48,7 @@ class MonotonicityWitnessServiceAdapter:
         self.expected_key_id = expected_key_id
         self._request_id_factory = request_id_factory or (lambda: uuid.uuid4().hex)
         self._service_digests: dict[tuple[str, str, int, str], str] = {}
+        self._pending_request_ids: dict[tuple[str, str, str, str], str] = {}
 
     @staticmethod
     def _state(
@@ -165,12 +166,13 @@ class MonotonicityWitnessServiceAdapter:
         pending: PendingAnchorTransition | None,
     ) -> MonotonicityRecord:
         state = self._state(checkpoint, pending)
-        request_id = self._request_id_factory()
         request_digest = self.service._request_digest(
             "Initialize", checkpoint.witness_id, checkpoint.namespace_id,
             {"expected_absent": True, "state": state},
         )
-        return self._invoke_with_recovery(
+        request_key = ("Initialize", checkpoint.witness_id, checkpoint.namespace_id, request_digest)
+        request_id = self._pending_request_ids.setdefault(request_key, self._request_id_factory())
+        result = self._invoke_with_recovery(
             lambda: self.service.initialize(
                 checkpoint.witness_id, checkpoint.namespace_id, state,
                 request_id=request_id, expected_absent=True,
@@ -180,6 +182,8 @@ class MonotonicityWitnessServiceAdapter:
             namespace_id=checkpoint.namespace_id, expected_sequence=0,
             expected_previous_digest="0" * 64, expected_state=state,
         )
+        self._pending_request_ids.pop(request_key, None)
+        return result
 
     def read(self, witness_id: str, namespace_id: str) -> MonotonicityRecord:
         service_record = self.service.get_head(witness_id, namespace_id)
@@ -198,7 +202,6 @@ class MonotonicityWitnessServiceAdapter:
         pending: PendingAnchorTransition | None,
     ) -> MonotonicityRecord:
         state = self._state(checkpoint, pending)
-        request_id = self._request_id_factory()
         mapping_key = (
             checkpoint.witness_id, checkpoint.namespace_id,
             expected_sequence, expected_record_digest,
@@ -219,7 +222,9 @@ class MonotonicityWitnessServiceAdapter:
         request_digest = self.service._request_digest(
             "AdvanceCAS", checkpoint.witness_id, checkpoint.namespace_id, payload,
         )
-        return self._invoke_with_recovery(
+        request_key = ("AdvanceCAS", checkpoint.witness_id, checkpoint.namespace_id, request_digest)
+        request_id = self._pending_request_ids.setdefault(request_key, self._request_id_factory())
+        result = self._invoke_with_recovery(
             lambda: self.service.advance_cas(
                 checkpoint.witness_id, checkpoint.namespace_id,
                 expected_sequence=expected_sequence,
@@ -231,6 +236,8 @@ class MonotonicityWitnessServiceAdapter:
             namespace_id=checkpoint.namespace_id, expected_sequence=expected_sequence + 1,
             expected_previous_digest=service_expected_digest, expected_state=state,
         )
+        self._pending_request_ids.pop(request_key, None)
+        return result
 
 
 __all__ = ["MonotonicityWitnessServiceAdapter"]
