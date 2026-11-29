@@ -1781,3 +1781,6 @@
 
 
 **Round110 adapter重启恢复补强：** Round109 `MonotonicityWitnessServiceAdapter` 的可选SQLite journal路径现已改为GetRequest-first：在重放任何已journal化请求前先按原request_id查询服务；找到则验签并确认journal，明确未找到才调用原请求；GetRequest不可用则标记OUTCOME_UNKNOWN并停止。新增跨journal关闭/重开、提交后响应丢失、原request_id复用且不分配新ID的专项测试。最新CI run `46262085892` 两个必需Job成功；全库926项运行、40项环境跳过；CH12数值资源测试143项通过。Round110继续IN PROGRESS，待补充事件链删改/信任轮换/并发恢复专项验证。
+
+
+**Round110并发恢复与完整性验证更新：** 新增journal初始事件删除检测、trust_revision不匹配时保留OUTCOME_UNKNOWN，以及两个独立SQLite连接/客户端并发恢复同一请求的测试。并发测试暴露了一个竞态：一个客户端完成COMMITTED后，另一个客户端仍尝试授权重试；现已在RequestJournalConflict后重新读取状态，若已COMMITTED/REJECTED则采用终态，不再发送。Round107 adapter还新增journal重启后的Initialize/AdvanceCAS请求定位恢复测试。最新CI run `46262626337` 两个必需Job成功；全库934项运行、40项环境跳过；CH12数值资源测试通过。
