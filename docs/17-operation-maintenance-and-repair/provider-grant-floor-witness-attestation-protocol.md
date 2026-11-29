@@ -36,7 +36,7 @@ attestation字段集合精确包括：format、witness_id、namespace_id、inten
 ## 5. 签名与摘要算法
 
 - Claims使用RFC 8785 JSON Canonicalization Scheme规范化为UTF-8 bytes。
-- 签名输入为域分离常量cnc-provider-grant-floor-witness-attestation-v1的NUL结尾字节串与canonical claims连接，使用Ed25519。
+- 签名输入为域分离常量的NUL结尾字节串、ASCII编码的key_id、点分隔符及RFC 8785 canonical claims连接，使用Ed25519；key_id本身也受签名保护，不能只替换Envelope元数据。
 - Signature为规范Base64编码的64字节Ed25519 signature。
 - Envelope digest为SHA-256(RFC8785(canonical envelope))；不同JSON字段顺序得到相同canonical bytes/digest。
 - 验证方按(witness_id,key_id)选择预先受信public key，重算key fingerprint并验签。未知key、错误fingerprint、签名不符或调用上下文不一致均拒绝。

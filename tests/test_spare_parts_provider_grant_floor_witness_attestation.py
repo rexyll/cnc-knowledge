@@ -49,6 +49,15 @@ class WitnessAttestationProtocolTests(unittest.TestCase):
         p,_=_pair(b"another-key")
         e=sign_witness_attestation(_claims(),key_id="other-key",private_key=p)
         with self.assertRaisesRegex(WitnessAttestationError,"signer identity"): verify_witness_attestation(e,trust_key=self.trust)
+    def test_signature_is_bound_to_signing_key_id(self):
+        envelope=self.signed()
+        alias_trust=WitnessAttestationTrustKey(
+            self.trust.witness_id,"witness-signing-alias",self.trust.public_key,
+            self.trust.public_key_sha256,self.trust.trust_revision+1)
+        envelope["signature"]["key_id"]="witness-signing-alias"
+        with self.assertRaisesRegex(WitnessAttestationError,"signature verification failed"):
+            verify_witness_attestation(envelope,trust_key=alias_trust)
+
     def test_trust_key_fingerprint_mismatch_is_rejected_at_registration(self):
         _,t=_pair()
         with self.assertRaisesRegex(WitnessAttestationError,"fingerprint"):

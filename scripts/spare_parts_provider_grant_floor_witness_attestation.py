@@ -107,6 +107,9 @@ def canonical_witness_attestation_json(value:Mapping[str,Any])->bytes:
     except (TypeError,ValueError,UnicodeError) as exc:
         raise WitnessAttestationError("value is not RFC 8785 canonicalizable") from exc
 
+def _signing_input(key_id:str,claims:Mapping[str,Any])->bytes:
+    return SIGNING_DOMAIN+key_id.encode("ascii")+b"."+canonical_witness_attestation_json(claims)
+
 def _validate_claims(value:Any)->dict[str,Any]:
     if not isinstance(value,Mapping): raise WitnessAttestationError("attestation claims must be an object")
     claims=dict(value)
@@ -174,7 +177,7 @@ def _private_key(value:Ed25519PrivateKey|bytes)->Ed25519PrivateKey:
 def sign_witness_attestation(claims:Mapping[str,Any],*,key_id:str,private_key:Ed25519PrivateKey|bytes)->dict[str,Any]:
     normalized=dict(claims); normalized.setdefault("format",CLAIMS_FORMAT)
     validated=_validate_claims(normalized); kid=_key_id(key_id)
-    signature=_private_key(private_key).sign(SIGNING_DOMAIN+canonical_witness_attestation_json(validated))
+    signature=_private_key(private_key).sign(_signing_input(kid,validated))
     return {"format":ENVELOPE_FORMAT,"attestation":validated,"signature":{"algorithm":"Ed25519","key_id":kid,"value_base64":base64.b64encode(signature).decode("ascii")}}
 
 def verify_witness_attestation(envelope:Mapping[str,Any]|bytes|str,*,trust_key:WitnessAttestationTrustKey,expected_witness_id:str|None=None,expected_namespace:str|None=None,expected_intent_id:str|None=None,expected_phase:str|None=None,minimum_witness_revision:int|None=None)->VerifiedWitnessAttestation:
@@ -186,7 +189,7 @@ def verify_witness_attestation(envelope:Mapping[str,Any]|bytes|str,*,trust_key:W
     try:
         Ed25519PublicKey.from_public_bytes(trust_key.public_key).verify(
             base64.b64decode(sig["value_base64"],validate=True),
-            SIGNING_DOMAIN+canonical_witness_attestation_json(claims))
+            _signing_input(sig["key_id"],claims))
     except (InvalidSignature,ValueError) as exc:
         raise WitnessAttestationError("Witness attestation signature verification failed") from exc
     if expected_witness_id is not None and claims["witness_id"]!=_identity(expected_witness_id,"expected_witness_id"):

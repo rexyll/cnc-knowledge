@@ -410,10 +410,3 @@ ABORT marker是Etcd内的恢复证据，并不是域外信任锚；它本身会�
 见[Witness签名证明协议 v1](provider-grant-floor-witness-attestation-protocol.md)。Round102新增独立claims/envelope格式和RFC 8785 + domain-separated Ed25519验签实现，绑定Witness、namespace、intent、operation、command/event digest、前后sequence/root、Witness revision、phase/head/pending。验证方必须从域外受信注册表提供(witness_id,key_id,public_key,fingerprint,trust_revision)，Envelope不得自带公钥建立信任。
 
 当前实现尚未接入Round101 SQLite Witness schema与Etcd strict-witness成功门禁；因此不能把独立样例验签表述为现有Floor调用已获得签名Witness保证。签名也不能防止Witness数据库及签名记录整体回滚；域外minimum revision/root、独立物理/备份故障域、KMS/HSM和真实Etcd/Raft仍未实现。
-
-
-## 16. Round102 Witness Ed25519 状态证明协议
-
-Round102新增独立Witness attestation claims/envelope格式和RFC 8785 + domain-separated Ed25519验签实现，绑定Witness、namespace、intent、operation、command/event digest、前后sequence/root、Witness revision、phase/head/pending。验证方必须从域外受信注册表提供(witness_id,key_id,public_key,fingerprint,trust_revision)，Envelope不得自带公钥建立信任。
-
-该实现尚未接入Round101 SQLite Witness schema与Etcd strict-witness成功门禁；不能将独立样例验签表述为现有Floor调用已获得签名Witness保证。签名也不能防止Witness数据库及签名记录整体回滚；域外minimum revision/root、独立物理/备份故障域、KMS/HSM和真实Etcd/Raft仍未实现。
