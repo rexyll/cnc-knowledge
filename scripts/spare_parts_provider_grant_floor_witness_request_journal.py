@@ -68,6 +68,16 @@ def _canonical(value: Any) -> bytes:
         raise RequestJournalError("request is not RFC 8785 canonicalizable JSON") from exc
 
 
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise RequestJournalCorruption(f"duplicate JSON key in journal: {key}")
+        result[key] = value
+    return result
+
+
 def _request_digest(canonical_request: bytes) -> str:
     return hashlib.sha256(REQUEST_DOMAIN + canonical_request).hexdigest()
 
@@ -202,6 +212,7 @@ class SQLiteClientRequestJournal:
                     if prior["request_digest"] != digest:
                         raise RequestJournalConflict("IDEMPOTENCY_KEY_REUSE")
                     self._db.execute("COMMIT")
+                    self.verify_integrity(rid)
                     return self.get_request(rid)
                 self._db.execute(
                     """INSERT INTO journal_requests
@@ -325,7 +336,10 @@ class SQLiteClientRequestJournal:
                    WHERE operation=? AND witness_id=? AND namespace_id=? AND request_digest=?""",
                 (op, wid, namespace_id, digest),
             ).fetchone()
-            return None if row is None else self.get_request(row["request_id"])
+            if row is None:
+                return None
+            self.verify_integrity(row["request_id"])
+            return self.get_request(row["request_id"])
 
     def find_advance_request(
         self, *, witness_id: str, namespace_id: str,
@@ -346,12 +360,13 @@ class SQLiteClientRequestJournal:
             ).fetchall()
             for row in rows:
                 try:
-                    request = json.loads(bytes(row["canonical_request"]).decode("utf-8"))
+                    request = json.loads(bytes(row["canonical_request"]).decode("utf-8"), object_pairs_hook=_unique_object)
                 except (UnicodeError, json.JSONDecodeError) as exc:
                     raise RequestJournalCorruption("stored AdvanceCAS request cannot be decoded") from exc
                 payload = request.get("payload", {}) if isinstance(request, dict) else {}
                 if (payload.get("expected_sequence") == expected_sequence
                         and payload.get("next_state") == dict(next_state)):
+                    self.verify_integrity(row["request_id"])
                     matches.append(self.get_request(row["request_id"]))
         if len(matches) > 1:
             raise RequestJournalConflict("multiple journaled AdvanceCAS requests match the same expected head and next state")
@@ -404,7 +419,7 @@ class SQLiteClientRequestJournal:
                     raise RequestJournalError("request_id is not present in the journal")
                 canonical = bytes(row["canonical_request"])
                 try:
-                    decoded = json.loads(canonical.decode("utf-8"))
+                    decoded = json.loads(canonical.decode("utf-8"), object_pairs_hook=_unique_object)
                 except (UnicodeError, json.JSONDecodeError) as exc:
                     raise RequestJournalCorruption("stored canonical request is not valid JSON") from exc
                 if not isinstance(decoded, dict) or set(decoded) != {"format", "operation", "witness_id", "namespace_id", "payload"}:
@@ -421,7 +436,7 @@ class SQLiteClientRequestJournal:
                 previous = ZERO
                 expected_sequence = 1
                 for event in events:
-                    details = json.loads(bytes(event["details_json"]).decode("utf-8"))
+                    details = json.loads(bytes(event["details_json"]).decode("utf-8"), object_pairs_hook=_unique_object)
                     fields = {
                         "request_id": rid, "sequence": event["sequence"],
                         "event_type": event["event_type"], "state": event["state"],
