@@ -108,3 +108,13 @@
 - **安全语义：** Envelope不携带公钥，不允许自带key建立信任；Verifier通过域外配置固定(witness_id,key_id,public_key,fingerprint,trust_revision)。签名覆盖namespace、intent、operation、command/event digest、前后sequence/root、Witness revision、phase/head和pending状态。minimum revision必须来自Witness数据库之外的可信存储。
 - **限制：** 协议模块尚未集成到Round101 SQLite Witness状态转换和Etcd Floor成功门禁；不提供KMS/HSM、独立物理/备份故障域、不可回滚锚点或真实Etcd/Raft验证。签名只能证明指定key对claims签名，不能防止整个Witness数据库/签名记录被回滚；Grant-aware Restore/Cutover继续禁止，含Grant历史通用Restore保持fail-closed。
 - **状态：** IN_PROGRESS；待代码专项测试、全库Knowledge Quality CI及文档同步CI通过后再结项。
+
+
+## CNC Knowledge Base — Round 102（Witness Ed25519 状态证明协议，2026-11-29，Asia/Shanghai）
+
+- **Repository / branch：** rexyll/cnc-knowledge / main；只在main操作，未创建分支。
+- **背景：** Round101已实现Witness持久状态机和Etcd strict-witness逐笔提交参考流程，但Witness的ABORT/FINALIZE proof主要由结构化摘要构成，没有独立的签名来源认证。
+- **交付：** 新增Witness Ed25519状态证明协议模块、15项专项测试及协议文档。Claims绑定Witness/namespace/intent/operation、Coordinator command及event摘要、前后sequence/root、witness revision、phase/head/pending；签名采用RFC8785 JCS、domain-separated Ed25519及规范Base64。
+- **信任：** Envelope不携带公钥；Verifier通过域外配置固定(witness_id,key_id,public_key,fingerprint,trust_revision)。minimum revision必须来自Witness数据库之外的可信存储。
+- **限制：** 协议尚未集成Round101 SQLite Witness状态转换和Etcd Floor成功门禁；不提供KMS/HSM、独立物理/备份故障域、不可回滚锚点或真实Etcd/Raft验证。签名不能防止整个Witness数据库/签名记录被回滚；Grant-aware Restore/Cutover继续禁止，含Grant历史通用Restore保持fail-closed。
+- **状态：** IN_PROGRESS；待专项测试、全库Knowledge Quality CI及文档同步CI通过后结项。
