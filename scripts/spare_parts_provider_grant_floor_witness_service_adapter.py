@@ -171,7 +171,10 @@ class MonotonicityWitnessServiceAdapter:
             {"expected_absent": True, "state": state},
         )
         request_key = ("Initialize", checkpoint.witness_id, checkpoint.namespace_id, request_digest)
-        request_id = self._pending_request_ids.setdefault(request_key, self._request_id_factory())
+        request_id = self._pending_request_ids.get(request_key)
+        if request_id is None:
+            request_id = self._request_id_factory()
+            self._pending_request_ids[request_key] = request_id
         result = self._invoke_with_recovery(
             lambda: self.service.initialize(
                 checkpoint.witness_id, checkpoint.namespace_id, state,
