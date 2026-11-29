@@ -1897,7 +1897,7 @@
 - **目标：** 整合Round104 EWA、Round107 Guarded Anchor、Round108服务协议、Round109服务参考模型和Round110 durable client，形成生产部署前可审查架构。
 - **ADR：** 对比etcd/Raft、Spanner、DynamoDB和Azure Cosmos DB；明确线性一致读、事务CAS、请求幂等、独立故障域、service epoch/high-water、receipt/HSM事务边界。当前仅推荐独立etcd/Raft作为第一参考适配候选，不构成生产选型或部署授权。
 - **信任边界：** 分离Business/Anchor/Witness Service/Epoch Root/Client/Offline Recovery；明确管理员、凭据、KMS/HSM、备份、WORM审计和epoch签发要求。
-- **交付：** `provider-grant-floor-witness-production-readiness-architecture-and-threat-model.md`（ADR、信任边界图、威胁模型、技术选型、运维/DR清单、生产验收门禁）；资源目录下两份CSV（32项故障/威胁矩阵、30项生产验收清单）。
+- **交付：** `provider-grant-floor-witness-production-readiness-architecture-and-threat-model.md`（ADR、信任边界图、威胁模型、技术选型、运维/DR清单、生产验收门禁）；资源目录下两份CSV（32项故障/威胁矩阵、31项生产验收清单）。
 - **验证：** 文档结构、CSV列宽/唯一ID/状态枚举、内部链接和官方来源检查；所有矩阵初始PROPOSED_NOT_APPROVED / NOT_RUN，不得描述成已执行。
 - **限制：** 不创建云资源、不配置PKI/KMS/HSM、不部署etcd或其他服务、不接生产、不执行迁移/Restore/激活/Cutover。
 - **状态：** IN PROGRESS（首版架构草案和场景矩阵形成，待CI与后续设计审查）。
