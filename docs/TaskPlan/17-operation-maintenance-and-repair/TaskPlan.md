@@ -2040,3 +2040,12 @@
 - **验收标准：** 架构明确provider、Root、TA、Archive、epoch witness的权限与故障域；strict profile只接受经真实供应商故障注入验证的C1/C2；C3未知结果不重发；合规/密码模块/法律资格声明按具体服务、模块版本、法域和时间点核验；未批准项保持PROPOSED_NOT_APPROVED / NOT_RUN。
 - **限制：** 不选TSA供应商、法域、算法套件、HSM型号、Accuracy阈值、SLA、QPS、RPO/RTO或保留期限；不采购、创建云资源、证书或密钥，不调用真实TSA，不部署服务，不接生产Root/Anchor。
 - **状态：** DONE（仅provider-neutral生产架构与准入设计）；Provider评估/选型、采购、真实POC和生产部署由后续TAI-03/独立批准任务完成。ADR-111-002/003/004仍PROPOSED / NOT APPROVED，R111-11继续BLOCKING。
+
+
+### Round111-TAI-02 文档与知识库质量CI最终验收（2026-11-29）
+
+- **实现提交：** `faacada4a1e001d611252d768a13577e68c33b0a`。
+- **CI：** [Knowledge Quality run 46282207458](https://github.com/rexyll/cnc-knowledge/actions/runs/46282207458) completed/success；Knowledge structure and data quality与CH12 numerical resource tests两个必需Job均success。
+- **验收：** 全库1008项测试运行、40项环境skip；CH12数值资源143项通过；strict knowledge lint 0 errors、5项既有非阻断warning；知识结构检查207 Markdown files、683 internal links、0 errors；CH17离线模拟30项、0失败、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **资源登记：** KNOW-000062、SRC-000416～SRC-000428、ASSET-000104（PA-001～PA-035）、ASSET-000105（ARCH-001～ARCH-040）。
+- **状态边界：** 该CI只验证仓库文档/来源/索引/CSV结构和已有自动化测试。供应商问卷尚未发给供应商，矩阵40项均PROPOSED_NOT_APPROVED / NOT_RUN；未调用真实TSA、未验证真实C1/C2、未评估QTSP/Trusted List、未创建HSM/证书或部署生产服务。ADR-111-002/003/004仍PROPOSED / NOT APPROVED；R111-11仍BLOCKING。

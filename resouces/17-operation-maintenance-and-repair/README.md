@@ -776,3 +776,6 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - [provider-grant-floor-witness-time-authority-provider-due-diligence-questionnaire-v1.csv](./provider-grant-floor-witness-time-authority-provider-due-diligence-questionnaire-v1.csv) — PA-001～PA-035供应商尽调问题，要求可验证的服务资格、RFC 3161/ETSI profile、C1/C2原始Token恢复、UTC准确度、serial唯一性、HSM/PKI、审计、灾备和退出证据；未选供应商、未评价。
 - [provider-grant-floor-witness-time-authority-production-acceptance-matrix-v1.csv](./provider-grant-floor-witness-time-authority-production-acceptance-matrix-v1.csv) — ARCH-001～ARCH-040生产架构/准入/运行门禁，全部PROPOSED_NOT_APPROVED / NOT_RUN。
 - 配套正文：[Time Authority生产部署架构、Provider准入与信任域治理](../../docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-production-architecture-and-provider-admission.md)。
+
+
+**ASSET-000104/000105仓库校验：** [Knowledge Quality run 46282207458](https://github.com/rexyll/cnc-knowledge/actions/runs/46282207458)两个必需Job成功，CSV和来源索引通过仓库检查。尽调问卷未评价；40项生产门禁仍PROPOSED_NOT_APPROVED / NOT_RUN。

@@ -942,3 +942,6 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - [Time Authority生产部署架构、Provider准入与信任域治理](./provider-grant-floor-witness-time-authority-production-architecture-and-provider-admission.md) — 定义Root/TA/TSA/Archive/Epoch Witness/Security六个职责域，比较托管TSA/QTSP、自建TSA/TSU和云KMS/HSM的边界，制定C1/C2/C3准入和生产门禁；PROPOSED / NOT APPROVED。
 - [Provider供应商尽调问卷](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-provider-due-diligence-questionnaire-v1.csv) — PA-001～PA-035，核对服务身份、法定资格、C1/C2、UTC/Accuracy、serial、HSM/PKI、DR和退出条款；ASSET-000104，未选供应商、未评价。
 - [生产部署架构验收矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-production-acceptance-matrix-v1.csv) — ARCH-001～ARCH-040，覆盖信任域、恢复、PKI/UTC、证据归档、HA/DR和Go-live；ASSET-000105，全部PROPOSED_NOT_APPROVED / NOT_RUN。
+
+
+**ADR-111-004仓库校验：** [Knowledge Quality run 46282207458](https://github.com/rexyll/cnc-knowledge/actions/runs/46282207458)两个必需Job通过；全库1008项测试运行/40项skip，CH12 143项，lint 0 errors，207 Markdown/683 links，CH17离线30项/0失败。该CI不代表真实Provider、QTSP或生产环境验收。

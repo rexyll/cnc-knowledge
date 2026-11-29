@@ -265,3 +265,8 @@ RFC 3161要求同一TSA为每个Token分配唯一serial，并要求服务中断/
 - 本文引用SRC-000416～SRC-000428。外部标准、法规和手册仅保留合法元数据与官方链接，不复制受版权保护全文。
 
 **最终状态：** PROPOSED / NOT APPROVED。没有供应商被选定/评估，没有接入真实TSA，没有创建HSM/KMS/证书/生产云资源，没有真实签发Token或完成生产故障演练。ADR-111-002/003/004继续PROPOSED / NOT APPROVED；R111-11仍为BLOCKING。
+
+
+## 13. 仓库质量门禁记录（2026-11-29）
+
+提交 `faacada4a1e001d611252d768a13577e68c33b0a` 的 [Knowledge Quality run 46282207458](https://github.com/rexyll/cnc-knowledge/actions/runs/46282207458) 两个必需Job均通过：全库1008项测试运行/40项环境skip；CH12 143项通过；strict lint 0 errors（5项既有非阻断warning）；知识结构检查207个Markdown文件、683条内部链接、0 errors；CH17离线模拟30项/0失败/无外部连接/无业务写入。该运行不代表供应商尽调或生产门禁已执行；PA-001～PA-035尚未评价，ARCH-001～ARCH-040仍PROPOSED_NOT_APPROVED / NOT_RUN。

@@ -1869,3 +1869,12 @@
 
 
 **Round111-TAI-02 — Time Authority生产部署架构与Provider准入（2026-11-29）：** 新增ADR-111-004，定义D1 Root/Continuity、D2 TA Orchestration、D3 TSA/TSU Issuance、D4 Evidence Archive、D5 Independent Epoch Witness、D6 Security/Audit六个职责域；比较外部托管TSA/QTSP、自建TSA/TSU和云KMS/HSM签名服务的边界。strict automated profile要求真实上游C1/C2；C3普通RFC 3161未知结果不能自动重发。新增PA-001～PA-035供应商尽调问卷（ASSET-000104）和ARCH-001～ARCH-040生产架构验收矩阵（ASSET-000105），登记SRC-000416～SRC-000428和KNOW-000062。EU-qualified仅为可选法域profile；法域、供应商、UTC精度、SLA、RPO/RTO、保留期和预算均待业务/法务批准。**状态：DONE（仅provider-neutral架构和准入设计）；** 没有采购/选型/真实TSA连接/生产部署；ADR-111-002/003/004仍PROPOSED / NOT APPROVED，R111-11仍BLOCKING。
+
+
+### Round111-TAI-02 文档与知识库质量CI最终验收（2026-11-29）
+
+- **实现提交：** `faacada4a1e001d611252d768a13577e68c33b0a`。
+- **CI：** [Knowledge Quality run 46282207458](https://github.com/rexyll/cnc-knowledge/actions/runs/46282207458) completed/success；Knowledge structure and data quality与CH12 numerical resource tests两个必需Job均success。
+- **验收：** 全库1008项测试运行、40项环境skip；CH12数值资源143项通过；strict knowledge lint 0 errors、5项既有非阻断warning；知识结构检查207 Markdown files、683 internal links、0 errors；CH17离线模拟30项、0失败、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **资源登记：** KNOW-000062、SRC-000416～SRC-000428、ASSET-000104（PA-001～PA-035）、ASSET-000105（ARCH-001～ARCH-040）。
+- **状态边界：** 该CI只验证仓库文档/来源/索引/CSV结构和已有自动化测试。供应商问卷尚未发给供应商，矩阵40项均PROPOSED_NOT_APPROVED / NOT_RUN；未调用真实TSA、未验证真实C1/C2、未评估QTSP/Trusted List、未创建HSM/证书或部署生产服务。ADR-111-002/003/004仍PROPOSED / NOT APPROVED；R111-11仍BLOCKING。

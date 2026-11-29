@@ -580,3 +580,12 @@
 - **法域/标准：** EU-qualified time stamp作为可选法域profile，需验证具体服务Trusted List条目及历史状态；RFC3161、ETSI运营/Token profile、eIDAS监管要求、NIST SP 800-57与FIPS CMVP状态分开判断。ETSI EN 319 421 V1.3.10与EN 319 422 V1.1.6在2026-11-29的Work Programme中仍为Drafting Stage final draft，不当作已发布版本。
 - **交付：** ADR-111-004正文；PA-001～PA-035供应商尽调问卷ASSET-000104；ARCH-001～ARCH-040生产验收矩阵ASSET-000105；新增SRC-000416～SRC-000428及KNOW-000062。
 - **边界：** 未选供应商/法域/时间源/HSM/算法/精度阈值/SLA/RPO/RTO/保留期限；未采购、未连接真实TSA、未部署证书密钥或生产服务。所有尽调/生产验收项仍待审批/执行，R111-11继续BLOCKING。
+
+
+### Round111-TAI-02 文档与知识库质量CI最终验收（2026-11-29）
+
+- **实现提交：** `faacada4a1e001d611252d768a13577e68c33b0a`。
+- **CI：** [Knowledge Quality run 46282207458](https://github.com/rexyll/cnc-knowledge/actions/runs/46282207458) completed/success；Knowledge structure and data quality与CH12 numerical resource tests两个必需Job均success。
+- **验收：** 全库1008项测试运行、40项环境skip；CH12数值资源143项通过；strict knowledge lint 0 errors、5项既有非阻断warning；知识结构检查207 Markdown files、683 internal links、0 errors；CH17离线模拟30项、0失败、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **资源登记：** KNOW-000062、SRC-000416～SRC-000428、ASSET-000104（PA-001～PA-035）、ASSET-000105（ARCH-001～ARCH-040）。
+- **状态边界：** 该CI只验证仓库文档/来源/索引/CSV结构和已有自动化测试。供应商问卷尚未发给供应商，矩阵40项均PROPOSED_NOT_APPROVED / NOT_RUN；未调用真实TSA、未验证真实C1/C2、未评估QTSP/Trusted List、未创建HSM/证书或部署生产服务。ADR-111-002/003/004仍PROPOSED / NOT APPROVED；R111-11仍BLOCKING。
