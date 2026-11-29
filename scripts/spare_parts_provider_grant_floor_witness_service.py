@@ -6,6 +6,7 @@ distributed, independently administered, or suitable as a production anchor.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import re
@@ -117,7 +118,7 @@ def _state(value: Any) -> dict[str, Any]:
             raise WitnessServiceError("state is not valid UTF-8 JSON") from exc
     if not isinstance(value, Mapping):
         raise WitnessServiceError("state must be a JSON object")
-    result = dict(value)
+    result = copy.deepcopy(dict(value))
     _canonical(result)
     return result
 
@@ -233,6 +234,15 @@ class InMemoryMonotonicityWitnessService:
         self._audit.setdefault(key, []).append(entry)
         self._audit_heads[key] = entry["audit_digest"]
 
+    @staticmethod
+    def _clone_record(record: WitnessRecord) -> WitnessRecord:
+        return WitnessRecord(**{**record.__dict__, "state": copy.deepcopy(record.state)})
+
+    @classmethod
+    def _clone_result(cls, result: RequestResult) -> RequestResult:
+        receipt = ServiceReceipt(copy.deepcopy(result.receipt.claims), result.receipt.key_id, bytes(result.receipt.signature))
+        return RequestResult(result.request_id, result.request_digest, result.outcome, cls._clone_record(result.record), receipt)
+
     def _replay(self, request_id: str, request_digest: str, scope: tuple[str, str]) -> RequestResult | None:
         prior = self._requests.get(request_id)
         if prior is None:
@@ -241,7 +251,7 @@ class InMemoryMonotonicityWitnessService:
             return None
         if prior.request_digest != request_digest or self._request_scope[request_id] != scope:
             raise WitnessConflict("IDEMPOTENCY_KEY_REUSE")
-        return prior
+        return self._clone_result(prior)
 
     def _commit(
         self, operation: str, request_id: str, request_digest: str,
@@ -267,7 +277,7 @@ class InMemoryMonotonicityWitnessService:
         self._fault_once = None
         if fault == "after_commit_response_lost":
             raise WitnessUnavailable("OUTCOME_UNKNOWN: committed response was lost; query original request_id")
-        return result
+        return self._clone_result(result)
 
     def initialize(
         self, witness_id: str, namespace_id: str, state: Mapping[str, Any] | bytes | str,
@@ -293,7 +303,7 @@ class InMemoryMonotonicityWitnessService:
         with self._lock:
             self._available()
             try:
-                return self._heads[scope]
+                return self._clone_record(self._heads[scope])
             except KeyError as exc:
                 raise WitnessNotFound("witness namespace is not initialized") from exc
 
@@ -328,7 +338,7 @@ class InMemoryMonotonicityWitnessService:
         with self._lock:
             self._available()
             try:
-                return self._requests[rid]
+                return self._clone_result(self._requests[rid])
             except KeyError as exc:
                 raise WitnessNotFound("request_id has no committed outcome") from exc
 
