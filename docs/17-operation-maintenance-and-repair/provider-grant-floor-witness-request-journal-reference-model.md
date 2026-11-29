@@ -114,3 +114,10 @@ The client now supplies its pinned `service_id` and `service_epoch` as explicit 
 This closes an important generation-boundary ambiguity: after the old service generation committed a request but lost its response, replacing the volatile fake with an empty instance at a new epoch must not let GetRequest(NotFound) authorize a replay in that new generation. The regression test proves the old request remains OUTCOME_UNKNOWN and the replacement service remains uninitialized. A wrong pinned epoch on a not-yet-dispatched request leaves it PENDING and causes no service-side write.
 
 A production remote service must enforce the expected service identity/epoch as an authenticated, atomic request precondition. A client-side metadata check alone is subject to a time-of-check/time-of-use race. The local fake's constructor-supplied epoch is test data, not a durable epoch authority; a production epoch must be protected by the independently administered trust/anti-rollback mechanism described in the monotonicity service protocol.
+
+
+## Service-epoch-fenced recovery
+
+All DurableWitnessClient and Round107 adapter reads/writes/retries now carry a pinned service ID and epoch. The local service validates the expected generation under the same lock and before idempotency lookup, head reads, record reads, or mutation. A new empty service instance at a new epoch therefore cannot return a NotFound that authorizes replay of a request that may have committed in the old generation. Wrong-epoch first attempts are rejected before any service-side write.
+
+Validation: [Knowledge Quality run 46263869417](https://github.com/rexyll/cnc-knowledge/actions/runs/46263869417), both required jobs passed; 938 unit tests ran with 40 environment skips; CH12 numerical resource tests passed 143 tests. The fake's constructor-supplied epoch is not a durable or independent monotonic trust root; production must enforce the generation precondition inside the authenticated server-side transaction.
