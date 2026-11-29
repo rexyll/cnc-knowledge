@@ -434,3 +434,11 @@
 - **关键限制：** SQLite Root/continuity/archive/projection虽为不同本地文件，仍共享同机、同用户、同备份与管理员边界；无真正etcd/Raft共识、云/跨区独立域、WORM、真实HSM/PKI、Root-of-roots终端锚、dual-control或Round110 DurableWitnessClient网络接入。该POC仅验证本地状态机与崩溃语义，不能作为生产安全证明。R111-09和R111-10保持BLOCKING。
 - **安全边界：** 未创建/访问云资源或生产服务；未连接Production Unified；未执行迁移、Restore、业务激活或Cutover。Round111保持IN PROGRESS。
 
+## Round111 Root提交参考模型最终CI验收（2026-11-29）
+
+- **最终提交：** `01bb23f63bb0af561a20a4c7527054765c169fd9`（`fix(ch17): persist continuity-chain predecessor digest`）。
+- **最终Knowledge Quality：** [Run 46268102235](https://github.com/rexyll/cnc-knowledge/actions/runs/46268102235)，两个必需Job均success。Knowledge structure/data job：全库952项unittest运行，40项环境skip；fixture readiness PASS（0 errors / 5 warnings）；CH17离线模拟30项、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO；knowledge lint 0 errors。CH12 numerical resource tests job：143项通过。
+- **失败原因闭环：** 首轮请求解码字段未展平；后续修正envelope仅绑定冻结canonical request，避免PREPARED/ENVELOPE_BOUND状态变化导致摘要不一致；连续性锚将Root log predecessor digest与Anchor自身链前驱digest分开维护，防止把两条hash chain混用；新增GetConfirmedHead，最新Root commit无匹配continuity entry时拒绝向客户端返回confirmed head。相关失败运行保留为历史，不计成功。
+- **测试覆盖：** 14个本地专项测试方法，包含六个可注入持久化崩溃窗口、restart exact recovery、same-ID idempotency / changed-payload reuse拒绝、orphan envelope、archive tamper、continuity pending/gap/chain tamper、同head CAS单赢家、projection lag replay、epoch replacement、Root restore behind anchor、pre-commit ABORTED tombstone及candidate receipt非签名边界。
+- **结论：** Round111本地Root commit状态机参考模型完成当前本地契约范围验证；不代表etcd/Raft或跨故障域生产验证，不证明独立Root Continuity Anchor、WORM/HSM、真实mTLS/RBAC或Root-of-roots安全。ASSET-000093～000095仍全部PROPOSED_NOT_APPROVED / NOT_RUN；R111-09/R111-10继续BLOCKING。Round111维持IN PROGRESS。
+
