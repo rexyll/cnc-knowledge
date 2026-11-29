@@ -912,3 +912,8 @@ Added `RootContinuityReconciler` and bounded Root proof listing, with the Anchor
 ### Round111：Root Continuity 运维观测与失败分类
 
 在有界reconciler中新增只读inspect_backlog()，对完整Root/Anchor证据链验证后报告Root high-water、Anchor head、pending count、首个未锚定position与verified backlog状态；RootContinuityBatchResult也输出drained/backlog状态。新增typed完整性错误与classify_root_continuity_failure()，为缺口、Root/Anchor损坏、Root回滚、代际不匹配和本地存储故障定义稳定类别与operator动作，所有类别均不允许自动重试。专项测试扩展到14个方法。可信commit timestamp尚未设计，因此不声称支持backlog age或延迟SLA；仍不含scheduler、自动重试或生产告警平台。资源ASSET-000099说明该运维边界；最终main-head [Knowledge Quality run 46276043088](https://github.com/rexyll/cnc-knowledge/actions/runs/46276043088)两个Job均通过（976测试/40环境skip，CH12 143，lint 0 errors，离线模拟30/0失败）。R111-09/R111-10仍BLOCKING。
+
+
+### Round111：Root Commit可信时间证明（ADR-111-002）
+
+新增[Root Commit Trusted Time Attestation ADR](./provider-grant-floor-witness-root-commit-time-attestation-adr.md)，提出Root CommitCAS前intent timestamp、CommitCAS后Root commit timestamp的双证据区间；intent digest进入Root commit core，post-token bundle digest由Continuity Anchor绑定。文档明确Time Authority必须支持原request ID/nonce的持久GetTimestampRequest、TSA accuracy/签名/证书/撤销校验和独立防回滚；RFC 3161为候选令牌格式而非服务选型，NTS不能替代提交专属时间戳。相关资源为ASSET-000100与16项ASSET-000101故障矩阵，均为PROPOSED / NOT_APPROVED或PROPOSED_NOT_APPROVED / NOT_RUN；未实现或连接真实TSA，R111-11仍BLOCKING。

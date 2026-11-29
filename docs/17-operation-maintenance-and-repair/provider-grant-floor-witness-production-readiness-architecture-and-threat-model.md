@@ -186,6 +186,24 @@ The Root Continuity Anchor must independently confirm the committed Root log pos
 
 Retention and legal-hold policy must be measured, independently administered and audited.
 
+### 5.5 ADR-111-002 — Trusted Root commit time attestation (proposed)
+
+The Root log position and predecessor-digest chain remain the only commit-order authority. A timestamp token is orthogonal evidence about when immutable request material and a committed Root record existed; it MUST NOT allocate, reorder or replace Root positions.
+
+The candidate strict profile uses two independently verifiable RFC 3161 timestamp tokens:
+1. **Intent token, before Root CommitCAS.** The Time Authority timestamps a domain-separated digest of the exact canonical request, immutable envelope digest, pinned service ID/epoch/cluster, expected namespace head and trust/policy/key revisions. Root CommitCAS is prohibited until this token has been verified and its immutable evidence digest is bound into the Root commit core.
+2. **Commit token, after Root CommitCAS.** Once Root position and commit digest are durable, the Time Authority timestamps a domain-separated digest of the exact service generation, Root position, commit ID, Root predecessor digest, commit digest and intent-evidence digest. This token is not inserted into the already-hashed Root commit core; it is stored as an immutable sidecar and its evidence-bundle digest is bound into the Root Continuity Anchor entry.
+
+The intent token establishes a lower time bound for the commit under the enforced causal protocol; the commit token establishes an upper time bound. With accepted token times (g_i, g_c) and bounded accuracies (a_i, a_c), the Root commit time is reported as an interval:
+`[g_i - a_i, g_c + a_c]`.
+This is a bound, not an exact commit timestamp. A monitoring-time interval `[now_lower, now_upper]` is also required before a commit-age interval can be reported. If either token, its accuracy bound, or the current-time uncertainty is unavailable, the age metric is `UNKNOWN/INDETERMINATE`, not an invented scalar.
+
+The Time Authority must provide a durable application-level request ledger keyed by stable time-request ID, exact nonce binding, and GetTimestampRequest recovery that returns the original token bytes. RFC 3161 defines token fields, nonce correlation, TSA serials and optional transport polling; it does not by itself define this project's durable idempotency ledger. An unknown timestamp response is resolved by querying the same request ID. Do not issue a new nonce or silently accept a later token as the original result.
+
+The Root Continuity Anchor must verify the intent and commit tokens against a pinned TSA identity/policy, preserve or reference the exact DER token bytes in an independently retained evidence archive, and append the evidence-bundle digest with the Root proof. A client may report COMMITTED under this strict profile only after Root commit, both time proofs, Anchor append and exact read-back all agree. A post-commit TSA outage leaves the request pending and unacknowledged; it does not cause another Root CommitCAS.
+
+This is a proposed protocol boundary, not a TSA vendor selection or implementation approval. See [ADR-111-002](./provider-grant-floor-witness-root-commit-time-attestation-adr.md). R111-11 is blocking for the strict time-attested profile and any age-based SLO until the Time Authority, its accuracy policy, idempotency ledger, independent trust domain and rollback drills are approved.
+
 ## 6. Technology comparison and conditional selection
 
 Platform names do not define guarantees; exact account configuration, consistency mode, region topology, API call and SDK option matter.
@@ -343,8 +361,19 @@ A Root may never lower a high-water because the serving projection is stale, an 
 | Backup integrity | Missing/old/invalid snapshot or high-water mismatch | Do not admit restore; open DR incident |
 | Storage pressure | Disk/throughput/transaction limit near bound | Scale before hard failure; fail closed if durability uncertain |
 | Epoch root | Unavailable, stale revision or signature failure | Block epoch changes and authoritative recovery |
+| Root time attestation | Missing token, invalid imprint/nonce/signature, unapproved policy or missing accuracy bound | Keep the strict-profile request pending; do not acknowledge COMMITTED or publish commit age |
+| Time authority ledger/serial | Duplicate/rollback serial, request-ID mismatch or loss of original response | Quarantine the authority; preserve tokens and stop timestamp-dependent acknowledgements |
+| Age interval | Current clock uncertainty unavailable or age interval straddles a threshold | Report UNKNOWN/INDETERMINATE; do not convert to a point estimate |
 
-Metrics distinguish diagnostic follower reads from authoritative linearizable reads. Wall-clock timestamps are operational metadata, not commit order or anti-rollback evidence.
+Metrics distinguish diagnostic follower reads from authoritative linearizable reads. Root sequence/digest remains commit order and anti-rollback evidence; an accepted TSA token is separate proof-of-existence/time evidence, not an ordering primitive. Local wall-clock values remain diagnostic only.
+
+The strict time-attested profile adds:
+- intent/commit timestamp proof state and pending counts;
+- token signature, imprint, nonce, TSA identity, policy revision, accuracy and revocation-validation status;
+- time-evidence archive/Anchor bundle-digest verification;
+- monitoring-clock uncertainty and an age interval rather than an unqualified scalar.
+
+If the lower age bound exceeds an approved threshold, the event is definitely older than that threshold under the accepted uncertainty model. If the interval overlaps the threshold, report INDETERMINATE. No age alert or SLO is enabled until both the commit-time interval and current monitoring-time uncertainty are valid.
 
 ### 9.2 SLO, RPO and RTO policy
 
@@ -456,6 +485,7 @@ Any failed or UNKNOWN gate blocks production enablement. Unit tests and the Roun
 | R111-08 | HSM/KMS integration | Signing availability/compromise boundary | Provider signing/rotation/revocation tests | OPEN |
 | R111-09 | Synchronous root append/commit protocol | Prepare, envelope binding, Root CAS, continuity append and projection recovery span multiple failure domains | Crash-window POC for request reservation, immutable archive, Root CAS, continuity anchor and exact replay | BLOCKING |
 | R111-10 | Root-of-roots continuity and restore lineage | The Root can itself be rolled back unless its acknowledged log is protected outside its own database/backup domain | Independent terminal anchor selection, append-only root-log proof, restore/rollback injection and recovery authority review | BLOCKING |
+| R111-11 | Trusted Root commit time authority and evidence bracket | Root/local host clocks are not portable proof; raw timestamps do not bind both pre-commit intent and the exact committed Root digest, and RFC 3161 alone does not supply this project's durable request-ID lookup ledger | Approved independent TSA/Time Authority; durable exact GetTimestampRequest; two-phase intent/commit tokens; accuracy/UTC traceability, signature/revocation and serial rollback verification; Root/Anchor evidence binding; clock and crash-window drills | BLOCKING for strict time-attested profile and time-based SLO |
 
 ### 14.1 Recommended next engineering sequence
 
@@ -463,10 +493,11 @@ Any failed or UNKNOWN gate blocks production enablement. Unit tests and the Roun
 2. Implement a provider-neutral conformance test contract in isolated development only.
 3. Build disposable etcd and managed-store comparison POCs using synthetic namespaces and no business data.
 4. Validate receipt/HSM and epoch-root protocols before throughput optimization.
-5. Define and review the dedicated synchronous Root-commit crash matrix (prepare, archive, bind, Root CAS, continuity append, projection and recovery); keep all cases NOT_RUN until an authorized environment exists.
-6. Execute approved failure-matrix rows only in a disposable environment; store logs, config versions and hashes under CH17 resources.
-7. Conduct independent security/design review; update ADR and risk register.
-8. Obtain separate approval before any production deployment or business-authority change.
+5. Define and review the dedicated synchronous Root-commit crash matrix (prepare, archive, bind, Root CAS, time-proof acquisition/binding, continuity append, projection and recovery); keep all cases NOT_RUN until an authorized environment exists.
+6. Validate a provider-neutral Time Authority contract, exact-request recovery and timestamp-token verification in isolated development; do not infer idempotency from RFC 3161 nonce semantics alone.
+7. Execute approved failure-matrix rows only in a disposable environment; store logs, config versions and hashes under CH17 resources.
+8. Conduct independent security/design review; update ADR and risk register.
+9. Obtain separate approval before any production deployment or business-authority change.
 
 ## 15. Evidence and status
 
@@ -490,7 +521,10 @@ Official documentation reviewed 2026-11-29. Revalidate exact service version, re
 8. Amazon DynamoDB Global Tables security/consistency details: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/globaltables-security.html
 9. Azure Cosmos DB consistency levels: https://learn.microsoft.com/en-us/azure/cosmos-db/consistency-levels
 10. Azure Cosmos DB reliability and multi-region constraints: https://learn.microsoft.com/en-us/azure/reliability/reliability-cosmos-db-nosql
+11. IETF RFC 3161, Time-Stamp Protocol (TSP): https://www.rfc-editor.org/rfc/rfc3161
+12. IETF RFC 5816, ESSCertIDv2 update for RFC 3161: https://www.rfc-editor.org/rfc/rfc5816
+13. IETF RFC 8915, Network Time Security for NTP: https://www.rfc-editor.org/rfc/rfc8915
 
 ## 17. Round111 status
 
-**IN PROGRESS — architecture/ADR, trust-boundary model, threat model, operations/DR checklist and acceptance gates drafted; the strict Root commit protocol now has an explicit request-reservation state machine and crash matrix.** No provider or terminal Root Continuity Anchor primitive is finally selected. R111-02, R111-03, R111-09 and R111-10 remain production blockers. All design matrices remain PROPOSED_NOT_APPROVED / NOT_RUN; no remote service or production environment was deployed or contacted.
+**IN PROGRESS — architecture/ADR, trust-boundary model, threat model, operations/DR checklist and acceptance gates drafted; the strict Root commit protocol now has an explicit request-reservation state machine and crash matrix.** No Root/Anchor storage provider, terminal Root Continuity Anchor primitive or Time Authority/TSA provider is finally selected. R111-02, R111-03, R111-09, R111-10 and R111-11 remain production blockers. All design matrices remain PROPOSED_NOT_APPROVED / NOT_RUN; no remote service or production environment was deployed or contacted.

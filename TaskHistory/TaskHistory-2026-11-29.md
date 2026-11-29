@@ -508,3 +508,14 @@
 - **首轮失败已保留：** run 46275862593在976项测试中有1个ERROR，原因是新增分类测试漏导入`RootGenerationMismatch`；修复提交只补该导入并保留首轮失败记录，新run通过。没有把失败run改写为成功。
 - **资源：** ASSET-000099说明、ASSET-INDEX、CH17 TaskPlan、根TaskPlan和README已同步最终结果。
 - **边界：** 当前只证明同机本地SQLite synthetic reference model；不证明真实分布式/跨故障域恢复、WORM、HSM/KMS、Root-of-roots或生产监控。没有可信commit timestamp，未报告积压年龄或SLO；没有scheduler、自动重试、云/生产访问、迁移、Restore、激活或Cutover。R111-09/R111-10继续BLOCKING，ASSET-000093/000094/000095仍PROPOSED_NOT_APPROVED / NOT_RUN。
+
+
+## Round111 Root Commit可信时间证明协议设计（ADR-111-002，2026-11-29）
+
+- **现存缺口：** Root/Anchor已有单调position和digest链，但没有能独立验签并绑定具体Root commit的可信时间证据。Root本机时钟、SQLite/file mtime、CI时间和普通应用日志不能作为可信commit time。
+- **标准核验：** 查阅IETF RFC 3161、RFC 5816和RFC 8915。RFC 3161提供带messageImprint、UTC genTime、accuracy、policy、serial/nonce和TSA签名的proof-of-existence token；accuracy定义genTime上下界。RFC 5816更新TSA signer cert identifier支持ESSCertIDv2。RFC 8915保护NTP同步包身份/完整性/防重放，但不是对某个Root commit的长期签名时间戳。
+- **拟议架构：** ADR-111-002采用两阶段时间证据：Root CommitCAS前intent token绑定canonical request、envelope digest、service generation和expected namespace head；Root CommitCAS后commit token绑定最终Root position、commit ID、predecessor digest和commit digest。Root commit core只绑定pre-token evidence digest；post token以sidecar bundle存储，bundle digest进入Continuity Anchor entry，避免循环摘要。
+- **时间语义：** 两token的genTime/accuracy形成commit-time interval，不宣称精确点时间；监控时钟也必须有可信的current-time uncertainty interval，age按上下界三态判断（DEFINITELY_OVERDUE / DEFINITELY_WITHIN / INDETERMINATE）。
+- **幂等/恢复：** RFC 3161 nonce仅做request-response相关性；项目还需要Time Authority的durable request ledger和GetTimestampRequest按原time_request_id返回原DER token。post-commit token缺失时保持ROOT_COMMITTED_PENDING_TIME_PROOF，不重复Root CommitCAS、不追加Anchor、不确认COMMITTED。
+- **交付：** 新增ADR正文、资源说明ASSET-000100和16条时间证据故障矩阵ASSET-000101；同步生产架构ADR、CH17 TaskPlan、Root TaskPlan、README和历史记录。
+- **状态/边界：** 设计草案，PROPOSED / NOT_APPROVED；未选择TSA vendor、trust policy、UTC source、accuracy阈值或多TSA方案。未调用真实TSA、未部署外部服务、未改Root/Anchor实现。R111-11对strict time-attested profile与time-based SLO为BLOCKING；R111-03/09/10继续BLOCKING；ASSET-000093～000095状态不变。

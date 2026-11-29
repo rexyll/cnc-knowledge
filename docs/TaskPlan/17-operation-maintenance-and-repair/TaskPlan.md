@@ -1970,3 +1970,13 @@
 - **验收：** 全库976项测试通过、40项环境skip；CH12 143项通过；知识库strict lint 0 errors（202 Markdown files、661 internal links）；CH17离线模拟30项、0失败、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - **交付：** 只读backlog inspection、verified state/position telemetry、typed failure classification、无自动重试、14项专项测试；ASSET-000099。
 - **边界：** 本地参考模型CI通过不等于跨主机/分布式生产验收。R111-09/R111-10继续BLOCKING，ASSET-000093/000094/000095继续PROPOSED_NOT_APPROVED / NOT_RUN。
+
+
+### Round111 Root Commit可信时间证明协议（ADR-111-002，本轮）
+
+- **目标：** 为Root commit提供可独立验签、可保留并可计算误差区间的时间证据；不让TSA墙钟取代Root单调提交顺序。
+- **拟定协议：** 两阶段RFC 3161证据。Root CommitCAS前，对精确canonical request + envelope digest做intent timestamp；Root CommitCAS后，对最终root_position + commit_id + predecessor digest + commit_digest做post-commit timestamp。Root commit core绑定intent proof digest；post token不回写已计算commit_digest，改由time-evidence bundle digest进入Continuity Anchor entry。
+- **恢复与ACK：** Time Authority须实现持久GetTimestampRequest，原request ID/nonce返回原始token字节；unknown response不可另造nonce。post token不可得时保持ROOT_COMMITTED_PENDING_TIME_PROOF，不追加Anchor、不重复Root CommitCAS、不确认COMMITTED。
+- **时间区间：** commit time只报告`[intent.genTime - intent.accuracy, commit.genTime + commit.accuracy]`。只有当前监控时钟也有有界不确定度时才计算age interval；重叠阈值状态为INDETERMINATE。
+- **资源：** ADR/正文见`provider-grant-floor-witness-root-commit-time-attestation-adr.md`；资源说明ASSET-000100；16项故障矩阵ASSET-000101。
+- **状态：** PROPOSED / NOT_APPROVED；TSA vendor/UTC source/accuracy policy/多TSA门槛/serial防回滚/独立管理域均未选定；无本地实现或实时TSA调用。R111-11为strict time-attested profile与age-SLO的BLOCKING风险，R111-03/09/10保持BLOCKING。

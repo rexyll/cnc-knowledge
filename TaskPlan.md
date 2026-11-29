@@ -1840,3 +1840,8 @@
 - 新增只读backlog预检、位置积压指标、verified drained/backlog状态、稳定失败分类及人工暂停/恢复约束；14项专项方法通过。全库976项测试通过、40项环境skip；CH12 143项通过；202 Markdown files / 661 internal links，lint 0 errors；CH17离线模拟30项/0失败，无外部连接或写入。
 - 首轮run 46275862593的缺少测试import错误已保留并修复；不得抹去失败历史。
 - 无可信Root commit timestamp，故不提供backlog age/SLO；无后台调度或自动重试。R111-09/R111-10仍BLOCKING，ASSET-000093～000095仍PROPOSED_NOT_APPROVED / NOT_RUN。
+
+
+## Round111 Root Commit可信时间证明协议（ADR-111-002）
+
+为避免把Root机器时钟或文件mtime冒充可信提交时间，CH17新增两阶段RFC 3161证据设计：Root CommitCAS前为immutable request/envelope取得intent token，提交后为最终Root position/commit digest取得post-commit token；两份证据由Continuity Anchor绑定，提供有精度区间的commit-time bracket。必须设计Time Authority持久GetTimestampRequest、原nonce精确恢复、签名/证书/accuracy/serial与独立防回滚验证。RFC 3161 token格式为候选，不代表TSA服务选型；不实施生产服务。由CH17子计划维护ADR-111-002、ASSET-000100与16项ASSET-000101故障矩阵。R111-11作为strict time-attested profile及age-SLO门禁保持BLOCKING。
