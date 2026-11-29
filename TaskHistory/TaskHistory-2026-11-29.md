@@ -75,3 +75,23 @@
 - **文档同步：** 更新Etcd-native设计文档§14、CH17 README、根TaskPlan、CH17章节TaskPlan；本轮状态均登记DONE。
 - **限制：** Etcd契约测试仅使用 `EtcdV3CoordinatorAuthorityStore + InMemoryEtcdV3Client` 单进程fake；没有真实Etcd server/Raft/quorum、多主机/网络分区、生产RBAC/KMS/HSM或snapshot恢复验证。外部Witness PREPARE/COMMIT/FINALIZE仍是设计、非实现；Etcd整群旧snapshot rollback无法由自身meta/root检测。Production Unified schema-v2仍为唯一生产authority；没有迁移、Grant-aware Restore、业务激活或Cutover，含Grant history的通用Restore继续fail-closed。
 - **状态：** DONE（2026-11-29；Round100参考状态机、14项专项测试及代码CI通过）。
+
+
+## Round 101 — Etcd Floor 域外Witness持久化与逐笔提交协议参考实现（2026-11-29，Asia/Shanghai）
+
+- **Repository / branch：** `rexyll/cnc-knowledge` / `main`；只在main工作，没有创建新分支。
+- **任务目标：** 把Round99 witness strict durability设计和Round100 Etcd-native Floor参考服务连起来，建立可重启的本地Witness持久化状态机、Etcd逐笔PREPARE/COMMIT/FINALIZE路径与未知结果故障测试。
+- **主要新增文件：**
+  - `scripts/spare_parts_provider_grant_floor_witness.py`：新增 `ProviderGrantFloorWitnessIntent`、namespace head/intent record、Etcd abort/finalize proof结构、`SQLiteProviderGrantFloorWitnessAuthority` 与 `EtcdProviderGrantFloorWitnessProtocol`。
+  - `tests/test_spare_parts_provider_grant_floor_witness.py`：覆盖Witness持久化、intent生命周期、strict Etcd端到端、各阶段unknown outcome、ABORT/COMMIT仲裁与重启恢复。
+- **Witness持久化行为：** 独立SQLite文件，WAL + `synchronous=FULL`；通过 `BEGIN IMMEDIATE` 与head CAS保护每namespace单pending intent。intent不可变绑定namespace、intent ID、previous/next sequence/root、operation ID、command digest、canonical event正文/摘要及protocol version。PREPARE/COMMIT/ABORT/FINALIZED均支持精确重放与持久查询；已ABORTED ID禁止重用，COMMITTED/FINALIZED不能ABORT。
+- **Etcd strict-witness集成：** Round100 Etcd Floor增加 `witness_store`、`require_witness`、`bootstrap_witness`配置；要求只对全新空Etcd Floor执行Witness bootstrap，不为已有非空历史自动adopt。逐笔写入按Witness PREPARE → Etcd PREPARE → Etcd业务COMMIT（单Txn写scope/operation/trust/event/meta并保留pending）→ Witness COMMIT → Etcd FINALIZE → Witness FINALIZED完成。
+- **pending门禁：** Etcd pending intent存在时，未配置Witness的普通Floor写/读取拒绝绕过。配置Witness时snapshot、operation status及幂等trust路径先进行reconciliation；PREPARED但没有Etcd PREPARE/ABORT证据时不猜测，保持OUTCOME_UNKNOWN并要求原operation/signed command继续恢复。
+- **COMMIT/ABORT竞争与证明：** Etcd COMMIT/ABORT使用相同intent与prepared meta Compare。Etcd PREPARE compare明确失败后新增 `witness/aborted/{intent-id-sha256}` marker；Etcd ABORT Txn同时写meta/pending清理与abort marker。marker绑定intent hash、previous sequence/root及当前meta digest。只有重启后marker内容、intent、previous head和meta digest精确匹配，才恢复Witness ABORT；marker缺失、未知或冲突时保持隔离。Etcd COMMIT确定后禁止ABORT。
+- **unknown outcome/restart：** Witness PREPARE/COMMIT/ABORT/FINALIZED与Etcd PREPARE/COMMIT/ABORT/FINALIZE均在模拟lost response情况下使用原intent精确读回；读回不可用保留OUTCOME_UNKNOWN。测试覆盖进程在Etcd PREPARE后、Etcd COMMIT与Witness COMMIT之间、Etcd FINALIZE后Witness cleanup前，以及Etcd ABORT/abort marker后Witness ABORT前退出并重启恢复。
+- **重要修复记录：** 修正Witness PREPARE compare failure代码分支、intent fixture按当前Witness head生成、bootstrap only-empty限制、Coordinator/Etcd compare错误断言，以及构造器对于PREPARED/COMMITTED跨系统合法中间态的核验。增加marker Compare防止ABORTED intent在同ID重试时重新PREPARE/COMMIT。
+- **主要提交：** Witness模块 `7f66e4247e4b9229624aade78ea298ca9d763d0b`；Etcd strict-witness接入 `4b4d787dc9eec56bbb2526ba53a16059eb1e726b`；首批测试 `69aa90c3d0c8747752f5c2dde743f4df627142f1`；重启恢复 `4bd8d3c3c66540d0fe3dc47c7946020a41957536`；abort marker `7540fe409a3c7947de4439f1dcbc599be6c9ac44`；ABORT重启/复用防护 `b824f4b9958a9c69122721d9fc2c367a6e402c07`；最新恢复用例 `11d3902f1c4e5bff5d0f4184b50079faad83a6a2`。
+- **最终代码CI：** [Knowledge Quality Run 46241436503](https://github.com/rexyll/cnc-knowledge/actions/runs/46241436503)，head SHA `11d3902f1c4e5bff5d0f4184b50079faad83a6a2`，两个必需Job均completed/success。Knowledge structure and data quality：813项unittest运行、40项跳过，其余773项通过；knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0，business_test_status=NOT_RUN、external_connections=NO、writes=NO。CH12 numerical resource tests：143项通过。
+- **文档同步：** 更新Etcd-native atomicity设计文档§15、CH17 README、根TaskPlan、CH17章节TaskPlan；Round101登记DONE。
+- **限制：** SQLite Witness是本地持久化参考，WAL/FULL不证明其与Etcd位于独立主机/卷/备份故障域；同主机同时回滚仍可能导致两边一起回退。Etcd abort marker也在Etcd回滚域内。abort/finalize proof是本地协议生成的结构化digest证据，未使用KMS/HSM签名attestation。Etcd交互只使用 `EtcdV3CoordinatorAuthorityStore + InMemoryEtcdV3Client` 单进程契约fake，没有真实Etcd/Raft/quorum、多主机/网络分区/RBAC/快照恢复/RPO演练。Production Unified schema-v2仍是唯一生产authority；未执行迁移、Grant-aware Restore、业务激活或Cutover，含Grant history的通用Restore继续fail-closed。
+- **状态：** DONE（2026-11-29；Round101本地strict-witness参考协议及故障/重启测试通过main Knowledge Quality CI）。
