@@ -380,3 +380,13 @@
 - **验收结论：** 旧epoch请求提交后丢失响应，切换到空状态新epoch服务时，旧客户端不能因新实例GetRequest未找到而重放；journal继续OUTCOME_UNKNOWN，替代服务不产生记录。错误固定epoch的初始请求在服务端原子边界被拒绝，保持PENDING且无副作用。
 - **Round110状态：DONE。** 仅代表本地参考模型和测试范围完成，不代表生产服务已交付。
 - **生产限制：** 服务fake仍为volatile；epoch数值不具备持久单调性或独立信任根；真实服务需在认证API/原子事务中强制expected service ID/epoch，并用独立故障域保护epoch与高水位。SQLite本地hash chain不能防御具备文件权限者整体重写、tail truncation或旧快照回滚。
+
+
+## Round110补充结项：service epoch原子fencing（2026-11-29）
+
+- **风险：** 旧服务epoch可能已经提交请求但响应丢失；若服务端volatile幂等缓存随实例替换而丢失，新epoch的GetRequest(NotFound)不能证明旧epoch未提交。若客户端跨epoch重放原request_id，可能在新服务代际重复执行。
+- **实现：** DurableWitnessClient和Round107 adapter在GetRequest、Initialize、AdvanceCAS、GetHead、GetRecord请求中传递调用方固定的service_id/service_epoch；本地服务在同一锁区间、检查幂等缓存/读取head/写入前校验expected service generation。epoch mismatch不是NotFound，不授权重试。
+- **测试：** 错误epoch首发前拒绝且无服务端写入；旧epoch提交后响应丢失，换成无历史记录的新epoch实例后，旧客户端保持OUTCOME_UNKNOWN且新实例没有记录；不能跨epoch重放。
+- **CI：** [Knowledge Quality run 46263869417](https://github.com/rexyll/cnc-knowledge/actions/runs/46263869417)，两个必需Job均success；全库938项单元测试运行、40项环境跳过；CH12 143项通过。
+- **边界：** 本地fake的epoch由构造参数指定，不是耐久或独立单调信任根；生产服务必须在认证API和服务端原子事务中强制epoch precondition，客户端预检查本身不能消除TOCTOU。
+- **Round110状态：** DONE；Round111将把独立epoch/high-water保护纳入生产就绪架构和威胁模型。
