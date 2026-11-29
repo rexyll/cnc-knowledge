@@ -142,6 +142,11 @@ class RootCommitReferenceTests(unittest.TestCase):
         self.root.bind_envelope("binding-forward-replay", reference)
         committed = self.root.commit_cas("binding-forward-replay", self.archive)
         self.assertEqual(committed["status"], "ROOT_COMMITTED_PENDING_CONTINUITY")
+        rebuilt_after_commit = self.root.build_envelope("binding-forward-replay")
+        self.assertEqual(
+            __import__("rfc8785").dumps(rebuilt_after_commit),
+            __import__("rfc8785").dumps(envelope),
+        )
 
         # A delayed/restarted coordinator may re-enter BindEnvelope only after
         # the first coordinator advanced this exact request to Root commit.
