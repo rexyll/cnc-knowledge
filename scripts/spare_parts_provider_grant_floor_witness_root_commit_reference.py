@@ -112,6 +112,42 @@ def _decode_json(raw: bytes) -> dict[str, Any]:
     return value
 
 
+
+def build_root_request(
+    *,
+    service_id: str, service_epoch: int, cluster_id: str, key_id: str,
+    trust_revision: int, policy_revision: int, witness_id: str,
+    namespace_id: str, namespace_generation: str, operation: str,
+    expected_sequence: int, expected_record_digest: str,
+    payload: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Build the one canonical request envelope shared by Root and its durable client."""
+    if not isinstance(expected_record_digest, str) or not DIGEST.fullmatch(expected_record_digest):
+        raise RootCommitError("expected_record_digest must be lowercase SHA-256 hex")
+    if not isinstance(payload, Mapping):
+        raise RootCommitError("payload must be a JSON object")
+    return {
+        "format": FORMAT,
+        "service_id": _identity(service_id, "service_id"),
+        "service_epoch": _integer(service_epoch, "service_epoch", 1),
+        "cluster_id": _identity(cluster_id, "cluster_id"),
+        "witness_id": _identity(witness_id, "witness_id"),
+        "namespace_id": _namespace(namespace_id),
+        "namespace_generation": _identity(namespace_generation, "namespace_generation"),
+        "operation": _identity(operation, "operation"),
+        "expected_sequence": _integer(expected_sequence, "expected_sequence"),
+        "expected_record_digest": expected_record_digest,
+        "key_id": _identity(key_id, "key_id"),
+        "trust_revision": _integer(trust_revision, "trust_revision", 1),
+        "policy_revision": _integer(policy_revision, "policy_revision", 1),
+        "payload": dict(payload),
+    }
+
+
+def root_request_digest(request: Mapping[str, Any]) -> str:
+    """Digest the exact immutable Root request bytes, including pinned service context."""
+    return hashlib.sha256(REQUEST_DOMAIN + _canonical(dict(request))).hexdigest()
+
 class ImmutableEnvelopeArchive:
     """Local write-once content-addressed archive used by disposable tests."""
 
@@ -457,25 +493,20 @@ class SQLiteRootAuthority:
         expected_record_digest: str, payload: Mapping[str, Any],
     ) -> dict[str, Any]:
         rid = _identity(request_id, "request_id")
-        wid = _identity(witness_id, "witness_id")
-        ns = _namespace(namespace_id)
-        generation = _identity(namespace_generation, "namespace_generation")
-        op = _identity(operation, "operation")
-        sequence = _integer(expected_sequence, "expected_sequence")
-        if not isinstance(expected_record_digest, str) or not DIGEST.fullmatch(expected_record_digest):
-            raise RootCommitError("expected_record_digest must be lowercase SHA-256 hex")
-        if not isinstance(payload, Mapping):
-            raise RootCommitError("payload must be a JSON object")
-        request = {
-            "format": FORMAT, "service_id": self.service_id, "service_epoch": self.service_epoch,
-            "cluster_id": self.cluster_id, "witness_id": wid, "namespace_id": ns,
-            "namespace_generation": generation, "operation": op,
-            "expected_sequence": sequence, "expected_record_digest": expected_record_digest,
-            "key_id": self.key_id, "trust_revision": self.trust_revision,
-            "policy_revision": self.policy_revision, "payload": dict(payload),
-        }
+        request = build_root_request(
+            service_id=self.service_id, service_epoch=self.service_epoch, cluster_id=self.cluster_id,
+            key_id=self.key_id, trust_revision=self.trust_revision, policy_revision=self.policy_revision,
+            witness_id=witness_id, namespace_id=namespace_id,
+            namespace_generation=namespace_generation, operation=operation,
+            expected_sequence=expected_sequence, expected_record_digest=expected_record_digest,
+            payload=payload,
+        )
+        wid, ns, generation, op = (
+            request["witness_id"], request["namespace_id"],
+            request["namespace_generation"], request["operation"],
+        )
         raw = _canonical(request)
-        request_digest = hashlib.sha256(REQUEST_DOMAIN + raw).hexdigest()
+        request_digest = root_request_digest(request)
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             self._assert_active(connection)
@@ -967,5 +998,6 @@ __all__ = [
     "RootCommitCoordinator", "RootCommitError", "RootCommitIntegrityError",
     "RootContinuityGap", "RootGenerationMismatch", "SQLiteRootAuthority",
     "SQLiteRootContinuityAnchor",
+    "build_root_request", "root_request_digest",
     "SQLiteServingProjection", "SimulatedCrash", "ZERO",
 ]
