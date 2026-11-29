@@ -192,8 +192,8 @@ class DurableWitnessClientTests(unittest.TestCase):
 
     def test_record_payload_tampering_after_commit_does_not_mark_journal_committed(self):
         class TamperingReadService(InMemoryMonotonicityWitnessService):
-            def get_request(inner_self, request_id):
-                result = super(TamperingReadService, inner_self).get_request(request_id)
+            def get_request(inner_self, request_id, **kwargs):
+                result = super(TamperingReadService, inner_self).get_request(request_id, **kwargs)
                 result.record.state["checkpoint_digest"] = "f" * 64
                 return result
 
