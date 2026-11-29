@@ -575,8 +575,20 @@ class SQLiteRootAuthority:
             self._assert_active(connection)
             request = self._select_request(connection, request_id)
             connection.commit()
-        if request["status"] not in {"PREPARED", "ENVELOPE_BOUND"}:
-            raise RootCommitConflict("an envelope can only be built for a prepared request")
+        status = request["status"]
+        can_rebuild = (
+            status in {"PREPARED", "ENVELOPE_BOUND", "ROOT_COMMITTED_PENDING_CONTINUITY"}
+            or (
+                status in {"REJECTED", "ABORTED"}
+                and request["envelope_ref"] is not None
+                and request["envelope_digest"] is not None
+            )
+        )
+        if not can_rebuild:
+            raise RootCommitConflict("an envelope cannot be built for this request state")
+        # The envelope is a pure function of the immutable canonical request.
+        # A delayed concurrent recovery can safely reconstruct it after another
+        # coordinator has already bound or committed that exact request.
         return self._envelope_from_request(request)
 
     def bind_envelope(self, request_id: str, reference: EnvelopeReference) -> dict[str, Any]:
