@@ -54,3 +54,8 @@ These checks detect accidental corruption and unsophisticated file edits. They d
 ## Test coverage
 
 Tests cover persist-before-send PENDING state, exact request digest compatibility with Round109, same-ID idempotency and different-payload rejection, restart recovery, OUTCOME_UNKNOWN, proof-gated exact retry, committed/rejected terminal states, immutable row triggers, request/event tampering detection, invalid namespace/operation/receipt digest, and concurrent duplicate preparation.
+
+
+## CI verification
+
+The first Round110 journal implementation passed [Knowledge Quality run 46261077178](https://github.com/rexyll/cnc-knowledge/actions/runs/46261077178): both required jobs succeeded; 919 unit tests ran with 40 environment skips. The module remains a storage/lifecycle primitive and is not yet wired into the Round109 adapter's transmission path.
