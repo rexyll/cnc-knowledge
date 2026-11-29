@@ -1665,3 +1665,15 @@
 - **验证：** [Knowledge Quality Run 46166245575](https://github.com/rexyll/cnc-knowledge/actions/runs/46166245575) 两个必需Job均success；全库790项unittest运行、40项环境跳过；CH12 143项通过；lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0，且business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - **限制：** 仅 `EtcdV3CoordinatorAuthorityStore + InMemoryEtcdV3Client` 单进程契约fake；不证明真实Etcd/Raft/quorum、多主机、生产RBAC/KMS/HSM或域外Witness。Etcd整体旧snapshot rollback仍须域外witness；本轮未实现witness adapter、SQLite迁移、Grant-aware Restore、业务激活或Cutover。Production Unified schema-v2仍是唯一生产authority，Grant history通用Restore继续fail-closed。
 - **状态：** DONE（2026-11-29；本地Etcd-native参考状态机和契约测试通过main Quality CI）。
+
+
+### 第一百零一轮：Etcd Floor 域外 Witness 持久化与逐笔提交协议
+
+- 新增独立Witness持久化参考Authority，显式namespace bootstrap、唯一pending intent、PREPARE/COMMIT/ABORT/FINALIZED、exact replay、头部读取和intent审计；绑定previous/next sequence/root、operation ID、command digest、canonical event digest和协议版本。
+- SQLite Witness backend使用独立文件、事务CAS、WAL及FULL同步，支持进程重启恢复；它只是本地durability参考，不证明和Etcd处于独立主机/备份回滚域。
+- 将strict-witness协议接入Etcd-native Floor：Witness PREPARE→Etcd PREPARE→Etcd业务COMMIT→Witness COMMIT→Etcd FINALIZE→Witness完成清理。Etcd业务COMMIT必须保留pending intent，并在同Txn写scope/operation/trust/event/meta。
+- Etcd COMMIT/ABORT必须以同intent及previous meta状态Compare竞争；Etcd PREPARE结果未知时不允许仅凭一次Range空读ABORT。只有明确Etcd Compare失败证据或精确完成Etcd ABORT后，Witness才可ABORT。
+- 所有Unknown Outcome使用同intent精确读回；readback不可用时保持pending并fail-closed。Etcd COMMIT确定后禁止Witness ABORT。
+- 测试覆盖Witness持久化/重启、单namespace pending独占、exact replay、Etcd PREPARE/COMMIT/ABORT/FINALIZE未知结果、Witness PREPARE/COMMIT/FINALIZE未知、同intent COMMIT/ABORT仲裁、pending阻断普通Floor写和最终恢复/cleanup。
+- **限制：** 仅本地Etcd契约fake与独立SQLite文件验证；不证明真实Etcd quorum或Witness处于独立物理/备份故障域。生产独立Witness、KMS/HSM、RBAC、真实回滚恢复演练仍未完成；Production Unified schema-v2仍为唯一生产authority。
+- **状态：** IN_PROGRESS（2026-11-29；严格逐笔witness提交实现与专项验证中）。
