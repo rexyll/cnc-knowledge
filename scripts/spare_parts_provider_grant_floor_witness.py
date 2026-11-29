@@ -22,6 +22,7 @@ from scripts.spare_parts_provider_grant_floor_witness_attestation import (
     canonical_witness_attestation_json,
     parse_witness_attestation_envelope,
     sign_witness_attestation,
+    verify_witness_attestation,
 )
 
 from pathlib import Path
