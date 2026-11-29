@@ -305,6 +305,28 @@ class SQLiteClientRequestJournal:
                 raise
         return self.get_request(rid)
 
+    def find_request(
+        self, *, operation: str, witness_id: str, namespace_id: str,
+        payload: Mapping[str, Any],
+    ) -> JournalRequest | None:
+        """Find a previously journaled exact request after adapter/process restart."""
+        op = _identity(operation, "operation")
+        wid = _identity(witness_id, "witness_id")
+        if not isinstance(namespace_id, str) or not NAMESPACE.fullmatch(namespace_id):
+            raise RequestJournalError("namespace_id must be one isolated migration namespace")
+        canonical = _canonical({
+            "format": FORMAT, "operation": op, "witness_id": wid,
+            "namespace_id": namespace_id, "payload": dict(payload),
+        })
+        digest = _request_digest(canonical)
+        with self._lock:
+            row = self._db.execute(
+                """SELECT request_id FROM journal_requests
+                   WHERE operation=? AND witness_id=? AND namespace_id=? AND request_digest=?""",
+                (op, wid, namespace_id, digest),
+            ).fetchone()
+            return None if row is None else self.get_request(row["request_id"])
+
     def get_request(self, request_id: str) -> JournalRequest:
         rid = _identity(request_id, "request_id")
         with self._lock:
