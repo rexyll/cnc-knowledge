@@ -1784,3 +1784,6 @@
 
 
 **Round110并发恢复与完整性验证更新：** 新增journal初始事件删除检测、trust_revision不匹配时保留OUTCOME_UNKNOWN，以及两个独立SQLite连接/客户端并发恢复同一请求的测试。并发测试暴露了一个竞态：一个客户端完成COMMITTED后，另一个客户端仍尝试授权重试；现已在RequestJournalConflict后重新读取状态，若已COMMITTED/REJECTED则采用终态，不再发送。Round107 adapter还新增journal重启后的Initialize/AdvanceCAS请求定位恢复测试。最新CI run `46262626337` 两个必需Job成功；全库934项运行、40项环境跳过；CH12数值资源测试通过。
+
+
+**Round110联测扩展：** 新增AdvanceCAS提交后响应丢失的客户端重启恢复、签名key轮换后旧trust拒绝/新trust恢复测试。Round109 adapter现支持journal化AdvanceCAS跨实例恢复：通过journal中原请求的expected sequence/next state定位服务摘要，并从服务历史记录校验Round107协议摘要；之后GetRequest-first验签，不分配替代request_id。最新CI run `46263008402` 两个必需Job成功：全库936项运行、40项环境跳过；CH12数值资源测试143项通过。Round110仍IN PROGRESS，待最终审查适配器与DurableWitnessClient的状态机一致性、journal尾部截断限制及生产信任边界。
