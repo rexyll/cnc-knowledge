@@ -1877,3 +1877,10 @@
 
 
 **Round110恢复与信任边界测试更新：** 已覆盖AdvanceCAS提交后响应丢失的journal重启恢复、签名key轮换后的旧trust拒绝/新trust恢复；Round109 adapter的journal模式也可在重启后定位原AdvanceCAS，校验历史协议digest并GetRequest-first恢复。最新CI run `46263008402` 两个必需Job通过；全库936项运行、40项环境跳过；CH12资源测试143项通过。**状态仍为IN PROGRESS**，待最终状态机和生产边界审查。
+
+
+### Round110结项与Round111计划
+
+**Round110：DONE。** Durable Request Journal、DurableWitnessClient、Round109 adapter journal集成、GetRequest-first恢复、Initialize/AdvanceCAS跨重启恢复、固定trust验签、key rotation、并发恢复及篡改检测均已完成。最终 [Knowledge Quality run 46263404626](https://github.com/rexyll/cnc-knowledge/actions/runs/46263404626) 两个必需Job通过；937项运行、40项环境跳过；CH12数值资源测试143项通过。
+
+**Round111计划：独立单调见证服务生产就绪架构与威胁模型。** 对比Etcd/Raft/托管一致性存储；设计独立故障域、quorum、PKI/mTLS、RBAC/ABAC、KMS/HSM、独立高水位、审计、备份灾备、SLO/RPO/RTO；交付ADR、威胁模型、故障矩阵和生产验收标准。只做设计与离线验证，不部署或接入生产。
