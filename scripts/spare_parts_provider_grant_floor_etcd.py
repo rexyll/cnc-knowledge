@@ -125,6 +125,9 @@ class EtcdProviderGrantFloorAuthority:
         bootstrap: bool = False,
         max_transaction_operations: int = 24,
         max_transaction_bytes: int = 192 * 1024,
+        witness_store: Any | None = None,
+        require_witness: bool = False,
+        bootstrap_witness: bool = False,
     ) -> None:
         if not callable(getattr(store, "linearizable_get", None)) or not callable(
             getattr(store, "transact", None)
@@ -159,7 +162,45 @@ class EtcdProviderGrantFloorAuthority:
         self.meta_key = self.prefix + b"meta/state"
         if bootstrap:
             self._bootstrap_empty_prefix()
-        self._read_meta()
+        initial_meta, _ = self._read_meta()
+        if require_witness and witness_store is None:
+            raise EtcdProviderGrantFloorError(
+                "require_witness=True requires an independent Witness authority"
+            )
+        if bootstrap_witness:
+            if witness_store is None:
+                raise EtcdProviderGrantFloorError(
+                    "bootstrap_witness requires an explicitly supplied Witness authority"
+                )
+            witness_store.bootstrap_namespace(coordinator_namespace)
+        self.witness_protocol = None
+        if witness_store is not None:
+            from scripts.spare_parts_provider_grant_floor_witness import (
+                EtcdProviderGrantFloorWitnessProtocol,
+            )
+            head = witness_store.get_head(coordinator_namespace)
+            if (
+                initial_meta.get("pending_witness_intent") is None
+                and (
+                    head.head_sequence != initial_meta["last_witnessed_sequence"]
+                    or head.head_root_sha256 != initial_meta["last_witnessed_root_sha256"]
+                    or head.pending_intent_id is not None
+                )
+            ):
+                raise EtcdProviderGrantFloorConflict(
+                    "Etcd Floor and durable Witness heads do not match; automatic adoption is forbidden"
+                )
+            self.witness_protocol = EtcdProviderGrantFloorWitnessProtocol(
+                store,
+                witness_store,
+                namespace_id=coordinator_namespace,
+                prefix=self.prefix,
+                meta_key=self.meta_key,
+                max_transaction_operations=max_transaction_operations,
+                max_transaction_bytes=max_transaction_bytes,
+            )
+        elif bootstrap_witness:
+            raise EtcdProviderGrantFloorError("Witness bootstrap requested without a Witness store")
 
     @staticmethod
     def _canonical(value: Mapping[str, Any]) -> bytes:
@@ -394,8 +435,13 @@ class EtcdProviderGrantFloorAuthority:
     ) -> dict[str, Any]:
         meta, meta_entry = self._read_meta()
         if expected_meta_entry is not None and meta_entry.value != expected_meta_entry.value:
+            if self.witness_protocol is None or meta.get("pending_witness_intent") is None:
+                raise ProviderGrantFloorConflict(
+                    "Etcd Floor namespace meta changed during validation; reread and revalidate"
+                )
+        if meta.get("pending_witness_intent") is not None and self.witness_protocol is None:
             raise ProviderGrantFloorConflict(
-                "Etcd Floor namespace meta changed during validation; reread and revalidate"
+                "Etcd Floor has a pending Witness intent; ordinary writes are blocked"
             )
         self._validate_event_head(meta)
         expected_map: dict[bytes, AuthorityStoreEntry | None] = {self.meta_key: meta_entry}
@@ -457,6 +503,52 @@ class EtcdProviderGrantFloorAuthority:
             raise EtcdProviderGrantFloorError(
                 "atomic Floor transaction exceeds configured compare/op/byte budget; refusing to split"
             )
+        if self.witness_protocol is not None:
+            from scripts.spare_parts_provider_grant_floor_witness import (
+                ProviderGrantFloorWitnessIntent,
+            )
+            event_json = self._canonical(event).decode("utf-8")
+            intent_id_material = {
+                "namespace_id": self.coordinator_namespace,
+                "sequence": sequence,
+                "event_type": event_type,
+                "operation_id": operation_id,
+                "event_sha256": hashlib.sha256(event_json.encode("utf-8")).hexdigest(),
+            }
+            intent_id = "wi-" + hashlib.sha256(self._canonical(intent_id_material)).hexdigest()
+            intent = ProviderGrantFloorWitnessIntent(
+                namespace_id=self.coordinator_namespace,
+                intent_id=intent_id,
+                previous_sequence=int(meta["event_sequence"]),
+                previous_root_sha256=meta["state_root_sha256"],
+                next_sequence=sequence,
+                next_root_sha256=next_root,
+                operation_id=operation_id,
+                command_digest_sha256=(
+                    puts[1][1].get("command_digest")
+                    if operation_id is not None and len(puts) > 1
+                    else None
+                ),
+                event_json=event_json,
+            )
+            business_compares = [
+                item for item in compare_list
+                if item.key not in {self.meta_key, self._event_key(sequence)}
+            ]
+            business_puts = [
+                AuthorityStorePut(path, self._canonical(value))
+                for path, value in puts
+            ]
+            committed_meta = self.witness_protocol.commit_floor_transition(
+                intent,
+                previous_meta_entry=meta_entry,
+                next_meta=next_meta,
+                business_compares=business_compares,
+                business_puts=business_puts,
+                event_key=self._event_key(sequence),
+                event_value=event_value,
+            )
+            return committed_meta
         try:
             result = self.store.transact(compare_list, success_puts)
         except AuthorityStoreOutcomeUnknownError as unknown:
@@ -568,6 +660,10 @@ class EtcdProviderGrantFloorAuthority:
             self.meta_key, self._scope_key(key)
         )
         meta, _ = self._parse_meta_entry(meta_entry)
+        if meta.get("pending_witness_intent") is not None:
+            raise ProviderGrantFloorConflict(
+                "Etcd Floor state is in a pending Witness commit; snapshot is temporarily unavailable"
+            )
         self._validate_event_head(meta)
         row = self._scope_from_entry(key, scope_entry)
         result = self._snapshot(key, row, int(meta["authority_revision"]))
@@ -1292,6 +1388,17 @@ class EtcdProviderGrantFloorAuthority:
             subject_key_sha256=hashlib.sha256(trust_path).hexdigest(),
         )
         return self.snapshot(key)
+
+    def reconcile_witness_pending(self) -> dict[str, Any] | None:
+        """Recover the post-Etcd-COMMIT window after process restart.
+
+        If only Etcd PREPARE is present, the original signed command/plan must be
+        replayed by its caller; this method deliberately does not invent business
+        data or synthesize a replacement operation.
+        """
+        if self.witness_protocol is None:
+            raise EtcdProviderGrantFloorError("durable Witness mode is not configured")
+        return self.witness_protocol.reconcile_committed_head()
 
     def verify_event_chain(self) -> dict[str, Any]:
         meta, _ = self._read_meta()
