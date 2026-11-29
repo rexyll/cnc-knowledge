@@ -723,4 +723,5 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - [provider-grant-floor-witness-round111-production-acceptance-checklist-v1.csv](./provider-grant-floor-witness-round111-production-acceptance-checklist-v1.csv) — 33项生产门禁，新增Root连续性锚定与自身回滚保护；全部PROPOSED_NOT_APPROVED / NOT_RUN。
 - [provider-grant-floor-witness-round111-synchronous-root-commit-crash-matrix-v1.csv](./provider-grant-floor-witness-round111-synchronous-root-commit-crash-matrix-v1.csv) — 32项崩溃/故障窗口，覆盖PrepareRequest、归档PutIfAbsent、BindEnvelope、Root CommitCAS、Root Continuity Anchor、读模型物化、未知结果恢复和灾备回滚；全部PROPOSED_NOT_APPROVED / NOT_RUN。
 - 配套正文：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-production-readiness-architecture-and-threat-model.md`。
+- 配套Root状态机/恢复说明：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-commit-reference-model.md`；本地实现和测试分别位于`scripts/`与`tests/`，不属于可独立复用的生产资源。
 - 两份CSV均为项目原创设计资产，不含真实密钥、证书、客户数据、集群地址或已批准阈值。
