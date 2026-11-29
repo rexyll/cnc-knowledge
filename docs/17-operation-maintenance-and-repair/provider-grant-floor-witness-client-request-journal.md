@@ -58,4 +58,4 @@ Tests cover persist-before-send PENDING state, exact request digest compatibilit
 
 ## CI verification
 
-The first Round110 journal implementation passed [Knowledge Quality run 46261077178](https://github.com/rexyll/cnc-knowledge/actions/runs/46261077178): both required jobs succeeded; 919 unit tests ran with 40 environment skips. The module remains a storage/lifecycle primitive and is not yet wired into the Round109 adapter's transmission path.undefined
+The first Round110 journal implementation passed [Knowledge Quality run 46261077178](https://github.com/rexyll/cnc-knowledge/actions/runs/46261077178): both required jobs succeeded; 919 unit tests ran with 40 environment skips. The module remains a storage/lifecycle primitive and is not yet wired into the Round109 adapter's transmission path.undefinedundefined
