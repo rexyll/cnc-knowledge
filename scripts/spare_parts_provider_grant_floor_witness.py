@@ -817,7 +817,10 @@ class EtcdProviderGrantFloorWitnessProtocol:
         try:
             return self.witness.prepare(intent)
         except ProviderGrantFloorWitnessOutcomeUnknown as unknown:
-            record = self.witness.get_intent(intent.namespace_id, intent.intent_id)
+            try:
+                record = self.witness.get_intent(intent.namespace_id, intent.intent_id)
+            except Exception as readback_error:
+                raise unknown from readback_error
             if record is not None and self._intent_equal(record.intent, intent) and record.status in {"PREPARED", "COMMITTED", "FINALIZED"}:
                 return record
             raise unknown
@@ -826,7 +829,10 @@ class EtcdProviderGrantFloorWitnessProtocol:
         try:
             return self.witness.commit(intent.namespace_id, intent.intent_id)
         except ProviderGrantFloorWitnessOutcomeUnknown as unknown:
-            record = self.witness.get_intent(intent.namespace_id, intent.intent_id)
+            try:
+                record = self.witness.get_intent(intent.namespace_id, intent.intent_id)
+            except Exception as readback_error:
+                raise unknown from readback_error
             if record is not None and self._intent_equal(record.intent, intent) and record.status in {"COMMITTED", "FINALIZED"}:
                 return record
             raise unknown
@@ -835,7 +841,10 @@ class EtcdProviderGrantFloorWitnessProtocol:
         try:
             return self.witness.abort(intent.namespace_id, intent.intent_id, proof)
         except ProviderGrantFloorWitnessOutcomeUnknown as unknown:
-            record = self.witness.get_intent(intent.namespace_id, intent.intent_id)
+            try:
+                record = self.witness.get_intent(intent.namespace_id, intent.intent_id)
+            except Exception as readback_error:
+                raise unknown from readback_error
             if record is not None and record.status == "ABORTED" and record.abort_proof_sha256 == proof.evidence_sha256:
                 return record
             raise unknown
@@ -844,7 +853,10 @@ class EtcdProviderGrantFloorWitnessProtocol:
         try:
             return self.witness.finalize(intent.namespace_id, intent.intent_id, proof)
         except ProviderGrantFloorWitnessOutcomeUnknown as unknown:
-            record = self.witness.get_intent(intent.namespace_id, intent.intent_id)
+            try:
+                record = self.witness.get_intent(intent.namespace_id, intent.intent_id)
+            except Exception as readback_error:
+                raise unknown from readback_error
             if record is not None and self._intent_equal(record.intent, intent) and record.status == "FINALIZED" and record.finalize_proof_sha256 == proof.evidence_sha256:
                 return record
             raise unknown
@@ -865,29 +877,35 @@ class EtcdProviderGrantFloorWitnessProtocol:
         try:
             result = self.store.transact(compare, success, failure)
         except AuthorityStoreOutcomeUnknownError as unknown:
-            current, entry = self._read_meta()
-            if entry.value == prepare_value:
-                return current, entry
-            if (
-                current.get("pending_witness_intent") is None
-                and current.get("event_sequence") == intent.previous_sequence
-                and current.get("state_root_sha256") == intent.previous_root_sha256
-                and entry.value == previous_entry.value
-            ):
-                # Replaying the exact same compare-and-put is safe: one copy can
-                # win and every other identical copy then loses the same CAS.
-                try:
-                    retry = self.store.transact(compare, success, failure)
-                except AuthorityStoreOutcomeUnknownError as retry_unknown:
-                    current2, entry2 = self._read_meta()
-                    if entry2.value == prepare_value:
-                        return current2, entry2
-                    raise retry_unknown
-                if retry.succeeded:
-                    current2, entry2 = self._read_meta()
-                    if entry2.value == prepare_value:
-                        return current2, entry2
-                raise unknown
+            try:
+                current, entry = self._read_meta()
+                if entry.value == prepare_value:
+                    return current, entry
+                if (
+                    current.get("pending_witness_intent") is None
+                    and current.get("event_sequence") == intent.previous_sequence
+                    and current.get("state_root_sha256") == intent.previous_root_sha256
+                    and entry.value == previous_entry.value
+                ):
+                    # Replaying the exact same compare-and-put is safe: one copy can
+                    # win and every other identical copy then loses the same CAS.
+                    try:
+                        retry = self.store.transact(compare, success, failure)
+                    except AuthorityStoreOutcomeUnknownError as retry_unknown:
+                        try:
+                            current2, entry2 = self._read_meta()
+                            if entry2.value == prepare_value:
+                                return current2, entry2
+                        except Exception as readback_error:
+                            raise retry_unknown from readback_error
+                        raise retry_unknown
+                    if retry.succeeded:
+                        current2, entry2 = self._read_meta()
+                        if entry2.value == prepare_value:
+                            return current2, entry2
+                    raise unknown
+            except Exception as readback_error:
+                raise unknown from readback_error
             raise unknown
         if result.succeeded:
             current, entry = self._read_meta()
