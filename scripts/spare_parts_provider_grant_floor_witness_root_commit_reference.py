@@ -13,6 +13,7 @@ import json
 import os
 import re
 import sqlite3
+import tempfile
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -127,23 +128,19 @@ class ImmutableEnvelopeArchive:
         raw = _canonical(dict(envelope))
         digest = hashlib.sha256(ENVELOPE_DOMAIN + raw).hexdigest()
         path = self._path(digest)
+        with tempfile.NamedTemporaryFile(dir=self.directory, prefix=".envelope-", delete=False) as temporary:
+            temporary_path = Path(temporary.name)
+            temporary.write(raw)
+            temporary.flush()
+            os.fsync(temporary.fileno())
         try:
-            descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        except FileExistsError:
-            existing = path.read_bytes()
-            if hashlib.sha256(ENVELOPE_DOMAIN + existing).hexdigest() != digest or existing != raw:
-                raise RootCommitIntegrityError("existing content-addressed object differs from exact envelope")
-        else:
             try:
-                view = memoryview(raw)
-                while view:
-                    written = os.write(descriptor, view)
-                    if written <= 0:
-                        raise OSError("short archive write")
-                    view = view[written:]
-                os.fsync(descriptor)
-            finally:
-                os.close(descriptor)
+                # Hard-link publication is atomic and never replaces an existing digest path.
+                os.link(temporary_path, path)
+            except FileExistsError:
+                existing = path.read_bytes()
+                if hashlib.sha256(ENVELOPE_DOMAIN + existing).hexdigest() != digest or existing != raw:
+                    raise RootCommitIntegrityError("existing content-addressed object differs from exact envelope")
             try:
                 directory_fd = os.open(self.directory, os.O_RDONLY)
                 try:
@@ -153,6 +150,8 @@ class ImmutableEnvelopeArchive:
             except OSError:
                 # Directory fsync is best effort on platforms that do not support it.
                 pass
+        finally:
+            temporary_path.unlink(missing_ok=True)
         return EnvelopeReference("sha256:" + digest, digest, digest)
 
     def read(self, reference: EnvelopeReference | str) -> dict[str, Any]:
@@ -276,6 +275,8 @@ class SQLiteRootContinuityAnchor:
         }
 
     def contains(self, proof: Mapping[str, Any]) -> bool:
+        # An entry lookup is not sufficient: validate the complete anchor chain first.
+        self.verify_chain()
         try:
             entry = self.get_entry(int(proof["root_position"]))
         except (KeyError, ValueError, RootCommitIntegrityError):
@@ -559,6 +560,25 @@ class SQLiteRootAuthority:
                 """UPDATE root_requests SET status='ENVELOPE_BOUND',
                    envelope_ref=?, envelope_digest=? WHERE request_id=?""",
                 (reference.uri, reference.digest, request_id),
+            )
+            connection.commit()
+        return self._get_request(request_id)
+
+    def abort_request(self, request_id: str) -> dict[str, Any]:
+        """Retain an ABORTED tombstone; cancellation is allowed only before Root commit."""
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self._assert_active(connection)
+            request = self._select_request(connection, request_id)
+            if request["status"] == "ABORTED":
+                connection.commit()
+                return request
+            if request["status"] not in {"PREPARED", "ENVELOPE_BOUND"}:
+                connection.rollback()
+                raise RootCommitConflict("a request cannot be aborted after Root commit or terminal rejection")
+            connection.execute(
+                "UPDATE root_requests SET status='ABORTED', rejection_code='GOVERNANCE_ABORT' WHERE request_id=?",
+                (request_id,),
             )
             connection.commit()
         return self._get_request(request_id)
