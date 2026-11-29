@@ -882,4 +882,4 @@ Round110客户端durable request journal及端到端恢复实现已完成。覆�
 
 新增设计文档 [provider-grant-floor-witness-production-readiness-architecture-and-threat-model.md](./provider-grant-floor-witness-production-readiness-architecture-and-threat-model.md)，提供ADR-111-001、trust-boundary Mermaid图、service epoch/high-water、存储候选比较、HSM receipt原子性边界、威胁模型、运维监控、隔离恢复流程、RPO/RTO约束和生产验收门槛。
 
-资源目录新增32项威胁/故障矩阵（ASSET-000093）及32项生产验收清单（ASSET-000094）。所有场景初始状态PROPOSED_NOT_APPROVED / NOT_RUN，不构成实际执行或生产验收。首版设计IN PROGRESS；未部署、未接生产，未执行迁移/Restore/激活/Cutover。
+资源目录新增32项威胁/故障矩阵（ASSET-000093）、33项生产验收门禁（ASSET-000094）及32项同步Root提交崩溃窗口矩阵（ASSET-000095）。架构补充了PrepareRequest请求预留、不可变envelope写入与绑定、Root CommitCAS、Root Continuity Anchor、Root状态机/恢复语义及Root自身回滚边界。所有CSV仍为PROPOSED_NOT_APPROVED / NOT_RUN，不构成实际执行或生产验收。Round111保持IN PROGRESS；未部署、未接生产，未执行迁移/Restore/激活/Cutover。
