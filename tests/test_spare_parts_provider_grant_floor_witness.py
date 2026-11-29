@@ -22,6 +22,7 @@ from scripts.spare_parts_provider_grant_floor import (
 )
 from scripts.spare_parts_provider_grant_floor_etcd import (
     EtcdProviderGrantFloorAuthority,
+    EtcdProviderGrantFloorConflict,
 )
 from scripts.spare_parts_provider_grant_floor_witness import (
     EtcdProviderGrantFloorWitnessProtocol,
@@ -383,6 +384,16 @@ class EtcdWitnessFloorIntegrationTests(unittest.TestCase):
             claims, key_id="provider-receipt-a", private_key=self.receipt_signer
         )
 
+    def intent_at_current_head(self, intent_id, operation_id="witness-operation"):
+        meta, _ = self.authority._read_meta()
+        return _make_intent(
+            self.namespace,
+            intent_id=intent_id,
+            previous_sequence=meta["event_sequence"],
+            previous_root=meta["state_root_sha256"],
+            operation_id=operation_id,
+        )
+
     def reserve_fence(self, *, envelope=None, operation_id="fence-witness-1"):
         envelope = envelope or self.command("FENCE", 1)
         result = self.authority.reserve_fence_from_command(
@@ -548,7 +559,7 @@ class EtcdWitnessFloorIntegrationTests(unittest.TestCase):
             )
 
     def test_prepare_compare_failure_aborts_witness_only_with_same_txn_failure_evidence(self):
-        intent = _make_intent(self.namespace, intent_id="definite-prepare-conflict")
+        intent = self.intent_at_current_head("definite-prepare-conflict")
         protocol = self.authority.witness_protocol
         witness_record = protocol._witness_prepare(intent)
         old_meta, old_entry = self.authority._read_meta()
@@ -590,16 +601,16 @@ class EtcdWitnessFloorIntegrationTests(unittest.TestCase):
             )
 
     def test_witness_head_mismatch_and_abort_after_commit_are_fail_closed(self):
-        intent = _make_intent(self.namespace, intent_id="witness-commit-no-abort")
+        intent = self.intent_at_current_head("witness-commit-no-abort")
         self.witness.prepare(intent)
         self.witness.commit(self.namespace, intent.intent_id)
         with self.assertRaises(ProviderGrantFloorWitnessConflict):
             self.witness.abort(self.namespace, intent.intent_id, _abort_proof(intent))
         with self.assertRaises(ProviderGrantFloorWitnessConflict):
-            self.witness.prepare(_make_intent(self.namespace, intent_id="new-intent"))
+            self.witness.prepare(self.intent_at_current_head("new-intent"))
 
     def test_etcd_commit_and_abort_compete_on_same_prepared_meta_compare(self):
-        intent = _make_intent(self.namespace, intent_id="etcd-abort-first")
+        intent = self.intent_at_current_head("etcd-abort-first")
         protocol = self.authority.witness_protocol
         protocol._witness_prepare(intent)
         meta, entry = self.authority._read_meta()
