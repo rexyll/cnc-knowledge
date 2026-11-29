@@ -122,3 +122,12 @@ C1/C2的NOT_ACCEPTED结果只对这个本地SQLite fake是强一致的。生产�
 - 真实Root/Continuity Anchor连接、生产控制面、SLO或告警。
 
 ASSET-000103故障/测试矩阵只记录本地合成测试用例。通过本地unittest和GitHub Actions只能证明该参考模型在给定fixture下符合代码契约，不能解除ADR-111-002/003审批要求或R111-11生产阻塞。
+
+
+## 7. 本地合成测试验收记录（2026-11-29）
+
+- **实现提交：** `cdec7fd506df57de0bbc76f9d4a992c174771ecc`。
+- **CI：** [Knowledge Quality run 46280507605](https://github.com/rexyll/cnc-knowledge/actions/runs/46280507605) completed/success，两个必需Job均success。
+- **测试结果：** 全库1008项测试运行、40项环境skip；本模型32项专项测试全部通过；CH12数值资源143项通过；strict knowledge lint 0 errors（检查输出仍有5项既有非阻断warning）；CH17离线30项模拟、0失败、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **矩阵状态：** ASSET-000103的32项均为 `LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。这只表示本地合成实现达到代码测试预期。
+- **限制：** 不含真实RFC 3161 DER/CMS、签名与X.509验证；没有真实TSA、供应商C1/C2 SLA/幂等能力、可信UTC、准确度、远端NotFound一致性、跨主机或独立防回滚域验证；没有生产Root/Anchor接入。ADR-111-002/003继续PROPOSED / NOT APPROVED，R111-11继续BLOCKING。

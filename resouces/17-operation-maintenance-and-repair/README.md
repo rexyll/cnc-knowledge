@@ -766,3 +766,6 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 - [provider-grant-floor-witness-time-authority-reference-model-v1.csv](./provider-grant-floor-witness-time-authority-reference-model-v1.csv) — 32个离线合成测试场景，覆盖C1/C2/C3、响应丢失、恢复、并发、epoch/profile fencing、Token归档和journal完整性；不构成真实TSA或生产验证。
 - 配套正文：[Time Authority本地耐久状态机与Provider能力参考模型](../../docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-reference-model.md)。
+
+
+**ASSET-000103 本地合成测试结果（2026-11-29）：** [Knowledge Quality run 46280507605](https://github.com/rexyll/cnc-knowledge/actions/runs/46280507605)两个必需Job均success；32项专项测试包含在全库1008项测试运行（40项环境skip）中，CH12 143项通过，strict lint 0 errors。32条CSV均标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。该结果只验证本地SQLite/文件/合成Provider参考模型，不验证真实TSA或独立故障域。

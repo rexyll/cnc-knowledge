@@ -559,3 +559,13 @@
 - C3无稳定操作查询句柄时，TOKEN_DURABLE记录不填充伪造provider_operation_ref；C1/C2只记录本地fake定义的稳定operation ID。
 - journal完整性检查进一步绑定TOKEN_DURABLE行中的token digest、archive ref、provider operation ref与最后一条TOKEN_ARCHIVED_AND_READ_BACK事件；非durable状态不允许携带Token/archive元数据。
 - 专项测试从28项扩展到32项；新增能力降级拒绝、provider epoch mismatch、C3无operation handle和durable row metadata tamper场景。当前加固提交待CI确认。
+
+
+### Round111-TAI-01 本地Time Authority参考模型最终合成验收（2026-11-29）
+
+- **实现提交：** `cdec7fd506df57de0bbc76f9d4a992c174771ecc`。
+- **CI：** [Knowledge Quality run 46280507605](https://github.com/rexyll/cnc-knowledge/actions/runs/46280507605) completed/success；Knowledge structure and data quality、CH12 numerical resource tests两个必需Job均success。
+- **测试：** 全库1008项测试运行、40项环境skip；新增Time Authority参考模型专项32项全部通过。CH12数值资源测试143项通过；strict knowledge lint 0 errors、5项既有非阻断warning；CH17离线模拟30项、0失败、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **安全加固：** provider capability与provider epoch固定绑定请求摘要；未决请求禁止降级或跨代恢复；C3不填充伪造远端operation handle；TOKEN_DURABLE元数据与事件链head核验。
+- **资源：** ASSET-000103 32条全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **限制：** 仅本地SQLite/文件与synthetic provider模型；Token为非DER/CMS合成JSON，不含签名，不证明UTC；未接入真实TSA、未验证供应商C1/C2能力、远端幂等/NotFound、PKI、accuracy、独立故障域或生产Root/Anchor。ADR-111-002/003仍PROPOSED / NOT APPROVED；R111-11仍BLOCKING。

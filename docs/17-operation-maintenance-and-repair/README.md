@@ -932,3 +932,6 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 
 - [Time Authority本地耐久状态机与Provider能力参考模型](./provider-grant-floor-witness-time-authority-reference-model.md) — 说明SQLite请求账本、追加式事件链、内容寻址Token合成字节归档和C1/C2/C3离线Provider语义；不是RFC 3161实现或生产TSA适配器。
 - [本地参考模型测试矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-reference-model-v1.csv) — 32个专项unittest场景，对应ASSET-000103；测试状态待本轮CI确认。
+
+
+**Round111-TAI-01本地模型验收：** [Run 46280507605](https://github.com/rexyll/cnc-knowledge/actions/runs/46280507605)通过；32项专项测试全部通过，全库1008项运行/40项skip，CH12 143项、strict lint 0 errors。ASSET-000103只标记本地合成测试通过，不构成真实TSA/生产验收；R111-11仍BLOCKING。
