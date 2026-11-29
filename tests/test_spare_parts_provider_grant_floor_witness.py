@@ -506,6 +506,30 @@ class EtcdWitnessFloorIntegrationTests(unittest.TestCase):
         self.assertEqual(recovered["last_witnessed_sequence"], recovered["event_sequence"])
         self.assertIsNone(self.witness.get_head(self.namespace).pending_intent_id)
 
+    def test_snapshot_recovers_etcd_finalized_before_witness_cleanup(self):
+        original_finalize = self.witness.finalize
+        def stop_before_witness_finalize(*args, **kwargs):
+            raise SystemExit("simulated stop after Etcd FINALIZE, before Witness cleanup")
+        self.witness.finalize = stop_before_witness_finalize
+        with self.assertRaises(SystemExit):
+            self.reserve_fence(operation_id="restart-after-etcd-finalize")
+        self.witness.finalize = original_finalize
+        meta, _ = self.authority._read_meta()
+        self.assertIsNone(meta["pending_witness_intent"])
+        head = self.witness.get_head(self.namespace)
+        self.assertIsNotNone(head.pending_intent_id)
+        self.assertEqual(
+            self.witness.get_intent(self.namespace, head.pending_intent_id).status,
+            "COMMITTED",
+        )
+        snapshot = self.authority.snapshot(self.key)
+        self.assertEqual(snapshot.state, "FENCE_PENDING")
+        self.assertIsNone(self.witness.get_head(self.namespace).pending_intent_id)
+        self.assertEqual(
+            self.witness.get_head(self.namespace).head_sequence,
+            self.authority._read_meta()[0]["event_sequence"],
+        )
+
     def test_restart_with_only_etcd_prepare_does_not_auto_abort_and_exact_replay_finishes(self):
         original_protocol = self.authority.witness_protocol
         original_commit = original_protocol._commit_etcd
