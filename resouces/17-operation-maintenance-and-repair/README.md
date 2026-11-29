@@ -720,6 +720,6 @@ python scripts/spare_parts_fixture_validator.py --root . \
 ## Round111 — 独立单调见证服务生产架构设计资源（2026-11-29）
 
 - [provider-grant-floor-witness-round111-threat-failure-matrix-v1.csv](./provider-grant-floor-witness-round111-threat-failure-matrix-v1.csv) — 32项威胁/故障场景，定义检测/阻断、fail-closed行为、恢复、证据和责任角色；全部PROPOSED_NOT_APPROVED / NOT_RUN。
-- [provider-grant-floor-witness-round111-production-acceptance-checklist-v1.csv](./provider-grant-floor-witness-round111-production-acceptance-checklist-v1.csv) — 31项生产门禁，覆盖独立信任域、一致性/事务、幂等、epoch fencing、receipt/HSM、mTLS/RBAC、审计、DR、SLO和独立评审；全部PROPOSED_NOT_APPROVED / NOT_RUN。
+- [provider-grant-floor-witness-round111-production-acceptance-checklist-v1.csv](./provider-grant-floor-witness-round111-production-acceptance-checklist-v1.csv) — 32项生产门禁，覆盖独立信任域、一致性/事务、幂等、epoch fencing、receipt/HSM、mTLS/RBAC、审计、DR、SLO和独立评审；全部PROPOSED_NOT_APPROVED / NOT_RUN。
 - 配套正文：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-production-readiness-architecture-and-threat-model.md`。
 - 两份CSV均为项目原创设计资产，不含真实密钥、证书、客户数据、集群地址或已批准阈值。

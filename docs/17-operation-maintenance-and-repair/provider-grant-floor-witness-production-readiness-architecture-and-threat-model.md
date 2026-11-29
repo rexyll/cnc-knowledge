@@ -257,6 +257,24 @@ The Epoch Authority stores per-service active epoch and minimum accepted service
 
 A practical model is a minimal, tightly governed epoch/checkpoint registry with hardware-backed root signing and immutable external audit copies. If the root is unavailable, no service restore admission, epoch rotation, namespace reset or authoritative recovery is permitted. Compromise of both Witness service and independent root remains outside this guarantee and must be declared as a catastrophic residual threat.
 
+### 8.2.1 Synchronous high-water anchoring for acknowledged writes
+
+A periodic or asynchronous export is useful for audit and recovery, but it does **not** guarantee rollback detection for every acknowledged record. If the quorum database and its local backups are restored to a point after the latest external export but before the most recent acknowledged commits, the external root cannot prove the missing suffix. The exposure window is at least the unanchored export interval. Periodic checkpoints alone therefore cannot support a zero-rollback claim.
+
+For the strict profile, every acknowledged AdvanceCAS must be synchronously anchored in an independent root. A proposed split-store commit protocol is:
+
+1. The client persists the exact canonical request and request ID in its durable journal.
+2. The Witness service computes the next immutable record and deterministic receipt envelope. The complete envelope (record, request result, receipt claim/signature and audit fields) is conditionally written to an immutable content-addressed archive in a separately administered failure domain, then read back by exact version and digest.
+3. The Epoch/High-water Root performs a monotonic conditional append comparing active service epoch, namespace generation, previous sequence/digest and request ID. It stores the new sequence/digest, request digest, envelope digest/archive version and signed commit checkpoint. **This root append is the authoritative per-namespace commit point.**
+4. The quorum database materializes the committed record, request outcome, receipt and audit pointer from that exact archived envelope. It cannot invent a different sequence or result.
+5. The API returns COMMITTED only after the root's linearizable GetRequest/GetHead confirms the commit and the serving projection is verified. If response or projection finalization is lost, the client remains OUTCOME_UNKNOWN and queries the same request ID; no replacement ID is generated.
+
+The root must bind request ID to request digest and terminal result so changed-payload reuse is rejected even when the serving projection is unavailable. An envelope archived but not referenced by a committed root entry is an orphan, not a committed Witness state; it must never be promoted automatically.
+
+This is a multi-domain protocol, not a cross-database ACID transaction. The root's conditional append defines commit order; immutable envelope storage makes the exact committed record recoverable; the quorum database is the serving/index projection. Every acknowledged change consumes one root append and depends on root availability. If a future implementation instead selects periodic root checkpoints, it must state the maximum unanchored window as an explicit residual rollback exposure and cannot claim every acknowledged service record is protected.
+
+This exact protocol (root idempotency, archive object retention, root outage behavior and crashes between steps 2–5) remains a blocking proof-of-concept item before production. It must preserve Round108 API semantics and Round110 GetRequest-first/service-epoch fencing.
+
 ## 9. Operations, observability and SLO model
 
 ### 9.1 Required metrics and alerts
@@ -385,6 +403,7 @@ Any failed or UNKNOWN gate blocks production enablement. Unit tests and the Roun
 | R111-06 | Backup/immutable archive provider | Snapshot and root may share compromise domain | Separate-account restore drill | OPEN |
 | R111-07 | Human dual-control identity | Approval strings do not prove two distinct humans | Federated identity and approval audit | OPEN |
 | R111-08 | HSM/KMS integration | Signing availability/compromise boundary | Provider signing/rotation/revocation tests | OPEN |
+| R111-09 | Synchronous root append/commit protocol | Periodic checkpoints leave an unanchored acknowledged suffix; root and serving DB are not one ACID transaction | Archive-envelope + root-CAS + local-materialization crash-window POC, including root idempotency | BLOCKING |
 
 ### 14.1 Recommended next engineering sequence
 

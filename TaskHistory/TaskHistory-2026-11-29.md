@@ -397,6 +397,15 @@
 - **前置状态：** Round110已DONE；最终代码验证run 46263869417和文档同步run 46264028348两个必需Job均成功。
 - **既有设计复核：** 复核Round104 EWA、Round107 Guarded Anchor、Round108远程Witness协议、Round109 volatile service fake与Round110 durable journal/service epoch fencing。确认本地fake与SQLite journal均不能构成生产独立防回滚根。
 - **官方平台资料比较：** 核对etcd v3.6 API一致性/快照恢复、Spanner external consistency/strong reads、DynamoDB读一致性/事务/Global Tables、Azure Cosmos DB Strong一致性限制。设计文档登记官方来源URL和查阅日期。
-- **首版交付：** 新增生产就绪架构/ADR/威胁模型文档；新增32项威胁/故障矩阵ASSET-000093和31项生产验收门禁ASSET-000094，均归档于CH17 `resouces` 并登记索引。
+- **首版交付：** 新增生产就绪架构/ADR/威胁模型文档；新增32项威胁/故障矩阵ASSET-000093和32项生产验收门禁ASSET-000094，均归档于CH17 `resouces` 并登记索引。
 - **首要安全议题：** service epoch必须由独立Root Authority发放并检查，不能只依赖进程自身配置；HSM/KMS签名与数据库事务并非天然原子，receipt的签名、存储和GetRequest read-back必须有确定协议。
 - **状态：** IN PROGRESS，待Knowledge Quality CI、CSV结构检查和下一轮设计细化。未创建/访问云资源、证书、密钥或生产服务；无迁移、Restore、激活或Cutover。
+
+
+## Round111同步high-water提交协议补强（2026-11-29）
+
+- **发现的设计缺口：** 若独立root仅周期性/异步锚定，服务整体回滚到最近锚点之后，仍可能丢失已向客户端确认的未锚定记录；不能宣称所有已确认写入均具备零回滚保护。
+- **设计修正：** 严格模式下每笔已确认AdvanceCAS须先将完整确定性envelope写入独立不可变对象归档，再由独立Epoch/High-water Root以CAS同步追加request ID/digest、namespace generation、sequence/record digest、archive version/digest及签名checkpoint；root append作为权威commit point，quorum DB仅从该envelope物化服务读模型。客户端仍persist-before-send，unknown outcome仍使用原request ID GetRequest恢复。
+- **关键语义：** 已归档但未被root引用的envelope只是orphan，不得自动提升为提交；root提交后本地物化失败时必须按原request恢复；周期性root checkpoint只能声明其未锚定窗口，不能宣称保护全部已确认记录。
+- **验收：** 新增G1-03门禁，验收清单由31项增至32项；新增风险R111-09，标记BLOCKING，要求验证root幂等、归档保留和步骤2–5所有崩溃窗口。
+- **状态：** IN PROGRESS；本次为设计约束加固，尚无独立root实现或生产验证。
