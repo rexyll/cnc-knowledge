@@ -343,3 +343,21 @@
 - **最新CI：** [Knowledge Quality run 46263008402](https://github.com/rexyll/cnc-knowledge/actions/runs/46263008402)，两个必需Job均success；全库936项单元测试运行、40项环境跳过；CH12数值资源测试143项通过。
 - **下一步：** 完成Round110最终审查：统一DurableWitnessClient与adapter journal状态转换语义；明确本地SQLite event chain无法独立防止有权限攻击者对整个文件做tail truncation/rollback；检查trust revision/key/policy变化的fail-closed路径。生产独立服务仍不在本轮范围。
 - **状态：** IN PROGRESS。服务端仍为volatile fake；客户端SQLite不是独立anti-rollback authority；未接入生产authority，不执行迁移、Restore、激活或Cutover。
+
+
+## Round110 结项（2026-11-29）
+
+- **状态：DONE。** 完成SQLite durable request journal、DurableWitnessClient coordinator、Round109 adapter可选journal集成、GetRequest-first、同request_id/同canonical payload精确重试、Initialize与AdvanceCAS跨journal重启恢复。
+- **信任与完整性：** receipt固定公钥/服务ID/epoch/key ID/trust revision/policy revision校验；key rotation、epoch/policy mismatch、record payload tampering、journal request/event tampering、event deletion和canonical request lookup integrity均有测试。
+- **并发：** 两个独立SQLite client connections对同一OUTCOME_UNKNOWN请求并发恢复，服务端幂等且journal终态协调；adapter并发CAS仍单赢家。
+- **最终CI：** [Knowledge Quality run 46263404626](https://github.com/rexyll/cnc-knowledge/actions/runs/46263404626)，两个必需Job均success；全库937项测试运行、40项环境跳过；CH12数值资源测试143项通过。
+- **明确限制：** 服务端为volatile fake；SQLite journal的hash chain/trigger不能抵抗有文件权限攻击者重写整个数据库、tail truncation或恢复旧快照；没有生产独立故障域或anti-rollback authority。
+
+## Round111计划：独立单调见证服务生产就绪架构与威胁模型
+
+- 对比Etcd/Raft与托管一致性数据库，确定线性化CAS、quorum、服务epoch、请求结果保留和独立高水位方案。
+- 明确信任域：独立管理/故障域、PKI/mTLS、RBAC/ABAC、KMS/HSM、key rotation、receipt验证、不可变审计。
+- 建立故障与攻击模型：rollback/delete/fork、管理员滥用、凭证泄漏、key compromise、quorum loss、网络分区、响应丢失、备份回滚和跨域灾备。
+- 输出ADR、trust-boundary diagram、threat model、failure matrix、运维/灾备checklist和production acceptance criteria。
+- **限制：** 只做设计和离线验证，不部署、不连接生产、不执行迁移、Restore、激活或Cutover。
+- **状态：PLANNED。**
