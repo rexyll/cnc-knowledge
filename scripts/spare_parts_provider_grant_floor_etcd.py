@@ -187,17 +187,110 @@ class EtcdProviderGrantFloorAuthority:
                 EtcdProviderGrantFloorWitnessProtocol,
             )
             head = witness_store.get_head(coordinator_namespace)
-            if (
-                initial_meta.get("pending_witness_intent") is None
-                and (
-                    head.head_sequence != initial_meta["event_sequence"]
-                    or head.head_root_sha256 != initial_meta["state_root_sha256"]
-                    or head.pending_intent_id is not None
+            descriptor = initial_meta.get("pending_witness_intent")
+            if descriptor is None:
+                if head.pending_intent_id is None:
+                    if (
+                        head.head_sequence != initial_meta["event_sequence"]
+                        or head.head_root_sha256 != initial_meta["state_root_sha256"]
+                        or initial_meta["last_witnessed_sequence"] != initial_meta["event_sequence"]
+                        or initial_meta["last_witnessed_root_sha256"] != initial_meta["state_root_sha256"]
+                    ):
+                        raise EtcdProviderGrantFloorConflict(
+                            "Etcd Floor and durable Witness heads do not match; automatic adoption is forbidden"
+                        )
+                else:
+                    pending_record = witness_store.get_intent(
+                        coordinator_namespace, head.pending_intent_id
+                    )
+                    if pending_record is None:
+                        raise EtcdProviderGrantFloorConflict(
+                            "Witness namespace head references a missing intent record"
+                        )
+                    pending_intent = pending_record.intent
+                    if pending_record.status == "PREPARED":
+                        if (
+                            head.head_sequence != pending_intent.previous_sequence
+                            or head.head_root_sha256 != pending_intent.previous_root_sha256
+                            or initial_meta["event_sequence"] != pending_intent.previous_sequence
+                            or initial_meta["state_root_sha256"] != pending_intent.previous_root_sha256
+                            or initial_meta["last_witnessed_sequence"] != pending_intent.previous_sequence
+                            or initial_meta["last_witnessed_root_sha256"] != pending_intent.previous_root_sha256
+                        ):
+                            raise EtcdProviderGrantFloorConflict(
+                                "PREPARED Witness intent does not match Etcd's unchanged previous head"
+                            )
+                    elif pending_record.status == "COMMITTED":
+                        if (
+                            head.head_sequence != pending_intent.next_sequence
+                            or head.head_root_sha256 != pending_intent.next_root_sha256
+                            or initial_meta["event_sequence"] != pending_intent.next_sequence
+                            or initial_meta["state_root_sha256"] != pending_intent.next_root_sha256
+                            or initial_meta["last_witnessed_sequence"] != pending_intent.next_sequence
+                            or initial_meta["last_witnessed_root_sha256"] != pending_intent.next_root_sha256
+                        ):
+                            raise EtcdProviderGrantFloorConflict(
+                                "COMMITTED Witness cleanup state does not match Etcd FINALIZE head"
+                            )
+                    else:
+                        raise EtcdProviderGrantFloorConflict(
+                            "Witness pending head has an invalid lifecycle state"
+                        )
+            else:
+                if not isinstance(descriptor, dict) or not isinstance(descriptor.get("intent_id"), str):
+                    raise EtcdProviderGrantFloorConflict("Etcd pending Witness descriptor is malformed")
+                pending_record = witness_store.get_intent(
+                    coordinator_namespace, descriptor["intent_id"]
                 )
-            ):
-                raise EtcdProviderGrantFloorConflict(
-                    "Etcd Floor and durable Witness heads do not match; automatic adoption is forbidden"
-                )
+                if pending_record is None:
+                    raise EtcdProviderGrantFloorConflict(
+                        "Etcd pending intent has no durable Witness record"
+                    )
+                pending_intent = pending_record.intent
+                expected_descriptor = {
+                    "intent_id": pending_intent.intent_id,
+                    "intent_sha256": pending_intent.intent_sha256,
+                    "previous_sequence": pending_intent.previous_sequence,
+                    "previous_root_sha256": pending_intent.previous_root_sha256,
+                    "next_sequence": pending_intent.next_sequence,
+                    "next_root_sha256": pending_intent.next_root_sha256,
+                    "operation_id": pending_intent.operation_id,
+                    "command_digest_sha256": pending_intent.command_digest_sha256,
+                    "event_sha256": pending_intent.event_sha256,
+                    "protocol_version": pending_intent.protocol_version,
+                }
+                if descriptor != expected_descriptor or head.pending_intent_id != pending_intent.intent_id:
+                    raise EtcdProviderGrantFloorConflict(
+                        "Etcd pending intent descriptor and Witness record do not match"
+                    )
+                if pending_record.status == "PREPARED":
+                    if (
+                        head.head_sequence != pending_intent.previous_sequence
+                        or head.head_root_sha256 != pending_intent.previous_root_sha256
+                        or initial_meta["event_sequence"] not in {
+                            pending_intent.previous_sequence, pending_intent.next_sequence
+                        }
+                        or initial_meta["state_root_sha256"] not in {
+                            pending_intent.previous_root_sha256, pending_intent.next_root_sha256
+                        }
+                    ):
+                        raise EtcdProviderGrantFloorConflict(
+                            "PREPARED Witness record does not match Etcd pending/committed head"
+                        )
+                elif pending_record.status == "COMMITTED":
+                    if (
+                        head.head_sequence != pending_intent.next_sequence
+                        or head.head_root_sha256 != pending_intent.next_root_sha256
+                        or initial_meta["event_sequence"] != pending_intent.next_sequence
+                        or initial_meta["state_root_sha256"] != pending_intent.next_root_sha256
+                    ):
+                        raise EtcdProviderGrantFloorConflict(
+                            "COMMITTED Witness record does not match Etcd business COMMIT"
+                        )
+                else:
+                    raise EtcdProviderGrantFloorConflict(
+                        "Etcd pending intent references a non-pending Witness lifecycle state"
+                    )
             self.witness_protocol = EtcdProviderGrantFloorWitnessProtocol(
                 store,
                 witness_store,
