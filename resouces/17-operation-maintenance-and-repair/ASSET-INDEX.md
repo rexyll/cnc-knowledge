@@ -212,4 +212,4 @@
 - 工程supporting evidence；ASSET-000092正式30项仍`PROPOSED_NOT_APPROVED / NOT_RUN`。
 
 
-| provider-grant-floor-witness-root-durable-client-integration.md | 本地参考模型边界文档 / ASSET-000097 | 项目原创 | 2026-11-29 | 原创，可在项目内使用 | CH17 / Round111 / Root commit + Durable client | 记录Root专用canonical request、Round110/111 journal格式隔离、GetRequest-first、精确重试、连续性确认、崩溃恢复测试和明确的非生产限制；CI验收状态以后续main-head workflow记录为准 |
+| provider-grant-floor-witness-root-durable-client-integration.md | 本地参考模型边界文档 / ASSET-000097 | 项目原创 | 2026-11-29 | 原创，可在项目内使用 | CH17 / Round111 / Root commit + Durable client | 记录Root专用canonical request、Round110/111 journal格式隔离、GetRequest-first、精确重试、连续性确认、六崩溃点和并发恢复；Knowledge Quality run 46269488349已通过（962测试/40环境skip，CH12 143，0 lint errors）；非生产实现 |

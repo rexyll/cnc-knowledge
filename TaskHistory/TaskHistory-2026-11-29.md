@@ -453,3 +453,17 @@
 - **失败与修复记录：** 首轮新增测试CI run `46268808045` 发现两个并发客户端都验证同一Root commit后，journal可能出现`COMMITTED → COMMITTED`竞态；后续改为终态转移幂等。run `46268870437`进一步暴露request ID正则结束锚双重转义，导致14项测试失败；修复后当前main代码提交为`742bedff8a8d17fc78d73f09226de98d51bcbc1b`。这些失败均保留，不能算作验收通过。
 - **CI状态：** 最新代码提交触发的Knowledge Quality run `46268911341` 当时仍pending；后续将以包含文档/任务记录的最新main-head workflow验收为准。
 - **安全边界：** 本地fake；SQLite journal/Root/Continuity/archive仍共享主机和管理域。无真实远程Root transport、PKI/mTLS、RBAC、HSM、WORM、Root-of-roots或生产DR。ASSET-000093/094/095仍`PROPOSED_NOT_APPROVED / NOT_RUN`，R111-09/R111-10仍BLOCKING。
+
+
+### Round111 Durable Root Client integration — final CI acceptance (2026-11-29)
+
+- **Final code/test head:** `004332aa56adf7320713a020699bac38b436be56`; final [Knowledge Quality run 46269488349](https://github.com/rexyll/cnc-knowledge/actions/runs/46269488349) completed successfully. Both required jobs passed.
+- **Full repository tests:** 962 tests ran successfully; 40 environment-gated tests were skipped.
+- **CH12 numerical resources:** 143 tests passed.
+- **Knowledge structure and data quality:** `RESULT: PASS (0 errors)`; current lint scan includes 200 Markdown files and 655 internal links.
+- **CH17 simulation:** 30 scenarios simulated, 0 failures; `business_test_status=NOT_RUN`, `external_connections=NO`, `writes=NO`. This is offline fixture validation, not a business acceptance test.
+- **Concurrency defects found and fixed:** run `46269107135` exposed a delayed `BindEnvelope` replay after another coordinator had advanced a request beyond `ENVELOPE_BOUND`; run `46269333110` exposed a second race where a delayed coordinator attempted to reconstruct the envelope after the request had already advanced beyond `PREPARED`. The Root reference now permits only exact, deterministic envelope reconstruction/rebinding for already-bound forward states; differing references remain integrity errors, and an ABORTED-before-bind request remains blocked. Added regression coverage for post-commit envelope rebuild, exact bind replay, wrong-reference rejection and ABORTED tombstone preservation.
+- **Earlier failures retained:** run `46268808045` exposed concurrent local journal `COMMITTED → COMMITTED`; run `46268870437` exposed the over-escaped request-ID regex; run `46269107135` and `46269333110` exposed the two Root recovery races above. These failed runs remain recorded as failures; final acceptance is based on run `46269488349`, not by rewriting their outcomes.
+- **Implementation outcome:** Root-specific durable client journal and adapter now use byte-identical canonical request construction to the Root, retain Round110 journal compatibility, enforce persist-before-send/GetRequest-first/exact same-generation same-ID retry, and mark local COMMITTED only after Root plus exact continuity evidence verifies. The local synthetic integration suite has 9 test methods; Root reference suite now also checks monotonic exact-envelope replay.
+- **Next work:** design/implement ordered Root-commit-to-continuity backlog reconciliation and validate interrupted batch recovery. R111-09/R111-10 remain BLOCKING; ASSET-000093/094/095 remain `PROPOSED_NOT_APPROVED / NOT_RUN`.
+- **Security boundary unchanged:** all stores remain local and share host/filesystem/administrative control; no remote Root, independent failure domain, WORM, enterprise PKI/mTLS, RBAC/ABAC, HSM/KMS, Root-of-roots, production DR or production integration has been proven.

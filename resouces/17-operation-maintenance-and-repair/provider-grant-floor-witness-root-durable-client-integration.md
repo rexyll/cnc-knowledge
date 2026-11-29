@@ -82,12 +82,23 @@ The six recovery checkpoints are the existing Root coordinator injection points:
 
 ## 6. CI evidence and implementation status
 
-The first test run exposed two implementation defects and both are retained honestly in TaskHistory:
-- concurrent clients could both observe the same successful Root commit while one was transitioning the local journal; terminal state updates were made idempotent under the SQLite write lock;
-- a client request-ID regex was over-escaped and rejected valid IDs; the current source uses a single end anchor and validates before persisting.
+The initial integration runs intentionally remain recorded as failures in `TaskHistory/TaskHistory-2026-11-29.md`. They exposed and drove fixes for:
+- concurrent journal terminal transitions (`COMMITTED → COMMITTED`);
+- an over-escaped request-ID end anchor;
+- a delayed exact BindEnvelope call after another coordinator had advanced the Root request;
+- delayed deterministic envelope reconstruction after another coordinator had advanced beyond PREPARED.
 
-The latest code commit at this document's initial creation is `742bedff8a8d17fc78d73f09226de98d51bcbc1b`. Its Knowledge Quality workflow was queued as run `46268911341`; final acceptance will be recorded only after the latest main-head workflow completes. The earlier failed test runs are not treated as passes.
+The Root implementation now reconstructs the envelope only from its immutable canonical request and accepts exact same-reference binding as a no-op in later bound/forward states. A different reference remains an integrity failure. An ABORTED-before-bind request has no bound reference and cannot resume.
 
+Final [Knowledge Quality run 46269488349](https://github.com/rexyll/cnc-knowledge/actions/runs/46269488349) for head `004332aa56adf7320713a020699bac38b436be56` completed successfully:
+- both required workflow jobs passed;
+- 962 repository tests ran successfully, with 40 environment-gated skips;
+- CH12 numerical resource tests: 143 passed;
+- knowledge structure/data validation: 0 errors (200 Markdown files, 655 internal links);
+- CH17 offline simulation: 30 scenarios simulated, 0 failures, `business_test_status=NOT_RUN`, `external_connections=NO`, `writes=NO`.
+
+This is acceptance of the local reference-model contract only. It does not change any formal matrix approval/execution state or remove R111-09/R111-10 blockers. The next implementation target is ordered continuity backlog reconciliation with bounded batches and restart recovery.
+ 
 ## 7. Explicit limitations
 
 This is still a local contract model:

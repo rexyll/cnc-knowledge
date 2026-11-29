@@ -892,3 +892,8 @@ Round110客户端durable request journal及端到端恢复实现已完成。覆�
 ### Round111：Durable Root Client本地集成
 
 新增资源说明 [provider-grant-floor-witness-root-durable-client-integration.md](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-durable-client-integration.md)，实现位于 `../../scripts/spare_parts_provider_grant_floor_witness_root_durable_client.py`，专项测试位于 `../../tests/test_spare_parts_provider_grant_floor_witness_root_durable_client.py`。Root专用SQLite客户端journal持久化与Root端逐字节相同的canonical request、Root专用digest及append-only事件链；DurableRootCommitClient实现persist-before-send、GetRequest-first、仅同一service ID/epoch/cluster明确NotFound后允许同ID精确重试，并在Root commit及精确Continuity entry验证后才写入客户端COMMITTED。Round110旧journal和DurableWitnessClient格式保持不变，避免跨协议错误复用摘要。新增测试覆盖六个崩溃点重启恢复、未锚定commit续接、epoch变化、GetRequest不可用、CAS终态、ID复用、并发客户端与journal篡改。边界仍是本地fake，无真实网络服务、跨主机故障域、PKI/mTLS、HSM或Root-of-roots。CI正在对最新main提交重新执行；通过前不登记验收完成。
+
+
+### Round111 Durable Root Client — final local CI evidence
+
+The Root-specific durable client adapter preserves Round110 journal compatibility while storing the exact Round111 Root canonical request. It implements persist-before-send, GetRequest-first recovery, same-generation exact retry, Root/Continuity verification before client COMMITTED, and concurrency-safe same-evidence replay. The final [Knowledge Quality run 46269488349](https://github.com/rexyll/cnc-knowledge/actions/runs/46269488349) passed both required jobs: 962 tests (40 environment skips), CH12 143 tests, knowledge checks 0 errors, and CH17 offline simulation 30/30 with no external connections or writes. This remains a local reference model, not production approval; R111-09/R111-10 are still BLOCKING.

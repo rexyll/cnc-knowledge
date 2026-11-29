@@ -1916,3 +1916,15 @@
 - **Coverage:** six Root crash points, client journal reopen, generation fencing, transport unknown, terminal CAS conflict, concurrent clients and event-chain tamper detection.
 - **Resources:** ASSET-000097, `resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-durable-client-integration.md`.
 - **Status:** implementation added; Knowledge Quality CI for the latest main head is pending. No production endpoint or external network was contacted. R111-09 / R111-10 remain BLOCKING and formal matrix assets remain PROPOSED_NOT_APPROVED / NOT_RUN.
+
+
+### Round111 durable client adapter integration — CI accepted (2026-11-29)
+
+- **Implementation:** `scripts/spare_parts_provider_grant_floor_witness_root_durable_client.py` and `tests/test_spare_parts_provider_grant_floor_witness_root_durable_client.py`; shared canonical Root request builder/digest in `spare_parts_provider_grant_floor_witness_root_commit_reference.py`.
+- **Protocol compatibility:** Round110 Witness Service v1 journal is unchanged. Round111 has a dedicated journal format and Root digest binding service ID/epoch/cluster, namespace generation, expected head, key ID, trust and policy revisions. Client bytes are compared exactly with the Root's immutable request.
+- **Recovery:** persist-before-send; GetRequest-first; existing request resumes with original request ID; only authoritative same-generation absence allows exact same-ID retry; COMMITTED requires Root and exact Continuity evidence verification.
+- **Concurrency:** duplicate clients, Root CAS, archive binding, continuity append, projection replay and client terminal transitions are idempotent only for the same immutable request/evidence. A different envelope reference is rejected; ABORTED tombstones do not revert.
+- **Tests:** final [Knowledge Quality run 46269488349](https://github.com/rexyll/cnc-knowledge/actions/runs/46269488349) — both required jobs success; 962 repository tests passed (40 environment skips), CH12 143 passed, lint/structure 0 errors; CH17 offline fixture simulation 30 scenarios / 0 failures, no external connections and no business writes.
+- **Resources:** ASSET-000097, `resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-durable-client-integration.md`.
+- **Next:** ordered Root commit / Continuity backlog reconciliation with bounded batches and interruption recovery.
+- **Status:** local client integration complete for the reference-model contract; Round111 remains IN PROGRESS. R111-09/R111-10 remain BLOCKING; formal matrices remain PROPOSED_NOT_APPROVED / NOT_RUN. No production network or external service was contacted.
