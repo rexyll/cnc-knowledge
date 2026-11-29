@@ -149,6 +149,36 @@ class MonotonicityWitnessServiceAdapterTests(SQLiteExternalWitnessAnchorTests):
         self.assertEqual(adapter1.read(_WITNESS, _NAMESPACE).sequence, 1)
 
 
+    def test_adapter_reuses_unresolved_request_id_after_temporary_service_outage(self):
+        service = InMemoryMonotonicityWitnessService(
+            service_id="round109-test-service", service_epoch=9,
+            key_id="round109-test-key", private_key=bytes.fromhex("33" * 32),
+            trust_revision=2, policy_revision=4,
+        )
+        request_ids = iter(("adapter-init-stable", "adapter-advance-stable", "should-not-be-used"))
+        adapter = MonotonicityWitnessServiceAdapter(
+            service, trusted_public_key=service.public_key,
+            expected_service_id="round109-test-service", expected_service_epoch=9,
+            expected_key_id="round109-test-key", request_id_factory=lambda: next(request_ids),
+        )
+        adapter.initialize(self.cp, None)
+        initial = adapter.read(_WITNESS, _NAMESPACE)
+        envelope = self.envelope()
+        pending = self.anchor.prepare(
+            _WITNESS, _NAMESPACE, "retry-after-outage", envelope,
+            expected_anchor_revision=0, expected_checkpoint_digest=self.cp.checkpoint_digest,
+        )
+        checkpoint = self.anchor.get_checkpoint(_WITNESS, _NAMESPACE)
+        service.set_unavailable(True)
+        with self.assertRaises(WitnessUnavailable):
+            adapter.advance(initial.sequence, initial.record_digest, checkpoint, pending)
+        service.set_unavailable(False)
+        advanced = adapter.advance(initial.sequence, initial.record_digest, checkpoint, pending)
+        self.assertEqual(advanced.sequence, 1)
+        self.assertEqual(service.get_request("adapter-advance-stable").record.record_digest,
+                         service.get_head(_WITNESS, _NAMESPACE).record_digest)
+
+
 if __name__ == "__main__":
     import unittest
     unittest.main()
