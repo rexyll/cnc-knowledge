@@ -87,5 +87,31 @@ class SQLiteExternalWitnessAnchorTests(unittest.TestCase):
             reopened.get_checkpoint(_WITNESS, _NAMESPACE)
 
 
+    def test_sqlite_backup_restore_preserves_pending_transition(self):
+        import sqlite3
+        envelope = self.envelope()
+        self.anchor.prepare(_WITNESS, _NAMESPACE, "transition-backup", envelope,
+                            expected_anchor_revision=0, expected_checkpoint_digest=self.cp.checkpoint_digest)
+        backup_path = Path(self.temp.name) / "anchor-backup.sqlite3"
+        with sqlite3.connect(self.path) as source, sqlite3.connect(backup_path) as target:
+            source.backup(target)
+        restored = SQLiteExternalWitnessAnchor(backup_path, self.registry)
+        pending = restored.get_pending(_WITNESS, _NAMESPACE)
+        self.assertIsNotNone(pending)
+        committed = restored.commit(_WITNESS, _NAMESPACE, "transition-backup", envelope)
+        self.assertEqual(committed.witness_revision, 1)
+
+    def test_two_adapter_instances_serialize_exact_prepare_replay(self):
+        import concurrent.futures
+        envelope = self.envelope()
+        second = SQLiteExternalWitnessAnchor(self.path, self.registry)
+        def prepare(adapter):
+            return adapter.prepare(_WITNESS, _NAMESPACE, "transition-race", envelope,
+                                   expected_anchor_revision=0, expected_checkpoint_digest=self.cp.checkpoint_digest)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(prepare, (self.anchor, second)))
+        self.assertEqual(results[0], results[1])
+        self.assertEqual(self.anchor.get_pending(_WITNESS, _NAMESPACE).transition_id, "transition-race")
+
 if __name__ == "__main__":
     unittest.main()
