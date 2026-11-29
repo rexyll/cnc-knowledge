@@ -1861,3 +1861,5 @@
 
 
 **Round111-TAI-01 计划：Time Authority本地耐久状态机与Provider能力参考模型（2026-11-29）：** 在ADR-111-003之后建立完全离线、可注入故障的参考模型：本地SQLite TA journal、原始request/token字节归档、authority epoch与append-only事件链，以及C1/C2/C3合成provider。覆盖Reserve/BeginSubmission/Get状态转移、exact-request恢复、C3不确定结果禁止重发、Token归档前后崩溃、并发submit/recover、ID摘要冲突、epoch/policy固定绑定和篡改检测。明确不生成真实RFC 3161签名Token、不模拟密码学验证、不连接真实TSA、不证明跨主机/独立故障域。交付脚本、专项unittest、边界文档和ASSET-000103故障矩阵；只有本地模型专项测试与Knowledge Quality均通过后，才能将该实施任务标记DONE。**状态：IN_PROGRESS；** ADR-111-002/003、R111-11及正式生产阻塞项不因此解除。
+
+**Round111-TAI-01第二轮加固：** Provider capability与provider epoch作为不可变request context字段参与digest，禁止未决请求能力降级/跨代恢复；TOKEN_DURABLE元数据绑定append-only事件链head；C3不生成虚构provider operation handle。专项矩阵扩展至32项，新增降级、epoch、空operation ref和元数据篡改测试。

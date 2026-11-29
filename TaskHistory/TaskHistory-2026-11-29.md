@@ -547,7 +547,15 @@
 
 - **任务计划：** 已登记在根TaskPlan及CH17子计划；状态IN_PROGRESS。
 - **实现草案：** 新增本地SQLite Time Authority journal、固定authority ID/epoch/cluster、原始请求bytes与request digest、append-only事件链、内容寻址Token合成字节归档，以及C1/C2/C3 synthetic provider能力模型。
-- **测试草案：** 新增28项专项unittest，覆盖request ID冲突、响应丢失、提交窗口崩溃、C1/C2 exact recovery、C3 unknown不重发、并发、epoch/profile mismatch、错误nonce隔离、归档损坏和事件链篡改。
+- **测试草案：** 新增32项专项unittest，覆盖request ID冲突、响应丢失、提交窗口崩溃、C1/C2 exact recovery、C3 unknown不重发、并发、epoch/profile mismatch、错误nonce隔离、归档损坏和事件链篡改。
 - **资源：** 新增参考模型边界文档和ASSET-000103测试矩阵；矩阵初始状态PENDING_CI。
 - **严格边界：** Token字节是明确标记的synthetic JSON，不是RFC 3161 DER/CMS，不含签名，不证明UTC；Provider是本机fake，不能证明真实供应商C1/C2承诺或独立故障域。没有接入真实TSA/Root/Anchor，没有生产部署或密钥材料。
 - **后续验收：** 先由Knowledge Quality运行专项和全库测试；只有CI通过后才将本地矩阵更新为synthetic-test pass。生产ADR审批及R111-11继续BLOCKING。
+
+
+### Round111-TAI-01 第二轮能力与代际fencing加固（2026-11-29）
+
+- Provider capability（C1/C2/C3）和provider epoch已加入不可变TimeRequestContext及canonical request digest，Provider提交/查询/恢复路径均核对profile ID、revision、capability和epoch；不允许对未决请求静默降级或换代。
+- C3无稳定操作查询句柄时，TOKEN_DURABLE记录不填充伪造provider_operation_ref；C1/C2只记录本地fake定义的稳定operation ID。
+- journal完整性检查进一步绑定TOKEN_DURABLE行中的token digest、archive ref、provider operation ref与最后一条TOKEN_ARCHIVED_AND_READ_BACK事件；非durable状态不允许携带Token/archive元数据。
+- 专项测试从28项扩展到32项；新增能力降级拒绝、provider epoch mismatch、C3无operation handle和durable row metadata tamper场景。当前加固提交待CI确认。

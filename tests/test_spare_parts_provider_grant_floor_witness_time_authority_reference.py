@@ -46,6 +46,8 @@ def make_context(
     policy_revision: int = 4,
     provider_profile_id: str = PROVIDER_PROFILE_ID,
     provider_profile_revision: int = PROVIDER_PROFILE_REVISION,
+    provider_epoch: int = 1,
+    provider_capability: str = ProviderCapability.C1_NATIVE_IDEMPOTENCY.value,
 ) -> TimeRequestContext:
     return TimeRequestContext(
         authority_id=AUTHORITY_ID,
@@ -60,6 +62,8 @@ def make_context(
         policy_revision=policy_revision,
         provider_profile_id=provider_profile_id,
         provider_profile_revision=provider_profile_revision,
+        provider_epoch=provider_epoch,
+        provider_capability=provider_capability,
         nonce=nonce,
         imprint_algorithm_oid=SHA256_OID,
         imprint_hex="a" * 64,
@@ -115,18 +119,29 @@ class TimeAuthorityReferenceTests(unittest.TestCase):
         *,
         profile_id: str = PROVIDER_PROFILE_ID,
         revision: int = PROVIDER_PROFILE_REVISION,
+        provider_epoch: int = 1,
     ) -> SyntheticTimeStampProvider:
         return SyntheticTimeStampProvider(
             self.directory / f"provider-{capability.value}.sqlite3",
             capability=capability,
             provider_profile_id=profile_id,
             provider_profile_revision=revision,
+            provider_epoch=provider_epoch,
         )
 
     def _reserve(
-        self, request_id: str = "intent-request-1", request_der: bytes = b"synthetic-tsq-der-1"
+        self,
+        request_id: str = "intent-request-1",
+        request_der: bytes = b"synthetic-tsq-der-1",
+        *,
+        capability: ProviderCapability = ProviderCapability.C1_NATIVE_IDEMPOTENCY,
+        provider_epoch: int = 1,
     ):
-        context = make_context(request_id)
+        context = make_context(
+            request_id,
+            provider_epoch=provider_epoch,
+            provider_capability=capability.value,
+        )
         return self.service.reserve(context, request_der)
 
     def test_reserve_same_id_and_exact_bytes_is_idempotent(self):
@@ -187,7 +202,7 @@ class TimeAuthorityReferenceTests(unittest.TestCase):
         )
 
     def test_c2_stable_client_id_recovers_response_without_poll_handle(self):
-        record = self._reserve("lost-c2-handle")
+        record = self._reserve("lost-c2-handle", capability=ProviderCapability.C2_DURABLE_LOOKUP)
         provider = self._provider(ProviderCapability.C2_DURABLE_LOOKUP)
         pending = self.service.advance(
             record.request_id, provider, lose_response_after_issue=True
@@ -203,7 +218,7 @@ class TimeAuthorityReferenceTests(unittest.TestCase):
         )
 
     def test_c2_restart_recovers_by_the_client_preselected_stable_id(self):
-        record = self._reserve("restart-c2")
+        record = self._reserve("restart-c2", capability=ProviderCapability.C2_DURABLE_LOOKUP)
         provider = self._provider(ProviderCapability.C2_DURABLE_LOOKUP)
         self.service.advance(
             record.request_id, provider, lose_response_after_issue=True
@@ -229,7 +244,7 @@ class TimeAuthorityReferenceTests(unittest.TestCase):
         self.assertEqual(provider.issue_count, 1)
 
     def test_c2_authoritative_not_accepted_allows_same_id_exact_request_retry(self):
-        record = self._reserve("crash-before-c2-send")
+        record = self._reserve("crash-before-c2-send", capability=ProviderCapability.C2_DURABLE_LOOKUP)
         provider = self._provider(ProviderCapability.C2_DURABLE_LOOKUP)
         with self.assertRaises(SimulatedTimeAuthorityCrash):
             self.service.advance(
@@ -240,7 +255,7 @@ class TimeAuthorityReferenceTests(unittest.TestCase):
         self.assertEqual(provider.issue_count, 1)
 
     def test_c3_lost_response_remains_unknown_and_is_never_resubmitted(self):
-        record = self._reserve("lost-c3-response")
+        record = self._reserve("lost-c3-response", capability=ProviderCapability.C3_RAW_RFC3161)
         provider = self._provider(ProviderCapability.C3_RAW_RFC3161)
         pending = self.service.advance(
             record.request_id, provider, lose_response_after_issue=True
@@ -253,7 +268,7 @@ class TimeAuthorityReferenceTests(unittest.TestCase):
         self.assertEqual(provider.issue_count, 1)
 
     def test_c3_crash_before_send_stays_unknown_without_false_not_accepted(self):
-        record = self._reserve("crash-before-c3-send")
+        record = self._reserve("crash-before-c3-send", capability=ProviderCapability.C3_RAW_RFC3161)
         provider = self._provider(ProviderCapability.C3_RAW_RFC3161)
         with self.assertRaises(SimulatedTimeAuthorityCrash):
             self.service.advance(
@@ -264,7 +279,7 @@ class TimeAuthorityReferenceTests(unittest.TestCase):
         self.assertEqual(provider.issue_count, 0)
 
     def test_c3_response_received_but_archive_failure_does_not_trigger_retry(self):
-        record = self._reserve("archive-failure-c3")
+        record = self._reserve("archive-failure-c3", capability=ProviderCapability.C3_RAW_RFC3161)
         provider = self._provider(ProviderCapability.C3_RAW_RFC3161)
         flaky = FlakyArchive(self.directory / "flaky-c3-archive")
         service = TimeAuthorityReferenceService(self.journal, flaky)
@@ -318,7 +333,7 @@ class TimeAuthorityReferenceTests(unittest.TestCase):
             second_journal.close()
 
     def test_two_concurrent_c2_workers_converge_through_stable_lookup(self):
-        record = self._reserve("parallel-c2")
+        record = self._reserve("parallel-c2", capability=ProviderCapability.C2_DURABLE_LOOKUP)
         second_journal = SQLiteTimeAuthorityJournal(
             self.directory / "ta-journal.sqlite3",
             authority_id=AUTHORITY_ID,
@@ -339,7 +354,7 @@ class TimeAuthorityReferenceTests(unittest.TestCase):
             second_journal.close()
 
     def test_c3_provider_exposes_no_durable_lookup(self):
-        record = self._reserve("c3-no-lookup")
+        record = self._reserve("c3-no-lookup", capability=ProviderCapability.C3_RAW_RFC3161)
         provider = self._provider(ProviderCapability.C3_RAW_RFC3161)
         self.assertEqual(provider.lookup(record), ("UNSUPPORTED", None))
 
@@ -473,6 +488,56 @@ class TimeAuthorityReferenceTests(unittest.TestCase):
         self.assertEqual(final.state, "TOKEN_DURABLE")
         self.assertGreaterEqual(final.event_count, 4)
         self.assertEqual(self.journal.verify_integrity(record.request_id), 1)
+
+
+    def test_pending_request_cannot_downgrade_from_c1_to_c3(self):
+        record = self._reserve("no-capability-downgrade")
+        c1 = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        with self.assertRaises(SimulatedTimeAuthorityCrash):
+            self.service.advance(
+                record.request_id, c1, crash_at="after_begin_before_send"
+            )
+        c3 = self._provider(ProviderCapability.C3_RAW_RFC3161)
+        with self.assertRaises(TimeAuthorityGenerationMismatch):
+            self.service.recover(record.request_id, c3)
+        self.assertEqual(c3.issue_count, 0)
+        recovered = self.service.recover(record.request_id, c1)
+        self.assertEqual(recovered.state, "TOKEN_DURABLE")
+        self.assertEqual(c1.issue_count, 1)
+
+    def test_provider_epoch_mismatch_fails_closed_before_provider_issue(self):
+        record = self._reserve("provider-epoch-mismatch", provider_epoch=1)
+        wrong_epoch_provider = self._provider(
+            ProviderCapability.C1_NATIVE_IDEMPOTENCY, provider_epoch=2
+        )
+        with self.assertRaises(TimeAuthorityGenerationMismatch):
+            self.service.advance(record.request_id, wrong_epoch_provider)
+        self.assertEqual(wrong_epoch_provider.issue_count, 0)
+        self.assertEqual(
+            self.journal.get_request(record.request_id).state,
+            "SUBMISSION_UNKNOWN",
+        )
+
+    def test_c3_durable_token_does_not_claim_a_provider_operation_handle(self):
+        record = self._reserve(
+            "c3-no-provider-handle",
+            capability=ProviderCapability.C3_RAW_RFC3161,
+        )
+        c3 = self._provider(ProviderCapability.C3_RAW_RFC3161)
+        durable = self.service.advance(record.request_id, c3)
+        self.assertEqual(durable.state, "TOKEN_DURABLE")
+        self.assertEqual(durable.provider_operation_ref, "")
+
+    def test_journal_durable_token_metadata_tampering_is_detected(self):
+        record = self._reserve("durable-row-tamper")
+        provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        durable = self.service.advance(record.request_id, provider)
+        self.journal._db.execute(
+            "UPDATE ta_requests SET token_digest=? WHERE request_id=?",
+            ("0" * 64, durable.request_id),
+        )
+        with self.assertRaises(TimeAuthorityIntegrityError):
+            self.journal.verify_integrity(durable.request_id)
 
 
 if __name__ == "__main__":

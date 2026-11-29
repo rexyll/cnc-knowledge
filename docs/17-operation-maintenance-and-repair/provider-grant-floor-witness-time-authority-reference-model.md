@@ -11,7 +11,7 @@
 本参考模型用于把ADR-111-003的Time Authority接口和C1/C2/C3 Provider能力分级转化成可以在本地重复执行的状态机测试。它刻意分离两个状态域：
 
 1. Time Authority本地SQLite请求账本：负责请求身份、不可变原始请求字节、authority generation、状态转移和追加式事件链。
-2. 合成Provider：用于模拟不同远端能力的行为。C1/C2使用独立的本机SQLite文件模拟耐久操作表；C3不提供可查询的耐久操作记录。
+2. 合成Provider：用于模拟不同远端能力的行为。C1/C2使用独立的本机SQLite文件模拟耐久操作表；C3不提供可查询的耐久操作记录。Provider capability和provider epoch写入不可变request context与request digest，pending请求不能无声切换能力等级、epoch或profile revision。
 
 本地数据库、文件目录和合成Provider并不构成独立管理域、跨主机故障域、WORM、远端TSA或防回滚根。它们只验证代码是否遵守已经定义的接口契约。所有Token均为JSON格式合成字节，带有明确的非RFC3161标识，不是DER/CMS、不包含数字签名、不证明UTC时间，也不能用于任何真实时间证明。
 
@@ -25,10 +25,10 @@
 - time_request_id与INTENT/POST_COMMIT阶段；
 - Root service ID/epoch/cluster ID及root_request_id；
 - TA policy revision；
-- Provider profile ID/revision；
+- Provider profile ID/revision、provider epoch和provider capability；
 - nonce、message-imprint算法OID、imprint摘要和TSA policy OID。
 
-原始TimeStampReq字节由调用方提供，按bytes原样存入SQLite。request digest以固定domain separator、RFC 8785 canonical context和原始请求字节SHA-256共同计算。相同request ID只允许完全相同的规范化上下文和原始字节；不同nonce、policy、phase、provider profile或请求字节会触发IDEMPOTENCY_KEY_REUSE。
+原始TimeStampReq字节由调用方提供，按bytes原样存入SQLite。request digest以固定domain separator、RFC 8785 canonical context和原始请求字节SHA-256共同计算。相同request ID只允许完全相同的规范化上下文和原始字节；不同nonce、policy、phase、provider profile、provider epoch、provider capability或请求字节会触发IDEMPOTENCY_KEY_REUSE。
 
 ### 2.2 SQLiteTimeAuthorityJournal
 
@@ -38,7 +38,7 @@ SQLite账本包含：
 - 请求表：canonical context、原始request bytes、request digest、状态、Token digest和归档引用；
 - 事件表：每个request独立的连续sequence、event type、state、canonical details、前驱digest和事件digest。
 
-请求意图字段受SQLite trigger保护，不允许更新或删除；事件表只允许追加。每次读请求、状态转移和恢复前会重新核验请求摘要、事件顺序、前驱链接、事件digest以及事件链head state。此模型能检测普通数据库内的篡改/删行，但同机攻击者若同时替换整个数据库及其所有副本，仍可能重建一份自洽快照；因此不能当作独立anti-rollback authority。
+请求意图字段受SQLite trigger保护，不允许更新或删除；事件表只允许追加。每次读请求、状态转移和恢复前会重新核验请求摘要、事件顺序、前驱链接、事件digest、事件链head state，以及TOKEN_DURABLE行中的token digest/archive ref/provider operation ref与事件链head details的一致性。此模型能检测普通数据库内的篡改/删行，但同机攻击者若同时替换整个数据库及其所有副本，仍可能重建一份自洽快照；因此不能当作独立anti-rollback authority。
 
 ### 2.3 FileTimeEvidenceArchive
 
@@ -92,7 +92,7 @@ C1/C2的NOT_ACCEPTED结果只对这个本地SQLite fake是强一致的。生产�
 
 ## 5. 专项测试
 
-专项测试文件：\`tests/test_spare_parts_provider_grant_floor_witness_time_authority_reference.py\`。包含28个测试方法，覆盖：
+专项测试文件：\`tests/test_spare_parts_provider_grant_floor_witness_time_authority_reference.py\`。包含32个测试方法，覆盖：
 
 - request ID相同/不同payload、nonce和policy的幂等冲突；
 - C1响应丢失、重启恢复、提交窗口崩溃后精确重试；

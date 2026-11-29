@@ -2013,9 +2013,11 @@
 ### Round111-TAI-01 — Time Authority本地耐久状态机与Provider能力参考模型（计划）
 
 - **目标：** 将ADR-111-003的TA接口与C1/C2/C3恢复语义转化为可崩溃注入、可并发测试的离线参考模型，验证状态机没有重复签发假设、错误NotFound授权或丢失原始Token字节的恢复漏洞。
-- **工作范围：** SQLite本地Time Authority ledger；固定authority ID/epoch/cluster、Root generation、phase、policy/provider profile；ReserveTimeRequest、BeginSubmission、GetTimeRequest、GetTimeEvidence；append-only事件链和request摘要检查；原始TSQ/token bytes内容寻址本地归档及精确读回；合成C1原生幂等provider、C2稳定ID查询provider、C3 raw RFC3161能力provider；注入响应丢失、提交前后崩溃、Token归档失败、并发调用、账本回滚/篡改和authority epoch变化。
+- **工作范围：** SQLite本地Time Authority ledger；固定authority ID/epoch/cluster、Root generation、phase、policy/provider profile revision、provider epoch和provider capability；ReserveTimeRequest、BeginSubmission、GetTimeRequest、GetTimeEvidence；append-only事件链和request摘要检查；原始TSQ/token bytes内容寻址本地归档及精确读回；合成C1原生幂等provider、C2稳定ID查询provider、C3 raw RFC3161能力provider；注入响应丢失、提交前后崩溃、Token归档失败、并发调用、Provider能力降级、provider epoch变化、账本回滚/篡改和authority epoch变化。
 - **关键约束：** C1/C2 fake只能证明被模拟的接口契约；C3在SUBMISSION_UNKNOWN后必须保持OUTCOME_UNKNOWN，禁止自动重发；相同nonce不构成幂等；provider/authority/policy变化不得用于恢复旧请求；只有精确原始token bytes落盘并读回后才能进入TOKEN_DURABLE。
 - **交付物：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_reference.py`、专项测试、`provider-grant-floor-witness-time-authority-reference-model.md`、ASSET-000103及对应资源索引。
-- **验收标准：** 覆盖并发唯一提交、同ID同摘要幂等、同ID异摘要冲突、C1/C2 exact recovery、C3 lost response fail-closed、RESERVED与SUBMISSION_UNKNOWN崩溃窗口、token归档原字节验证、epoch/policy/provider pinning、事件链完整性/删除检测；全库Knowledge Quality两必需Job通过。
+- **验收标准：** 覆盖并发唯一提交、同ID同摘要幂等、同ID异摘要冲突、C1/C2 exact recovery、C3 lost response fail-closed、RESERVED与SUBMISSION_UNKNOWN崩溃窗口、token归档原字节验证、epoch/policy/provider capability fencing、Token行元数据与事件链head绑定、事件链完整性/删除检测；全库Knowledge Quality两必需Job通过。
 - **限制：** 仅本机SQLite/文件/合成provider，不生成可被误认为真实TSA签发的RFC 3161 Token，不实现真实ASN.1/CMS/X.509密码学验证，不接互联网/外部TSA，不部署服务，不创建密钥/证书/HSM/KMS，不接生产Root/Anchor。不得将本地fake描述为远端C1/C2能力已被证明。
 - **状态：** IN_PROGRESS（本地参考模型与专项测试实现中）；只有交付与测试证据齐全才标记DONE。R111-11仍BLOCKING。
+
+- **第二轮安全加固：** provider capability与provider epoch进入不可变request digest；C1未决请求不得切换为C2/C3，provider epoch/profile revision不匹配时fail-closed；C3无稳定远端操作句柄时不得填充虚构operation ref；TOKEN_DURABLE行的token digest/archive ref/provider operation ref必须与事件链head绑定。

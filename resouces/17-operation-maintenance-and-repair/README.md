@@ -764,5 +764,5 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 ## Round111-TAI-01 — Time Authority本地耐久参考模型（ASSET-000103）
 
-- [provider-grant-floor-witness-time-authority-reference-model-v1.csv](./provider-grant-floor-witness-time-authority-reference-model-v1.csv) — 28个离线合成测试场景，覆盖C1/C2/C3、响应丢失、恢复、并发、epoch/profile fencing、Token归档和journal完整性；不构成真实TSA或生产验证。
+- [provider-grant-floor-witness-time-authority-reference-model-v1.csv](./provider-grant-floor-witness-time-authority-reference-model-v1.csv) — 32个离线合成测试场景，覆盖C1/C2/C3、响应丢失、恢复、并发、epoch/profile fencing、Token归档和journal完整性；不构成真实TSA或生产验证。
 - 配套正文：[Time Authority本地耐久状态机与Provider能力参考模型](../../docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-reference-model.md)。

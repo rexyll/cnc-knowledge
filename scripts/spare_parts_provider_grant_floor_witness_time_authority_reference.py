@@ -87,6 +87,8 @@ class TimeRequestContext:
     policy_revision: int
     provider_profile_id: str
     provider_profile_revision: int
+    provider_epoch: int
+    provider_capability: str
     nonce: str
     imprint_algorithm_oid: str
     imprint_hex: str
@@ -101,7 +103,7 @@ class TimeRequestContext:
             value = getattr(self, name)
             if not isinstance(value, str) or not IDENTITY.fullmatch(value):
                 raise TimeAuthorityError(f"invalid identity field: {name}")
-        for name in ("authority_epoch", "root_service_epoch"):
+        for name in ("authority_epoch", "root_service_epoch", "provider_epoch"):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:
                 raise TimeAuthorityError(f"invalid positive integer: {name}")
@@ -109,6 +111,8 @@ class TimeRequestContext:
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 raise TimeAuthorityError(f"invalid revision: {name}")
+        if self.provider_capability not in {item.value for item in ProviderCapability}:
+            raise TimeAuthorityError("provider_capability is not an approved local capability label")
         if self.phase not in {"INTENT", "POST_COMMIT"}:
             raise TimeAuthorityError("phase must be INTENT or POST_COMMIT")
         if not isinstance(self.nonce, str) or not NONCE.fullmatch(self.nonce):
@@ -140,6 +144,8 @@ class TimeRequestContext:
             "policy_revision": self.policy_revision,
             "provider_profile_id": self.provider_profile_id,
             "provider_profile_revision": self.provider_profile_revision,
+            "provider_epoch": self.provider_epoch,
+            "provider_capability": self.provider_capability,
             "nonce": self.nonce,
             "imprint_algorithm_oid": self.imprint_algorithm_oid,
             "imprint_hex": self.imprint_hex,
@@ -229,7 +235,11 @@ class SQLiteTimeAuthorityJournal:
         if self.path != ":memory:":
             self._db.execute("PRAGMA journal_mode=WAL")
             self._db.execute("PRAGMA synchronous=FULL")
-        self._initialize()
+        try:
+            self._initialize()
+        except Exception:
+            self._db.close()
+            raise
 
     def _initialize(self) -> None:
         with self._lock:
@@ -507,8 +517,16 @@ class SQLiteTimeAuthorityJournal:
                 raise TimeAuthorityConflict(
                     "TOKEN_DURABLE transition requires SUBMISSION_UNKNOWN"
                 )
-            operation_ref = _operation_id(
-                TimeRequestContext(**_decode_object(bytes(row["context_json"])))
+            stored_context = TimeRequestContext(
+                **_decode_object(bytes(row["context_json"]))
+            )
+            operation_ref = (
+                _operation_id(stored_context)
+                if stored_context.provider_capability in {
+                    ProviderCapability.C1_NATIVE_IDEMPOTENCY.value,
+                    ProviderCapability.C2_DURABLE_LOOKUP.value,
+                }
+                else ""
             )
             db.execute(
                 "UPDATE ta_requests SET state='TOKEN_DURABLE',provider_operation_ref=?,"
@@ -518,7 +536,11 @@ class SQLiteTimeAuthorityJournal:
             self._append_event(
                 db, request_id, "TOKEN_ARCHIVED_AND_READ_BACK",
                 "TOKEN_DURABLE",
-                {"token_digest": token_digest, "archive_ref": archive_ref},
+                {
+                    "token_digest": token_digest,
+                    "archive_ref": archive_ref,
+                    "provider_operation_ref": operation_ref,
+                },
             )
             row = db.execute(
                 "SELECT * FROM ta_requests WHERE request_id=?", (request_id,)
@@ -604,6 +626,21 @@ class SQLiteTimeAuthorityJournal:
                 previous = digest
             if events[-1]["state"] != row["state"]:
                 raise TimeAuthorityIntegrityError("request state differs from audit-chain head")
+            head_details = _decode_object(bytes(events[-1]["details_json"]))
+            if row["state"] == "TOKEN_DURABLE":
+                if (
+                    events[-1]["event_type"] != "TOKEN_ARCHIVED_AND_READ_BACK"
+                    or row["token_digest"] != head_details.get("token_digest")
+                    or row["archive_ref"] != head_details.get("archive_ref")
+                    or row["provider_operation_ref"] != head_details.get("provider_operation_ref")
+                ):
+                    raise TimeAuthorityIntegrityError(
+                        "durable Token metadata differs from the audit-chain head"
+                    )
+            elif row["token_digest"] or row["archive_ref"] or row["provider_operation_ref"]:
+                raise TimeAuthorityIntegrityError(
+                    "non-durable request contains Token/archive metadata"
+                )
             verified += 1
         return verified
 
@@ -684,6 +721,10 @@ def _build_synthetic_token(
         "imprint_algorithm_oid": context.imprint_algorithm_oid,
         "imprint_hex": context.imprint_hex,
         "tsa_policy_oid": context.tsa_policy_oid,
+        "provider_profile_id": context.provider_profile_id,
+        "provider_profile_revision": context.provider_profile_revision,
+        "provider_epoch": context.provider_epoch,
+        "provider_capability": context.provider_capability,
         "synthetic_serial": uuid.uuid4().hex,
         "synthetic_gen_time": "2035-01-01T00:00:00Z",
         "synthetic_accuracy_us": 1000,
@@ -706,14 +747,18 @@ class SyntheticTimeStampProvider:
         self.provider_profile_id = provider_profile_id
         self.provider_profile_revision = provider_profile_revision
         self.provider_epoch = provider_epoch
+        if (
+            isinstance(provider_epoch, bool)
+            or not isinstance(provider_epoch, int)
+            or provider_epoch < 1
+        ):
+            raise TimeAuthorityError("provider_epoch must be a positive integer")
         self.path = str(path)
         self._lock = threading.RLock()
         self._c3_issue_count = 0
         if self.capability == ProviderCapability.C3_RAW_RFC3161:
             self._db_path: str | None = None
             return
-        if isinstance(provider_epoch, bool) or provider_epoch < 1:
-            raise TimeAuthorityError("provider_epoch must be positive")
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._db_path = self.path
@@ -772,6 +817,8 @@ class SyntheticTimeStampProvider:
         if (
             context.provider_profile_id != self.provider_profile_id
             or context.provider_profile_revision != self.provider_profile_revision
+            or context.provider_epoch != self.provider_epoch
+            or context.provider_capability != self.capability.value
         ):
             raise TimeAuthorityGenerationMismatch(
                 "provider profile/revision differs from the pinned request"
@@ -960,6 +1007,7 @@ class TimeAuthorityReferenceService:
             raise TimeAuthorityConflict(
                 "recovery requires SUBMISSION_UNKNOWN; RESERVED must enter through advance"
             )
+        provider._check_profile(record.context)
         if provider.capability == ProviderCapability.C3_RAW_RFC3161:
             self.journal.record_event(
                 request_id, "RECOVERY_UNSUPPORTED_C3",
@@ -1040,6 +1088,10 @@ def _verify_synthetic_token(
         "imprint_algorithm_oid": record.context.imprint_algorithm_oid,
         "imprint_hex": record.context.imprint_hex,
         "tsa_policy_oid": record.context.tsa_policy_oid,
+        "provider_profile_id": record.context.provider_profile_id,
+        "provider_profile_revision": record.context.provider_profile_revision,
+        "provider_epoch": record.context.provider_epoch,
+        "provider_capability": record.context.provider_capability,
     }
     for key, value in expected.items():
         if token.get(key) != value:
