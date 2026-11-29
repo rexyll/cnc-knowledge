@@ -1793,7 +1793,7 @@
 
 - **状态：DONE（2026-11-29）。** 已完成SQLite durable request journal、persist-before-send、GetRequest-first coordinator、receipt/trust验签、原request_id精确重试、重启恢复、Round107 adapter可选journal集成，以及Initialize/AdvanceCAS两种操作的跨journal重启恢复。
 - **完整性与并发：** request/event tamper、event deletion、canonical request lookup integrity、双客户端并发恢复、key rotation、trust epoch/revision/policy mismatch、服务记录digest重算均有专项测试。
-- **最终质量门禁：** [Knowledge Quality run 46263404626](https://github.com/rexyll/cnc-knowledge/actions/runs/46263404626)，两个必需Job成功；全库937项单元测试运行、40项环境跳过；CH12数值资源测试143项通过。
+- **最终质量门禁：** 代码与epoch fencing验证 [Knowledge Quality run 46263869417](https://github.com/rexyll/cnc-knowledge/actions/runs/46263869417) 两个必需Job成功；全库938项单元测试运行、40项环境跳过；CH12数值资源测试143项通过；knowledge lint 0 errors。文档同步提交 [run 46264028348](https://github.com/rexyll/cnc-knowledge/actions/runs/46264028348) 两个必需Job均success。
 - **限制：** 服务端仍为进程内volatile fake；客户端SQLite不防止有文件权限攻击者对整个数据库做重写、tail truncation或旧快照回滚，不是独立anti-rollback authority。未连接生产authority，不执行迁移、Restore、激活或Cutover。
 
 ### 第一百一十一轮任务计划：独立单调见证服务生产就绪架构与威胁模型
@@ -1808,3 +1808,6 @@
 
 
 **Round110 epoch fencing补充验收：** 发现并修复旧service generation已提交但响应丢失、服务端volatile幂等缓存随实例替换而丢失时，不能把新epoch的GetRequest(NotFound)解释为旧请求未提交。现在DurableWitnessClient与Round107 adapter对GetRequest、Initialize、AdvanceCAS、GetHead和GetRecord传递固定service_id/service_epoch；本地服务在同一锁内、查幂等缓存/读head/写入前原子校验。旧epoch请求不会跨epoch重放；错误epoch首发不产生服务端写入。最新CI run `46263869417` 两个必需Job通过：938项运行、40项环境跳过；CH12 143项通过。Round110保持DONE；本地fake epoch仍不是耐久单调信任根。
+
+
+**Round111启动（2026-11-29）：** 已开始独立单调见证服务生产就绪架构、ADR与威胁模型设计；仅进行文档、离线比较和合成验收场景定义，不部署或连接生产服务。交付见 `docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-production-readiness-architecture-and-threat-model.md` 及CH17的Round111资源CSV。
