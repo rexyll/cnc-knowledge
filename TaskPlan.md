@@ -1748,3 +1748,6 @@
 
 
 **Round109接口适配更新：** 新增 `scripts/spare_parts_provider_grant_floor_witness_service_adapter.py`，将Round109服务API适配到Round107 `MonotonicityWitness` 的initialize/read/advance形状。适配器明确转换服务端record digest与Round107 protocol digest，CAS仍使用服务端digest；回执绑定固定服务/key identity。已对Guarded Anchor执行正常prepare/commit、提交前失败后原request_id精确重试、提交后响应丢失GetRequest恢复、服务不可用时fail-closed联测。最新CI run `46259289180` 两个必需Job成功：全库905项运行、40项环境跳过；CH12资源测试143项通过。Round109仍为IN PROGRESS，下一步继续审查适配器重启恢复和跨实例并发边界。
+
+
+**Round109多适配器与重试验证更新：** 已验证两个独立适配器实例共享同一服务时，可从服务head重建协议digest→服务digest映射；同一旧head上的并发CAS严格单赢家。适配器还会在进程内保留未知请求的原request_id，服务恢复后优先GetRequest，确认未提交时只重试同一request_id/同一请求。此映射和未决request_id仅为内存状态，进程重启后的客户端请求恢复仍需持久化实现。最新CI run `46259766192` 两个必需Job均success；全库908项运行、40项环境跳过；CH12资源测试通过。Round109继续IN PROGRESS。
