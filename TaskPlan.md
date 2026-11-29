@@ -1641,3 +1641,13 @@
 - **本轮限制：** 只交付协议/威胁模型设计；不实现生产EWA、Trust Registry、KMS/HSM或Etcd adapter，不连接真实Etcd，不执行数据库迁移、Restore、业务激活或Cutover。明确本地SQLite/Etcd fake不能证明物理独立故障域或零RPO。
 - **后续门槛：** Round105实现可故障注入的Anchor/Trust Registry接口参考模型，并对整库旧快照、CAS冲突、pending窗口、rotation/revocation竞态做测试；生产启用必须另行完成独立服务、强一致存储、RBAC/mTLS、备份恢复及故障域审计。
 - **验收：** 文档与任务计划同步；Knowledge Quality CI两个必需Job通过；本轮不改变Production Unified schema-v2 authority和Restore/Cutover安全边界。
+
+
+### 第一百零四轮完成状态（2026-11-29）
+
+- **状态：** DONE；域外External Witness Anchor（EWA）与External Trust Registry架构、跨存储Prepare/Commit、pending恢复、整体回滚检测和key lifecycle设计完成。
+- **设计文档：** docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-anchor-design.md；Etcd-native atomicity design新增§18；CH17 README与本轮历史同步。
+- **最终提交：** 设计计划提交93a4870dee995e898cabcd9dd3c1116873682bd2；最终CI状态同步提交待生成。
+- **CI：** [Knowledge Quality Run 46247132914](https://github.com/rexyll/cnc-knowledge/actions/runs/46247132914)，设计提交head 93a4870dee995e898cabcd9dd3c1116873682bd2，两个必需Job均completed/success；全库834项unittest运行、40项跳过（794项通过）；CH12数值资源143项通过；knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **限制：** 本轮仅设计，不实现生产EWA/Trust Registry/KMS/HSM/Etcd adapter；本地SQLite与Etcd fake不能证明独立物理故障域、EWA自身不可回滚或零RPO。RPO/RTO未演练前为UNKNOWN；digest不能重建丢失业务正文。
+- **安全边界：** Production Unified schema-v2仍为唯一生产authority；不执行迁移、Restore、业务激活或Cutover；含Grant history的通用Restore继续fail-closed。

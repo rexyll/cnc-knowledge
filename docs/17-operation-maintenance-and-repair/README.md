@@ -742,3 +742,7 @@ Etcd Floor强制模式要求调用方提供域外WitnessAttestationTrustKey，�
 每个Witness phase采用EWA Prepare CAS → SQLite phase+signature事务 → EWA Commit CAS → 线性一致read-back。跨库不宣称原子提交；未知结果沿用原transition ID，pending不自动过期，任何不确定状态保持OUTCOME_UNKNOWN并fail-closed。Trust Registry在域外管理，定义双人审批、trust revision、双签轮换与单向撤销。
 
 本轮只冻结协议和威胁模型，不实现生产EWA/KMS/HSM/Etcd adapter。Witness整库回滚、Etcd旧snapshot、CAS竞争、每个崩溃窗口、EWA不可用/陈旧副本和key lifecycle竞态列入后续验收。生产独立故障域与RPO/RTO在演练前均为UNKNOWN；Production Unified schema-v2仍为唯一生产authority，Grant-aware Restore/Cutover继续禁止。
+
+
+
+**Round104验收：** [Knowledge Quality Run 46247132914](https://github.com/rexyll/cnc-knowledge/actions/runs/46247132914) 两个必需Job均success；全库834项unittest运行、40项跳过、794项通过；CH12数值资源143项通过；knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO。External Witness Anchor与Trust Registry仅完成架构设计，生产后端和独立故障域未部署。

@@ -134,4 +134,5 @@
 - **信任治理：** Trust Registry必须域外初始化并双人审批；trust revision单调；轮换要求旧/新key双签；撤销单向；Anchor checkpoint绑定key fingerprint与trust revision。EWA不可用或不能证明自身单调性时停止strict-witness服务。
 - **本轮限制：** 只交付设计，不实现生产EWA/Trust Registry/KMS/HSM/Etcd adapter；本地SQLite/Etcd fake不具备物理独立故障域证明。RPO/RTO未演练前为UNKNOWN；digest不能重建丢失的scope/operation/event正文。
 - **安全边界：** Production Unified schema-v2仍为唯一生产authority；不执行迁移、Restore、业务激活或Cutover；含Grant history的通用Restore继续fail-closed。
-- **状态：** 设计文档与计划同步后待Knowledge Quality CI验收；CI通过后标记DONE。
+- **最终CI：** [Knowledge Quality Run 46247132914](https://github.com/rexyll/cnc-knowledge/actions/runs/46247132914)，两个必需Job均completed/success；全库834项unittest运行、40项跳过、794项通过；CH12 143项通过；knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **状态：** DONE（2026-11-29；域外Anchor与Trust Registry架构、跨存储恢复协议及安全边界设计通过main Knowledge Quality CI）。

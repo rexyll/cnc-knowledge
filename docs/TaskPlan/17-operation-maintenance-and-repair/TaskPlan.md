@@ -1742,3 +1742,12 @@
 - 故障矩阵：Witness整库旧snapshot、Etcd旧snapshot、各prepare/commit响应丢失、CAS竞争、EWA不可用/陈旧副本、key alias/rotation/revoke竞态。
 - 本轮只交付架构设计；不实现生产服务、KMS/HSM或Etcd adapter，不执行Restore/Cutover。Round105再实现本地参考模型并明确其不具备物理anti-rollback保证。
 - 验收：文档、根/章节计划、README、TaskHistory同步；全库Knowledge Quality CI通过；Production Unified schema-v2仍为唯一生产authority。
+
+
+### 第一百零四轮完成状态（2026-11-29）
+
+- 状态：DONE；External Witness Anchor与External Trust Registry设计冻结。
+- 交付文档：provider-grant-floor-witness-external-anchor-design.md；Etcd-native atomicity design §18；CH17 README同步。
+- 最终CI：[Knowledge Quality Run 46247132914](https://github.com/rexyll/cnc-knowledge/actions/runs/46247132914)，两个必需Job均success；全库834项运行、40项跳过、794项通过；CH12 143项通过；lint 0 errors / 5 warnings；结构/data 0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO。
+- 本轮只交付架构，不实现生产EWA/Trust Registry/KMS/HSM/Etcd adapter；生产独立故障域和RPO/RTO仍未验证。
+- Production Unified schema-v2仍为唯一生产authority；未授权迁移、Grant-aware Restore、业务激活或Cutover；含Grant history的通用Restore继续fail-closed。
