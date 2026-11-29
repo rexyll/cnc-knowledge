@@ -1335,11 +1335,36 @@ class EtcdProviderGrantFloorWitnessProtocol:
                 raise ProviderGrantFloorWitnessCorruption("Etcd final witness head differs from durable Witness head")
             return meta
         record = self.witness.get_intent(self.namespace_id, head.pending_intent_id)
-        if record is None or record.status != "COMMITTED":
+        if record is None:
             raise ProviderGrantFloorWitnessCorruption(
-                "Witness has an unresolved pending intent without matching Etcd COMMITTED evidence"
+                "Witness has a pending intent record missing from persistent storage"
             )
         intent = record.intent
+        if record.status == "PREPARED":
+            # A missing Etcd pending descriptor is NOT by itself proof of abort.
+            # Only an immutable marker, written under an exact Etcd Compare to
+            # the unchanged previous meta, can authorize Witness ABORT.
+            marker_key = self._abort_marker_key(intent)
+            marker_entry, _ = self.store.linearizable_get(marker_key)
+            if marker_entry is None:
+                raise ProviderGrantFloorWitnessOutcomeUnknown(
+                    "Witness PREPARED intent has no Etcd PREPARE/ABORT descriptor or durable abort marker"
+                )
+            if (
+                meta.get("pending_witness_intent") is not None
+                or meta.get("event_sequence") != intent.previous_sequence
+                or meta.get("state_root_sha256") != intent.previous_root_sha256
+            ):
+                raise ProviderGrantFloorWitnessCorruption(
+                    "Etcd abort marker cannot be reconciled against the unchanged previous head"
+                )
+            proof = self._proof_from_abort_marker(intent, entry, marker_entry)
+            self._witness_abort(intent, proof)
+            return meta
+        if record.status != "COMMITTED":
+            raise ProviderGrantFloorWitnessCorruption(
+                "Witness pending intent is neither PREPARED nor COMMITTED"
+            )
         if (
             meta.get("event_sequence") != intent.next_sequence
             or meta.get("state_root_sha256") != intent.next_root_sha256
