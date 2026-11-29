@@ -1819,3 +1819,4 @@
 - **故障矩阵：** 定义MW-01至MW-35，覆盖quorum、分区、CAS竞争、幂等、响应丢失、Anchor回滚、服务备份回滚、mTLS/RBAC、密钥轮换、审计、磁盘故障和恢复。
 - **限制：** 本轮只有协议设计，未实现远程服务、客户端adapter、真实PKI/RBAC、KMS/HSM、硬件根、多区集群或故障注入；未声明生产可用性/RPO/RTO。Production Unified schema-v2仍为唯一生产authority，不执行迁移、Restore、激活或Cutover。
 - **最终验证：** [Knowledge Quality Run 46255927941](https://github.com/rexyll/cnc-knowledge/actions/runs/46255927941) 两个必需Job均success；全库872项unittest运行、40项环境跳过；CH12数值资源测试通过；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO；knowledge lint 0 errors；结构/data检查0 errors。
+- **状态：** DONE（2026-11-29；协议设计文档及main Knowledge Quality CI通过；远程服务与生产认证尚未实现）。
