@@ -12,15 +12,16 @@ This document turns the Round104–110 protocol and reference models into a prod
 
 ### 1.1 Proposed architecture
 
-Use a vendor-neutral remote Witness API backed by a quorum-linearizable transactional store, with five separately governed trust domains:
+Use a vendor-neutral Witness API and replayable serving projection, backed by an independent quorum-linearizable Root and a separately protected continuity/retention layer. The logical roles are:
 
 1. **Business and local Witness:** Production Unified schema-v2 remains the only production business authority. SQLite Witness and local signing material are not their own rollback authority.
 2. **External Anchor:** EWA stores the latest accepted Anchor checkpoint and pending transition.
-3. **Monotonicity Witness service:** an independently administered quorum cluster stores immutable per-namespace records, request outcomes, receipt bytes and audit-chain heads.
-4. **Epoch and trust root:** an independent authority allocates service epochs, binds active cluster identity, and protects the minimum accepted service generation/high-water checkpoint. It does not share the Witness service's sole database, backup credentials or break-glass administrators.
-5. **Client and offline recovery:** workload clients use durable request journals and pinned trust; offline recovery controls hold separately protected verification material, immutable exports and dual-approval evidence.
+3. **Witness API and serving projection:** the service authenticates and coordinates requests; its database is a replayable projection of Root-committed envelopes, not a second commit authority.
+4. **Independent Epoch and High-water Root:** a separately administered quorum authority allocates service epochs, binds active cluster identity, reserves request IDs, orders namespace commits and stores terminal request outcomes. Its database and backups are not the ultimate anti-rollback proof.
+5. **Immutable payload archive and Root Continuity Anchor:** the archive retains exact content-addressed envelopes; the continuity anchor records every Root position that may be acknowledged. They are protected outside the Root's database, backup and routine operator domains, with independently controlled retention and recovery.
+6. **Client and offline recovery:** workload clients use durable request journals and pinned trust; offline recovery controls hold separately protected verification material, immutable exports and dual-approval evidence.
 
-A second database, container, VM or volume on the same host is not an independent trust domain. A second cloud project sharing the same organization-wide administrator, backup operator or recovery credentials is insufficient by itself.
+A second database, container, VM or volume on the same host is not an independent trust domain. A second cloud project sharing the same organization-wide administrator, backup operator or recovery credentials is insufficient by itself. The exact separation between Root, continuity log, immutable payload archive and their recovery principals must be proven in the target deployment.
 
 ### 1.2 ADR-111-001 — storage decision
 
@@ -75,18 +76,20 @@ flowchart LR
     C[Guarded Anchor client] -->|mTLS + request ID + expected epoch| G[Witness API gateway]
     G --> A[AuthN / RBAC / ABAC]
     A --> S[Witness service coordinator]
-    S --> Q[(Quorum transactional store)]
-    S --> K[HSM / KMS signer]
-    S --> R[Epoch and trust root / Root CAS]
-    R --> H[Per-namespace high-water]
-    R --> RC[Independent Root Continuity Anchor]
+    S -->|Prepare / Bind / CommitCAS| R[Independent Epoch and High-water Root]
+    R --> Q[(Root quorum transaction store)]
+    R --> H[Per-namespace high-water and request ledger]
+    R --> RC[Root Continuity Anchor]
     RC --> W[WORM / offline root log]
-    Q --> L[Replayable serving projection / audit export]
-    L --> W
+    S --> K[HSM / KMS signer]
+    S --> AR[Immutable content-addressed envelope archive]
+    S --> P[(Replayable Witness serving projection)]
     C --> J[(Durable client request journal)]
     C --> E[External Witness Anchor]
     E --> B[SQLite Witness / local Anchor]
-    Q --> D[Isolated DR restore environment]
+    R --> D[Isolated DR restore environment]
+    AR --> D
+    RC --> D
     D --> R
     D --> W
 ~~~
@@ -97,10 +100,12 @@ The diagram is logical. Before deployment, every box must map to actual operator
 
 | Boundary | Must be separate from | Evidence required |
 |---|---|---|
-| Witness compute and quorum store | Anchor store and business store | Account/project, network, cluster/member and administrator inventory |
-| Epoch/high-water root | Witness database and its backup path | Independent owner, hardware/control-plane attestation and recovery procedure |
+| Witness API and serving projection | Business/Anchor stores and independent Root control plane | Account/project, API identity, network and operator inventory |
+| Root quorum store | Witness projection, immutable archive administration and routine Anchor operators | Independent owner, quorum topology, restore admission and administrator inventory |
+| Root Continuity Anchor | Root database/backup credentials and Root write operators | Separate append-only control plane, monotonic predecessor checks and independent recovery principals |
+| Immutable envelope archive | Mutable serving projection and ordinary Root database administrators | Conditional create, exact-version read-back, retention lock and separately reviewed deletion |
+| Epoch/trust authority | Witness process configuration and ordinary service backups | Root-issued epoch statements, hardware-backed key policy and revocation evidence |
 | Service signing key | Client credentials, Anchor signer and operator workstation | HSM/KMS policy, non-exportability and dual-control logs |
-| Backup/archive | Live quorum administrators and workload roles | Separate account, immutable retention, independent key and restore permissions |
 | Break-glass/recovery | Requester and routine service operator | Two distinct approvers, ticket, time-bound privilege and immutable event |
 | Client identity | Other tenants and generic operators | Unique SAN/principal, namespace-scoped authorization and rotation/revocation evidence |
 
@@ -268,8 +273,8 @@ For the strict profile, every acknowledged AdvanceCAS must have (a) a Root commi
 3. The Witness service derives the candidate immutable record and deterministic envelope from the exact request and pinned service/key/trust/policy revisions. It writes the complete envelope (record, candidate receipt claim/signature, outcome fields and audit evidence) using conditional PutIfAbsent to a content-addressed archive in a separately administered failure domain, then reads back the exact object version and digest.
 4. The service calls Root BindEnvelope, which idempotently binds that exact archive version/digest to the PREPARED reservation. A different pointer or digest for the same reservation is rejected.
 5. Root CommitCAS atomically verifies the active service ID/epoch/cluster, namespace generation, expected previous sequence/digest, PREPARED reservation and bound envelope. In one Root quorum transaction it appends the immutable Root commit record, advances the namespace high-water, stores the request outcome and envelope pointer, and appends the Root audit-chain head. The request enters ROOT_COMMITTED_PENDING_CONTINUITY. This defines the per-namespace commit order.
-6. The Root commit record and its exact global Root log position/digest are synchronously appended to the independent Root Continuity Anchor. The append is idempotent by Root commit ID and digest, and is read back from the continuity authority. Until this succeeds, the API must not acknowledge COMMITTED.
-7. Once the Root + Continuity Anchor pair is verified, the service may idempotently materialize the serving projection from the exact archived envelope. The projection records the Root position it represents; if it is behind, ahead or inconsistent, authoritative reads must query the Root or fail closed rather than serve a stale value.
+6. The Root commit record includes a monotonically ordered global Root log position and predecessor digest. The exact position/digest is synchronously appended to the independent Root Continuity Anchor using compare-and-append. The anchor accepts only the next contiguous Root position; it cannot skip or reorder a gap. The append is idempotent by Root commit ID and digest, and is read back from the continuity authority. Until this succeeds, the API must not acknowledge COMMITTED.
+7. Later Root positions may remain pending behind an unanchored earlier position, but no acknowledgement may leap over a gap. The strict profile applies backpressure or fails closed when the Root-to-anchor queue is not advancing. Once the Root + Continuity Anchor pair is verified, the service may idempotently materialize the serving projection from the exact archived envelope. The projection records the Root position it represents; if it is behind, ahead or inconsistent, authoritative reads must query the Root or fail closed rather than serve a stale value.
 8. The API returns COMMITTED only after linearizable Root GetRequest confirms the terminal result and the Continuity Anchor confirms the matching Root commit digest. Projection lag does not undo the commit; it only prevents serving an unverified projection. If response or projection materialization is lost, the client queries the same request ID and recovers the original result; no replacement ID is generated.
 
 This is a multi-domain protocol, not a cross-database ACID transaction. The Root transaction defines namespace commit order; the Continuity Anchor protects the Root log position against rollback; the immutable archive preserves the exact payload; the Witness database is a replayable projection. The strict profile intentionally fails closed when the Root or Continuity Anchor is unavailable. If a lower-availability mode uses periodic anchoring, it must declare its maximum unanchored exposure and may not claim every acknowledged write is protected against rollback.
@@ -315,7 +320,7 @@ A Root CommitCAS rejection caused by stale expected sequence/digest is terminal 
 
 The Root is itself a security-critical stateful system. Storing its epoch and high-water only in the Root's own database or backups is circular: an administrator who can restore both can make the Root appear to have forgotten its own acknowledged suffix. Therefore the Root Continuity Anchor must be separately administered, use independent credentials and recovery principals, and preserve an append-only sequence of Root commit IDs, Root log positions, predecessor digests, commit digests, service/cluster epochs and envelope references. Every acknowledged Root commit must synchronously appear there.
 
-On startup, restore or failover, the Root compares its recovered log against the Continuity Anchor. A Root behind the anchor must be quarantined and reconstructed from the anchored commit record plus the exact retained envelope; it must not serve NOT_FOUND, accept writes or reopen traffic while any anchored position is missing. A Root that is ahead of, forked from or inconsistent with the continuity log also fails closed pending reconciliation.
+On startup, restore or failover, the Root compares its recovered log against the Continuity Anchor. A Root behind the anchor must be quarantined and reconstructed from the anchored commit record plus the exact retained envelope; it must not serve NOT_FOUND, accept writes or reopen traffic while any anchored position is missing. A Root that is ahead of, forked from or inconsistent with the continuity log also fails closed pending reconciliation. Before reopening a restored or replacement Root, the independent Epoch Authority issues a new cluster identity and higher service epoch. A request prepared or committed in an old generation that cannot be proven against its original Root/continuity history remains OUTCOME_UNKNOWN; a replacement generation's NotFound cannot authorize replay or reuse of that old request ID.
 
 The Continuity Anchor itself must terminate at an explicitly declared non-rollback trust boundary: for example, an independently administered append-only/WORM control plane combined with separately protected hardware-backed trust and offline recovery evidence. The actual primitive, deletion/retention controls, recovery authority and compromise boundary are unresolved and must be proven, not assumed from a vendor label. If the project cannot identify and test a credible terminal anchor, the strict zero-unacknowledged-rollback claim is not established and production remains blocked. Compromise or rollback of both the Root Continuity Anchor and its declared ultimate trust anchor is a catastrophic residual risk, not something a local hash chain can solve.
 
