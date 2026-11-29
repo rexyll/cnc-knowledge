@@ -29,7 +29,7 @@ ZERO = "0" * 64
 IDENTITY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 
-NAMESPACE = re.compile(r"/cnc/migration/isolated/[A-Za-z0-9][A-Za-z0-9._-]{0,63}/\\Z")
+NAMESPACE = re.compile(r"/cnc/migration/isolated/[A-Za-z0-9][A-Za-z0-9._-]{0,63}/\Z")
 
 
 class WitnessServiceError(ValueError):
