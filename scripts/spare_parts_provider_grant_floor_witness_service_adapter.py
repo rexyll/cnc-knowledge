@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Adapter from the Round109 local service model to the Round107 witness protocol.
+
+This adapter is for deterministic local integration tests only. It does not add
+durability or turn the process-local service into a production authority.
+"""
+from __future__ import annotations
+
+import uuid
+from typing import Callable
+
+from scripts.spare_parts_provider_grant_floor_witness_external_anchor import (
+    AnchorCheckpoint,
+    ExternalAnchorError,
+    PendingAnchorTransition,
+)
+from scripts.spare_parts_provider_grant_floor_witness_monotonicity import (
+    MonotonicityRecord,
+)
+from scripts.spare_parts_provider_grant_floor_witness_service import (
+    InMemoryMonotonicityWitnessService,
+    RequestResult,
+    WitnessNotFound,
+    WitnessUnavailable,
+    verify_service_receipt,
+)
+
+
+class MonotonicityWitnessServiceAdapter:
+    """Implement the Round107 MonotonicityWitness shape over the local service fake."""
+
+    def __init__(
+        self,
+        service: InMemoryMonotonicityWitnessService,
+        *,
+        trusted_public_key: bytes,
+        expected_service_id: str,
+        expected_service_epoch: int,
+        expected_key_id: str,
+        request_id_factory: Callable[[], str] | None = None,
+    ) -> None:
+        self.service = service
+        self.trusted_public_key = trusted_public_key
+        self.expected_service_id = expected_service_id
+        self.expected_service_epoch = expected_service_epoch
+        self.expected_key_id = expected_key_id
+        self._request_id_factory = request_id_factory or (lambda: uuid.uuid4().hex)
+
+    @staticmethod
+    def _state(
+        checkpoint: AnchorCheckpoint,
+        pending: PendingAnchorTransition | None,
+    ) -> dict[str, str | None]:
+        if pending is not None and (
+            pending.verified.witness_id != checkpoint.witness_id
+            or pending.verified.namespace_id != checkpoint.namespace_id
+        ):
+            raise ExternalAnchorError("pending transition identity does not match checkpoint")
+        return {
+            "checkpoint_digest": checkpoint.checkpoint_digest,
+            "pending_transition_id": pending.transition_id if pending else None,
+            "pending_attestation_digest": pending.attestation_digest if pending else None,
+            "pending_expected_checkpoint_digest": pending.expected_checkpoint_digest if pending else None,
+        }
+
+    @staticmethod
+    def _record(record) -> MonotonicityRecord:
+        state = record.state
+        return MonotonicityRecord(
+            witness_id=record.witness_id,
+            namespace_id=record.namespace_id,
+            sequence=record.sequence,
+            checkpoint_digest=state["checkpoint_digest"],
+            pending_transition_id=state["pending_transition_id"],
+            pending_attestation_digest=state["pending_attestation_digest"],
+            state_digest=record.state_digest,
+            previous_record_digest=record.previous_record_digest,
+            record_digest=record.record_digest,
+        )
+
+    def _accept(self, result: RequestResult, *, request_id: str, request_digest: str,
+                operation: str, witness_id: str, namespace_id: str,
+                expected_sequence: int, expected_previous_digest: str,
+                expected_state: dict[str, str | None]) -> MonotonicityRecord:
+        claims = verify_service_receipt(
+            result.receipt,
+            trusted_public_key=self.trusted_public_key,
+            expected_service_id=self.expected_service_id,
+            expected_service_epoch=self.expected_service_epoch,
+            expected_key_id=self.expected_key_id,
+            expected_request_id=request_id,
+            expected_request_digest=request_digest,
+        )
+        if (claims["operation"] != operation or claims["witness_id"] != witness_id
+                or claims["namespace_id"] != namespace_id
+                or claims["sequence"] != expected_sequence
+                or claims["previous_record_digest"] != expected_previous_digest
+                or result.record.state != expected_state
+                or result.record.record_digest != claims["record_digest"]):
+            raise ExternalAnchorError("service receipt/result does not match the requested Witness transition")
+        return self._record(result.record)
+
+    def _recover(self, request_id: str, request_digest: str, **expected) -> MonotonicityRecord:
+        try:
+            result = self.service.get_request(request_id)
+        except WitnessNotFound:
+            raise
+        return self._accept(result, request_id=request_id, request_digest=request_digest, **expected)
+
+    def initialize(
+        self,
+        checkpoint: AnchorCheckpoint,
+        pending: PendingAnchorTransition | None,
+    ) -> MonotonicityRecord:
+        state = self._state(checkpoint, pending)
+        request_id = self._request_id_factory()
+        request_digest = self.service._request_digest(
+            "Initialize", checkpoint.witness_id, checkpoint.namespace_id,
+            {"expected_absent": True, "state": state},
+        )
+        try:
+            result = self.service.initialize(
+                checkpoint.witness_id, checkpoint.namespace_id, state,
+                request_id=request_id, expected_absent=True,
+            )
+        except WitnessUnavailable:
+            result_record = self._recover(
+                request_id, request_digest, operation="Initialize",
+                witness_id=checkpoint.witness_id, namespace_id=checkpoint.namespace_id,
+                expected_sequence=0, expected_previous_digest="0" * 64,
+                expected_state=state,
+            )
+            return result_record
+        return self._accept(
+            result, request_id=request_id, request_digest=request_digest,
+            operation="Initialize", witness_id=checkpoint.witness_id,
+            namespace_id=checkpoint.namespace_id, expected_sequence=0,
+            expected_previous_digest="0" * 64, expected_state=state,
+        )
+
+    def read(self, witness_id: str, namespace_id: str) -> MonotonicityRecord:
+        return self._record(self.service.get_head(witness_id, namespace_id))
+
+    def advance(
+        self,
+        expected_sequence: int,
+        expected_record_digest: str,
+        checkpoint: AnchorCheckpoint,
+        pending: PendingAnchorTransition | None,
+    ) -> MonotonicityRecord:
+        state = self._state(checkpoint, pending)
+        request_id = self._request_id_factory()
+        payload = {
+            "expected_sequence": expected_sequence,
+            "expected_record_digest": expected_record_digest,
+            "next_state": state,
+        }
+        request_digest = self.service._request_digest(
+            "AdvanceCAS", checkpoint.witness_id, checkpoint.namespace_id, payload,
+        )
+        try:
+            result = self.service.advance_cas(
+                checkpoint.witness_id, checkpoint.namespace_id,
+                expected_sequence=expected_sequence,
+                expected_record_digest=expected_record_digest,
+                next_state=state, request_id=request_id,
+            )
+        except WitnessUnavailable:
+            return self._recover(
+                request_id, request_digest, operation="AdvanceCAS",
+                witness_id=checkpoint.witness_id, namespace_id=checkpoint.namespace_id,
+                expected_sequence=expected_sequence + 1,
+                expected_previous_digest=expected_record_digest,
+                expected_state=state,
+            )
+        return self._accept(
+            result, request_id=request_id, request_digest=request_digest,
+            operation="AdvanceCAS", witness_id=checkpoint.witness_id,
+            namespace_id=checkpoint.namespace_id, expected_sequence=expected_sequence + 1,
+            expected_previous_digest=expected_record_digest, expected_state=state,
+        )
+
+
+__all__ = ["MonotonicityWitnessServiceAdapter"]
