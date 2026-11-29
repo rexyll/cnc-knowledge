@@ -332,6 +332,19 @@ class InMemoryMonotonicityWitnessService:
             except KeyError as exc:
                 raise WitnessNotFound("witness namespace is not initialized") from exc
 
+    def get_record(self, witness_id: str, namespace_id: str, sequence: int) -> WitnessRecord:
+        """Read one immutable committed record by sequence from the local test fake."""
+        scope = (_identity(witness_id, "witness_id"), _namespace(namespace_id))
+        seq = _integer(sequence, "sequence")
+        with self._lock:
+            self._available()
+            records = self._records.get(scope)
+            if records is None:
+                raise WitnessNotFound("witness namespace is not initialized")
+            if seq >= len(records) or records[seq].sequence != seq:
+                raise WitnessNotFound("witness sequence is not present")
+            return self._clone_record(records[seq])
+
     def advance_cas(
         self, witness_id: str, namespace_id: str, *,
         expected_sequence: int, expected_record_digest: str,
