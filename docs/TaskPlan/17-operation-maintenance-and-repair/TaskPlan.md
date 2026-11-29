@@ -2008,3 +2008,14 @@
 - **提交：** `b137b6825544053584abb7dbdd4b1253805103d9`；[Knowledge Quality run 46279076967](https://github.com/rexyll/cnc-knowledge/actions/runs/46279076967)两个必需Job均completed/success。
 - **验收：** 全库976项测试运行、40项环境skip；CH12数值资源143项通过；strict knowledge lint 0 errors（205 Markdown、673 internal links）；CH17离线模拟30项/0失败，无外部连接、无业务写入。
 - **边界：** 仅仓库质量与本地合成检查；未调用真实TSA、未验证provider C1/C2能力、远端原token恢复、可信UTC或生产Root/Anchor。ASSET-000102仍PROPOSED_NOT_APPROVED / NOT_RUN；ADR-111-003仍PROPOSED / NOT APPROVED；R111-11继续BLOCKING。
+
+
+### Round111-TAI-01 — Time Authority本地耐久状态机与Provider能力参考模型（计划）
+
+- **目标：** 将ADR-111-003的TA接口与C1/C2/C3恢复语义转化为可崩溃注入、可并发测试的离线参考模型，验证状态机没有重复签发假设、错误NotFound授权或丢失原始Token字节的恢复漏洞。
+- **工作范围：** SQLite本地Time Authority ledger；固定authority ID/epoch/cluster、Root generation、phase、policy/provider profile；ReserveTimeRequest、BeginSubmission、GetTimeRequest、GetTimeEvidence；append-only事件链和request摘要检查；原始TSQ/token bytes内容寻址本地归档及精确读回；合成C1原生幂等provider、C2稳定ID查询provider、C3 raw RFC3161能力provider；注入响应丢失、提交前后崩溃、Token归档失败、并发调用、账本回滚/篡改和authority epoch变化。
+- **关键约束：** C1/C2 fake只能证明被模拟的接口契约；C3在SUBMISSION_UNKNOWN后必须保持OUTCOME_UNKNOWN，禁止自动重发；相同nonce不构成幂等；provider/authority/policy变化不得用于恢复旧请求；只有精确原始token bytes落盘并读回后才能进入TOKEN_DURABLE。
+- **交付物：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_reference.py`、专项测试、`provider-grant-floor-witness-time-authority-reference-model.md`、ASSET-000103及对应资源索引。
+- **验收标准：** 覆盖并发唯一提交、同ID同摘要幂等、同ID异摘要冲突、C1/C2 exact recovery、C3 lost response fail-closed、RESERVED与SUBMISSION_UNKNOWN崩溃窗口、token归档原字节验证、epoch/policy/provider pinning、事件链完整性/删除检测；全库Knowledge Quality两必需Job通过。
+- **限制：** 仅本机SQLite/文件/合成provider，不生成可被误认为真实TSA签发的RFC 3161 Token，不实现真实ASN.1/CMS/X.509密码学验证，不接互联网/外部TSA，不部署服务，不创建密钥/证书/HSM/KMS，不接生产Root/Anchor。不得将本地fake描述为远端C1/C2能力已被证明。
+- **状态：** TODO（计划登记）；实施开始后再更新为IN_PROGRESS，只有交付与测试证据齐全才标记DONE。R111-11仍BLOCKING。
