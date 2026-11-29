@@ -1664,3 +1664,13 @@
 - **测试：** 覆盖bootstrap、checkpoint CAS、pending锁、精确commit readback、旧数据库快照、Witness ahead/fork、lost response、transition重放/复用、并发CAS、四阶段生命周期、ABORT终态、双签轮换、anchor信任同步、撤销和审批/版本约束。
 - **限制：** 这是进程内volatile参考模型，不具备磁盘持久化、进程重启恢复、真实多进程/分布式线性一致、独立故障域、mTLS/RBAC或生产审批身份认证。approver字符串仅为测试占位；不接入SQLite Witness、Etcd或Production Unified，不可宣称生产anti-rollback。
 - **验收：** 全库Knowledge Quality CI两个必需Job通过；Production Unified schema-v2仍为唯一生产authority；不执行迁移、Restore、业务激活或Cutover。
+
+
+
+### 第一百零五轮完成状态（2026-11-29）
+
+- **状态：** DONE；External Witness Anchor / Trust Registry进程内参考模型及16项专项测试完成。
+- **实现文件：** scripts/spare_parts_provider_grant_floor_witness_external_anchor.py；tests/test_spare_parts_provider_grant_floor_witness_external_anchor.py。
+- **CI：** [Knowledge Quality Run 46251056949](https://github.com/rexyll/cnc-knowledge/actions/runs/46251056949)，代码head c11283b7b9482b1f518d8db7d793df465dc3eb8b，两个必需Job均success；全库850项运行、40项跳过、810项通过；CH12 143项通过；lint 0 errors / 5 warnings；结构/data 0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO。
+- **实现边界：** 模型为进程内volatile状态，无持久化/重启恢复、跨进程/跨主机线性一致、mTLS/RBAC或真实审批身份认证；未接入SQLite Witness、Etcd或Production Unified，不构成生产anti-rollback能力。
+- **安全边界：** Production Unified schema-v2仍为唯一生产authority；不执行迁移、Restore、业务激活或Cutover；含Grant history的通用Restore继续fail-closed。
