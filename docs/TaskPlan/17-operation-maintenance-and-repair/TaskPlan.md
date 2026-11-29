@@ -1865,3 +1865,6 @@
 
 
 **Round110实施进度：** 已新增SQLite durable request journal模块及专项测试，具备发送前持久化、canonical request digest、request_id幂等/复用拒绝、PENDING/OUTCOME_UNKNOWN/COMMITTED/REJECTED状态、append-only事件hash chain、精确重试授权、重启后恢复、不可变触发器及篡改检测。Round109 adapter request-id惰性分配已修复并有回归断言。参考模型文档已新增。最新CI `46260863461` 两个必需Job成功；全库918项运行、40项环境跳过；CH12 143项通过。**状态：IN PROGRESS**；下一步实现journal-service coordinator，完成GetRequest恢复、固定trust receipt验签、原request_id重试与进程崩溃联测。
+
+
+**Round110端到端集成更新：** 新增DurableWitnessClient coordinator，连接SQLite journal与Round109服务fake；流程先落盘、再发送，未知结果先GetRequest，明确未提交才原ID原payload重试；回执验签绑定service ID/epoch/key ID/public key及trust/policy revision。信任校验失败时状态保持OUTCOME_UNKNOWN。Round109 MonotonicityWitness适配器同时支持可选journal。最新CI `46261609378` 两个必需Job成功，全库925项运行、40项环境跳过，CH12 143项通过。**状态：IN PROGRESS**，下一步做journal损坏、trust/key轮换和适配器重启一致性测试。
