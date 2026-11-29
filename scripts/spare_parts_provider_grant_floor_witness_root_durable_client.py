@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 import threading
 import time
@@ -30,6 +31,7 @@ from scripts.spare_parts_provider_grant_floor_witness_root_commit_reference impo
 )
 
 ZERO = "0" * 64
+IDENTITY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\\Z")
 JOURNAL_FORMAT = "cnc-root-commit-client-journal-v1"
 EVENT_DOMAIN = b"cnc-root-commit-client-journal-event-v1\x00"
 UNRESOLVED = {"PENDING", "OUTCOME_UNKNOWN"}
@@ -218,8 +220,8 @@ class SQLiteRootCommitClientJournal:
         expected_record_digest: str,
         payload: Mapping[str, Any],
     ) -> RootClientJournalRequest:
-        if not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 128:
-            raise RootClientJournalError("request_id must be a non-empty identity")
+        if not isinstance(request_id, str) or not IDENTITY.fullmatch(request_id):
+            raise RootClientJournalError("request_id has invalid identity syntax")
         request = build_root_request(
             service_id=context.service_id,
             service_epoch=context.service_epoch,
@@ -329,10 +331,16 @@ class SQLiteRootCommitClientJournal:
         current = self.get_request(request_id)
         if current.state == "OUTCOME_UNKNOWN":
             return current
-        return self._transition(
-            request_id, event_type="OUTCOME_UNKNOWN", state="OUTCOME_UNKNOWN",
-            allowed={"PENDING"}, details={"reason": reason},
-        )
+        try:
+            return self._transition(
+                request_id, event_type="OUTCOME_UNKNOWN", state="OUTCOME_UNKNOWN",
+                allowed={"PENDING"}, details={"reason": reason},
+            )
+        except RootClientJournalConflict:
+            latest = self.get_request(request_id)
+            if latest.state == "OUTCOME_UNKNOWN":
+                return latest
+            raise
 
     def authorize_exact_retry(
         self, request_id: str, *, root_proved_not_committed: bool
@@ -341,11 +349,17 @@ class SQLiteRootCommitClientJournal:
             raise RootClientJournalError(
                 "exact retry requires same-generation Root GetRequest absence proof"
             )
-        return self._transition(
-            request_id, event_type="EXACT_RETRY_AUTHORIZED", state="PENDING",
-            allowed={"OUTCOME_UNKNOWN"},
-            details={"evidence": "SAME_GENERATION_ROOT_GET_REQUEST_NOT_FOUND"},
-        )
+        try:
+            return self._transition(
+                request_id, event_type="EXACT_RETRY_AUTHORIZED", state="PENDING",
+                allowed={"OUTCOME_UNKNOWN"},
+                details={"evidence": "SAME_GENERATION_ROOT_GET_REQUEST_NOT_FOUND"},
+            )
+        except RootClientJournalConflict:
+            latest = self.get_request(request_id)
+            if latest.state == "PENDING":
+                return latest
+            raise
 
     def mark_committed(
         self, request_id: str, *, root_position: int, commit_digest: str
@@ -360,11 +374,19 @@ class SQLiteRootCommitClientJournal:
             if events.get("commit_digest") != commit_digest or events.get("root_position") != root_position:
                 raise RootClientJournalConflict("committed Root evidence cannot be replaced")
             return current
-        return self._transition(
-            request_id, event_type="ROOT_COMMITTED", state="COMMITTED",
-            allowed=UNRESOLVED,
-            details={"root_position": root_position, "commit_digest": commit_digest},
-        )
+        try:
+            return self._transition(
+                request_id, event_type="ROOT_COMMITTED", state="COMMITTED",
+                allowed=UNRESOLVED,
+                details={"root_position": root_position, "commit_digest": commit_digest},
+            )
+        except RootClientJournalConflict:
+            latest = self.get_request(request_id)
+            if latest.state == "COMMITTED":
+                details = self._last_details(request_id)
+                if details.get("commit_digest") == commit_digest and details.get("root_position") == root_position:
+                    return latest
+            raise
 
     def mark_rejected(self, request_id: str, *, reason: str) -> RootClientJournalRequest:
         if not isinstance(reason, str) or not reason.strip():
@@ -372,10 +394,16 @@ class SQLiteRootCommitClientJournal:
         current = self.get_request(request_id)
         if current.state == "REJECTED":
             return current
-        return self._transition(
-            request_id, event_type="ROOT_REJECTED", state="REJECTED",
-            allowed=UNRESOLVED, details={"reason": reason},
-        )
+        try:
+            return self._transition(
+                request_id, event_type="ROOT_REJECTED", state="REJECTED",
+                allowed=UNRESOLVED, details={"reason": reason},
+            )
+        except RootClientJournalConflict:
+            latest = self.get_request(request_id)
+            if latest.state == "REJECTED":
+                return latest
+            raise
 
     def _last_details(self, request_id: str) -> dict[str, Any]:
         row = self._db.execute(
@@ -546,6 +574,17 @@ class DurableRootCommitClient:
         if item.state in TERMINAL:
             return item
         request = item.request
+        root = self.coordinator.root
+        if (
+            root.service_id != self.context.service_id
+            or root.service_epoch != self.context.service_epoch
+            or root.cluster_id != self.context.cluster_id
+            or root.key_id != self.context.key_id
+            or root.trust_revision != self.context.trust_revision
+            or root.policy_revision != self.context.policy_revision
+        ):
+            self._mark_unknown(request_id, "local Root endpoint configuration differs from pinned client context")
+            raise RootGenerationMismatch("Root endpoint identity/key/trust/policy differs from pinned client context")
         try:
             # GetRequest is always the first Root operation during recovery. A
             # None result is authoritative only because this call also checks
