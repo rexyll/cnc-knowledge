@@ -894,13 +894,16 @@ class EtcdProviderGrantFloorWitnessProtocol:
             if entry.value != prepare_value:
                 raise ProviderGrantFloorWitnessCorruption("Etcd PREPARE exact read-back mismatch")
             return current, entry
-        failed_entry = result.reads[0] if result.reads else None
-        failed_meta, failed_entry = self._decode_meta(failed_entry)
-        if (
-            failed_meta.get("pending_witness_intent") is None
-            and failed_meta.get("event_sequence") == intent.previous_sequence
-            and failed_meta.get("state_root_sha256") == intent.previous_root_sha256
-        ):
+        if not result.succeeded:
+            failed_entry = result.reads[0] if result.reads else None
+            failed_meta, failed_entry = self._decode_meta(failed_entry)
+            if failed_entry.value == prepare_value:
+                return failed_meta, failed_entry
+            if (
+                failed_meta.get("pending_witness_intent") is None
+                and failed_meta.get("event_sequence") == intent.previous_sequence
+                and failed_meta.get("state_root_sha256") == intent.previous_root_sha256
+            ):
             evidence = {
                 "kind": "ETCD_PREPARE_COMPARE_FAILED",
                 "namespace_id": intent.namespace_id,
@@ -1040,22 +1043,20 @@ class EtcdProviderGrantFloorWitnessProtocol:
         try:
             result = self.store.transact(compare_list, success_puts, failure)
         except AuthorityStoreOutcomeUnknownError as unknown:
-            if self._exact_values(
-                [(put.key, put.value) for put in success_puts]
-            ):
-                current, entry = self._read_meta()
-                if entry.value == committed_value:
-                    return current, entry
-            # If full read-back proves the PREPARED state and every old business
-            # value is still exact, reissue the same Txn (same intent and writes).
             try:
+                if self._exact_values([(put.key, put.value) for put in success_puts]):
+                    current, entry = self._read_meta()
+                    if entry.value == committed_value:
+                        return current, entry
+                # If full read-back proves the PREPARED state and every old business
+                # value is still exact, reissue the same Txn (same intent and writes).
                 current, current_entry = self._read_meta()
                 if current_entry.value == prepared_entry.value and self._old_compares_match(business_compares):
                     retry = self.store.transact(compare_list, success_puts, failure)
                     if retry.succeeded and self._exact_values([(put.key, put.value) for put in success_puts]):
                         return self._read_meta()
-            except AuthorityStoreOutcomeUnknownError:
-                raise unknown
+            except Exception as readback_error:
+                raise unknown from readback_error
             raise unknown
         if result.succeeded:
             if not self._exact_values([(put.key, put.value) for put in success_puts]):
@@ -1138,13 +1139,17 @@ class EtcdProviderGrantFloorWitnessProtocol:
                 raise unknown
         else:
             if not result.succeeded:
-                raise ProviderGrantFloorWitnessConflict(
-                    "Etcd FINALIZE compare failed; Witness COMMITTED intent remains pending"
-                )
-            current, current_entry = self._read_meta()
-            if current_entry.value != final_value:
-                raise ProviderGrantFloorWitnessCorruption("Etcd FINALIZE exact read-back mismatch")
-            revision = result.revision
+                current, current_entry = self._read_meta()
+                if current_entry.value != final_value:
+                    raise ProviderGrantFloorWitnessConflict(
+                        "Etcd FINALIZE compare failed; Witness COMMITTED intent remains pending"
+                    )
+                revision = current_entry.mod_revision
+            else:
+                current, current_entry = self._read_meta()
+                if current_entry.value != final_value:
+                    raise ProviderGrantFloorWitnessCorruption("Etcd FINALIZE exact read-back mismatch")
+                revision = result.revision
         evidence = {
             "kind": "ETCD_FINALIZE_CONFIRMED",
             "namespace_id": intent.namespace_id,
