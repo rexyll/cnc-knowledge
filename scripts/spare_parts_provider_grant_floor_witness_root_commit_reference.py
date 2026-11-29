@@ -722,6 +722,32 @@ class SQLiteRootAuthority:
             ).fetchone()
         return (0, ZERO) if row is None else (int(row[0]), str(row[1]))
 
+    def get_confirmed_head(
+        self, witness_id: str, namespace_id: str, namespace_generation: str,
+        continuity: SQLiteRootContinuityAnchor,
+    ) -> tuple[int, str]:
+        """Return a client-usable head only when its latest Root commit is anchored."""
+        self.verify_against_continuity(continuity)
+        head = self.get_head(witness_id, namespace_id, namespace_generation)
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT request_id, root_position, commit_digest, previous_root_digest
+                   FROM root_requests
+                   WHERE witness_id=? AND namespace_id=? AND namespace_generation=?
+                     AND root_position IS NOT NULL
+                   ORDER BY root_position DESC LIMIT 1""",
+                (witness_id, namespace_id, namespace_generation),
+            ).fetchone()
+        if row is None:
+            return head
+        proof = {
+            "commit_id": row[0], "root_position": int(row[1]),
+            "commit_digest": row[2], "previous_root_digest": row[3],
+        }
+        if not continuity.contains(proof):
+            raise RootCommitConflict("OUTCOME_UNKNOWN: namespace head includes an unanchored Root commit")
+        return head
+
     def rotate_generation(self, *, new_service_epoch: int, new_cluster_id: str) -> None:
         epoch = _integer(new_service_epoch, "new_service_epoch", self.service_epoch + 1)
         cluster = _identity(new_cluster_id, "new_cluster_id")
@@ -867,6 +893,13 @@ class RootCommitCoordinator:
     def _crash(crash_at: str | None, point: str) -> None:
         if crash_at == point:
             raise SimulatedCrash("simulated process crash at " + point)
+
+    def get_confirmed_head(
+        self, witness_id: str, namespace_id: str, namespace_generation: str,
+    ) -> tuple[int, str]:
+        return self.root.get_confirmed_head(
+            witness_id, namespace_id, namespace_generation, self.continuity
+        )
 
     def submit(
         self, *, request_id: str, witness_id: str, namespace_id: str,
