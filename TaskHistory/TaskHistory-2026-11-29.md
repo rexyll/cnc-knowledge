@@ -409,3 +409,15 @@
 - **关键语义：** 已归档但未被root引用的envelope只是orphan，不得自动提升为提交；root提交后本地物化失败时必须按原request恢复；周期性root checkpoint只能声明其未锚定窗口，不能宣称保护全部已确认记录。
 - **验收：** 新增G1-03门禁，验收清单由31项增至32项；新增风险R111-09，标记BLOCKING，要求验证root幂等、归档保留和步骤2–5所有崩溃窗口。
 - **状态：** IN PROGRESS；本次为设计约束加固，尚无独立root实现或生产验证。
+
+## Round111同步Root提交状态机与崩溃矩阵（2026-11-29）
+
+- **架构一致性修正：** 修正原稿中“selected store单库原子提交”与独立Root/不可变归档/服务projection跨故障域模型的冲突。明确Root quorum transaction原子提交namespace high-water、request终态、envelope指针和Root audit；Witness服务数据库仅为可重放projection。
+- **请求预留：** 新增Root PrepareRequest状态，按service ID/epoch、cluster ID、namespace generation、request ID绑定canonical request digest、expected head及固定key/trust/policy revision；同ID同digest幂等返回，异digest拒绝。不同request ID可并行预留同一head，最终只由CommitCAS单赢家。
+- **不可变envelope：** 明确PutIfAbsent确定性对象键、精确version/digest读回、BindEnvelope不可变绑定；上传响应丢失时先查原对象，禁止覆盖或再生成不同内容。未被Root引用的对象只是orphan，不是提交。
+- **Root提交和连续性：** Root CommitCAS原子校验service/cluster epoch、namespace generation、expected sequence/digest、reservation和envelope binding；提交记录后进入ROOT_COMMITTED_PENDING_CONTINUITY。随后每个Root commit必须同步追加独立Root Continuity Anchor并读回验证；只有两边证据一致才返回COMMITTED。投影滞后不回滚Root提交，按原envelope幂等重建。
+- **未知结果语义：** 新增PREPARED、ENVELOPE_BOUND、ROOT_COMMITTED_PENDING_CONTINUITY、COMMITTED、REJECTED、ABORTED状态表。OUTCOME_UNKNOWN是客户端知识状态；Root/Anchor不可用不等于NOT_FOUND；新epoch NotFound不能授权旧请求重放；禁止新request ID、猜sequence或自动修改原payload。
+- **Root-of-roots风险：** 明确Root本身也需独立连续性锚保护。终端anchor的不可回滚原语、删除/保留治理与灾难性妥协边界仍未选定/验证；新增R111-10 BLOCKING和G1-04门禁。R111-09保持BLOCKING。
+- **新增资源：** `provider-grant-floor-witness-round111-synchronous-root-commit-crash-matrix-v1.csv`（ASSET-000095，32项，12列），覆盖请求预留、归档、绑定、Root CAS、Root连续性、签名、投影、epoch fencing、Root恢复；ASSET-000094由32项扩充为33项。
+- **静态校验：** 新矩阵构造时通过列宽（12列）、唯一ID（32项）、初始状态枚举检查；该结果仅是文件生成/结构校验，不是服务故障注入或正式验收。所有场景仍PROPOSED_NOT_APPROVED / NOT_RUN。
+- **边界：** 仅修改架构/计划/资源和历史文档；未实现Root/Anchor adapter，未运行真实分布式POC，未创建/连接云或生产服务；不执行迁移、Restore、激活或Cutover。Round111保持IN PROGRESS。
