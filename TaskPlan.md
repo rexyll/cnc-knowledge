@@ -1769,3 +1769,6 @@
 - **验收：** 崩溃前落盘、发送前崩溃、服务提交后响应丢失、journal重启恢复、相同请求重放、request_id复用、journal篡改、服务不可用、签名与epoch变化、并发恢复等专项测试；Knowledge Quality两个必需Job通过。
 - **安全边界：** 不接入Production Unified/SQLite Witness/Etcd业务authority；不执行迁移、Restore、激活或Cutover。
 - **状态：** PLANNED（Round110）。
+
+
+**Round110实施进度：** 已新增 `scripts/spare_parts_provider_grant_floor_witness_request_journal.py`、专项测试及客户端journal边界文档。当前提供SQLite persist-before-send、RFC8785 canonical request及与Round109服务一致的request digest、append-only事件链、PENDING/OUTCOME_UNKNOWN/COMMITTED/REJECTED状态、服务明确未提交后原ID精确重试授权、重启恢复和完整性验证。最新代码提交 `8b8700dbe6fd878d54086691dbe90b12d2438cb2` 的Knowledge Quality两个必需Job通过：919项单元测试运行、40项环境跳过；CH12数值资源测试Job成功。journal尚未接入Round109 adapter传输路径；本地SQLite不构成独立防回滚authority。**状态：IN PROGRESS。**
