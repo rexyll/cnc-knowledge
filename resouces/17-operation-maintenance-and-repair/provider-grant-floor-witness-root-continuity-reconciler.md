@@ -32,7 +32,7 @@ A position is never skipped to make progress. A Root commit beyond the next expe
 
 | File | Responsibility |
 |---|---|
-| `scripts/spare_parts_provider_grant_floor_witness_root_commit_reference.py` | `SQLiteRootAuthority.list_commit_proofs()`, stricter exact-replay checks in `SQLiteRootContinuityAnchor.append()`, `RootContinuityReconciler`, and `RootContinuityBatchResult` |
+| `scripts/spare_parts_provider_grant_floor_witness_root_commit_reference.py` | bounded proof listing, typed Root/Anchor integrity errors, `RootContinuityReconciler.inspect_backlog()`, backlog snapshots, stable failure classification and `run_once()` |
 | `tests/test_spare_parts_provider_grant_floor_witness_root_continuity_reconciler.py` | Bounded batch, ordered append, restart, tamper, validation and concurrency contract tests |
 
 `list_commit_proofs(after_position, limit)` reads a bounded contiguous slice from the immutable Root log and checks the commit body, row identity, digest and declared Root position. Its maximum slice is 1024 entries.
@@ -71,7 +71,7 @@ The Anchor is append-only in the reference model. There is no operator “force 
 
 ## 6. Test coverage
 
-The new suite has 11 test methods covering:
+The reconciler suite now has 14 test methods covering:
 - draining a five-commit backlog in 2/2/1 batches;
 - empty backlog;
 - mid-batch crash and restart recovery;
@@ -82,19 +82,17 @@ The new suite has 11 test methods covering:
 - Root log tampering;
 - Anchor-chain tampering;
 - stale Root snapshot / Anchor-ahead fail-closed behavior;
-- bounded Root proof listing and invalid future cursor rejection.
+- bounded Root proof listing and invalid future cursor rejection;
+- read-only backlog inspection, pending/drained state and no Anchor writes;
+- stable typed failure classification with automatic retries disabled.
 
 Test methods include multiple assertions and failure windows; the method count is not a formal production acceptance count.
 
 ## 7. CI evidence
 
-The latest main-head [Knowledge Quality run 46274596897](https://github.com/rexyll/cnc-knowledge/actions/runs/46274596897) completed successfully, with both required jobs passing:
-- full repository suite: 973 tests ran successfully; 40 environment-gated tests were skipped;
-- CH12 numerical-resource suite: 143 tests passed;
-- repository structure/data check: `RESULT: PASS (0 errors)`, covering 201 Markdown files and 659 internal links;
-- CH17 offline simulation: 30 scenarios, 0 failures, `business_test_status=NOT_RUN`, `external_connections=NO`, `writes=NO`.
+The previous reconciler baseline passed [Knowledge Quality run 46274780831](https://github.com/rexyll/cnc-knowledge/actions/runs/46274780831) on main head `5f9d037a5d49ff53a9b4f40c1342ce6bfd2936a0`: 973 tests ran successfully (40 environment skips), CH12 numerical resources 143 passed, repository validation 0 errors (201 Markdown files / 659 internal links), and CH17 offline simulation 30 scenarios / 0 failures with no external connections or writes.
 
-The full main-head run covers the current reconciler implementation, its 11-method dedicated test suite, the ASSET-000098 documentation and the task-plan/resource index updates. The successful CI proves only the local synthetic contract and does not constitute a production or formal acceptance-matrix execution.
+That baseline does not include the operational observability changes in this revision. Acceptance of this revision will be recorded only after its own latest main-head Knowledge Quality run succeeds. CI remains synthetic local-contract evidence, not production or formal matrix acceptance.
 
 ## 8. Operational usage model
 
@@ -107,7 +105,29 @@ A production worker would be scheduled or invoked by a controlled recovery opera
 
 This repository implementation intentionally provides only the local `run_once` contract. It does not create a scheduler, background thread, automatic retry loop, external API, production dashboard or alert delivery.
 
-## 9. Explicit limitations
+## 9. Read-only backlog inspection and telemetry
+
+`RootContinuityReconciler.inspect_backlog()` performs no writes. It verifies the full Root log and Anchor chain relation, then returns a `RootContinuityBacklogSnapshot` with Root high-water, sampled Anchor head, pending count, first unanchored position, verified state (`VERIFIED_DRAINED` or `VERIFIED_BACKLOG`) and the implementation hard batch maximum.
+
+The Anchor position is sampled before full Root/Anchor verification. If another worker advances the Anchor during inspection, the snapshot may conservatively over-report the remaining suffix. Re-run the read-only inspection when a current view is needed. It never reports an unverified chain as healthy.
+
+The batch result exposes the same drained/backlog state and first unanchored position. These values are observations, not additional persisted progress; the Anchor head remains the sole durable resume cursor.
+
+## 10. Failure classification and operator controls
+
+`classify_root_continuity_failure(error)` maps typed failures to stable categories and an operator action without changing state. Categories include `CONTINUITY_GAP`, `ANCHOR_CHAIN_INVALID`, `ANCHOR_EVIDENCE_CONFLICT`, `ROOT_LOG_INVALID`, `ROOT_BEHIND_ANCHOR`, `ROOT_ANCHOR_DIVERGENCE`, `ROOT_GENERATION_MISMATCH`, `ROOT_REQUEST_CONFLICT` and `STORAGE_FAILURE`.
+
+All classifications set `automatic_retry_allowed=false`. A gap means stop and verify the missing predecessor; never skip. Root/Anchor integrity failures mean stop writes and preserve both stores; do not overwrite, truncate or force-advance. A Root-behind-Anchor condition requires recovery from an independently trusted copy, not acceptance of the stale Root. A storage interruption requires checking store health and performing read-only inspection before a controlled resume under the same pinned service generation.
+
+There is no automatic retry budget or loop. A transient-looking local SQLite error is not proof that the previous operation had no effect. Production policy must separately approve invocation ownership, concurrency controls, batch size, escalation and alert thresholds; this code assigns no production values.
+
+## 11. Backlog age, throughput and alerting limits
+
+The Root log currently has no trusted commit timestamp, and the Anchor entry binds only ordered immutable proof fields. The model can measure positional backlog (`root_head_position - anchor_head_position`) but cannot produce authoritative backlog age, oldest-commit wall-clock time, throughput rate, retry-rate SLO or delay percentile.
+
+Do not derive age from file modification time, local wall clock, client timestamps or CI timestamps. A future production design must select a timestamp authority, define clock-skew and retention semantics, bind the timestamp into authenticated Root commit evidence, and validate monitoring integrity before age-based thresholds are approved. Until then, only verified backlog count/position may be exposed; alert thresholds must be approved outside this codebase.
+
+## 12. Explicit limitations
 
 - Root SQLite, Anchor SQLite, client journal and archive share the same host, filesystem, OS identity, administrator and backup domain.
 - SQLite transaction serialization is not a distributed lease or cross-host leader election.
@@ -115,4 +135,4 @@ This repository implementation intentionally provides only the local `run_once` 
 - No actual multi-host crash, partition, disk-loss, regional DR, RPO/RTO or SLO acceptance was performed.
 - This is synthetic local contract evidence only. It does not approve production migration, Restore, activation or Cutover.
 
-R111-09 (cross-fault-domain Root commit/reconciliation) and R111-10 (Root-of-roots continuity and terminal trust anchor) remain BLOCKING. Formal matrix assets ASSET-000093/000094/000095 remain `PROPOSED_NOT_APPROVED / NOT_RUN`.
+R111-09 (cross-fault-domain Root commit/reconciliation) and R111-10 (Root-of-roots continuity and terminal trust anchor) remain BLOCKING. Formal matrix assets ASSET-000093/000094/000095 remain `PROPOSED_NOT_APPROVED / NOT_RUN`; this observability layer does not change those statuses.

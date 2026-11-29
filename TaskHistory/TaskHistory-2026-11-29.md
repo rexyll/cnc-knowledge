@@ -478,3 +478,14 @@
 - **Tests:** added `tests/test_spare_parts_provider_grant_floor_witness_root_continuity_reconciler.py` covering bounded 2/2/1 batches, empty backlog, mid-batch restart, range bounds, out-of-order gaps, exact replay, two workers, Root/Anchor tamper and stale Root restore.
 - **CI:** source commit `d11e18a057571125021369f95e9afbb520b9dc10` first passed the existing suite; new test commit `72b33c62f5255ac658056e9e4d5b1b071bc1a2f6` is under validation. Final acceptance will cite the completed latest main-head run, not an intermediate code-only run.
 - **Boundary:** all stores remain same-host local fakes. No network scheduler, cross-host coordination, WORM, PKI/mTLS, KMS/HSM or Root-of-roots has been implemented. R111-09 / R111-10 remain BLOCKING; formal matrices are still PROPOSED_NOT_APPROVED / NOT_RUN.
+
+
+## Round111 Root Continuity 运维观测与失败分类（2026-11-29）
+
+- **工作范围：** 在有界Root Commit → Continuity backlog reconciler上补齐只读预检与运维故障语义，不改变权威提交协议，不引入scheduler/background worker/自动重试。
+- **代码：** 扩展scripts/spare_parts_provider_grant_floor_witness_root_commit_reference.py。新增RootContinuityBacklogSnapshot / RootContinuityBacklogState；inspect_backlog()只读验证完整Root/Anchor链并报告Root high-water、Anchor head、pending count、首个未锚定position及VERIFIED_DRAINED/VERIFIED_BACKLOG。批次结果同步暴露状态和下一待处理position。
+- **失败分类：** 新增Root log integrity、Anchor chain integrity、Root-behind-Anchor、Root/Anchor divergence、Anchor evidence conflict等typed errors，以及classify_root_continuity_failure()稳定类别：CONTINUITY_GAP、ANCHOR_CHAIN_INVALID、ANCHOR_EVIDENCE_CONFLICT、ROOT_LOG_INVALID、ROOT_BEHIND_ANCHOR、ROOT_ANCHOR_DIVERGENCE、ROOT_GENERATION_MISMATCH、ROOT_REQUEST_CONFLICT、STORAGE_FAILURE等。所有类别automatic_retry_allowed=false；分类仅作观测和操作建议，不修改状态。
+- **测试：** tests/test_spare_parts_provider_grant_floor_witness_root_continuity_reconciler.py由11个扩展为14个测试方法；新增read-only无写检查、backlog状态切换、错误分类和typed error验证。CI待运行，不提前记为通过。
+- **资源：** 新增ASSET-000099 resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-continuity-operations-observability.md；同步CH17任务计划、正文README、资源README和ASSET索引。
+- **数据限制：** Root log当前没有经过认证的commit timestamp；不使用文件mtime、客户端本地时钟或CI时间伪造backlog age。现阶段只提供位置/数量积压。吞吐、年龄告警、重试预算、SLO和batch阈值待生产架构/运维评审。
+- **状态边界：** 仅本地SQLite合成参考模型；没有真实跨故障域、分布式调度或生产运维平台。R111-09/R111-10继续BLOCKING；ASSET-000093/094/095仍PROPOSED_NOT_APPROVED / NOT_RUN；不进行生产部署、云资源操作、迁移、Restore、激活或Cutover。

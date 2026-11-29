@@ -16,6 +16,7 @@ import sqlite3
 import tempfile
 from contextlib import contextmanager
 from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -55,6 +56,106 @@ class RootContinuityGap(RootCommitError):
 
 class SimulatedCrash(RuntimeError):
     """Deterministic crash point used only by contract tests."""
+
+
+class RootLogIntegrityError(RootCommitIntegrityError):
+    """The Root append log or its declared high-water is invalid."""
+
+
+class RootContinuityAnchorIntegrityError(RootCommitIntegrityError):
+    """The Continuity Anchor append chain or its declared head is invalid."""
+
+
+class RootBehindAnchorError(RootCommitIntegrityError):
+    """The Root high-water is behind an already acknowledged Anchor position."""
+
+
+class RootAnchorDivergenceError(RootCommitIntegrityError):
+    """Root and Anchor contain different evidence for an acknowledged position."""
+
+
+class RootContinuityEvidenceConflict(RootCommitIntegrityError):
+    """An occupied Anchor position or commit ID is bound to different evidence."""
+
+
+class RootContinuityFailureCode(str, Enum):
+    CONTINUITY_GAP = "CONTINUITY_GAP"
+    ANCHOR_CHAIN_INVALID = "ANCHOR_CHAIN_INVALID"
+    ANCHOR_EVIDENCE_CONFLICT = "ANCHOR_EVIDENCE_CONFLICT"
+    ROOT_LOG_INVALID = "ROOT_LOG_INVALID"
+    ROOT_BEHIND_ANCHOR = "ROOT_BEHIND_ANCHOR"
+    ROOT_ANCHOR_DIVERGENCE = "ROOT_ANCHOR_DIVERGENCE"
+    ROOT_GENERATION_MISMATCH = "ROOT_GENERATION_MISMATCH"
+    ROOT_REQUEST_CONFLICT = "ROOT_REQUEST_CONFLICT"
+    STORAGE_FAILURE = "STORAGE_FAILURE"
+    REQUEST_REJECTED = "REQUEST_REJECTED"
+    UNCLASSIFIED_FAILURE = "UNCLASSIFIED_FAILURE"
+
+
+@dataclass(frozen=True)
+class RootContinuityFailureClassification:
+    """Stable operational classification; it never authorizes automatic retry."""
+
+    code: RootContinuityFailureCode
+    automatic_retry_allowed: bool
+    operator_action: str
+
+
+def classify_root_continuity_failure(
+    error: BaseException,
+) -> RootContinuityFailureClassification:
+    """Classify one observed failure without performing retries or state changes."""
+    if isinstance(error, RootContinuityGap):
+        code, action = RootContinuityFailureCode.CONTINUITY_GAP, (
+            "STOP_AND_VERIFY_THE_MISSING_PREDECESSOR; NEVER_SKIP_A_POSITION"
+        )
+    elif isinstance(error, RootContinuityAnchorIntegrityError):
+        code, action = RootContinuityFailureCode.ANCHOR_CHAIN_INVALID, (
+            "STOP_AND_PRESERVE_BOTH_STORES_FOR_INDEPENDENT_INTEGRITY_REVIEW"
+        )
+    elif isinstance(error, RootContinuityEvidenceConflict):
+        code, action = RootContinuityFailureCode.ANCHOR_EVIDENCE_CONFLICT, (
+            "STOP_AND_PRESERVE_EVIDENCE; DO_NOT_OVERWRITE_OR_FORCE_ADVANCE"
+        )
+    elif isinstance(error, RootBehindAnchorError):
+        code, action = RootContinuityFailureCode.ROOT_BEHIND_ANCHOR, (
+            "STOP_ROOT_RECOVERY; RESTORE_OR_ESCALATE_FROM_AN_INDEPENDENT_TRUSTED_COPY"
+        )
+    elif isinstance(error, RootAnchorDivergenceError):
+        code, action = RootContinuityFailureCode.ROOT_ANCHOR_DIVERGENCE, (
+            "STOP_AND_PRESERVE_BOTH_CHAINS_FOR_INDEPENDENT_RECONCILIATION"
+        )
+    elif isinstance(error, RootLogIntegrityError):
+        code, action = RootContinuityFailureCode.ROOT_LOG_INVALID, (
+            "STOP_AND_PRESERVE_ROOT_STORAGE; DO_NOT_REBUILD_OR_TRUNCATE_THE_LOG"
+        )
+    elif isinstance(error, RootGenerationMismatch):
+        code, action = RootContinuityFailureCode.ROOT_GENERATION_MISMATCH, (
+            "VERIFY_THE_PINNED_SERVICE_ID_EPOCH_AND_CLUSTER_BEFORE_ANY_RESUME"
+        )
+    elif isinstance(error, sqlite3.Error):
+        code, action = RootContinuityFailureCode.STORAGE_FAILURE, (
+            "STOP_WRITES; CHECK_STORAGE_HEALTH_THEN_RUN_READ_ONLY_INSPECTION"
+        )
+    elif isinstance(error, RootCommitConflict):
+        code, action = RootContinuityFailureCode.ROOT_REQUEST_CONFLICT, (
+            "RETAIN_THE_ORIGINAL_REQUEST_AND_ESCALATE_THE_CONFLICT"
+        )
+    elif isinstance(error, RootCommitIntegrityError):
+        code, action = RootContinuityFailureCode.UNCLASSIFIED_FAILURE, (
+            "STOP_AND_PRESERVE_EVIDENCE_FOR_MANUAL_REVIEW"
+        )
+    elif isinstance(error, RootCommitError):
+        code, action = RootContinuityFailureCode.REQUEST_REJECTED, (
+            "CORRECT_THE_CALLER_OR_POLICY_INPUT; DO_NOT_MUTATE_EXISTING_REQUESTS"
+        )
+    else:
+        code, action = RootContinuityFailureCode.UNCLASSIFIED_FAILURE, (
+            "STOP_AND_REVIEW_THE_UNCLASSIFIED_FAILURE"
+        )
+    return RootContinuityFailureClassification(
+        code=code, automatic_retry_allowed=False, operator_action=action
+    )
 
 
 @dataclass(frozen=True)
@@ -278,7 +379,7 @@ class SQLiteRootContinuityAnchor:
                     commit_id, commit_digest, previous_root_digest
                 ):
                     connection.rollback()
-                    raise RootCommitIntegrityError(
+                    raise RootContinuityEvidenceConflict(
                         "continuity position or Root commit ID is already occupied by different evidence"
                     )
                 connection.commit()
@@ -356,14 +457,14 @@ class SQLiteRootContinuityAnchor:
             }
             position += 1
             if fields["position"] != position:
-                raise RootCommitIntegrityError("continuity sequence contains a gap")
+                raise RootContinuityAnchorIntegrityError("continuity sequence contains a gap")
             if fields["anchor_previous_digest"] != previous_entry_digest:
-                raise RootCommitIntegrityError("continuity hash chain predecessor mismatch")
+                raise RootContinuityAnchorIntegrityError("continuity hash chain predecessor mismatch")
             if fields["root_previous_digest"] != previous_root_digest:
-                raise RootCommitIntegrityError("Root log predecessor mismatch")
+                raise RootContinuityAnchorIntegrityError("Root log predecessor mismatch")
             expected = _digest(CONTINUITY_DOMAIN, fields)
             if expected != row[5]:
-                raise RootCommitIntegrityError("continuity entry digest mismatch")
+                raise RootContinuityAnchorIntegrityError("continuity entry digest mismatch")
             previous_entry_digest = expected
             previous_root_digest = fields["commit_digest"]
         with self._connect() as connection:
@@ -371,7 +472,7 @@ class SQLiteRootContinuityAnchor:
                 "SELECT head_position, head_digest, head_root_digest FROM anchor_meta WHERE singleton=1"
             ).fetchone()
         if declared != (position, previous_entry_digest, previous_root_digest):
-            raise RootCommitIntegrityError("continuity head does not match append-only entries")
+            raise RootContinuityAnchorIntegrityError("continuity head does not match append-only entries")
         return int(position), str(previous_entry_digest)
 
 
@@ -779,7 +880,7 @@ class SQLiteRootAuthority:
         for row in rows:
             position = int(row[0])
             if position != expected_position:
-                raise RootCommitIntegrityError("Root proof slice contains a position gap")
+                raise RootLogIntegrityError("Root proof slice contains a position gap")
             commit = _decode_json(bytes(row[4]))
             commit_digest = commit.pop("commit_digest", None)
             if (
@@ -789,7 +890,7 @@ class SQLiteRootAuthority:
                 or commit_digest != row[3]
                 or _digest(ROOT_COMMIT_DOMAIN, commit) != row[3]
             ):
-                raise RootCommitIntegrityError("Root proof slice contains invalid commit evidence")
+                raise RootLogIntegrityError("Root proof slice contains invalid commit evidence")
             proofs.append({
                 "root_position": position,
                 "commit_id": str(row[1]),
@@ -798,7 +899,7 @@ class SQLiteRootAuthority:
             })
             expected_position += 1
         if rows and int(rows[-1][0]) > root_position:
-            raise RootCommitIntegrityError("Root proof slice exceeds declared Root high-water")
+            raise RootLogIntegrityError("Root proof slice exceeds declared Root high-water")
         if root_position < cursor:
             raise RootCommitIntegrityError("Root high-water is behind the requested continuity cursor")
         return root_position, tuple(proofs)
@@ -901,24 +1002,24 @@ class SQLiteRootAuthority:
         for row in entries:
             position += 1
             if int(row[0]) != position or row[2] != previous_digest:
-                raise RootCommitIntegrityError("Root log sequence or predecessor is invalid")
+                raise RootLogIntegrityError("Root log sequence or predecessor is invalid")
             commit = _decode_json(bytes(row[4]))
             commit_digest = commit.pop("commit_digest", None)
             if commit_digest != row[3] or _digest(ROOT_COMMIT_DOMAIN, commit) != row[3]:
-                raise RootCommitIntegrityError("Root log commit digest is invalid")
+                raise RootLogIntegrityError("Root log commit digest is invalid")
             by_position[position] = (row[1], row[3], row[2])
             previous_digest = row[3]
         if root_position != position or root_digest != previous_digest:
-            raise RootCommitIntegrityError("Root high-water does not match its immutable commit log")
+            raise RootLogIntegrityError("Root high-water does not match its immutable commit log")
         if root_position < continuity_position:
-            raise RootCommitIntegrityError("Root was restored behind an acknowledged continuity position")
+            raise RootBehindAnchorError("Root was restored behind an acknowledged continuity position")
         for anchored_position in range(1, continuity_position + 1):
             anchor_entry = continuity.get_entry(anchored_position)
             if by_position.get(anchored_position) != (
                 anchor_entry["commit_id"], anchor_entry["commit_digest"],
                 anchor_entry["root_previous_digest"],
             ):
-                raise RootCommitIntegrityError("Root log differs from its independent continuity anchor")
+                raise RootAnchorDivergenceError("Root log differs from its independent continuity anchor")
         return root_position, root_digest
 
 
@@ -997,6 +1098,27 @@ class SQLiteServingProjection:
         return (0, ZERO, 0) if row is None else (int(row[0]), str(row[1]), int(row[2]))
 
 
+class RootContinuityBacklogState(str, Enum):
+    VERIFIED_DRAINED = "VERIFIED_DRAINED"
+    VERIFIED_BACKLOG = "VERIFIED_BACKLOG"
+
+
+@dataclass(frozen=True)
+class RootContinuityBacklogSnapshot:
+    """Read-only Root/Anchor high-water observation after full-chain verification."""
+
+    state: RootContinuityBacklogState
+    root_head_position: int
+    anchor_head_position: int
+    pending_commits: int
+    first_unanchored_position: int | None
+    maximum_batch_size: int
+
+    @property
+    def drained(self) -> bool:
+        return self.pending_commits == 0
+
+
 @dataclass(frozen=True)
 class RootContinuityBatchResult:
     """Durable progress observed by one bounded Root-to-Continuity reconciliation pass."""
@@ -1015,6 +1137,17 @@ class RootContinuityBatchResult:
     @property
     def more_pending(self) -> bool:
         return self.remaining_commits > 0
+
+    @property
+    def first_unanchored_position(self) -> int | None:
+        return self.end_position + 1 if self.remaining_commits else None
+
+    @property
+    def state(self) -> RootContinuityBacklogState:
+        return (
+            RootContinuityBacklogState.VERIFIED_DRAINED
+            if self.complete else RootContinuityBacklogState.VERIFIED_BACKLOG
+        )
 
 
 class RootContinuityReconciler:
@@ -1037,6 +1170,32 @@ class RootContinuityReconciler:
             and entry.get("root_previous_digest") == proof.get("previous_root_digest")
         )
 
+    def inspect_backlog(self) -> RootContinuityBacklogSnapshot:
+        """Read-only preflight: verify both complete chains and report the ordered suffix.
+
+        Anchor head is sampled before Root verification. If another worker advances
+        the Anchor during this call, the snapshot may conservatively over-report the
+        remaining suffix; callers can inspect again. It never writes to either authority.
+        """
+        anchor_position, _ = self.continuity.head()
+        root_position, _ = self.root.verify_against_continuity(self.continuity)
+        if root_position < anchor_position:
+            raise RootBehindAnchorError(
+                "Root high-water is behind the sampled acknowledged Anchor position"
+            )
+        pending = root_position - anchor_position
+        return RootContinuityBacklogSnapshot(
+            state=(
+                RootContinuityBacklogState.VERIFIED_DRAINED
+                if pending == 0 else RootContinuityBacklogState.VERIFIED_BACKLOG
+            ),
+            root_head_position=root_position,
+            anchor_head_position=anchor_position,
+            pending_commits=pending,
+            first_unanchored_position=anchor_position + 1 if pending else None,
+            maximum_batch_size=self.MAX_BATCH_SIZE,
+        )
+
     def _append_or_confirm(self, proof: Mapping[str, Any]) -> None:
         try:
             self.continuity.append(proof)
@@ -1050,7 +1209,7 @@ class RootContinuityReconciler:
                 raise
             entry = self.continuity.get_entry(position)
             if not self._same_proof(entry, proof):
-                raise RootCommitIntegrityError(
+                raise RootContinuityEvidenceConflict(
                     "concurrent continuity progress contains different Root evidence"
                 )
 
@@ -1072,10 +1231,9 @@ class RootContinuityReconciler:
             if crash_after > size:
                 raise RootCommitError("crash_after must not exceed batch_size")
 
-        # Validate both complete chains before deriving an append cursor. This
-        # also detects Root restore-behind-anchor and pre-existing tampering.
-        self.root.verify_against_continuity(self.continuity)
-        start_position, _ = self.continuity.head()
+        # Read-only preflight validates both chains before deriving the cursor.
+        before = self.inspect_backlog()
+        start_position = before.anchor_head_position
         _, proofs = self.root.list_commit_proofs(
             after_position=start_position, limit=size
         )
@@ -1089,18 +1247,14 @@ class RootContinuityReconciler:
                     f"Root position {proof['root_position']}"
                 )
 
-        # Recheck the complete Root and Anchor chains after appends. A worker
-        # racing this pass may have advanced farther; that is safe and visible.
-        root_head_position, _ = self.root.verify_against_continuity(self.continuity)
-        end_position, _ = self.continuity.head()
-        if end_position > root_head_position:
-            raise RootCommitIntegrityError("continuity head is ahead of the Root log")
+        # Reinspect both full chains; progress by another local worker is included.
+        after = self.inspect_backlog()
         return RootContinuityBatchResult(
             start_position=start_position,
-            end_position=end_position,
-            root_head_position=root_head_position,
+            end_position=after.anchor_head_position,
+            root_head_position=after.root_head_position,
             reconciled_positions=tuple(reconciled),
-            remaining_commits=root_head_position - end_position,
+            remaining_commits=after.pending_commits,
             batch_limit=size,
         )
 
@@ -1192,7 +1346,12 @@ __all__ = [
     "RootCommitCoordinator", "RootCommitError", "RootCommitIntegrityError",
     "RootContinuityGap", "RootGenerationMismatch", "SQLiteRootAuthority",
     "SQLiteRootContinuityAnchor",
+    "RootContinuityAnchorIntegrityError", "RootContinuityEvidenceConflict",
+    "RootBehindAnchorError", "RootAnchorDivergenceError", "RootLogIntegrityError",
+    "RootContinuityFailureCode", "RootContinuityFailureClassification",
+    "RootContinuityBacklogState", "RootContinuityBacklogSnapshot",
     "RootContinuityBatchResult", "RootContinuityReconciler",
+    "classify_root_continuity_failure",
     "build_root_request", "root_request_digest",
     "SQLiteServingProjection", "SimulatedCrash", "ZERO",
 ]

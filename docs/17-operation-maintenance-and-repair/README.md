@@ -907,3 +907,8 @@ The Root-specific durable client adapter preserves Round110 journal compatibilit
 ### Round111 Root Continuity backlog reconciler — final local CI
 
 Added `RootContinuityReconciler` and bounded Root proof listing, with the Anchor durable head as the sole resume cursor. It drains ordered Root commit proofs in bounded batches, confirms only exact duplicate evidence, and resumes after mid-batch restart. Dedicated coverage verifies bounded draining, gaps, append replay, tamper, stale Root restore and concurrent local workers. Final [Knowledge Quality run 46274596897](https://github.com/rexyll/cnc-knowledge/actions/runs/46274596897) passed both required jobs: 973 repository tests (40 environment skips), CH12 143 tests, knowledge validation 0 errors, CH17 simulation 30 scenarios / 0 failures with no external connections or writes. The worker remains a local reference model; R111-09/R111-10 are still BLOCKING.
+
+
+### Round111：Root Continuity 运维观测与失败分类
+
+在有界reconciler中新增只读inspect_backlog()，对完整Root/Anchor证据链验证后报告Root high-water、Anchor head、pending count、首个未锚定position与verified backlog状态；RootContinuityBatchResult也输出drained/backlog状态。新增typed完整性错误与classify_root_continuity_failure()，为缺口、Root/Anchor损坏、Root回滚、代际不匹配和本地存储故障定义稳定类别与operator动作，所有类别均不允许自动重试。专项测试扩展到14个方法。可信commit timestamp尚未设计，因此不声称支持backlog age或延迟SLA；仍不含scheduler、自动重试或生产告警平台。资源ASSET-000099说明该运维边界，CI待当前main-head最终验收。

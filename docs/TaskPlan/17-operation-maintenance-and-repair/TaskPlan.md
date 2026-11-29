@@ -1951,3 +1951,13 @@
 - **Final CI:** [Knowledge Quality run 46274596897](https://github.com/rexyll/cnc-knowledge/actions/runs/46274596897) — both required jobs success; 973 repository tests passed (40 environment skips), CH12 143 passed, lint/structure 0 errors, CH17 30 offline scenarios / 0 failed / no external connections / no writes.
 - **Resource:** ASSET-000098, `resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-continuity-reconciler.md`.
 - **Boundary:** local synthetic model only; no distributed lock, scheduler, remote service, WORM, KMS/HSM or Root-of-roots. R111-09/R111-10 remain BLOCKING; formal matrices remain PROPOSED_NOT_APPROVED / NOT_RUN.
+
+
+### Round111 Root Continuity 运维观测与失败分类（本轮）
+
+- **目标：** 为有界reconciler补齐只读积压预检、明确失败分级与安全暂停/恢复行为；不引入后台调度、自动重试或未批准阈值。
+- **实现：** RootContinuityReconciler.inspect_backlog()返回经完整Root/Anchor链验证的Root/Anchor high-water、pending count、首个未锚定position和VERIFIED_DRAINED/VERIFIED_BACKLOG状态；批次结果增加状态和下一待处理position。新增typed integrity exceptions与classify_root_continuity_failure()，所有类别均禁止自动重试并给出操作动作。
+- **约束：** Root当前没有可信commit timestamp，不能从文件时间/客户端时间推算backlog age；仅暴露position backlog。生产batch阈值、并发、告警、SLO需在独立运维评审后确定。
+- **测试：** 专项测试扩展至14个方法，覆盖只读检查不写Anchor、pending→drained状态、失败类型与自动重试禁用、具体Root/Anchor错误类型。
+- **资源：** ASSET-000099，resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-continuity-operations-observability.md。
+- **状态：** 实现与测试已准备，等待最新main-head Knowledge Quality CI；R111-09/R111-10继续BLOCKING，ASSET-000093～000095保持PROPOSED_NOT_APPROVED / NOT_RUN。

@@ -1827,3 +1827,8 @@
 
 
 **Round111 Root Continuity backlog reconciler最终验收（2026-11-29）：** 新增`RootContinuityReconciler.run_once(batch_size)`、`RootContinuityBatchResult`和有界`list_commit_proofs(after_position, limit)`接口。Anchor durable head_position是唯一恢复游标；每轮严格按Root position递增、有界读取和追加，append只对完全一致的position/commit_id/commit_digest/Root前驱digest幂等；中断后按Anchor持久head续跑；缺口、不同证据、Root/Anchor链篡改和Root落后于Anchor均fail-closed。专项测试11个方法，覆盖2/2/1批次、空积压、中断重启、有界参数、乱序、精确重放、双协调器并发、Root/Anchor篡改及旧Root恢复。最终 [Knowledge Quality run 46274596897](https://github.com/rexyll/cnc-knowledge/actions/runs/46274596897) 两个必需Job均success：全库973项运行、40项环境skip；CH12 143项通过；knowledge lint/结构0 errors（201 Markdown、659内部链接）；CH17离线模拟30项、0失败、无外部连接、无业务写入。资源登记ASSET-000098。实现仅为单机SQLite/文件fake；没有分布式调度、跨主机一致性、WORM/PKI/HSM或Root-of-roots。Round111仍IN PROGRESS，R111-09/R111-10仍BLOCKING；正式矩阵未批准/未执行。
+
+
+## Round111 Root Continuity 运维观测与失败分类
+
+在已通过的有界backlog reconciler上增加只读inspect_backlog()预检、verified backlog状态/位置指标、稳定失败分类和人工暂停/恢复规则；不启用后台loop或自动重试。可信commit timestamp尚未纳入Root摘要，因此不报告backlog age或延迟SLA。实现、14项专项测试与ASSET-000099由CH17子计划跟踪；正式R111-09/R111-10门禁仍阻塞，矩阵ASSET-000093～000095维持未批准/未运行。

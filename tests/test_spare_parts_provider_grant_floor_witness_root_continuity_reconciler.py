@@ -11,7 +11,15 @@ from scripts.spare_parts_provider_grant_floor_witness_root_commit_reference impo
     RootCommitError,
     RootCommitIntegrityError,
     RootContinuityGap,
+    RootContinuityAnchorIntegrityError,
+    RootContinuityEvidenceConflict,
+    RootBehindAnchorError,
+    RootAnchorDivergenceError,
+    RootLogIntegrityError,
+    RootContinuityFailureCode,
+    RootContinuityBacklogState,
     RootContinuityReconciler,
+    classify_root_continuity_failure,
     SQLiteRootAuthority,
     SQLiteRootContinuityAnchor,
     SQLiteServingProjection,
@@ -164,7 +172,7 @@ class RootContinuityReconcilerTests(unittest.TestCase):
         self.assertEqual(first, replay)
 
         wrong_previous = dict(proof, previous_root_digest="f" * 64)
-        with self.assertRaises(RootCommitIntegrityError):
+        with self.assertRaises(RootContinuityEvidenceConflict):
             self.anchor.append(wrong_previous)
         wrong_position = dict(proof, root_position=2)
         with self.assertRaises(RootCommitIntegrityError):
@@ -196,7 +204,7 @@ class RootContinuityReconcilerTests(unittest.TestCase):
                 "UPDATE root_log SET commit_digest=? WHERE position=1",
                 ("f" * 64,),
             )
-        with self.assertRaises(RootCommitIntegrityError):
+        with self.assertRaises(RootLogIntegrityError):
             self.reconciler.run_once(batch_size=4)
         self.assertEqual(self.anchor.head()[0], 0)
 
@@ -209,7 +217,7 @@ class RootContinuityReconcilerTests(unittest.TestCase):
                 "UPDATE anchor_entries SET root_previous_digest=? WHERE position=1",
                 ("f" * 64,),
             )
-        with self.assertRaises(RootCommitIntegrityError):
+        with self.assertRaises(RootContinuityAnchorIntegrityError):
             self.reconciler.run_once(batch_size=4)
         self.assertEqual(self.anchor.head()[0], 1)
 
@@ -222,8 +230,62 @@ class RootContinuityReconcilerTests(unittest.TestCase):
             empty_path, service_id=SERVICE_ID,
             service_epoch=SERVICE_EPOCH, cluster_id=CLUSTER_ID,
         )
-        with self.assertRaises(RootCommitIntegrityError):
+        with self.assertRaises(RootBehindAnchorError):
             empty.verify_against_continuity(self.anchor)
+
+    def test_read_only_backlog_inspection_reports_pending_suffix_and_drained_state(self):
+        self._create_backlog(3)
+        pending = self.reconciler.inspect_backlog()
+        self.assertEqual(pending.state, RootContinuityBacklogState.VERIFIED_BACKLOG)
+        self.assertEqual(pending.root_head_position, 3)
+        self.assertEqual(pending.anchor_head_position, 0)
+        self.assertEqual(pending.pending_commits, 3)
+        self.assertEqual(pending.first_unanchored_position, 1)
+        self.assertEqual(pending.maximum_batch_size, 1024)
+        self.assertFalse(pending.drained)
+        with sqlite3.connect(self.anchor_path) as connection:
+            self.assertEqual(connection.execute(
+                "SELECT COUNT(*) FROM anchor_entries"
+            ).fetchone()[0], 0)
+
+        first_batch = self.reconciler.run_once(batch_size=2)
+        self.assertEqual(first_batch.state, RootContinuityBacklogState.VERIFIED_BACKLOG)
+        self.assertEqual(first_batch.first_unanchored_position, 3)
+        drained = self.reconciler.run_once(batch_size=2)
+        self.assertEqual(drained.state, RootContinuityBacklogState.VERIFIED_DRAINED)
+        self.assertIsNone(drained.first_unanchored_position)
+        final = self.reconciler.inspect_backlog()
+        self.assertEqual(final.state, RootContinuityBacklogState.VERIFIED_DRAINED)
+        self.assertEqual(final.pending_commits, 0)
+        self.assertTrue(final.drained)
+
+    def test_failure_classification_is_stable_and_never_authorizes_automatic_retry(self):
+        failures = (
+            (RootContinuityGap("gap"), RootContinuityFailureCode.CONTINUITY_GAP),
+            (RootContinuityAnchorIntegrityError("anchor"), RootContinuityFailureCode.ANCHOR_CHAIN_INVALID),
+            (RootContinuityEvidenceConflict("conflict"), RootContinuityFailureCode.ANCHOR_EVIDENCE_CONFLICT),
+            (RootLogIntegrityError("root"), RootContinuityFailureCode.ROOT_LOG_INVALID),
+            (RootBehindAnchorError("behind"), RootContinuityFailureCode.ROOT_BEHIND_ANCHOR),
+            (RootAnchorDivergenceError("diverged"), RootContinuityFailureCode.ROOT_ANCHOR_DIVERGENCE),
+            (RootGenerationMismatch("generation"), RootContinuityFailureCode.ROOT_GENERATION_MISMATCH),
+            (sqlite3.OperationalError("locked"), RootContinuityFailureCode.STORAGE_FAILURE),
+        )
+        for failure, expected_code in failures:
+            with self.subTest(expected_code=expected_code):
+                classification = classify_root_continuity_failure(failure)
+                self.assertEqual(classification.code, expected_code)
+                self.assertFalse(classification.automatic_retry_allowed)
+                self.assertTrue(classification.operator_action)
+
+    def test_tamper_failures_keep_specific_operational_types(self):
+        self._commit_root_only("typed-root-log", "a")
+        with sqlite3.connect(self.root_path) as connection:
+            connection.execute(
+                "UPDATE root_log SET commit_digest=? WHERE position=1",
+                ("f" * 64,),
+            )
+        with self.assertRaises(RootLogIntegrityError):
+            self.reconciler.inspect_backlog()
 
     def test_proof_listing_is_contiguous_and_rejects_future_cursor(self):
         self._create_backlog(3)
