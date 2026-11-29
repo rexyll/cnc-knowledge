@@ -1843,3 +1843,6 @@
 
 
 **Round109接口适配验收：** 已新增服务到Round107 `MonotonicityWitness` 的适配器，显式维护服务记录摘要与旧协议摘要映射，服务端CAS比较仍使用服务摘要。Guarded Anchor联测覆盖prepare/commit、提交前失败后原request_id重试、提交后响应丢失精确恢复、服务不可用fail-closed。最新CI run `46259289180` 两个必需Job成功；全库905项运行、40项环境跳过；CH12资源测试143项通过。**状态：IN PROGRESS**；后续审查跨适配器实例、重启与并发CAS边界。
+
+
+**多适配器验证：** 已覆盖两个独立适配器实例共享服务、无本地映射时从service head重建摘要映射，以及同一旧head并发CAS单赢家。适配器在进程内缓存未知请求的原request_id；GetRequest确认未提交时使用原ID和原请求重试。该缓存不跨进程重启。最新CI run `46259766192` 两个必需Job通过；全库908项运行、40项环境跳过。**状态：IN PROGRESS。** 后续重点是把客户端请求journal持久化设计与服务端volatile限制分离说明，并完成最终边界审查。
