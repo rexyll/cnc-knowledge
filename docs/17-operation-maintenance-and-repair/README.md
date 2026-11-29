@@ -857,3 +857,8 @@ Round109已完成：本地volatile服务参考模型、Round107 MonotonicityWitn
 - Round107 adapter的journal路径增加重启后按请求意图定位原请求、GetRequest-first恢复Initialize与AdvanceCAS覆盖。
 - **CI：** [Knowledge Quality run 46262626337](https://github.com/rexyll/cnc-knowledge/actions/runs/46262626337)，两个必需Job成功；全库934项运行、40项环境跳过；CH12数值资源Job成功。
 - **状态：** IN PROGRESS。后续继续验证跨进程竞争、journal合法重算篡改的威胁边界、service/key/trust/policy轮换及最终协议审查。
+
+
+### Round110：客户端journal端到端恢复与信任轮换验证
+
+Round110新增测试覆盖AdvanceCAS提交后响应丢失、关闭并重开journal后的恢复；服务签名key轮换时旧key ID/public key拒绝结果并保持OUTCOME_UNKNOWN，更新固定trust后可恢复；Round109 adapter的journal路径也支持重启后根据原AdvanceCAS intent恢复服务digest映射，再执行GetRequest-first。最新 [Knowledge Quality run 46263008402](https://github.com/rexyll/cnc-knowledge/actions/runs/46263008402) 两个必需Job成功，全库936项运行、40项环境跳过，CH12资源测试143项通过。
