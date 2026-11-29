@@ -569,3 +569,14 @@
 - **安全加固：** provider capability与provider epoch固定绑定请求摘要；未决请求禁止降级或跨代恢复；C3不填充伪造远端operation handle；TOKEN_DURABLE元数据与事件链head核验。
 - **资源：** ASSET-000103 32条全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **限制：** 仅本地SQLite/文件与synthetic provider模型；Token为非DER/CMS合成JSON，不含签名，不证明UTC；未接入真实TSA、未验证供应商C1/C2能力、远端幂等/NotFound、PKI、accuracy、独立故障域或生产Root/Anchor。ADR-111-002/003仍PROPOSED / NOT APPROVED；R111-11仍BLOCKING。
+
+
+## Round111-TAI-02 Time Authority生产架构与Provider准入设计（2026-11-29）
+
+- **目标：** 将ADR-111-003接口契约和TAI-01本地合成参考模型提升为供应商尽调、生产信任域和上线验收设计。
+- **架构：** 定义D1 Root/Continuity、D2 TA Orchestration、D3 TSA/TSU Issuance、D4 Evidence Archive、D5 Independent Epoch Witness、D6 Security/Audit六个职责域；比较托管TSA/QTSP、自建TSA/TSU和云KMS/HSM签名服务的职责边界。
+- **Provider门禁：** strict automated profile要求真实上游C1原生幂等或C2稳定operation ID查询及原始Token DER回取；C3普通RFC 3161在结果不确定时保持OUTCOME_UNKNOWN，禁止自动重发。NotAccepted必须同代、权威和强一致。
+- **治理：** 纳入UTC/Accuracy、serial唯一性、TSA signer/ESSCertIDv2、CRL/OCSP、HSM/FIPS边界、密钥仪式、Archive/WORM、独立epoch witness、split-brain、RPO/RTO、监控、事件响应和供应商退出。
+- **法域/标准：** EU-qualified time stamp作为可选法域profile，需验证具体服务Trusted List条目及历史状态；RFC3161、ETSI运营/Token profile、eIDAS监管要求、NIST SP 800-57与FIPS CMVP状态分开判断。ETSI EN 319 421 V1.3.10与EN 319 422 V1.1.6在2026-11-29的Work Programme中仍为Drafting Stage final draft，不当作已发布版本。
+- **交付：** ADR-111-004正文；PA-001～PA-035供应商尽调问卷ASSET-000104；ARCH-001～ARCH-040生产验收矩阵ASSET-000105；新增SRC-000416～SRC-000428及KNOW-000062。
+- **边界：** 未选供应商/法域/时间源/HSM/算法/精度阈值/SLA/RPO/RTO/保留期限；未采购、未连接真实TSA、未部署证书密钥或生产服务。所有尽调/生产验收项仍待审批/执行，R111-11继续BLOCKING。

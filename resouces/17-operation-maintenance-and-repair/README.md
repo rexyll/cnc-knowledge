@@ -769,3 +769,10 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 
 **ASSET-000103 本地合成测试结果（2026-11-29）：** [Knowledge Quality run 46280507605](https://github.com/rexyll/cnc-knowledge/actions/runs/46280507605)两个必需Job均success；32项专项测试包含在全库1008项测试运行（40项环境skip）中，CH12 143项通过，strict lint 0 errors。32条CSV均标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。该结果只验证本地SQLite/文件/合成Provider参考模型，不验证真实TSA或独立故障域。
+
+
+## Round111-TAI-02 — Time Authority生产架构与Provider准入（ASSET-000104/105）
+
+- [provider-grant-floor-witness-time-authority-provider-due-diligence-questionnaire-v1.csv](./provider-grant-floor-witness-time-authority-provider-due-diligence-questionnaire-v1.csv) — PA-001～PA-035供应商尽调问题，要求可验证的服务资格、RFC 3161/ETSI profile、C1/C2原始Token恢复、UTC准确度、serial唯一性、HSM/PKI、审计、灾备和退出证据；未选供应商、未评价。
+- [provider-grant-floor-witness-time-authority-production-acceptance-matrix-v1.csv](./provider-grant-floor-witness-time-authority-production-acceptance-matrix-v1.csv) — ARCH-001～ARCH-040生产架构/准入/运行门禁，全部PROPOSED_NOT_APPROVED / NOT_RUN。
+- 配套正文：[Time Authority生产部署架构、Provider准入与信任域治理](../../docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-production-architecture-and-provider-admission.md)。

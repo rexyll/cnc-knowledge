@@ -1,0 +1,18 @@
+{
+  "source_id": "SRC-000419",
+  "source_type": "standard_catalog",
+  "title": "ETSI EN 319 422 V1.1.1 — Time-stamping protocol and time-stamp token profiles",
+  "publisher": "European Telecommunications Standards Institute (ETSI)",
+  "author": null,
+  "url": "https://www.etsi.org/deliver/etsi_en/319400_319499/319422/01.01.01_60/en_319422v010101p.pdf",
+  "version": "ETSI EN 319 422 V1.1.1 (2016-03)",
+  "published_on": null,
+  "accessed_on": "2026-11-29",
+  "locator": "RFC 3161 time-stamping protocol and token profiles, including request/response profile fields",
+  "language": "en",
+  "rights_status": "link_only",
+  "license_or_permission": null,
+  "notes": "Official ETSI publication link. The EU implementing act references this edition with adaptations; do not substitute a later draft without checking the legal transition.",
+  "authority_tier": "A",
+  "evidence_kind": "normative_requirement"
+}

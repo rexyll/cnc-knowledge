@@ -142,3 +142,5 @@
 
 - KNOW-000061 — 备件库存备份 Coordinator 真实 etcd v3 Gateway 驱动与三节点集成环境（CH17）。
 - ASSET-000092 — Coordinator etcd3gw 驱动与三节点集成正式验证矩阵v1（CH17）。
+
+- KNOW-000062 — Time Authority生产部署架构、Provider准入与信任域治理（CH17）。

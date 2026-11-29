@@ -1,0 +1,18 @@
+{
+  "source_id": "SRC-000418",
+  "source_type": "standard_catalog",
+  "title": "ETSI EN 319 421 V1.3.1 — Policy and Security Requirements for Trust Service Providers issuing Time-Stamps",
+  "publisher": "European Telecommunications Standards Institute (ETSI)",
+  "author": null,
+  "url": "https://www.etsi.org/deliver/etsi_en/319400_319499/319421/01.03.01_60/en_319421v010301p.pdf",
+  "version": "ETSI EN 319 421 V1.3.1 (2025-07)",
+  "published_on": null,
+  "accessed_on": "2026-11-29",
+  "locator": "TSP policy and security requirements for time-stamping services",
+  "language": "en",
+  "rights_status": "link_only",
+  "license_or_permission": null,
+  "notes": "Official ETSI publication link. Standard text is not copied into the repository.",
+  "authority_tier": "A",
+  "evidence_kind": "normative_requirement"
+}

@@ -1,0 +1,67 @@
+{
+  "entity_id": "KNOW-000062",
+  "entity_type": "knowledge_article",
+  "canonical_name": "Time Authority生产部署架构、Provider准入与信任域治理",
+  "english_name": "Time Authority production architecture, provider admission and trust-domain governance",
+  "aliases": [
+    "ADR-111-004",
+    "Round111-TAI-02",
+    "TA production architecture"
+  ],
+  "description": "定义Root可信时间证明的生产信任域、Provider C1/C2/C3准入、法域/资格区分、UTC与Accuracy、TSA/TSU密钥和证书生命周期、HSM认证边界、证据归档、独立epoch witness、HA/DR与运营监控；不选择供应商，不代表真实TSA部署或法律合规批准。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH15",
+    "CH17",
+    "CH21"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "Root可信时间证明",
+    "Time Authority",
+    "生产部署架构与Provider准入"
+  ],
+  "tags": [
+    "CH17",
+    "Round111",
+    "Time Authority",
+    "TSA",
+    "RFC3161",
+    "Provider admission",
+    "Trust domains",
+    "HSM",
+    "UTC",
+    "eIDAS"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-11-29T16:00:00+08:00",
+  "updated_at": "2026-11-29",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [
+    "SRC-000416",
+    "SRC-000417",
+    "SRC-000418",
+    "SRC-000419",
+    "SRC-000420",
+    "SRC-000421",
+    "SRC-000422",
+    "SRC-000423",
+    "SRC-000424",
+    "SRC-000425",
+    "SRC-000426",
+    "SRC-000427",
+    "SRC-000428"
+  ],
+  "attributes": {
+    "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-production-architecture-and-provider-admission.md",
+    "article_version": "1.0",
+    "reviewed_on": "2026-11-29",
+    "content_scope": "Provider-neutral production architecture and due-diligence gates; no supplier selected; no live TSA or production deployment",
+    "provider_admission_questionnaire": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-provider-due-diligence-questionnaire-v1.csv",
+    "production_acceptance_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-production-acceptance-matrix-v1.csv"
+  },
+  "notes": "Separates protocol conformance, trust-service operational governance, cryptographic module validation and jurisdiction-specific qualified status. All provider admission and production acceptance items remain unapproved and unexecuted."
+}

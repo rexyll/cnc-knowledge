@@ -2029,3 +2029,14 @@
 - 全库1008项测试运行、40项环境skip；32项TAI专项测试全部通过；CH12 143项通过；strict lint 0 errors，CH17离线模拟30项/0失败。
 - ASSET-000103全部32项标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **边界：** 只验收本地合成参考模型；不验证真实TSA、C1/C2远端承诺、RFC3161密码学、可信UTC、独立故障域或生产Root/Anchor。R111-11继续BLOCKING。
+
+
+### Round111-TAI-02 — Time Authority生产部署架构与Provider准入
+
+- **目标：** 将ADR-111-003和TAI-01本地模型转化为可供安全、法务、架构、运维和采购共同审查的生产部署蓝图与Provider准入框架。
+- **范围：** 定义Root/Continuity、TA Orchestration、TSA/TSU、Evidence Archive、Independent Epoch Witness、Security/Audit六个独立职责域；对比外部托管TSA/QTSP、自建TSA/TSU和云KMS/HSM签名服务；规定C1/C2/C3准入、NotAccepted证明、UTC/Accuracy、serial、签名密钥/HSM、证书/撤销、Trusted List、证据归档、HA/DR、split-brain和运营监控。
+- **标准/法域：** RFC 3161协议、ETSI TSP运营政策/Token profile、eIDAS EU-qualified可选profile、NIST密钥管理和CMVP证书状态分开审查；不得把草案、模块In-Process状态或厂商品牌宣传视为已批准标准/已验证模块/qualified服务。
+- **交付物：** ADR-111-004正文；PA-001～PA-035供应商尽调问卷（ASSET-000104）；ARCH-001～ARCH-040生产验收矩阵（ASSET-000105）；来源SRC-000416～SRC-000428；知识实体KNOW-000062。
+- **验收标准：** 架构明确provider、Root、TA、Archive、epoch witness的权限与故障域；strict profile只接受经真实供应商故障注入验证的C1/C2；C3未知结果不重发；合规/密码模块/法律资格声明按具体服务、模块版本、法域和时间点核验；未批准项保持PROPOSED_NOT_APPROVED / NOT_RUN。
+- **限制：** 不选TSA供应商、法域、算法套件、HSM型号、Accuracy阈值、SLA、QPS、RPO/RTO或保留期限；不采购、创建云资源、证书或密钥，不调用真实TSA，不部署服务，不接生产Root/Anchor。
+- **状态：** DONE（仅provider-neutral生产架构与准入设计）；Provider评估/选型、采购、真实POC和生产部署由后续TAI-03/独立批准任务完成。ADR-111-002/003/004仍PROPOSED / NOT APPROVED，R111-11继续BLOCKING。

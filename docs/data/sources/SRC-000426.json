@@ -1,0 +1,18 @@
+{
+  "source_id": "SRC-000426",
+  "source_type": "standard_catalog",
+  "title": "RFC 5816 — ESSCertIDv2 Update for RFC 3161",
+  "publisher": "Internet Engineering Task Force (IETF)",
+  "author": "L. Santesson",
+  "url": "https://www.rfc-editor.org/rfc/rfc5816.html",
+  "version": "RFC 5816 (2010-03)",
+  "published_on": null,
+  "accessed_on": "2026-11-29",
+  "locator": "Update to signer certificate identification in RFC 3161 using ESSCertIDv2",
+  "language": "en",
+  "rights_status": "link_only",
+  "license_or_permission": null,
+  "notes": "Supports certificate identifier validation; it does not replace signer certificate chain and revocation validation.",
+  "authority_tier": "A",
+  "evidence_kind": "normative_requirement"
+}

@@ -1,0 +1,18 @@
+{
+  "source_id": "SRC-000421",
+  "source_type": "other",
+  "title": "eSignature FAQ — qualified electronic time stamps and EU Trusted Lists",
+  "publisher": "European Commission — Digital Building Blocks",
+  "author": null,
+  "url": "https://ec.europa.eu/digital-building-blocks/sites/spaces/DIGITAL/pages/880312429/eSignature%2BFAQ",
+  "version": "Online FAQ accessed 2026-11-29",
+  "published_on": null,
+  "accessed_on": "2026-11-29",
+  "locator": "Qualified time stamps are provided as a specific QTSP service; member-state Trusted Lists are authoritative source records, while the browser is a browsing interface",
+  "language": "en",
+  "rights_status": "link_only",
+  "license_or_permission": null,
+  "notes": "Official explanatory FAQ. The FAQ/browser is not itself a substitute for validating the signed national Trusted List content and the service history.",
+  "authority_tier": "A",
+  "evidence_kind": "official_documentation"
+}

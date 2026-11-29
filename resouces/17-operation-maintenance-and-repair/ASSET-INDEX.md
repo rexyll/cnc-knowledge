@@ -224,3 +224,9 @@
 | provider-grant-floor-witness-time-authority-interface-contract-v1.csv | Time Authority接口/恢复契约验收矩阵 / ASSET-000102 | 项目原创设计场景 | 2026-11-29 | 原创设计场景，待审批和执行 | CH17-T004 / Round111 / ADR-111-003 | 27项覆盖TA durable ledger、C1/C2/C3上游能力、响应丢失、nonce与idempotency边界、NotFound、authority rollback、token验证、accuracy/serial语义和Anchor绑定；全部PROPOSED_NOT_APPROVED / NOT_RUN |
 
 | provider-grant-floor-witness-time-authority-reference-model-v1.csv | Time Authority本地参考模型测试矩阵 / ASSET-000103 | 项目原创测试场景 | 2026-11-29 | 本地合成参考模型测试用例，非生产验证 | CH17 / Round111-TAI-01 / ADR-111-003 | 32项C1/C2/C3、能力/epoch fencing、崩溃恢复、并发、幂等、原始Token字节归档与事件链元数据完整性场景；32项本地synthetic unittest已通过CI Run 46280507605；不是真实TSA验证。 |
+
+
+
+| provider-grant-floor-witness-time-authority-provider-due-diligence-questionnaire-v1.csv | Provider供应商尽调问卷 / ASSET-000104 | 项目原创 | 2026-11-29 | 原创问卷，可在项目内使用；答案和证据待供应商提供 | CH17 / Round111-TAI-02 / ADR-111-004 / KNOW-000062 | PA-001～PA-035共35项，覆盖法定服务身份、标准profile、C1/C2、UTC/Accuracy、serial唯一性、HSM/PKI、DR、审计、合同与退出；未选供应商、未评价。 |
+| provider-grant-floor-witness-time-authority-production-acceptance-matrix-v1.csv | Time Authority生产部署验收矩阵 / ASSET-000105 | 项目原创设计场景 | 2026-11-29 | 原创验收门禁草案，待批准和执行 | CH17 / Round111-TAI-02 / ADR-111-004 / KNOW-000062 | ARCH-001～ARCH-040共40项，覆盖六个信任域、C1/C2恢复、evidence archive、UTC/Accuracy、HSM/证书、HA/DR、独立评估和Go-live；全部PROPOSED_NOT_APPROVED / NOT_RUN。 |
+

@@ -1866,3 +1866,6 @@
 
 
 **Round111-TAI-01本地参考模型验收（2026-11-29）：** 实现提交 `cdec7fd506df57de0bbc76f9d4a992c174771ecc` 的 [Knowledge Quality Run 46280507605](https://github.com/rexyll/cnc-knowledge/actions/runs/46280507605)两个必需Job success：全库1008项测试运行/40项skip，TAI专项32项通过，CH12 143项通过，strict lint 0 errors，CH17离线模拟30/0失败。ASSET-000103全部32项标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。该任务仅完成本地SQLite/文件/合成Provider参考模型，不验证真实TSA、供应商能力、RFC3161签名/证书、可信UTC、跨主机独立故障域或生产Root/Anchor；ADR-111-002/003仍PROPOSED / NOT APPROVED，R111-11继续BLOCKING。
+
+
+**Round111-TAI-02 — Time Authority生产部署架构与Provider准入（2026-11-29）：** 新增ADR-111-004，定义D1 Root/Continuity、D2 TA Orchestration、D3 TSA/TSU Issuance、D4 Evidence Archive、D5 Independent Epoch Witness、D6 Security/Audit六个职责域；比较外部托管TSA/QTSP、自建TSA/TSU和云KMS/HSM签名服务的边界。strict automated profile要求真实上游C1/C2；C3普通RFC 3161未知结果不能自动重发。新增PA-001～PA-035供应商尽调问卷（ASSET-000104）和ARCH-001～ARCH-040生产架构验收矩阵（ASSET-000105），登记SRC-000416～SRC-000428和KNOW-000062。EU-qualified仅为可选法域profile；法域、供应商、UTC精度、SLA、RPO/RTO、保留期和预算均待业务/法务批准。**状态：DONE（仅provider-neutral架构和准入设计）；** 没有采购/选型/真实TSA连接/生产部署；ADR-111-002/003/004仍PROPOSED / NOT APPROVED，R111-11仍BLOCKING。
