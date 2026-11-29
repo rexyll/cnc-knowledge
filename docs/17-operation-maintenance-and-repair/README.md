@@ -746,3 +746,15 @@ Etcd Floor强制模式要求调用方提供域外WitnessAttestationTrustKey，�
 
 
 **Round104验收：** [Knowledge Quality Run 46247132914](https://github.com/rexyll/cnc-knowledge/actions/runs/46247132914) 两个必需Job均success；全库834项unittest运行、40项跳过、794项通过；CH12数值资源143项通过；knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO。External Witness Anchor与Trust Registry仅完成架构设计，生产后端和独立故障域未部署。
+
+
+
+### 第一百零五轮：External Witness Anchor / Trust Registry 本地参考模型
+
+新增[Anchor与Trust Registry参考实现](../../scripts/spare_parts_provider_grant_floor_witness_external_anchor.py)及[专项测试](../../tests/test_spare_parts_provider_grant_floor_witness_external_anchor.py)。模型复用Round102 Ed25519 verifier，拆分为InMemoryExternalTrustRegistry与InMemoryExternalWitnessAnchor：包含初始trust bootstrap、双签key rotation、双审批标记、trust revision/effective anchor revision绑定、单向revoke、checkpoint摘要链、CAS、pending transition和精确commit readback。
+
+Anchor状态机强制PREPARED→COMMITTED→FINALIZED或PREPARED→ABORTED；每阶段绑定同一intent、严格递增Witness revision及精确head/root。支持整库旧snapshot、Witness ahead/fork、pending窗口、lost response、并发CAS、transition ID重放/复用、rotation/revocation等测试。
+
+**重要边界：** 当前实现是进程内volatile reference model，进程退出后状态丢失；不提供持久化/重启恢复、真实多进程或分布式线性一致、独立故障域、mTLS/RBAC或生产审批身份认证。approver仅为测试身份标记，不是可部署的授权系统。它验证协议逻辑，不构成生产anti-rollback服务，不接入SQLite Witness、Etcd或Production Unified。
+
+**Round105验收：** [Knowledge Quality Run 46251056949](https://github.com/rexyll/cnc-knowledge/actions/runs/46251056949)两个必需Job均success；全库850项unittest运行、40项跳过、810项通过；CH12数值资源143项通过；lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO。

@@ -1651,3 +1651,16 @@
 - **CI：** [Knowledge Quality Run 46247132914](https://github.com/rexyll/cnc-knowledge/actions/runs/46247132914)，设计提交head 93a4870dee995e898cabcd9dd3c1116873682bd2，两个必需Job均completed/success；全库834项unittest运行、40项跳过（794项通过）；CH12数值资源143项通过；knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - **限制：** 本轮仅设计，不实现生产EWA/Trust Registry/KMS/HSM/Etcd adapter；本地SQLite与Etcd fake不能证明独立物理故障域、EWA自身不可回滚或零RPO。RPO/RTO未演练前为UNKNOWN；digest不能重建丢失业务正文。
 - **安全边界：** Production Unified schema-v2仍为唯一生产authority；不执行迁移、Restore、业务激活或Cutover；含Grant history的通用Restore继续fail-closed。
+
+
+
+### 第一百零五轮任务计划：External Witness Anchor / Trust Registry 本地参考模型
+
+- **背景：** Round104已冻结EWA域外checkpoint、CAS、pending transition和Trust Registry协议；尚无可故障注入的接口参考实现。
+- **目标：** 实现独立模块，验证Anchor checkpoint链、单调revision、CAS/pending锁、精确重放/未知结果恢复、Witness旧快照/超前/分叉检测，以及Trust Registry初始注册、双签轮换、revision生效点和单向撤销。
+- **实现：** 新增scripts/spare_parts_provider_grant_floor_witness_external_anchor.py与专项测试tests/test_spare_parts_provider_grant_floor_witness_external_anchor.py。模块由InMemoryExternalTrustRegistry与InMemoryExternalWitnessAnchor组成，复用Round102 Ed25519 attestation verifier；checkpoint摘要采用RFC8785和domain separation。
+- **状态机：** 只允许PREPARED→COMMITTED→FINALIZED或PREPARED→ABORTED；每phase必须使用严格递增Witness revision、相同intent和精确head/root；FINALIZED必须匹配已锚定COMMITTED head。transition ID绑定唯一attestation digest，pending精确重放幂等，冲突或同ID异内容拒绝。
+- **Trust lifecycle：** 初始注册要求两个不同审批身份标记；轮换要求旧/新key对同一canonical claims双签、trust revision +1、key_id不复用，并绑定精确effective_anchor_revision；Anchor必须在对应下一个anchor revision同步信任后才接受新key。撤销为单向状态变化，撤销key不能签发新phase。
+- **测试：** 覆盖bootstrap、checkpoint CAS、pending锁、精确commit readback、旧数据库快照、Witness ahead/fork、lost response、transition重放/复用、并发CAS、四阶段生命周期、ABORT终态、双签轮换、anchor信任同步、撤销和审批/版本约束。
+- **限制：** 这是进程内volatile参考模型，不具备磁盘持久化、进程重启恢复、真实多进程/分布式线性一致、独立故障域、mTLS/RBAC或生产审批身份认证。approver字符串仅为测试占位；不接入SQLite Witness、Etcd或Production Unified，不可宣称生产anti-rollback。
+- **验收：** 全库Knowledge Quality CI两个必需Job通过；Production Unified schema-v2仍为唯一生产authority；不执行迁移、Restore、业务激活或Cutover。

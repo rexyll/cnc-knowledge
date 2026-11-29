@@ -115,3 +115,17 @@ EWA只锚定已成功提交的checkpoint。Anchor Prepare期间尚未完成的tr
 本轮冻结协议与威胁模型，不实现生产EWA、Trust Registry、KMS/HSM或Etcd adapter。Round105实现应先建立严格接口与本地故障注入参考模型，但必须清楚标记本地模型不能证明独立故障域；只有完成生产后端与故障域审计，才允许启用production strict mode。
 
 Production Unified schema-v2仍是唯一生产业务authority；本设计不授权数据迁移、Grant-aware Restore、业务激活或Cutover。任何包含Grant history的通用Restore继续fail-closed。
+
+
+
+## 12. Round105 本地参考模型实现与边界
+
+Round105新增[进程内Anchor/Trust Registry参考实现](../../scripts/spare_parts_provider_grant_floor_witness_external_anchor.py)和[专项测试](../../tests/test_spare_parts_provider_grant_floor_witness_external_anchor.py)。实现拆分为InMemoryExternalTrustRegistry与InMemoryExternalWitnessAnchor，复用Round102 Ed25519 verifier。Anchor checkpoint包含anchor/witness revision、head sequence/root、pending intent、last attestation digest/phase/intent、trust revision/key fingerprint、previous checkpoint digest和last transition ID；checkpoint摘要使用RFC8785 canonical JSON及domain separator。
+
+状态机严格限制PREPARED→COMMITTED→FINALIZED或PREPARED→ABORTED；每phase witness_revision必须恰为锚定revision+1，绑定相同intent和head/root。FINALIZED必须与此前COMMITTED的anchored next head一致；ABORTED保持previous head并清除pending。Anchor Prepare以expected anchor revision + checkpoint digest CAS；一个namespace至多一个pending。相同transition的精确Prepare重放幂等，Commit使用原transition ID和完全相同Envelope恢复，已完成Commit的精确readback幂等；同ID不同Envelope、过期CAS、并发竞争均拒绝。对账接口将Witness revision/head/root/last digest/pending与Anchor逐字段比较，可识别旧快照、超前状态和分叉。
+
+Trust Registry要求初始注册使用两个不同审批标记；key rotation需旧/新key对同一canonical rotation claims双签、trust revision递增、key_id不可复用，并把effective_anchor_revision绑定到Anchor下一revision。Anchor在双审批的trust sync后才接受新key；撤销单向推进并拒绝该key签发新phase。
+
+**严格边界：** 两个实现均为进程内volatile模型，进程退出后状态丢失；没有持久化、重启恢复、跨进程/跨主机线性一致、生产mTLS/RBAC、可验证审批身份或独立物理/备份故障域。审批字符串仅为测试占位。当前未接入SQLite Witness/Etcd业务事务，也不模拟真实生产EWA。该实现只能验证协议逻辑，不能宣称生产anti-rollback保证。
+
+CI：[Knowledge Quality Run 46251056949](https://github.com/rexyll/cnc-knowledge/actions/runs/46251056949)，两个必需Job均success；全库850项运行、40项跳过、810项通过；CH12 143项通过；lint 0 errors / 5 warnings；结构/data 0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO。

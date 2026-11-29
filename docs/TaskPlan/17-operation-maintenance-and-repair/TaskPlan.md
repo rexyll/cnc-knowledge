@@ -1751,3 +1751,15 @@
 - 最终CI：[Knowledge Quality Run 46247132914](https://github.com/rexyll/cnc-knowledge/actions/runs/46247132914)，两个必需Job均success；全库834项运行、40项跳过、794项通过；CH12 143项通过；lint 0 errors / 5 warnings；结构/data 0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO。
 - 本轮只交付架构，不实现生产EWA/Trust Registry/KMS/HSM/Etcd adapter；生产独立故障域和RPO/RTO仍未验证。
 - Production Unified schema-v2仍为唯一生产authority；未授权迁移、Grant-aware Restore、业务激活或Cutover；含Grant history的通用Restore继续fail-closed。
+
+
+
+### 第一百零五轮任务计划：External Witness Anchor / Trust Registry 本地参考模型
+
+- 实现scripts/spare_parts_provider_grant_floor_witness_external_anchor.py及专项测试，复用Round102签名attestation verifier。
+- InMemoryExternalTrustRegistry：双审批标记的初始注册、trust revision CAS、旧/新Ed25519双签轮换、key_id不可复用、effective_anchor_revision绑定、单向撤销。
+- InMemoryExternalWitnessAnchor：显式bootstrap、checkpoint digest链、anchor revision CAS、namespace pending锁、同transition精确重放、commit readback、Witness head/revision/digest/pending对账。
+- phase严格顺序：PREPARED→COMMITTED→FINALIZED或PREPARED→ABORTED；拒绝乱序、跳相、同ID不同digest、旧快照、超前head和root分叉。
+- 专项覆盖并发CAS、prepare/commit未知结果恢复、整库旧snapshot、rotation/revocation及审批/版本冲突。
+- 明确仅为进程内volatile模型，不提供持久化、重启恢复、跨进程线性一致、生产信任身份认证或物理独立故障域；不接入真实SQLite/Etcd/Production Unified。
+- 验收：专项测试和全库Knowledge Quality CI通过；不改变Restore/Cutover fail-closed边界。

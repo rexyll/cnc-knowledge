@@ -429,3 +429,11 @@ EtcdProviderGrantFloorAuthority新增require_signed_witness_attestations和witne
 External Trust Registry与Anchor checkpoint通过trust_revision绑定，定义域外双人审批、单调revision、旧新key双签轮换和单向撤销。EWA不可用、读到陈旧副本或无法证明其自身单调性时停止strict-witness写服务。生产RPO/RTO在独立故障域和恢复演练前均标记UNKNOWN；digest不能重建丢失业务正文。
 
 Round104仅冻结架构，不实现生产EWA、Trust Registry、KMS/HSM或真实Etcd adapter；Production Unified schema-v2仍为唯一生产authority，Grant-aware Restore/Cutover仍未授权。
+
+
+
+## 19. Round105 External Anchor 本地参考模型（未接入Etcd写路径）
+
+Round105新增独立的InMemoryExternalWitnessAnchor与InMemoryExternalTrustRegistry参考模块及专项测试，验证checkpoint CAS、pending锁、phase顺序、transition重放、整库回滚/超前/分叉检测、双签key rotation和单向revoke。该模块没有接入本Etcd Floor的业务Txn，也没有改变Round101/103逐笔提交顺序；Etcd InMemory fake仍不代表真实Raft/quorum。
+
+该参考模型进程内volatile，进程退出即丢失状态；不具备持久化、重启恢复、跨进程线性一致或生产审批认证。因此不得将其作为生产EWA adapter或上线门禁。Production Unified schema-v2仍为唯一生产authority；Grant-aware Restore/Cutover仍未实现。

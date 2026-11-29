@@ -136,3 +136,20 @@
 - **安全边界：** Production Unified schema-v2仍为唯一生产authority；不执行迁移、Restore、业务激活或Cutover；含Grant history的通用Restore继续fail-closed。
 - **最终CI：** [Knowledge Quality Run 46247132914](https://github.com/rexyll/cnc-knowledge/actions/runs/46247132914)，两个必需Job均completed/success；全库834项unittest运行、40项跳过、794项通过；CH12 143项通过；knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - **状态：** DONE（2026-11-29；域外Anchor与Trust Registry架构、跨存储恢复协议及安全边界设计通过main Knowledge Quality CI）。
+
+
+
+## CNC Knowledge Base — Round 105（External Witness Anchor / Trust Registry 本地参考模型，2026-11-29，Asia/Shanghai）
+
+- **Repository / branch：** rexyll/cnc-knowledge / main；仅在main提交，未创建分支。
+- **背景：** Round104完成EWA域外checkpoint、CAS、pending transition与Trust Registry协议设计；本轮将关键逻辑实现为可故障注入的本地参考模型。
+- **新增代码：** scripts/spare_parts_provider_grant_floor_witness_external_anchor.py；新增专项测试tests/test_spare_parts_provider_grant_floor_witness_external_anchor.py。
+- **Anchor模型：** InMemoryExternalWitnessAnchor维护按(witness_id, namespace_id)分区的checkpoint、单调anchor_revision、witness_revision、head sequence/root、pending intent、last attestation digest、phase/intent、trust revision/key fingerprint、previous checkpoint digest与last transition ID。使用RFC8785 canonical JSON + domain-separated SHA-256 checkpoint digest；Prepare使用expected revision + digest CAS，每namespace单pending；精确重放幂等、同ID异内容和过期CAS拒绝；Commit需原transition ID和相同attestation digest，支持lost-response精确readback。
+- **phase约束：** 严格PREPARED→COMMITTED→FINALIZED或PREPARED→ABORTED；Witness revision逐phase严格+1；COMMITTED绑定next head，FINALIZED核对已提交head，ABORTED保持previous head并清pending。禁止跳相/乱序。
+- **Trust Registry：** 初始注册需两个不同审批标记；轮换要求旧/新Ed25519 key对相同canonical claims双签、trust revision递增、key_id不可复用及effective_anchor_revision精确绑定；Anchor须双审批同步trust revision后才接受新key；撤销单向，撤销key不能签发新phase。
+- **测试覆盖：** bootstrap、CAS/pending、exact replay/readback、old whole-Witness snapshot、ahead/fork、lost commit response、transition ID reuse、concurrent CAS one-winner、phase完整生命周期/ABORT终态、双签轮换、anchor trust sync、revocation、审批及revision约束。专项16项全部通过。
+- **最终CI：** [Knowledge Quality Run 46251056949](https://github.com/rexyll/cnc-knowledge/actions/runs/46251056949)，head SHA c11283b7b9482b1f518d8db7d793df465dc3eb8b，两个必需Job均completed/success；全库850项unittest运行、40项跳过、810项通过；CH12 143项通过；knowledge lint 0 errors / 5 warnings；结构/data 0 errors；CH17离线模拟30项、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **实现修正记录：** 初次把key rotation的effective_anchor_revision绑定到checkpoint后，测试fixture仍使用旧激活revision，导致两项rotation用例失败；将fixture与锚点同步目标统一后，最终CI全部通过。
+- **限制：** 这是进程内volatile reference model，进程退出状态丢失；不具备持久化/重启恢复、真实多进程/分布式线性一致、生产审批身份认证、mTLS/RBAC或独立物理故障域；approver字符串仅为测试占位。未接入SQLite Witness、Etcd业务Txn或Production Unified，不构成生产anti-rollback服务。
+- **安全边界：** Production Unified schema-v2仍为唯一生产authority；不执行迁移、Restore、业务激活或Cutover；含Grant history的通用Restore继续fail-closed。
+- **状态：** DONE（本地协议参考模型、16项专项测试及全库Knowledge Quality CI通过main）。
