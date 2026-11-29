@@ -289,3 +289,15 @@
 - **CI：** 代码提交 `8b8700dbe6fd878d54086691dbe90b12d2438cb2` 对应Knowledge Quality两个必需Job通过；全库919项测试运行、40项环境跳过；CH12资源测试Job成功。
 - **下一步：** 将journal与Round109 adapter做本地集成，保证先落盘再发送；用模拟服务覆盖提交成功、响应丢失、服务明确未提交和进程重启后的GetRequest/精确重放。
 - **状态：** IN PROGRESS。journal仅为客户端本地恢复记录，不是独立anti-rollback authority；服务端仍是volatile fake。
+
+
+## Round110：Durable Client Request Journal（2026-11-29）
+
+- 新增 `scripts/spare_parts_provider_grant_floor_witness_request_journal.py`：SQLite WAL、synchronous=FULL、RFC8785 canonical request、request digest、不可变request/event行、PENDING/OUTCOME_UNKNOWN/COMMITTED/REJECTED状态及SHA-256 append-only event chain。
+- 精确重试要求服务明确证明原请求未提交；保持原request_id和canonical request不变。进程重启后可重新打开journal并枚举未决请求。
+- 专项测试覆盖重复请求幂等、ID复用拒绝、重启恢复、proof-gated retry、终态、SQLite不可变触发器、request/event篡改和并发重复prepare。
+- 新增参考文档 `docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-request-journal-reference-model.md`，明确journal仅为本地客户端持久化，不是独立防回滚authority；当前mark_committed只接收摘要，不能替代receipt验签。
+- 顺手修复Round109 adapter eager setdefault导致request_id factory被无谓调用的问题，改为惰性分配并加入断言。
+- **CI：** [Knowledge Quality run 46260863461](https://github.com/rexyll/cnc-knowledge/actions/runs/46260863461)，两个必需Job成功；全库918项运行、40项环境跳过；CH12数值资源测试143项通过。
+- **下一步：** 实现journal与Round109服务fake的端到端coordinator：先持久化再发送；超时后GetRequest；固定service/epoch/key/trust revision验签；服务证明未提交后原样重试；跨进程重启故障注入。
+- **状态：** IN PROGRESS。服务fake仍为进程内volatile；SQLite journal不是独立高水位根；未连接生产authority，不执行迁移、Restore、激活或Cutover。
