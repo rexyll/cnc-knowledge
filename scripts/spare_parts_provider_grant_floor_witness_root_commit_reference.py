@@ -1,0 +1,895 @@
+#!/usr/bin/env python3
+"""Round111 local reference model for the independent Root commit protocol.
+
+This is a crash-injectable, file-backed contract model using separate local
+SQLite files and a content-addressed directory. It is NOT a distributed
+consensus system, a separately administered trust domain, WORM storage, an
+HSM/KMS integration, or a production anti-rollback authority.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import sqlite3
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Mapping
+
+import rfc8785
+
+FORMAT = "cnc-witness-root-commit-reference-v1"
+ZERO = "0" * 64
+IDENTITY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
+NAMESPACE = re.compile(r"/cnc/migration/isolated/[A-Za-z0-9][A-Za-z0-9._-]{0,63}/\Z")
+DIGEST = re.compile(r"[0-9a-f]{64}\Z")
+REQUEST_DOMAIN = b"cnc-witness-root-request-v1\x00"
+RECORD_DOMAIN = b"cnc-witness-root-record-v1\x00"
+ENVELOPE_DOMAIN = b"cnc-witness-root-envelope-v1\x00"
+ROOT_COMMIT_DOMAIN = b"cnc-witness-root-commit-v1\x00"
+CONTINUITY_DOMAIN = b"cnc-witness-root-continuity-v1\x00"
+
+
+class RootCommitError(RuntimeError):
+    """Base validation or protocol error."""
+
+
+class RootCommitConflict(RootCommitError):
+    """Idempotency, CAS or state-transition conflict."""
+
+
+class RootCommitIntegrityError(RootCommitError):
+    """An immutable object or hash chain failed verification."""
+
+
+class RootGenerationMismatch(RootCommitError):
+    """The caller's pinned service generation is not the request generation."""
+
+
+class RootContinuityGap(RootCommitError):
+    """A Root position cannot be appended without its predecessor."""
+
+
+class SimulatedCrash(RuntimeError):
+    """Deterministic crash point used only by contract tests."""
+
+
+@dataclass(frozen=True)
+class EnvelopeReference:
+    uri: str
+    digest: str
+    version: str
+
+
+def _canonical(value: Any) -> bytes:
+    try:
+        return rfc8785.dumps(value)
+    except (TypeError, ValueError, UnicodeError) as exc:
+        raise RootCommitError("value is not RFC 8785 canonicalizable JSON") from exc
+
+
+def _digest(domain: bytes, value: Any) -> str:
+    return hashlib.sha256(domain + _canonical(value)).hexdigest()
+
+
+def _identity(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not IDENTITY.fullmatch(value):
+        raise RootCommitError(f"{field} has invalid identity syntax")
+    return value
+
+
+def _namespace(value: Any) -> str:
+    if not isinstance(value, str) or len(value) > 192 or not NAMESPACE.fullmatch(value):
+        raise RootCommitError("namespace_id must be one isolated migration namespace")
+    return value
+
+
+def _integer(value: Any, field: str, minimum: int = 0) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < minimum or value > (1 << 63) - 1:
+        raise RootCommitError(f"{field} must be a bounded integer")
+    return value
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise RootCommitIntegrityError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def _decode_json(raw: bytes) -> dict[str, Any]:
+    try:
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        raise RootCommitIntegrityError("stored object is not valid UTF-8 JSON") from exc
+    if not isinstance(value, dict):
+        raise RootCommitIntegrityError("stored object must be a JSON object")
+    return value
+
+
+class ImmutableEnvelopeArchive:
+    """Local write-once content-addressed archive used by disposable tests."""
+
+    def __init__(self, directory: str | Path) -> None:
+        self.directory = Path(directory)
+        self.directory.mkdir(parents=True, exist_ok=True)
+
+    def _path(self, digest: str) -> Path:
+        if not isinstance(digest, str) or not DIGEST.fullmatch(digest):
+            raise RootCommitIntegrityError("archive digest is not canonical SHA-256")
+        return self.directory / (digest + ".json")
+
+    def put_if_absent(self, envelope: Mapping[str, Any]) -> EnvelopeReference:
+        raw = _canonical(dict(envelope))
+        digest = hashlib.sha256(ENVELOPE_DOMAIN + raw).hexdigest()
+        path = self._path(digest)
+        try:
+            descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            existing = path.read_bytes()
+            if hashlib.sha256(ENVELOPE_DOMAIN + existing).hexdigest() != digest or existing != raw:
+                raise RootCommitIntegrityError("existing content-addressed object differs from exact envelope")
+        else:
+            try:
+                view = memoryview(raw)
+                while view:
+                    written = os.write(descriptor, view)
+                    if written <= 0:
+                        raise OSError("short archive write")
+                    view = view[written:]
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+            try:
+                directory_fd = os.open(self.directory, os.O_RDONLY)
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+            except OSError:
+                # Directory fsync is best effort on platforms that do not support it.
+                pass
+        return EnvelopeReference("sha256:" + digest, digest, digest)
+
+    def read(self, reference: EnvelopeReference | str) -> dict[str, Any]:
+        uri = reference.uri if isinstance(reference, EnvelopeReference) else reference
+        if not isinstance(uri, str) or not uri.startswith("sha256:"):
+            raise RootCommitIntegrityError("archive reference must use sha256 content addressing")
+        digest = uri[7:]
+        raw = self._path(digest).read_bytes()
+        if hashlib.sha256(ENVELOPE_DOMAIN + raw).hexdigest() != digest:
+            raise RootCommitIntegrityError("archive object digest mismatch")
+        return _decode_json(raw)
+
+
+class SQLiteRootContinuityAnchor:
+    """Append-only local continuity ledger; not a real WORM or independent trust domain."""
+
+    def __init__(self, database: str | Path) -> None:
+        self.database = str(database)
+        Path(self.database).parent.mkdir(parents=True, exist_ok=True)
+        with self._connect() as connection:
+            connection.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS anchor_meta (
+                    singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+                    head_position INTEGER NOT NULL,
+                    head_digest TEXT NOT NULL
+                );
+                INSERT OR IGNORE INTO anchor_meta(singleton, head_position, head_digest)
+                VALUES(1, 0, '0000000000000000000000000000000000000000000000000000000000000000');
+                CREATE TABLE IF NOT EXISTS anchor_entries (
+                    position INTEGER PRIMARY KEY,
+                    commit_id TEXT NOT NULL UNIQUE,
+                    commit_digest TEXT NOT NULL,
+                    root_previous_digest TEXT NOT NULL,
+                    anchor_previous_digest TEXT NOT NULL,
+                    entry_digest TEXT NOT NULL
+                );
+                """
+            )
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self.database, timeout=15, isolation_level=None)
+        connection.execute("PRAGMA busy_timeout=15000")
+        connection.execute("PRAGMA synchronous=FULL")
+        return connection
+
+    def head(self) -> tuple[int, str]:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT head_position, head_digest FROM anchor_meta WHERE singleton=1"
+            ).fetchone()
+        return int(row[0]), str(row[1])
+
+    def append(self, proof: Mapping[str, Any]) -> dict[str, Any]:
+        position = _integer(proof.get("root_position"), "root_position", 1)
+        commit_id = _identity(proof.get("commit_id"), "commit_id")
+        commit_digest = proof.get("commit_digest")
+        previous_root_digest = proof.get("previous_root_digest")
+        if not isinstance(commit_digest, str) or not DIGEST.fullmatch(commit_digest):
+            raise RootCommitIntegrityError("commit_digest is invalid")
+        if not isinstance(previous_root_digest, str) or not DIGEST.fullmatch(previous_root_digest):
+            raise RootCommitIntegrityError("previous_root_digest is invalid")
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            existing = connection.execute(
+                "SELECT position, commit_digest FROM anchor_entries WHERE commit_id=?",
+                (commit_id,),
+            ).fetchone()
+            if existing:
+                if int(existing[0]) != position or existing[1] != commit_digest:
+                    connection.rollback()
+                    raise RootCommitIntegrityError("Root commit ID is already anchored with different evidence")
+                connection.commit()
+                return self.get_entry(position)
+            head_position, head_digest = connection.execute(
+                "SELECT head_position, head_digest FROM anchor_meta WHERE singleton=1"
+            ).fetchone()
+            if position != int(head_position) + 1 or previous_root_digest != head_digest:
+                connection.rollback()
+                raise RootContinuityGap("continuity append must be the next contiguous Root position")
+            fields = {
+                "position": position,
+                "commit_id": commit_id,
+                "commit_digest": commit_digest,
+                "root_previous_digest": previous_root_digest,
+                "anchor_previous_digest": head_digest,
+            }
+            entry_digest = _digest(CONTINUITY_DOMAIN, fields)
+            connection.execute(
+                """INSERT INTO anchor_entries
+                   (position, commit_id, commit_digest, root_previous_digest,
+                    anchor_previous_digest, entry_digest)
+                   VALUES(?,?,?,?,?,?)""",
+                (position, commit_id, commit_digest, previous_root_digest, head_digest, entry_digest),
+            )
+            connection.execute(
+                "UPDATE anchor_meta SET head_position=?, head_digest=? WHERE singleton=1",
+                (position, entry_digest),
+            )
+            connection.commit()
+        return self.get_entry(position)
+
+    def get_entry(self, position: int) -> dict[str, Any]:
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT position, commit_id, commit_digest, root_previous_digest,
+                          anchor_previous_digest, entry_digest
+                   FROM anchor_entries WHERE position=?""",
+                (position,),
+            ).fetchone()
+        if row is None:
+            raise RootCommitIntegrityError("continuity entry is missing")
+        return {
+            "position": int(row[0]), "commit_id": row[1], "commit_digest": row[2],
+            "root_previous_digest": row[3], "anchor_previous_digest": row[4],
+            "entry_digest": row[5],
+        }
+
+    def contains(self, proof: Mapping[str, Any]) -> bool:
+        try:
+            entry = self.get_entry(int(proof["root_position"]))
+        except (KeyError, ValueError, RootCommitIntegrityError):
+            return False
+        return (
+            entry["commit_id"] == proof.get("commit_id")
+            and entry["commit_digest"] == proof.get("commit_digest")
+            and entry["root_previous_digest"] == proof.get("previous_root_digest")
+        )
+
+    def verify_chain(self) -> tuple[int, str]:
+        position, previous_entry_digest = 0, ZERO
+        previous_root_digest = ZERO
+        with self._connect() as connection:
+            entries = connection.execute(
+                """SELECT position, commit_id, commit_digest, root_previous_digest,
+                          anchor_previous_digest, entry_digest
+                   FROM anchor_entries ORDER BY position"""
+            ).fetchall()
+        for row in entries:
+            fields = {
+                "position": int(row[0]), "commit_id": row[1], "commit_digest": row[2],
+                "root_previous_digest": row[3], "anchor_previous_digest": row[4],
+            }
+            position += 1
+            if fields["position"] != position:
+                raise RootCommitIntegrityError("continuity sequence contains a gap")
+            if fields["anchor_previous_digest"] != previous_entry_digest:
+                raise RootCommitIntegrityError("continuity hash chain predecessor mismatch")
+            if fields["root_previous_digest"] != previous_root_digest:
+                raise RootCommitIntegrityError("Root log predecessor mismatch")
+            expected = _digest(CONTINUITY_DOMAIN, fields)
+            if expected != row[5]:
+                raise RootCommitIntegrityError("continuity entry digest mismatch")
+            previous_entry_digest = expected
+            previous_root_digest = fields["commit_digest"]
+        declared = self.head()
+        if declared != (position, previous_entry_digest):
+            raise RootCommitIntegrityError("continuity head does not match append-only entries")
+        return declared
+
+
+class SQLiteRootAuthority:
+    """Durable local Root contract model with atomic per-file SQLite transactions."""
+
+    def __init__(
+        self, database: str | Path, *, service_id: str, service_epoch: int, cluster_id: str,
+        key_id: str = "local-candidate-key", trust_revision: int = 1, policy_revision: int = 1,
+    ) -> None:
+        self.database = str(database)
+        self.service_id = _identity(service_id, "service_id")
+        self.service_epoch = _integer(service_epoch, "service_epoch", 1)
+        self.cluster_id = _identity(cluster_id, "cluster_id")
+        self.key_id = _identity(key_id, "key_id")
+        self.trust_revision = _integer(trust_revision, "trust_revision", 1)
+        self.policy_revision = _integer(policy_revision, "policy_revision", 1)
+        Path(self.database).parent.mkdir(parents=True, exist_ok=True)
+        with self._connect() as connection:
+            connection.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS root_meta (
+                    singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+                    service_id TEXT NOT NULL,
+                    service_epoch INTEGER NOT NULL,
+                    cluster_id TEXT NOT NULL,
+                    root_position INTEGER NOT NULL,
+                    root_digest TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS namespace_heads (
+                    witness_id TEXT NOT NULL,
+                    namespace_id TEXT NOT NULL,
+                    namespace_generation TEXT NOT NULL,
+                    sequence INTEGER NOT NULL,
+                    record_digest TEXT NOT NULL,
+                    PRIMARY KEY(witness_id, namespace_id, namespace_generation)
+                );
+                CREATE TABLE IF NOT EXISTS root_requests (
+                    request_id TEXT PRIMARY KEY,
+                    service_id TEXT NOT NULL,
+                    service_epoch INTEGER NOT NULL,
+                    cluster_id TEXT NOT NULL,
+                    witness_id TEXT NOT NULL,
+                    namespace_id TEXT NOT NULL,
+                    namespace_generation TEXT NOT NULL,
+                    operation TEXT NOT NULL,
+                    request_digest TEXT NOT NULL,
+                    request_json BLOB NOT NULL,
+                    status TEXT NOT NULL,
+                    envelope_ref TEXT,
+                    envelope_digest TEXT,
+                    namespace_sequence INTEGER,
+                    record_digest TEXT,
+                    root_position INTEGER,
+                    previous_root_digest TEXT,
+                    commit_digest TEXT,
+                    rejection_code TEXT
+                );
+                CREATE TABLE IF NOT EXISTS root_log (
+                    position INTEGER PRIMARY KEY,
+                    commit_id TEXT NOT NULL UNIQUE,
+                    previous_root_digest TEXT NOT NULL,
+                    commit_digest TEXT NOT NULL,
+                    commit_json BLOB NOT NULL
+                );
+                """
+            )
+            row = connection.execute(
+                "SELECT service_id, service_epoch, cluster_id FROM root_meta WHERE singleton=1"
+            ).fetchone()
+            if row is None:
+                connection.execute(
+                    """INSERT INTO root_meta
+                       (singleton, service_id, service_epoch, cluster_id, root_position, root_digest)
+                       VALUES(1,?,?,?,?,?)""",
+                    (self.service_id, self.service_epoch, self.cluster_id, 0, ZERO),
+                )
+            elif row != (self.service_id, self.service_epoch, self.cluster_id):
+                raise RootGenerationMismatch("constructor identity differs from persisted active Root generation")
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self.database, timeout=15, isolation_level=None)
+        connection.execute("PRAGMA busy_timeout=15000")
+        connection.execute("PRAGMA foreign_keys=ON")
+        connection.execute("PRAGMA synchronous=FULL")
+        return connection
+
+    def _assert_active(self, connection: sqlite3.Connection) -> None:
+        row = connection.execute(
+            "SELECT service_id, service_epoch, cluster_id FROM root_meta WHERE singleton=1"
+        ).fetchone()
+        if row != (self.service_id, self.service_epoch, self.cluster_id):
+            raise RootGenerationMismatch("caller is not pinned to the active Root service generation")
+
+    @staticmethod
+    def _request_from_row(row: tuple[Any, ...]) -> dict[str, Any]:
+        names = (
+            "request_id", "service_id", "service_epoch", "cluster_id", "witness_id",
+            "namespace_id", "namespace_generation", "operation", "request_digest",
+            "request_json", "status", "envelope_ref", "envelope_digest",
+            "namespace_sequence", "record_digest", "root_position",
+            "previous_root_digest", "commit_digest", "rejection_code",
+        )
+        result = dict(zip(names, row))
+        result["service_epoch"] = int(result["service_epoch"])
+        result["request"] = _decode_json(bytes(result.pop("request_json")))
+        return result
+
+    def _select_request(self, connection: sqlite3.Connection, request_id: str) -> dict[str, Any]:
+        row = connection.execute(
+            """SELECT request_id, service_id, service_epoch, cluster_id, witness_id,
+                      namespace_id, namespace_generation, operation, request_digest,
+                      request_json, status, envelope_ref, envelope_digest,
+                      namespace_sequence, record_digest, root_position,
+                      previous_root_digest, commit_digest, rejection_code
+               FROM root_requests WHERE request_id=?""",
+            (request_id,),
+        ).fetchone()
+        if row is None:
+            raise RootCommitError("request ID is unknown to the Root")
+        return self._request_from_row(row)
+
+    def prepare_request(
+        self, *, request_id: str, witness_id: str, namespace_id: str,
+        namespace_generation: str, operation: str, expected_sequence: int,
+        expected_record_digest: str, payload: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        rid = _identity(request_id, "request_id")
+        wid = _identity(witness_id, "witness_id")
+        ns = _namespace(namespace_id)
+        generation = _identity(namespace_generation, "namespace_generation")
+        op = _identity(operation, "operation")
+        sequence = _integer(expected_sequence, "expected_sequence")
+        if not isinstance(expected_record_digest, str) or not DIGEST.fullmatch(expected_record_digest):
+            raise RootCommitError("expected_record_digest must be lowercase SHA-256 hex")
+        if not isinstance(payload, Mapping):
+            raise RootCommitError("payload must be a JSON object")
+        request = {
+            "format": FORMAT, "service_id": self.service_id, "service_epoch": self.service_epoch,
+            "cluster_id": self.cluster_id, "witness_id": wid, "namespace_id": ns,
+            "namespace_generation": generation, "operation": op,
+            "expected_sequence": sequence, "expected_record_digest": expected_record_digest,
+            "key_id": self.key_id, "trust_revision": self.trust_revision,
+            "policy_revision": self.policy_revision, "payload": dict(payload),
+        }
+        raw = _canonical(request)
+        request_digest = hashlib.sha256(REQUEST_DOMAIN + raw).hexdigest()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self._assert_active(connection)
+            existing = connection.execute(
+                "SELECT request_digest, service_id, service_epoch, cluster_id FROM root_requests WHERE request_id=?",
+                (rid,),
+            ).fetchone()
+            if existing:
+                if existing[0] != request_digest:
+                    connection.rollback()
+                    raise RootCommitConflict("IDEMPOTENCY_KEY_REUSE")
+                if existing[1:] != (self.service_id, self.service_epoch, self.cluster_id):
+                    connection.rollback()
+                    raise RootGenerationMismatch("request ID belongs to a different service generation")
+                connection.commit()
+                return self._get_request(rid)
+            connection.execute(
+                """INSERT INTO root_requests
+                   (request_id, service_id, service_epoch, cluster_id, witness_id, namespace_id,
+                    namespace_generation, operation, request_digest, request_json, status)
+                   VALUES(?,?,?,?,?,?,?,?,?,?,'PREPARED')""",
+                (rid, self.service_id, self.service_epoch, self.cluster_id, wid, ns,
+                 generation, op, request_digest, raw),
+            )
+            connection.commit()
+        return self._get_request(rid)
+
+    def _get_request(self, request_id: str) -> dict[str, Any]:
+        with self._connect() as connection:
+            return self._select_request(connection, request_id)
+
+    def _envelope_from_request(self, request: Mapping[str, Any]) -> dict[str, Any]:
+        body = {
+            "format": FORMAT, "service_id": request["service_id"],
+            "service_epoch": request["service_epoch"], "cluster_id": request["cluster_id"],
+            "witness_id": request["witness_id"], "namespace_id": request["namespace_id"],
+            "namespace_generation": request["namespace_generation"],
+            "sequence": request["expected_sequence"] + 1,
+            "previous_record_digest": request["expected_record_digest"],
+            "operation": request["operation"], "request_id": request["request_id"],
+            "request_digest": request["request_digest"], "payload": request["payload"],
+            "key_id": request["key_id"], "trust_revision": request["trust_revision"],
+            "policy_revision": request["policy_revision"],
+        }
+        record_digest = _digest(RECORD_DOMAIN, body)
+        record = dict(body, record_digest=record_digest)
+        candidate_claim = {
+            "service_id": request["service_id"], "service_epoch": request["service_epoch"],
+            "cluster_id": request["cluster_id"], "namespace_id": request["namespace_id"],
+            "namespace_generation": request["namespace_generation"],
+            "request_id": request["request_id"], "request_digest": request["request_digest"],
+            "operation": request["operation"], "sequence": record["sequence"],
+            "previous_record_digest": record["previous_record_digest"],
+            "record_digest": record_digest, "key_id": request["key_id"],
+            "trust_revision": request["trust_revision"], "policy_revision": request["policy_revision"],
+        }
+        return {
+            "envelope_version": 1, "request": dict(request), "record": record,
+            "candidate_receipt_claim": candidate_claim,
+        }
+
+    def build_envelope(self, request_id: str) -> dict[str, Any]:
+        with self._connect() as connection:
+            connection.execute("BEGIN")
+            self._assert_active(connection)
+            request = self._select_request(connection, request_id)
+            connection.commit()
+        if request["status"] not in {"PREPARED", "ENVELOPE_BOUND"}:
+            raise RootCommitConflict("an envelope can only be built for a prepared request")
+        return self._envelope_from_request(request)
+
+    def bind_envelope(self, request_id: str, reference: EnvelopeReference) -> dict[str, Any]:
+        if not isinstance(reference, EnvelopeReference) or reference.uri != "sha256:" + reference.digest:
+            raise RootCommitError("invalid immutable envelope reference")
+        if reference.version != reference.digest:
+            raise RootCommitError("archive version must be the immutable content digest")
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self._assert_active(connection)
+            request = self._select_request(connection, request_id)
+            if request["status"] == "ENVELOPE_BOUND":
+                if (request["envelope_ref"], request["envelope_digest"]) != (reference.uri, reference.digest):
+                    connection.rollback()
+                    raise RootCommitIntegrityError("reservation is already bound to another envelope")
+                connection.commit()
+                return self._get_request(request_id)
+            if request["status"] != "PREPARED":
+                connection.rollback()
+                raise RootCommitConflict("request is not in PREPARED state")
+            connection.execute(
+                """UPDATE root_requests SET status='ENVELOPE_BOUND',
+                   envelope_ref=?, envelope_digest=? WHERE request_id=?""",
+                (reference.uri, reference.digest, request_id),
+            )
+            connection.commit()
+        return self._get_request(request_id)
+
+    def commit_cas(self, request_id: str, archive: ImmutableEnvelopeArchive) -> dict[str, Any]:
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self._assert_active(connection)
+            request = self._select_request(connection, request_id)
+            if request["status"] == "ROOT_COMMITTED_PENDING_CONTINUITY":
+                connection.commit()
+                return request
+            if request["status"] == "REJECTED":
+                connection.commit()
+                return request
+            if request["status"] != "ENVELOPE_BOUND":
+                connection.rollback()
+                raise RootCommitConflict("CommitCAS requires ENVELOPE_BOUND")
+            envelope = archive.read(request["envelope_ref"])
+            expected_envelope = self._envelope_from_request(request)
+            if _canonical(envelope) != _canonical(expected_envelope):
+                connection.rollback()
+                raise RootCommitIntegrityError("archive envelope does not match the immutable Root request")
+            head = connection.execute(
+                """SELECT sequence, record_digest FROM namespace_heads
+                   WHERE witness_id=? AND namespace_id=? AND namespace_generation=?""",
+                (request["witness_id"], request["namespace_id"], request["namespace_generation"]),
+            ).fetchone()
+            current_sequence, current_digest = (0, ZERO) if head is None else (int(head[0]), str(head[1]))
+            if (
+                current_sequence != request["request"]["expected_sequence"]
+                or current_digest != request["request"]["expected_record_digest"]
+            ):
+                connection.execute(
+                    "UPDATE root_requests SET status='REJECTED', rejection_code='CAS_CONFLICT' WHERE request_id=?",
+                    (request_id,),
+                )
+                connection.commit()
+                return self._get_request(request_id)
+            meta = connection.execute(
+                "SELECT root_position, root_digest FROM root_meta WHERE singleton=1"
+            ).fetchone()
+            root_position, previous_root_digest = int(meta[0]) + 1, str(meta[1])
+            record = envelope["record"]
+            commit_body = {
+                "format": FORMAT, "root_position": root_position,
+                "previous_root_digest": previous_root_digest, "commit_id": request_id,
+                "service_id": request["service_id"], "service_epoch": request["service_epoch"],
+                "cluster_id": request["cluster_id"], "witness_id": request["witness_id"],
+                "namespace_id": request["namespace_id"],
+                "namespace_generation": request["namespace_generation"],
+                "request_digest": request["request_digest"],
+                "envelope_ref": request["envelope_ref"],
+                "envelope_digest": request["envelope_digest"],
+                "namespace_sequence": record["sequence"], "record_digest": record["record_digest"],
+            }
+            commit_digest = _digest(ROOT_COMMIT_DOMAIN, commit_body)
+            commit_json = _canonical(dict(commit_body, commit_digest=commit_digest))
+            connection.execute(
+                """INSERT INTO root_log
+                   (position, commit_id, previous_root_digest, commit_digest, commit_json)
+                   VALUES(?,?,?,?,?)""",
+                (root_position, request_id, previous_root_digest, commit_digest, commit_json),
+            )
+            connection.execute(
+                """INSERT INTO namespace_heads
+                   (witness_id, namespace_id, namespace_generation, sequence, record_digest)
+                   VALUES(?,?,?,?,?)
+                   ON CONFLICT(witness_id, namespace_id, namespace_generation)
+                   DO UPDATE SET sequence=excluded.sequence, record_digest=excluded.record_digest""",
+                (request["witness_id"], request["namespace_id"], request["namespace_generation"],
+                 record["sequence"], record["record_digest"]),
+            )
+            connection.execute(
+                """UPDATE root_meta SET root_position=?, root_digest=? WHERE singleton=1""",
+                (root_position, commit_digest),
+            )
+            connection.execute(
+                """UPDATE root_requests SET status='ROOT_COMMITTED_PENDING_CONTINUITY',
+                   namespace_sequence=?, record_digest=?, root_position=?,
+                   previous_root_digest=?, commit_digest=? WHERE request_id=?""",
+                (record["sequence"], record["record_digest"], root_position,
+                 previous_root_digest, commit_digest, request_id),
+            )
+            connection.commit()
+        return self._get_request(request_id)
+
+    def get_commit_proof(self, request_id: str) -> dict[str, Any]:
+        request = self._get_request(request_id)
+        if request["status"] not in {"ROOT_COMMITTED_PENDING_CONTINUITY", "COMMITTED"}:
+            raise RootCommitConflict("request has no Root commit to anchor")
+        return {
+            "root_position": request["root_position"], "commit_id": request_id,
+            "commit_digest": request["commit_digest"],
+            "previous_root_digest": request["previous_root_digest"],
+        }
+
+    def get_request_status(
+        self, request_id: str, *, expected_service_id: str, expected_service_epoch: int,
+        expected_cluster_id: str, continuity: SQLiteRootContinuityAnchor,
+    ) -> dict[str, Any] | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT request_id, service_id, service_epoch, cluster_id, witness_id,
+                          namespace_id, namespace_generation, operation, request_digest,
+                          request_json, status, envelope_ref, envelope_digest,
+                          namespace_sequence, record_digest, root_position,
+                          previous_root_digest, commit_digest, rejection_code
+                   FROM root_requests WHERE request_id=?""",
+                (request_id,),
+            ).fetchone()
+            active = connection.execute(
+                "SELECT service_id, service_epoch, cluster_id FROM root_meta WHERE singleton=1"
+            ).fetchone()
+        if row is None:
+            if active != (expected_service_id, expected_service_epoch, expected_cluster_id):
+                raise RootGenerationMismatch("NotFound is not authoritative for a retired or unknown generation")
+            return None
+        request = self._request_from_row(row)
+        if (request["service_id"], request["service_epoch"], request["cluster_id"]) != (
+            expected_service_id, expected_service_epoch, expected_cluster_id
+        ):
+            raise RootGenerationMismatch("request belongs to a different service generation")
+        if request["status"] == "ROOT_COMMITTED_PENDING_CONTINUITY":
+            proof = self.get_commit_proof(request_id)
+            if continuity.contains(proof):
+                request["status"] = "COMMITTED"
+        return request
+
+    def get_head(self, witness_id: str, namespace_id: str, namespace_generation: str) -> tuple[int, str]:
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT sequence, record_digest FROM namespace_heads
+                   WHERE witness_id=? AND namespace_id=? AND namespace_generation=?""",
+                (witness_id, namespace_id, namespace_generation),
+            ).fetchone()
+        return (0, ZERO) if row is None else (int(row[0]), str(row[1]))
+
+    def rotate_generation(self, *, new_service_epoch: int, new_cluster_id: str) -> None:
+        epoch = _integer(new_service_epoch, "new_service_epoch", self.service_epoch + 1)
+        cluster = _identity(new_cluster_id, "new_cluster_id")
+        if cluster == self.cluster_id:
+            raise RootCommitError("a new epoch requires a new cluster identity")
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self._assert_active(connection)
+            connection.execute(
+                "UPDATE root_meta SET service_epoch=?, cluster_id=? WHERE singleton=1",
+                (epoch, cluster),
+            )
+            connection.commit()
+
+    def verify_against_continuity(self, continuity: SQLiteRootContinuityAnchor) -> tuple[int, str]:
+        continuity_position, _ = continuity.verify_chain()
+        with self._connect() as connection:
+            meta = connection.execute(
+                "SELECT root_position, root_digest FROM root_meta WHERE singleton=1"
+            ).fetchone()
+            entries = connection.execute(
+                """SELECT position, commit_id, previous_root_digest, commit_digest, commit_json
+                   FROM root_log ORDER BY position"""
+            ).fetchall()
+        root_position, root_digest = int(meta[0]), str(meta[1])
+        previous_digest = ZERO
+        position = 0
+        by_position: dict[int, tuple[str, str, str]] = {}
+        for row in entries:
+            position += 1
+            if int(row[0]) != position or row[2] != previous_digest:
+                raise RootCommitIntegrityError("Root log sequence or predecessor is invalid")
+            commit = _decode_json(bytes(row[4]))
+            commit_digest = commit.pop("commit_digest", None)
+            if commit_digest != row[3] or _digest(ROOT_COMMIT_DOMAIN, commit) != row[3]:
+                raise RootCommitIntegrityError("Root log commit digest is invalid")
+            by_position[position] = (row[1], row[3], row[2])
+            previous_digest = row[3]
+        if root_position != position or root_digest != previous_digest:
+            raise RootCommitIntegrityError("Root high-water does not match its immutable commit log")
+        if root_position < continuity_position:
+            raise RootCommitIntegrityError("Root was restored behind an acknowledged continuity position")
+        for anchored_position in range(1, continuity_position + 1):
+            anchor_entry = continuity.get_entry(anchored_position)
+            if by_position.get(anchored_position) != (
+                anchor_entry["commit_id"], anchor_entry["commit_digest"],
+                anchor_entry["root_previous_digest"],
+            ):
+                raise RootCommitIntegrityError("Root log differs from its independent continuity anchor")
+        return root_position, root_digest
+
+
+class SQLiteServingProjection:
+    """Rebuildable local projection; never an authority for commit success."""
+
+    def __init__(self, database: str | Path) -> None:
+        self.database = str(database)
+        Path(self.database).parent.mkdir(parents=True, exist_ok=True)
+        with self._connect() as connection:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS projection_heads (
+                    witness_id TEXT NOT NULL, namespace_id TEXT NOT NULL,
+                    namespace_generation TEXT NOT NULL, sequence INTEGER NOT NULL,
+                    record_digest TEXT NOT NULL, root_position INTEGER NOT NULL,
+                    record_json BLOB NOT NULL,
+                    PRIMARY KEY(witness_id, namespace_id, namespace_generation)
+                )"""
+            )
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self.database, timeout=15, isolation_level=None)
+        connection.execute("PRAGMA busy_timeout=15000")
+        connection.execute("PRAGMA synchronous=FULL")
+        return connection
+
+    def apply(self, envelope: Mapping[str, Any], root_position: int) -> None:
+        record = dict(envelope["record"])
+        witness_id, namespace_id = record["witness_id"], record["namespace_id"]
+        namespace_generation = record["namespace_generation"]
+        sequence, digest = int(record["sequence"]), record["record_digest"]
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            current = connection.execute(
+                """SELECT sequence, record_digest, root_position FROM projection_heads
+                   WHERE witness_id=? AND namespace_id=? AND namespace_generation=?""",
+                (witness_id, namespace_id, namespace_generation),
+            ).fetchone()
+            if current and int(current[0]) == sequence and current[1] == digest:
+                connection.commit()
+                return
+            current_sequence, current_digest, current_position = (
+                (0, ZERO, 0) if current is None else (int(current[0]), current[1], int(current[2]))
+            )
+            if (
+                sequence != current_sequence + 1
+                or record["previous_record_digest"] != current_digest
+                or root_position <= current_position
+            ):
+                connection.rollback()
+                raise RootCommitConflict("projection replay is not the exact next record")
+            connection.execute(
+                """INSERT INTO projection_heads
+                   (witness_id, namespace_id, namespace_generation, sequence,
+                    record_digest, root_position, record_json)
+                   VALUES(?,?,?,?,?,?,?)
+                   ON CONFLICT(witness_id, namespace_id, namespace_generation)
+                   DO UPDATE SET sequence=excluded.sequence, record_digest=excluded.record_digest,
+                                 root_position=excluded.root_position, record_json=excluded.record_json""",
+                (witness_id, namespace_id, namespace_generation, sequence, digest,
+                 root_position, _canonical(record)),
+            )
+            connection.commit()
+
+    def get_head(self, witness_id: str, namespace_id: str, namespace_generation: str) -> tuple[int, str, int]:
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT sequence, record_digest, root_position FROM projection_heads
+                   WHERE witness_id=? AND namespace_id=? AND namespace_generation=?""",
+                (witness_id, namespace_id, namespace_generation),
+            ).fetchone()
+        return (0, ZERO, 0) if row is None else (int(row[0]), str(row[1]), int(row[2]))
+
+
+class RootCommitCoordinator:
+    """Coordinates the local Root, immutable archive, continuity anchor and projection fakes."""
+
+    CRASH_POINTS = {
+        "after_prepare", "after_archive_write", "after_bind", "after_root_commit",
+        "after_continuity_append", "after_projection",
+    }
+
+    def __init__(
+        self, root: SQLiteRootAuthority, archive: ImmutableEnvelopeArchive,
+        continuity: SQLiteRootContinuityAnchor, projection: SQLiteServingProjection,
+    ) -> None:
+        self.root, self.archive, self.continuity, self.projection = root, archive, continuity, projection
+
+    @staticmethod
+    def _crash(crash_at: str | None, point: str) -> None:
+        if crash_at == point:
+            raise SimulatedCrash("simulated process crash at " + point)
+
+    def submit(
+        self, *, request_id: str, witness_id: str, namespace_id: str,
+        namespace_generation: str, expected_sequence: int,
+        expected_record_digest: str, payload: Mapping[str, Any],
+        operation: str = "AdvanceCAS", crash_at: str | None = None,
+    ) -> dict[str, Any]:
+        if crash_at is not None and crash_at not in self.CRASH_POINTS:
+            raise RootCommitError("unknown crash injection point")
+        self.root.prepare_request(
+            request_id=request_id, witness_id=witness_id, namespace_id=namespace_id,
+            namespace_generation=namespace_generation, operation=operation,
+            expected_sequence=expected_sequence, expected_record_digest=expected_record_digest,
+            payload=payload,
+        )
+        self._crash(crash_at, "after_prepare")
+        return self.recover(request_id, crash_at=crash_at)
+
+    def recover(self, request_id: str, *, crash_at: str | None = None) -> dict[str, Any]:
+        if crash_at is not None and crash_at not in self.CRASH_POINTS:
+            raise RootCommitError("unknown crash injection point")
+        request = self.root._get_request(request_id)
+        if request["status"] == "PREPARED":
+            envelope = self.root.build_envelope(request_id)
+            reference = self.archive.put_if_absent(envelope)
+            self._crash(crash_at, "after_archive_write")
+            self.root.bind_envelope(request_id, reference)
+            self._crash(crash_at, "after_bind")
+            request = self.root._get_request(request_id)
+        if request["status"] == "ENVELOPE_BOUND":
+            request = self.root.commit_cas(request_id, self.archive)
+            if request["status"] == "ROOT_COMMITTED_PENDING_CONTINUITY":
+                self._crash(crash_at, "after_root_commit")
+        if request["status"] == "ROOT_COMMITTED_PENDING_CONTINUITY":
+            proof = self.root.get_commit_proof(request_id)
+            self.continuity.append(proof)
+            self._crash(crash_at, "after_continuity_append")
+            request = self.root._get_request(request_id)
+        if request["status"] == "ROOT_COMMITTED_PENDING_CONTINUITY":
+            proof = self.root.get_commit_proof(request_id)
+            if not self.continuity.contains(proof):
+                raise RootCommitIntegrityError("Root commit lacks matching continuity evidence")
+            request = self.root._get_request(request_id)
+        if request["status"] in {"ROOT_COMMITTED_PENDING_CONTINUITY", "COMMITTED"}:
+            proof = self.root.get_commit_proof(request_id)
+            if not self.continuity.contains(proof):
+                raise RootCommitIntegrityError("cannot project a Root commit before continuity confirmation")
+            envelope = self.archive.read(request["envelope_ref"])
+            self.projection.apply(envelope, int(request["root_position"]))
+            self._crash(crash_at, "after_projection")
+        return self.root.get_request_status(
+            request_id, expected_service_id=request["service_id"],
+            expected_service_epoch=request["service_epoch"],
+            expected_cluster_id=request["cluster_id"], continuity=self.continuity,
+        )
+
+
+__all__ = [
+    "EnvelopeReference", "ImmutableEnvelopeArchive", "RootCommitConflict",
+    "RootCommitContinuityAnchor", "RootCommitCoordinator", "RootCommitError",
+    "RootCommitIntegrityError", "RootContinuityGap", "RootGenerationMismatch",
+    "RootCommitAuthority", "SQLiteRootAuthority", "SQLiteRootContinuityAnchor",
+    "SQLiteServingProjection", "SimulatedCrash", "ZERO",
+]
