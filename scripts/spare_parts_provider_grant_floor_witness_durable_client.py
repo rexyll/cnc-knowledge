@@ -94,28 +94,32 @@ class DurableWitnessClient:
         raise RequestJournalError("unsupported stored operation")
 
     def _verify_and_commit(self, item: JournalRequest, result: RequestResult) -> JournalRequest:
-        claims = verify_service_receipt(
-            result.receipt,
-            trusted_public_key=self.trust.public_key,
-            expected_service_id=self.trust.service_id,
-            expected_service_epoch=self.trust.service_epoch,
-            expected_key_id=self.trust.key_id,
-            expected_request_id=item.request_id,
-            expected_request_digest=item.request_digest,
-        )
-        if (
-            result.request_id != item.request_id
-            or result.request_digest != item.request_digest
-            or claims["operation"] != item.operation
-            or claims["witness_id"] != item.witness_id
-            or claims["namespace_id"] != item.namespace_id
-            or claims["trust_revision"] != self.trust.trust_revision
-            or claims["policy_revision"] != self.trust.policy_revision
-            or result.record.record_digest != claims["record_digest"]
-            or result.record.witness_id != item.witness_id
-            or result.record.namespace_id != item.namespace_id
-        ):
-            raise WitnessIntegrityError("service result or pinned trust context does not match journal request")
+        try:
+            claims = verify_service_receipt(
+                result.receipt,
+                trusted_public_key=self.trust.public_key,
+                expected_service_id=self.trust.service_id,
+                expected_service_epoch=self.trust.service_epoch,
+                expected_key_id=self.trust.key_id,
+                expected_request_id=item.request_id,
+                expected_request_digest=item.request_digest,
+            )
+            if (
+                result.request_id != item.request_id
+                or result.request_digest != item.request_digest
+                or claims["operation"] != item.operation
+                or claims["witness_id"] != item.witness_id
+                or claims["namespace_id"] != item.namespace_id
+                or claims["trust_revision"] != self.trust.trust_revision
+                or claims["policy_revision"] != self.trust.policy_revision
+                or result.record.record_digest != claims["record_digest"]
+                or result.record.witness_id != item.witness_id
+                or result.record.namespace_id != item.namespace_id
+            ):
+                raise WitnessIntegrityError("service result or pinned trust context does not match journal request")
+        except WitnessIntegrityError:
+            self._mark_unknown_if_pending(item, "service outcome exists but receipt/trust verification failed")
+            raise
         receipt_digest = hashlib.sha256(result.receipt.signature).hexdigest()
         return self.journal.mark_committed(item.request_id, receipt_digest=receipt_digest)
 
