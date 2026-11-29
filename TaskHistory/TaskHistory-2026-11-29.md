@@ -421,3 +421,16 @@
 - **新增资源：** `provider-grant-floor-witness-round111-synchronous-root-commit-crash-matrix-v1.csv`（ASSET-000095，32项，12列），覆盖请求预留、归档、绑定、Root CAS、Root连续性、签名、投影、epoch fencing、Root恢复；ASSET-000094由32项扩充为33项。
 - **静态校验：** 新矩阵构造时通过列宽（12列）、唯一ID（32项）、初始状态枚举检查；该结果仅是文件生成/结构校验，不是服务故障注入或正式验收。所有场景仍PROPOSED_NOT_APPROVED / NOT_RUN。
 - **边界：** 仅修改架构/计划/资源和历史文档；未实现Root/Anchor adapter，未运行真实分布式POC，未创建/连接云或生产服务；不执行迁移、Restore、激活或Cutover。Round111保持IN PROGRESS。
+
+## Round111本地Root提交参考模型与崩溃恢复POC（2026-11-29）
+
+- **新增实现：** `scripts/spare_parts_provider_grant_floor_witness_root_commit_reference.py`。使用SQLite Root authority保存PrepareRequest预留、namespace head、Root global append log与CommitCAS结果；使用独立SQLite continuity fake保存Root commit ID/position/digest的连续追加；使用本地content-addressed文件目录保存immutable envelope；使用独立SQLite serving projection演示Root提交后的幂等物化。
+- **协议流程：** PrepareRequest绑定canonical request digest、service/epoch/cluster、namespace generation及expected head；archive PutIfAbsent原子发布内容寻址对象并精确读回；BindEnvelope固定对象version/digest；Root CommitCAS在一个SQLite事务中更新Root log、namespace high-water和请求状态；Root Continuity Anchor要求连续Root位置及前驱摘要；只有Root + continuity证据匹配后才将查询状态派生为COMMITTED。
+- **恢复：** 支持PREPARED、ENVELOPE_BOUND、ROOT_COMMITTED_PENDING_CONTINUITY、COMMITTED（由Root/anchor读回派生）、REJECTED、ABORTED；OUTCOME_UNKNOWN仍为客户端知识状态。6个注入崩溃点覆盖Prepare、archive写入、Bind、Root Commit、continuity append和projection；重启后仅按原request_id/原payload继续。
+- **安全加固：** archive改为临时文件fsync后硬链接原子发布，不覆盖既有摘要对象；continuity查验前先验证完整hash chain；service generation更换后旧prepared request不能跨epoch恢复；预提交abort保留ID tombstone。
+- **新增测试：** `tests/test_spare_parts_provider_grant_floor_witness_root_commit_reference.py`，14项专项用例覆盖正常提交、六个crash window、幂等/ID复用、orphan envelope、archive篡改、continuity pending/gap、并发head CAS单赢家、projection lag恢复、epoch替换、Root restore落后anchor、anchor chain篡改、abort tombstone和candidate receipt非提交语义。
+- **CI首轮失败与修复：** Knowledge Quality run [46267543108](https://github.com/rexyll/cnc-knowledge/actions/runs/46267543108)在新测试中发现Root恢复读取canonical request后未将expected_sequence/payload等字段暴露给状态机helper，导致14项测试路径中的请求恢复出现KeyError；已展平解码视图、调整abort测试语义，后续run待确认。该失败运行明确保留为FAIL，不得记为通过。
+- **文档/索引：** 新增`provider-grant-floor-witness-root-commit-reference-model.md`；新增ASSET-000096并更新CH17 README、资源README、CH17 TaskPlan、根TaskPlan和本历史记录。ASSET-000093～000095仍均PROPOSED_NOT_APPROVED / NOT_RUN。
+- **关键限制：** SQLite Root/continuity/archive/projection虽为不同本地文件，仍共享同机、同用户、同备份与管理员边界；无真正etcd/Raft共识、云/跨区独立域、WORM、真实HSM/PKI、Root-of-roots终端锚、dual-control或Round110 DurableWitnessClient网络接入。该POC仅验证本地状态机与崩溃语义，不能作为生产安全证明。R111-09和R111-10保持BLOCKING。
+- **安全边界：** 未创建/访问云资源或生产服务；未连接Production Unified；未执行迁移、Restore、业务激活或Cutover。Round111保持IN PROGRESS。
+
