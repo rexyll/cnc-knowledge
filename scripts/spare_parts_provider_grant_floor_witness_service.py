@@ -121,6 +121,29 @@ def _state(value: Any) -> dict[str, Any]:
     if not isinstance(value, Mapping):
         raise WitnessServiceError("state must be a JSON object")
     result = copy.deepcopy(dict(value))
+    required = {
+        "checkpoint_digest", "pending_transition_id",
+        "pending_attestation_digest", "pending_expected_checkpoint_digest",
+    }
+    if set(result) != required:
+        raise WitnessServiceError("state fields must contain the complete checkpoint and pending tuple")
+    if not isinstance(result["checkpoint_digest"], str) or not DIGEST.fullmatch(result["checkpoint_digest"]):
+        raise WitnessServiceError("checkpoint_digest must be lowercase SHA-256 hex")
+    pending = (
+        result["pending_transition_id"], result["pending_attestation_digest"],
+        result["pending_expected_checkpoint_digest"],
+    )
+    if all(item is None for item in pending):
+        pass
+    elif any(item is None for item in pending):
+        raise WitnessServiceError("pending transition tuple must be entirely present or entirely absent")
+    else:
+        _identity(pending[0], "pending_transition_id")
+        for field, item in zip(
+            ("pending_attestation_digest", "pending_expected_checkpoint_digest"), pending[1:]
+        ):
+            if not isinstance(item, str) or not DIGEST.fullmatch(item):
+                raise WitnessServiceError(f"{field} must be lowercase SHA-256 hex")
     _canonical(result)
     return result
 
