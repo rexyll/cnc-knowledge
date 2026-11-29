@@ -1,0 +1,55 @@
+# Round109 — Local Monotonicity Witness Service Reference Model
+
+## Status and scope
+
+**Status: implementation in progress; volatile test fake only.** This document describes the executable local model introduced for Round109. It does not claim a production deployment, independent failure domain, persistence, or distributed consensus.
+
+Production Unified schema-v2 remains the only production authority. The model is not wired into Production Unified, SQLite Witness, Etcd business authority, migration, Restore, activation, or Cutover.
+
+## Module and public API
+
+Implementation: \`scripts/spare_parts_provider_grant_floor_witness_service.py\`
+
+Test suite: \`tests/test_spare_parts_provider_grant_floor_witness_service.py\`
+
+| API | Contract |
+|---|---|
+| \`initialize(witness_id, namespace_id, state, request_id, expected_absent=True)\` | One-time sequence-zero bootstrap; explicit absence precondition |
+| \`get_head(witness_id, namespace_id)\` | Current head under the service process lock |
+| \`advance_cas(... expected_sequence, expected_record_digest, next_state, request_id)\` | Compare both expected head values and append exactly one sequence |
+| \`get_request(request_id)\` | Retrieve the exact committed outcome for an idempotency key |
+| \`audit_range(witness_id, namespace_id, from_sequence, to_sequence)\` | Read a bounded append-only audit range |
+| \`verify_audit(witness_id, namespace_id)\` | Recompute the audit chain and match every event to its immutable record |
+| \`verify_service_receipt(... trusted_public_key, expected context ...)\` | Verify Ed25519 receipt against an out-of-band pinned key and exact request context |
+
+Namespaces are restricted to one isolated migration namespace path. Request IDs are globally unique within the local service fake. A repeated request ID with the same canonical request returns the original result; reuse with a different request or namespace is rejected.
+
+## Canonicalization and cryptographic binding
+
+- State and request digests use RFC 8785 JCS with distinct SHA-256 domain separators.
+- Each record binds witness identity, namespace, service epoch, sequence, complete state, state digest, previous record digest, and commit index.
+- The receipt binds service identity/epoch, witness/namespace, request ID and digest, operation, previous/current sequence and record digest, commit index, trust/policy revision, and key ID.
+- The receipt verifier accepts only a caller-pinned 32-byte Ed25519 public key. The receipt cannot introduce its own trust root.
+- Duplicate JSON keys are rejected when state is supplied as JSON bytes/text. Boolean values are not accepted as integer sequence values.
+- Caller-owned and returned state objects are deep-copied so mutation outside the service cannot rewrite committed state.
+
+## Atomicity and failure injection
+
+Within one process-local reentrant lock, a successful mutation creates the immutable record, receipt, request outcome, head pointer, and audit event. This models a single local critical section only; it is not a claim of cross-process or distributed atomicity.
+
+Deterministic one-shot failure modes:
+- \`before_commit\`: reject before changing the head or request ledger.
+- \`after_commit_response_lost\`: commit all local state, then return OUTCOME_UNKNOWN; callers recover by querying the original request ID.
+- service unavailable: all authoritative reads and writes fail rather than returning a stale head.
+
+The client-facing recovery rule is to retain the exact original request ID and canonical request. No guessed sequence, new request ID, or synthesized receipt is permitted.
+
+## Verification coverage
+
+The dedicated tests cover explicit bootstrap, idempotent replay, request-ID reuse, CAS mismatch, exact sequence increment, pre-commit failure and retry, post-commit lost-response recovery, unavailable behavior, receipt signature and claim tampering, pinned-key mismatch, namespace isolation, concurrent single-winner CAS, audit-range integrity, audit tampering, duplicate JSON keys, namespace validation, bool-as-integer rejection, and mutation isolation.
+
+## Explicit non-goals and production gaps
+
+This model is volatile and process-local. It does not implement HTTP/gRPC, mTLS, PKI identity, RBAC/ABAC, durable request deduplication, Raft/Etcd/quorum, independent administration, backup/restore governance, anti-rollback hardware, KMS/HSM, independent high-water roots, key rotation operations, service SLOs, or disaster recovery. A process restart erases all state and private test key material. A local mutex is not distributed linearizability.
+
+No production use is authorized by this implementation. Any future production adapter must separately prove durable linearizable CAS, request-result retention, independent trust provisioning, service epoch/high-water protection, authenticated authorization, immutable audit, backup/restore resistance, quorum loss behavior, and disaster recovery.
