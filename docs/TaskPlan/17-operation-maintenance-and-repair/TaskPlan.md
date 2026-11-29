@@ -1895,9 +1895,13 @@
 ## Round111：独立单调见证服务生产就绪架构与威胁模型
 
 - **目标：** 整合Round104 EWA、Round107 Guarded Anchor、Round108服务协议、Round109服务参考模型和Round110 durable client，形成生产部署前可审查架构。
-- **ADR：** 对比etcd/Raft、Spanner、DynamoDB和Azure Cosmos DB；明确线性一致读、事务CAS、请求幂等、独立故障域、service epoch/high-water、receipt/HSM事务边界。当前仅推荐独立etcd/Raft作为第一参考适配候选，不构成生产选型或部署授权。
+- **ADR：** 对比etcd/Raft、Spanner、DynamoDB和Azure Cosmos DB；明确线性化读、事务CAS、请求幂等、独立故障域、service epoch/high-water、receipt/HSM事务边界。当前仅推荐独立etcd/Raft作为第一参考适配候选，不构成生产选型或部署授权。
 - **信任边界：** 分离Business/Anchor/Witness Service/Epoch Root/Client/Offline Recovery；明确管理员、凭据、KMS/HSM、备份、WORM审计和epoch签发要求。
-- **交付：** `provider-grant-floor-witness-production-readiness-architecture-and-threat-model.md`（ADR、信任边界图、威胁模型、技术选型、运维/DR清单、生产验收门禁）；资源目录下两份CSV（32项故障/威胁矩阵、32项生产验收清单）。
-- **验证：** 文档结构、CSV列宽/唯一ID/状态枚举、内部链接和官方来源检查；所有矩阵初始PROPOSED_NOT_APPROVED / NOT_RUN，不得描述成已执行。
+- **严格提交协议：** Witness服务的本地单锁fake仅用于协议契约测试；生产严格模式由独立Root决定namespace commit顺序与request终态。客户端先持久化请求，再执行Root PrepareRequest永久幂等预留、归档PutIfAbsent及精确版本/摘要读回、Root BindEnvelope、Root CommitCAS。Root提交后必须同步写入独立Root Continuity Anchor；只有Root commit与连续性锚定均可权威读回，才允许返回COMMITTED。Witness DB仅是按Root提交envelope重建的projection，不得作为更高水位/成功结果的替代来源。
+- **恢复语义：** PREPARED/ENVELOPE_BOUND只允许同一request_id和原canonical payload继续；ROOT_COMMITTED_PENDING_CONTINUITY保持OUTCOME_UNKNOWN、不确认成功；COMMITTED按原envelope幂等重建projection；同一generation的权威NOT_FOUND才可能授权原ID原内容重试；新epoch的NOT_FOUND绝不能证明旧epoch未提交。签名candidate、归档对象存在和projection写入均不单独等于提交。
+- **Root-of-roots边界：** Root自身也可能因备份/管理员权限而回滚，必须有独立管理的Root Continuity Anchor保存每个已确认Root append；最终连续性锚本身的不可回滚原语、恢复权限、保留/删除控制和灾难性妥协边界必须被实证，不能无限递归假设。缺少可信终端锚则严格零未锚定回滚承诺不成立。
+- **交付：** `provider-grant-floor-witness-production-readiness-architecture-and-threat-model.md`；ASSET-000093（32项威胁/故障矩阵）、ASSET-000094（33项生产验收门禁）、ASSET-000095（32项同步Root提交崩溃窗口矩阵），均归档在CH17 `resouces`。
+- **风险：** R111-09同步Root提交/跨域崩溃窗口为BLOCKING；R111-10 Root-of-roots连续性与恢复谱系为BLOCKING。G1-03覆盖Prepare/Archive/Bind/Root CAS全窗口，G1-04覆盖Root自身回滚与终端连续性锚定。
+- **验证：** 本轮只完成文档与CSV结构性离线检查；32项崩溃场景、33项验收门禁和32项威胁场景全部PROPOSED_NOT_APPROVED / NOT_RUN，不得描述成已执行。
 - **限制：** 不创建云资源、不配置PKI/KMS/HSM、不部署etcd或其他服务、不接生产、不执行迁移/Restore/激活/Cutover。
-- **状态：** IN PROGRESS（首版架构草案和场景矩阵形成，待CI与后续设计审查）。
+- **状态：** IN PROGRESS（生产提交状态机和崩溃矩阵已定义，待独立设计审查、授权的可丢弃POC和Knowledge Quality CI验证）。
