@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """Adapter from the Round109 local service model to the Round107 witness protocol.
 
-This adapter is for deterministic local integration tests only. It does not add
-durability or turn the process-local service into a production authority.
+Optional Round110 journal integration persists exact client requests before send.
+Both service and adapter remain local reference models, not production authorities.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import uuid
-from typing import Callable
+from typing import Callable, Mapping
+
+import rfc8785
 
 from scripts.spare_parts_provider_grant_floor_witness_external_anchor import (
     AnchorCheckpoint,
@@ -19,9 +22,14 @@ from scripts.spare_parts_provider_grant_floor_witness_external_anchor import (
 from scripts.spare_parts_provider_grant_floor_witness_monotonicity import (
     MonotonicityRecord,
 )
+from scripts.spare_parts_provider_grant_floor_witness_request_journal import (
+    RequestJournalConflict,
+    SQLiteClientRequestJournal,
+)
 from scripts.spare_parts_provider_grant_floor_witness_service import (
     InMemoryMonotonicityWitnessService,
     RequestResult,
+    WitnessConflict,
     WitnessNotFound,
     WitnessUnavailable,
     verify_service_receipt,
@@ -29,7 +37,7 @@ from scripts.spare_parts_provider_grant_floor_witness_service import (
 
 
 class MonotonicityWitnessServiceAdapter:
-    """Implement the Round107 MonotonicityWitness shape over the local service fake."""
+    """Implement Round107 MonotonicityWitness over the local Round109 service fake."""
 
     def __init__(
         self,
@@ -40,6 +48,7 @@ class MonotonicityWitnessServiceAdapter:
         expected_service_epoch: int,
         expected_key_id: str,
         request_id_factory: Callable[[], str] | None = None,
+        request_journal: SQLiteClientRequestJournal | None = None,
     ) -> None:
         self.service = service
         self.trusted_public_key = trusted_public_key
@@ -47,6 +56,7 @@ class MonotonicityWitnessServiceAdapter:
         self.expected_service_epoch = expected_service_epoch
         self.expected_key_id = expected_key_id
         self._request_id_factory = request_id_factory or (lambda: uuid.uuid4().hex)
+        self.request_journal = request_journal
         self._service_digests: dict[tuple[str, str, int, str], str] = {}
         self._pending_request_ids: dict[tuple[str, str, str, str], str] = {}
 
@@ -108,6 +118,76 @@ class MonotonicityWitnessServiceAdapter:
             record_digest=protocol_digest,
         )
 
+    def _request_id(
+        self, operation: str, witness_id: str, namespace_id: str,
+        payload: Mapping[str, object], request_digest: str,
+    ) -> str:
+        if self.request_journal is not None:
+            prior = self.request_journal.find_request(
+                operation=operation, witness_id=witness_id,
+                namespace_id=namespace_id, payload=payload,
+            )
+            if prior is not None:
+                if prior.state == "REJECTED":
+                    raise RequestJournalConflict("this exact request is terminally rejected in the journal")
+                request_id = prior.request_id
+            else:
+                request_id = self._request_id_factory()
+            saved = self.request_journal.prepare_request(
+                request_id=request_id, operation=operation, witness_id=witness_id,
+                namespace_id=namespace_id, payload=payload,
+            )
+            if saved.request_digest != request_digest:
+                raise ExternalAnchorError("durable journal request digest differs from service request digest")
+            return request_id
+
+        key = (operation, witness_id, namespace_id, request_digest)
+        request_id = self._pending_request_ids.get(key)
+        if request_id is None:
+            request_id = self._request_id_factory()
+            self._pending_request_ids[key] = request_id
+        return request_id
+
+    @staticmethod
+    def _receipt_digest(result: RequestResult) -> str:
+        payload = {
+            "claims": result.receipt.claims,
+            "key_id": result.receipt.key_id,
+            "signature_base64": base64.b64encode(result.receipt.signature).decode("ascii"),
+        }
+        return hashlib.sha256(
+            b"cnc-client-request-journal-receipt-v1\x00" + rfc8785.dumps(payload)
+        ).hexdigest()
+
+    def _journal_mark_unknown(self, request_id: str, reason: str) -> None:
+        if self.request_journal is None:
+            return
+        item = self.request_journal.get_request(request_id)
+        if item.state == "PENDING":
+            self.request_journal.mark_outcome_unknown(request_id, reason=reason)
+
+    def _journal_authorize_retry(self, request_id: str) -> None:
+        if self.request_journal is None:
+            return
+        item = self.request_journal.get_request(request_id)
+        if item.state == "OUTCOME_UNKNOWN":
+            self.request_journal.authorize_exact_retry(
+                request_id, service_proved_not_committed=True,
+            )
+
+    def _journal_mark_committed(self, request_id: str, result: RequestResult) -> None:
+        if self.request_journal is not None:
+            self.request_journal.mark_committed(
+                request_id, receipt_digest=self._receipt_digest(result),
+            )
+
+    def _journal_mark_rejected(self, request_id: str, reason: str) -> None:
+        if self.request_journal is None:
+            return
+        item = self.request_journal.get_request(request_id)
+        if item.state in {"PENDING", "OUTCOME_UNKNOWN"}:
+            self.request_journal.mark_rejected(request_id, reason=reason)
+
     def _accept(self, result: RequestResult, *, request_id: str, request_digest: str,
                 operation: str, witness_id: str, namespace_id: str,
                 expected_sequence: int, expected_previous_digest: str,
@@ -135,30 +215,46 @@ class MonotonicityWitnessServiceAdapter:
         )] = result.record.record_digest
         return protocol_record
 
-    def _recover(self, request_id: str, request_digest: str, **expected) -> MonotonicityRecord:
-        try:
-            result = self.service.get_request(request_id)
-        except WitnessNotFound:
-            raise
-        return self._accept(result, request_id=request_id, request_digest=request_digest, **expected)
+    def _recover(self, request_id: str, request_digest: str, **expected):
+        result = self.service.get_request(request_id)
+        record = self._accept(
+            result, request_id=request_id, request_digest=request_digest, **expected
+        )
+        self._journal_mark_committed(request_id, result)
+        return record
 
-
-    def _invoke_with_recovery(self, invoke, *, request_id: str, request_digest: str, **expected) -> MonotonicityRecord:
+    def _invoke_with_recovery(
+        self, invoke, *, request_id: str, request_digest: str, **expected,
+    ) -> MonotonicityRecord:
         try:
             result = invoke()
-        except WitnessUnavailable:
+        except WitnessConflict as exc:
+            self._journal_mark_rejected(request_id, str(exc))
+            raise
+        except WitnessUnavailable as first_error:
+            self._journal_mark_unknown(request_id, str(first_error))
             try:
                 return self._recover(request_id, request_digest, **expected)
             except WitnessNotFound:
-                # The service proved this request was not committed. Retry the exact
-                # same request ID and canonical payload once; never mint a new ID.
+                # Linearizable GetRequest proved non-commit: authorize exact replay.
+                self._journal_authorize_retry(request_id)
                 try:
                     result = invoke()
-                except WitnessUnavailable:
-                    return self._recover(request_id, request_digest, **expected)
-        return self._accept(
+                except WitnessConflict as exc:
+                    self._journal_mark_rejected(request_id, str(exc))
+                    raise
+                except WitnessUnavailable as second_error:
+                    self._journal_mark_unknown(request_id, str(second_error))
+                    try:
+                        return self._recover(request_id, request_digest, **expected)
+                    except WitnessNotFound:
+                        self._journal_authorize_retry(request_id)
+                        raise second_error
+        record = self._accept(
             result, request_id=request_id, request_digest=request_digest, **expected
         )
+        self._journal_mark_committed(request_id, result)
+        return record
 
     def initialize(
         self,
@@ -166,15 +262,14 @@ class MonotonicityWitnessServiceAdapter:
         pending: PendingAnchorTransition | None,
     ) -> MonotonicityRecord:
         state = self._state(checkpoint, pending)
+        payload = {"expected_absent": True, "state": state}
         request_digest = self.service._request_digest(
-            "Initialize", checkpoint.witness_id, checkpoint.namespace_id,
-            {"expected_absent": True, "state": state},
+            "Initialize", checkpoint.witness_id, checkpoint.namespace_id, payload,
         )
-        request_key = ("Initialize", checkpoint.witness_id, checkpoint.namespace_id, request_digest)
-        request_id = self._pending_request_ids.get(request_key)
-        if request_id is None:
-            request_id = self._request_id_factory()
-            self._pending_request_ids[request_key] = request_id
+        request_id = self._request_id(
+            "Initialize", checkpoint.witness_id, checkpoint.namespace_id,
+            payload, request_digest,
+        )
         result = self._invoke_with_recovery(
             lambda: self.service.initialize(
                 checkpoint.witness_id, checkpoint.namespace_id, state,
@@ -185,7 +280,9 @@ class MonotonicityWitnessServiceAdapter:
             namespace_id=checkpoint.namespace_id, expected_sequence=0,
             expected_previous_digest="0" * 64, expected_state=state,
         )
-        self._pending_request_ids.pop(request_key, None)
+        self._pending_request_ids.pop(
+            ("Initialize", checkpoint.witness_id, checkpoint.namespace_id, request_digest), None
+        )
         return result
 
     def read(self, witness_id: str, namespace_id: str) -> MonotonicityRecord:
@@ -225,11 +322,10 @@ class MonotonicityWitnessServiceAdapter:
         request_digest = self.service._request_digest(
             "AdvanceCAS", checkpoint.witness_id, checkpoint.namespace_id, payload,
         )
-        request_key = ("AdvanceCAS", checkpoint.witness_id, checkpoint.namespace_id, request_digest)
-        request_id = self._pending_request_ids.get(request_key)
-        if request_id is None:
-            request_id = self._request_id_factory()
-            self._pending_request_ids[request_key] = request_id
+        request_id = self._request_id(
+            "AdvanceCAS", checkpoint.witness_id, checkpoint.namespace_id,
+            payload, request_digest,
+        )
         result = self._invoke_with_recovery(
             lambda: self.service.advance_cas(
                 checkpoint.witness_id, checkpoint.namespace_id,
@@ -242,7 +338,9 @@ class MonotonicityWitnessServiceAdapter:
             namespace_id=checkpoint.namespace_id, expected_sequence=expected_sequence + 1,
             expected_previous_digest=service_expected_digest, expected_state=state,
         )
-        self._pending_request_ids.pop(request_key, None)
+        self._pending_request_ids.pop(
+            ("AdvanceCAS", checkpoint.witness_id, checkpoint.namespace_id, request_digest), None
+        )
         return result
 
 
