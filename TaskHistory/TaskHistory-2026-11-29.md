@@ -263,3 +263,19 @@
 - **CI验收：** [Knowledge Quality run 46259766192](https://github.com/rexyll/cnc-knowledge/actions/runs/46259766192)，两个必需Job均success；全库908项单元测试运行、40项环境跳过；CH12数值资源测试Job成功。
 - **下一步：** 评审客户端durable request journal与服务端持久化/共识边界；补齐进程重启后的unknown-outcome限制说明；完成Round109最终文档审查和全库CI。
 - **状态：** IN PROGRESS。模型及适配器均为进程内volatile test fake；未实现持久化服务、真实quorum、远程API、mTLS/RBAC、KMS/HSM或独立高水位根；未接入生产authority，不执行迁移、Restore、激活或Cutover。
+
+
+## Round109 结项与Round110计划（2026-11-29）
+
+- **Round109结项：** DONE。服务本地参考模型、Round107协议适配器、双摘要映射、Ed25519签名回执、request幂等、提交前精确重试、提交后响应丢失恢复、服务不可用fail-closed、严格状态元组、record/audit链完整性、多适配器摘要恢复及并发单赢家均已实现。
+- **最终CI：** [Knowledge Quality run 46259935065](https://github.com/rexyll/cnc-knowledge/actions/runs/46259935065)，两个必需Job均success；全库908项单元测试运行、40项环境跳过；CH12数值资源Job成功。
+- **边界：** 服务仍为进程内volatile fake；客户端未决request_id缓存不跨进程重启。没有生产远程API、持久化、真实quorum、mTLS/RBAC、KMS/HSM或独立高水位根。
+
+## Round110 计划：客户端Durable Request Journal本地参考模型
+
+- 新增独立SQLite本地journal，发送前事务性保存request_id、operation、witness/namespace、canonical request bytes/digest、expected head及PENDING状态。
+- 进程重启后扫描PENDING/OUTCOME_UNKNOWN，先用原request_id查询GetRequest；有已提交receipt则按固定trust key验签并核对request digest；服务明确未提交才重发完全相同的request；服务不可用或结果仍未知则fail-closed。
+- Journal记录不可原地改写；篡改、摘要不符、request_id复用、service epoch/key/trust revision不符均隔离。
+- 测试崩溃点、响应丢失、重启恢复、并发恢复、服务不可用及journal篡改。
+- 仅本地测试SQLite，不保存私钥或凭证，不连接生产服务，不将本地磁盘journal视为独立防回滚authority。
+- **状态：PLANNED。**
