@@ -1787,3 +1787,21 @@
 
 
 **Round110联测扩展：** 新增AdvanceCAS提交后响应丢失的客户端重启恢复、签名key轮换后旧trust拒绝/新trust恢复测试。Round109 adapter现支持journal化AdvanceCAS跨实例恢复：通过journal中原请求的expected sequence/next state定位服务摘要，并从服务历史记录校验Round107协议摘要；之后GetRequest-first验签，不分配替代request_id。最新CI run `46263008402` 两个必需Job成功：全库936项运行、40项环境跳过；CH12数值资源测试143项通过。Round110仍IN PROGRESS，待最终审查适配器与DurableWitnessClient的状态机一致性、journal尾部截断限制及生产信任边界。
+
+
+### Round110结项
+
+- **状态：DONE（2026-11-29）。** 已完成SQLite durable request journal、persist-before-send、GetRequest-first coordinator、receipt/trust验签、原request_id精确重试、重启恢复、Round107 adapter可选journal集成，以及Initialize/AdvanceCAS两种操作的跨journal重启恢复。
+- **完整性与并发：** request/event tamper、event deletion、canonical request lookup integrity、双客户端并发恢复、key rotation、trust epoch/revision/policy mismatch、服务记录digest重算均有专项测试。
+- **最终质量门禁：** [Knowledge Quality run 46263404626](https://github.com/rexyll/cnc-knowledge/actions/runs/46263404626)，两个必需Job成功；全库937项单元测试运行、40项环境跳过；CH12数值资源测试143项通过。
+- **限制：** 服务端仍为进程内volatile fake；客户端SQLite不防止有文件权限攻击者对整个数据库做重写、tail truncation或旧快照回滚，不是独立anti-rollback authority。未连接生产authority，不执行迁移、Restore、激活或Cutover。
+
+### 第一百一十一轮任务计划：独立单调见证服务生产就绪架构与威胁模型
+
+- **目标：** 基于Round108服务协议、Round109本地服务参考模型和Round110 durable client，形成生产部署前的独立架构决策与威胁模型，不部署真实服务。
+- **内容：** 对比Raft/Etcd或托管一致性数据库方案；明确独立管理域/故障域、quorum和线性化CAS、服务epoch/高水位、请求结果保留、receipt签名与key rotation、mTLS身份、RBAC/ABAC、KMS/HSM、不可变审计、备份恢复、灾难恢复、监控告警及SLO/RPO/RTO。
+- **威胁模型：** 覆盖服务端回滚/删除/分叉、恶意管理员、凭证泄漏、key compromise/rotation、quorum丢失、网络分区、响应丢失、备份回滚、journal tail truncation和跨域恢复。
+- **交付：** Architecture Decision Record、trust boundary diagram、threat model、failure matrix、deployment/operations checklist、production acceptance criteria及未决风险登记。
+- **限制：** 仅设计与离线验证；不创建云资源、不配置PKI/KMS/HSM、不部署Etcd/Raft、不接入生产业务、不执行迁移/Restore/激活/Cutover。
+- **验收：** 每个威胁都有检测/阻断/恢复策略、证据和责任边界；设计与Round108/109/110接口保持兼容；Knowledge Quality两个必需Job通过。
+- **状态：** PLANNED（Round111）。
