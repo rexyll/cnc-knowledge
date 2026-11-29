@@ -53,3 +53,6 @@ The dedicated tests cover explicit bootstrap, idempotent replay, request-ID reus
 This model is volatile and process-local. It does not implement HTTP/gRPC, mTLS, PKI identity, RBAC/ABAC, durable request deduplication, Raft/Etcd/quorum, independent administration, backup/restore governance, anti-rollback hardware, KMS/HSM, independent high-water roots, key rotation operations, service SLOs, or disaster recovery. A process restart erases all state and private test key material. A local mutex is not distributed linearizability.
 
 No production use is authorized by this implementation. Any future production adapter must separately prove durable linearizable CAS, request-result retention, independent trust provisioning, service epoch/high-water protection, authenticated authorization, immutable audit, backup/restore resistance, quorum loss behavior, and disaster recovery.
+
+
+The current state payload is deliberately narrow and exact: `checkpoint_digest`, `pending_transition_id`, `pending_attestation_digest`, and `pending_expected_checkpoint_digest`. The checkpoint digest must be canonical lowercase SHA-256. The three pending fields must be either all null or all present with validated identity/digests; partial pending tuples and unknown state fields are rejected.
