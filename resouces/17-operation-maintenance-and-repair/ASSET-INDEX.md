@@ -141,6 +141,7 @@
 | provider-grant-floor-witness-round111-threat-failure-matrix-v1.csv | CSV威胁/故障矩阵 / ASSET-000093 | 项目原创 | 2026-11-29 | 原创设计场景，待企业批准和执行 | CH17-T004 / provider-grant-floor-witness-production-readiness-architecture-and-threat-model.md / KNOW-000062 | 32项独立单调见证服务威胁与故障场景，包含检测/阻断、fail-closed预期、恢复、证据和责任角色；全部PROPOSED_NOT_APPROVED / NOT_RUN。 |
 | provider-grant-floor-witness-round111-production-acceptance-checklist-v1.csv | CSV生产验收清单 / ASSET-000094 | 项目原创 | 2026-11-29 | 原创验收门禁草案，待企业批准和执行 | CH17-T004 / provider-grant-floor-witness-production-readiness-architecture-and-threat-model.md / KNOW-000062 | 33项生产门禁，覆盖独立信任域、Root提交与Root连续性锚定、一致性/事务、幂等、epoch fencing、receipt/HSM、mTLS/RBAC、审计、DR和独立安全评审；全部PROPOSED_NOT_APPROVED / NOT_RUN。 |
 | provider-grant-floor-witness-round111-synchronous-root-commit-crash-matrix-v1.csv | CSV同步Root提交崩溃窗口矩阵 / ASSET-000095 | 项目原创 | 2026-11-29 | 原创设计测试规格，待企业批准和执行 | CH17-T004 / provider-grant-floor-witness-production-readiness-architecture-and-threat-model.md / KNOW-000062 | 32项PrepareRequest、PutIfAbsent、BindEnvelope、Root CommitCAS、Root Continuity Anchor、projection、未知结果恢复和Root回滚场景；全部PROPOSED_NOT_APPROVED / NOT_RUN，不构成已执行测试。 |
+| provider-grant-floor-witness-root-commit-reference-model.md | Markdown参考实现边界文档 / ASSET-000096 | 项目原创 | 2026-11-29 | 本地测试参考模型说明，非生产实现 | CH17-T004 / provider-grant-floor-witness-production-readiness-architecture-and-threat-model.md / KNOW-000062 | 说明Root请求预留、不可变envelope、Root CommitCAS、连续性锚定、读模型重放、崩溃注入测试和明确的本地fake限制；不改变ASSET-000093～000095的正式审批/执行状态。 |
 
 
 
