@@ -1778,3 +1778,6 @@
 
 
 **Round110端到端恢复进展：** 新增 `scripts/spare_parts_provider_grant_floor_witness_durable_client.py`，实现persist-before-send、GetRequest-first恢复、receipt验签与service/epoch/key/trust_revision/policy_revision固定绑定、服务明确未提交后的原request_id精确重试；receipt/trust验证失败时将本地状态保持为OUTCOME_UNKNOWN，不错误标记COMMITTED。专项测试覆盖正常Initialize、AdvanceCAS、提交前失败、提交后响应丢失后重启恢复、服务不可用后重启恢复、trust epoch不匹配。Round109适配器也已增加可选SQLite journal集成。最新CI run `46261609378` 两个必需Job均success；全库925项运行、40项环境跳过；CH12资源测试143项通过。**Round110仍IN PROGRESS**：需继续核对适配器journal分支与DurableWitnessClient的一致性、测试journal损坏和trust revision/key rotation、完成边界审查。
+
+
+**Round110 adapter重启恢复补强：** Round109 `MonotonicityWitnessServiceAdapter` 的可选SQLite journal路径现已改为GetRequest-first：在重放任何已journal化请求前先按原request_id查询服务；找到则验签并确认journal，明确未找到才调用原请求；GetRequest不可用则标记OUTCOME_UNKNOWN并停止。新增跨journal关闭/重开、提交后响应丢失、原request_id复用且不分配新ID的专项测试。最新CI run `46262085892` 两个必需Job成功；全库926项运行、40项环境跳过；CH12数值资源测试143项通过。Round110继续IN PROGRESS，待补充事件链删改/信任轮换/并发恢复专项验证。
