@@ -215,5 +215,50 @@ class DurableWitnessClientTests(unittest.TestCase):
             second_journal.close()
 
 
+    def test_trust_revision_mismatch_keeps_committed_service_result_unresolved(self):
+        wrong_trust = PinnedServiceTrust(
+            service_id="round110-service", service_epoch=11,
+            key_id="round110-key", public_key=self.service.public_key,
+            trust_revision=4, policy_revision=5,
+        )
+        other_path = self.path.parent / "wrong-revision.sqlite3"
+        other_journal = SQLiteClientRequestJournal(other_path)
+        try:
+            client = DurableWitnessClient(other_journal, self.service, trust=wrong_trust)
+            with self.assertRaises(WitnessIntegrityError):
+                client.submit(
+                    request_id="wrong-trust-revision", operation="Initialize",
+                    witness_id=WITNESS, namespace_id=NAMESPACE,
+                    payload={"expected_absent": True, "state": INITIAL_STATE},
+                )
+            self.assertEqual(other_journal.get_request("wrong-trust-revision").state, "OUTCOME_UNKNOWN")
+            self.assertEqual(self.service.get_head(WITNESS, NAMESPACE).sequence, 0)
+        finally:
+            other_journal.close()
+
+    def test_two_client_connections_recover_same_unknown_request_concurrently(self):
+        import concurrent.futures
+        item = self.journal.prepare_request(
+            request_id="concurrent-recovery-1", operation="Initialize",
+            witness_id=WITNESS, namespace_id=NAMESPACE,
+            payload={"expected_absent": True, "state": INITIAL_STATE},
+        )
+        self.journal.mark_outcome_unknown(item.request_id, reason="client process stopped")
+        second_journal = SQLiteClientRequestJournal(self.path)
+        second_client = DurableWitnessClient(second_journal, self.service, trust=self.trust)
+        try:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(
+                    lambda client: client.recover_request(item.request_id),
+                    (self.client, second_client),
+                ))
+            self.assertTrue(all(result.state == "COMMITTED" for result in results))
+            self.assertEqual(self.service.get_head(WITNESS, NAMESPACE).sequence, 0)
+            self.assertEqual(self.journal.get_request(item.request_id).state, "COMMITTED")
+            self.assertTrue(self.journal.verify_integrity(item.request_id))
+        finally:
+            second_journal.close()
+
+
 if __name__ == "__main__":
     unittest.main()
