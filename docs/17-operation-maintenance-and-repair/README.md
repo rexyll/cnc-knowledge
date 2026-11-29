@@ -840,3 +840,10 @@ Round109已完成：本地volatile服务参考模型、Round107 MonotonicityWitn
 已新增 `DurableWitnessClient`，将Round110 SQLite journal与Round109服务fake连接：先事务性持久化request_id和canonical payload，再发送；未知结果先GetRequest；服务明确未提交后才以原request_id和原payload重试；提交结果必须使用固定公钥验签，并核对service ID、epoch、key ID、trust revision、policy revision及request digest。receipt或trust验证失败时保持OUTCOME_UNKNOWN，禁止将不可信结果标记为COMMITTED。Round109适配器也增加了可选journal模式。
 
 端到端测试覆盖Initialize、AdvanceCAS、pre-commit失败精确重试、commit后响应丢失重启恢复、服务不可用重启恢复和epoch不匹配。最新Knowledge Quality run `46261609378` 两个必需Job均success；全库925项运行、40项环境跳过；CH12 143项通过。Round110仍在实施中，待增加journal损坏与key/trust revision变化测试。
+
+
+### Round110：adapter GetRequest-first恢复补强
+
+可选SQLite journal的Round107 adapter路径现已在任何重放前先执行GetRequest：若已提交，验签并确认journal；只有服务明确返回未找到，才发送journal保存的原request_id与原payload；服务不可用则保留OUTCOME_UNKNOWN并fail-closed。新增关闭并重开SQLite journal后，adapter从find_request恢复同一request_id、GetRequest-first读取已提交receipt且不分配新ID的测试。
+
+最新Knowledge Quality run `46262085892` 两个必需Job均success；全库926项运行、40项环境跳过；CH12数值资源测试143项通过。Round110继续IN PROGRESS。
