@@ -107,6 +107,24 @@ class MonotonicityWitnessServiceAdapter:
             raise
         return self._accept(result, request_id=request_id, request_digest=request_digest, **expected)
 
+
+    def _invoke_with_recovery(self, invoke, *, request_id: str, request_digest: str, **expected) -> MonotonicityRecord:
+        try:
+            result = invoke()
+        except WitnessUnavailable:
+            try:
+                return self._recover(request_id, request_digest, **expected)
+            except WitnessNotFound:
+                # The service proved this request was not committed. Retry the exact
+                # same request ID and canonical payload once; never mint a new ID.
+                try:
+                    result = invoke()
+                except WitnessUnavailable:
+                    return self._recover(request_id, request_digest, **expected)
+        return self._accept(
+            result, request_id=request_id, request_digest=request_digest, **expected
+        )
+
     def initialize(
         self,
         checkpoint: AnchorCheckpoint,
@@ -118,21 +136,12 @@ class MonotonicityWitnessServiceAdapter:
             "Initialize", checkpoint.witness_id, checkpoint.namespace_id,
             {"expected_absent": True, "state": state},
         )
-        try:
-            result = self.service.initialize(
+        return self._invoke_with_recovery(
+            lambda: self.service.initialize(
                 checkpoint.witness_id, checkpoint.namespace_id, state,
                 request_id=request_id, expected_absent=True,
-            )
-        except WitnessUnavailable:
-            result_record = self._recover(
-                request_id, request_digest, operation="Initialize",
-                witness_id=checkpoint.witness_id, namespace_id=checkpoint.namespace_id,
-                expected_sequence=0, expected_previous_digest="0" * 64,
-                expected_state=state,
-            )
-            return result_record
-        return self._accept(
-            result, request_id=request_id, request_digest=request_digest,
+            ),
+            request_id=request_id, request_digest=request_digest,
             operation="Initialize", witness_id=checkpoint.witness_id,
             namespace_id=checkpoint.namespace_id, expected_sequence=0,
             expected_previous_digest="0" * 64, expected_state=state,
@@ -158,23 +167,14 @@ class MonotonicityWitnessServiceAdapter:
         request_digest = self.service._request_digest(
             "AdvanceCAS", checkpoint.witness_id, checkpoint.namespace_id, payload,
         )
-        try:
-            result = self.service.advance_cas(
+        return self._invoke_with_recovery(
+            lambda: self.service.advance_cas(
                 checkpoint.witness_id, checkpoint.namespace_id,
                 expected_sequence=expected_sequence,
                 expected_record_digest=expected_record_digest,
                 next_state=state, request_id=request_id,
-            )
-        except WitnessUnavailable:
-            return self._recover(
-                request_id, request_digest, operation="AdvanceCAS",
-                witness_id=checkpoint.witness_id, namespace_id=checkpoint.namespace_id,
-                expected_sequence=expected_sequence + 1,
-                expected_previous_digest=expected_record_digest,
-                expected_state=state,
-            )
-        return self._accept(
-            result, request_id=request_id, request_digest=request_digest,
+            ),
+            request_id=request_id, request_digest=request_digest,
             operation="AdvanceCAS", witness_id=checkpoint.witness_id,
             namespace_id=checkpoint.namespace_id, expected_sequence=expected_sequence + 1,
             expected_previous_digest=expected_record_digest, expected_state=state,
