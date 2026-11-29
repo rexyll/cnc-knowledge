@@ -212,3 +212,13 @@
 - **最终验证：** [Knowledge Quality Run 46255927941](https://github.com/rexyll/cnc-knowledge/actions/runs/46255927941) 两个必需Job均success；全库872项unittest运行、40项环境跳过；CH12数值资源测试通过；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO；knowledge lint 0 errors；结构/data检查0 errors。
 - **状态：** DONE（2026-11-29；协议设计和文档同步通过main Knowledge Quality CI，生产远程服务仍未实现）。
 
+
+
+## CNC Knowledge Base — Round 109 计划（独立单调见证服务本地契约参考实现，2026-11-29，Asia/Shanghai）
+
+- **基线：** 仓库main HEAD b4dd68276e656a880ed8ca5047e9adb0e14c5c2e；Round108远程服务协议已完成，当前MonotonicityWitness只有进程内最小接口fake。
+- **目标：** 构建仅供测试的进程内服务端契约模型，补齐显式bootstrap、线性化CAS、request_id幂等、GetRequest未知结果恢复、Ed25519签名receipt、append-only audit及服务epoch。
+- **核心不变量：** CAS比较expected sequence和record digest；服务端生成严格+1 sequence；记录、幂等结果和receipt原子提交；同ID同请求返回原结果，同ID异请求拒绝；提交后响应丢失只能通过原request_id精确恢复；无quorum/服务不可用不允许旧head fallback。
+- **测试计划：** bootstrap/namespace隔离、CAS竞争单赢家、request exact replay与ID reuse、提交前失败、提交后响应丢失、receipt签名与claims篡改、错误trust key、audit chain篡改、并发读写。
+- **限制：** 本轮只计划本地volatile模型，不实现远程API、真实PKI/mTLS/RBAC、KMS/HSM、Etcd/Raft/quorum、持久化或独立高水位根；不接入Production Unified/SQLite Witness/Etcd业务authority，不执行迁移、Restore、激活或Cutover。Production Unified schema-v2仍为唯一生产authority。
+- **状态：** PLANNED；代码、专项测试和Knowledge Quality CI尚未执行。
