@@ -229,7 +229,7 @@ class MonotonicityWitnessServiceAdapter:
             request_id=request_id, request_digest=request_digest,
             operation="AdvanceCAS", witness_id=checkpoint.witness_id,
             namespace_id=checkpoint.namespace_id, expected_sequence=expected_sequence + 1,
-            expected_previous_digest=expected_record_digest, expected_state=state,
+            expected_previous_digest=service_expected_digest, expected_state=state,
         )
 
 
