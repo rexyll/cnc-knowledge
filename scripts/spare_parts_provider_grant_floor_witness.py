@@ -871,7 +871,10 @@ class EtcdProviderGrantFloorWitnessProtocol:
         prepare_meta = dict(previous_meta)
         prepare_meta["pending_witness_intent"] = descriptor
         prepare_value = _canonical(prepare_meta)
-        compare = [AuthorityStoreCompare(self.meta_key, "VALUE", "EQUAL", previous_entry.value)]
+        compare = [
+            AuthorityStoreCompare(self.meta_key, "VALUE", "EQUAL", previous_entry.value),
+            AuthorityStoreCompare(self._abort_marker_key(intent), "VERSION", "EQUAL", 0),
+        ]
         success = [AuthorityStorePut(self.meta_key, prepare_value)]
         failure = [AuthorityStoreGet(self.meta_key)]
         try:
@@ -1139,6 +1142,7 @@ class EtcdProviderGrantFloorWitnessProtocol:
             AuthorityStoreCompare(self.meta_key, "VALUE", "EQUAL", prepared_entry.value),
             *business_compares,
             AuthorityStoreCompare(event_key, "VERSION", "EQUAL", 0),
+            AuthorityStoreCompare(self._abort_marker_key(intent), "VERSION", "EQUAL", 0),
         ]
         operation_count = len(compare_list) + len(success_puts)
         request_bytes = sum(
