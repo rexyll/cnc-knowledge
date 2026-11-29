@@ -720,3 +720,6 @@ Provider Grant 回执来源认证的协议设计见 [Provider Grant Floor 回执
 新增[Witness签名证明协议 v1](provider-grant-floor-witness-attestation-protocol.md)、[协议模块](../../scripts/spare_parts_provider_grant_floor_witness_attestation.py)与[专项测试](../../tests/test_spare_parts_provider_grant_floor_witness_attestation.py)。协议使用RFC 8785 canonical JSON及domain-separated Ed25519签名，绑定Witness身份、隔离namespace、intent/operation、command/event摘要、previous/next sequence/root、Witness revision以及四种Witness phase/head/pending状态。Verifier必须使用域外配置的可信公钥与fingerprint；Envelope自带材料不建立信任。
 
 **边界：** 本轮只是独立协议模块，尚未接入Round101 SQLite Witness状态转移与Etcd写入成功门禁。签名不防Witness数据库整体回滚；域外minimum revision/root、KMS/HSM、独立部署故障域和真实Etcd/Raft仍未实现。
+
+
+**Round102验收：** [Knowledge Quality Run 46242883695](https://github.com/rexyll/cnc-knowledge/actions/runs/46242883695) 两个必需Job均success；全库829项运行、40项环境跳过、789项通过；Witness attestation专项16项通过；CH12数值资源143项通过；knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0。

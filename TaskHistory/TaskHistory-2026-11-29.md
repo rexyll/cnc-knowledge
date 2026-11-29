@@ -107,4 +107,7 @@
   - 新增docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-attestation-protocol.md，冻结claims字段、phase/head矩阵、签名输入、域外信任和诚实边界。
 - **安全语义：** Envelope不携带公钥，不允许自带key建立信任；Verifier通过域外配置固定(witness_id,key_id,public_key,fingerprint,trust_revision)。签名覆盖namespace、intent、operation、command/event digest、前后sequence/root、Witness revision、phase/head和pending状态。minimum revision必须来自Witness数据库之外的可信存储。
 - **限制：** 协议模块尚未集成到Round101 SQLite Witness状态转换和Etcd Floor成功门禁；不提供KMS/HSM、独立物理/备份故障域、不可回滚锚点或真实Etcd/Raft验证。签名只能证明指定key对claims签名，不能防止整个Witness数据库/签名记录被回滚；Grant-aware Restore/Cutover继续禁止，含Grant历史通用Restore保持fail-closed。
-- **状态：** IN_PROGRESS；待代码专项测试、全库Knowledge Quality CI及文档同步CI通过后再结项。
+- **最终代码CI：** [Knowledge Quality Run 46242883695](https://github.com/rexyll/cnc-knowledge/actions/runs/46242883695)，代码提交329a7e4b799fbc156a88d834d0fadcb73ae035e9，两个必需Job均completed/success。全库829项unittest运行、40项环境跳过、789项通过；新增16项Witness attestation测试全部通过；CH12数值资源143项通过；knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0，business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **关键安全修正：** 签名输入采用domain separator + ASCII key_id + 分隔符 + RFC8785 canonical claims；额外测试证明将Envelope key_id替换为同一公钥的别名后验签失败，防止key lifecycle语义被元数据重标记绕过。
+- **提交：** Round102协议及测试最终代码提交329a7e4b799fbc156a88d834d0fadcb73ae035e9；遵守只在main操作，未创建分支。
+- **状态：** DONE（2026-11-29；代码与16项专项测试、CH17资源检查及全库Knowledge Quality CI通过）。

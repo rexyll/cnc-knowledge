@@ -1594,3 +1594,13 @@
 - **交付：** 新增scripts/spare_parts_provider_grant_floor_witness_attestation.py、独立专项测试及provider-grant-floor-witness-attestation-protocol.md；同步Etcd-native设计文档、CH17 README、根/章节TaskPlan及当日TaskHistory。
 - **限制：** 本轮只实现独立协议模块，不修改Round101 SQLite Witness schema或Etcd strict-witness成功门禁，不注入/存储生产私钥，不建立生产Witness trust registry，不连接真实Etcd/KMS/HSM，不执行Restore/Cutover。必须明确签名不能防止Witness数据库及其签名记录整体恢复旧快照；最低可信revision/root仍需存放在域外。
 - **验收：** 独立测试覆盖四种phase、claims/signature tamper、未知/错配key、fingerprint、expected identity、minimum revision、重复JSON key、字段拒绝、整数/namespace/sequence/phase约束和canonical digest；全库Knowledge Quality CI通过后方可结项。
+
+
+### 第一百零二轮完成状态（2026-11-29）
+
+- **状态：** DONE（Witness Ed25519状态证明协议模块、16项专项测试及文档同步通过main Knowledge Quality CI）。
+- **实现：** 新增scripts/spare_parts_provider_grant_floor_witness_attestation.py，使用RFC 8785 canonical JSON与domain-separated Ed25519签名；签名输入同时绑定ASCII key_id和canonical claims，防止只替换Envelope中的key ID。验签结果为不可变数据结构。
+- **验证范围：** 绑定witness_id、namespace、intent、operation、Coordinator command digest、event digest、previous/next sequence/root、witness revision、phase/head/pending；phase覆盖PREPARED、COMMITTED、ABORTED、FINALIZED。严格拒绝重复JSON key、未知/缺失字段、非法namespace、非整数序号、sequence非+1、phase/head不一致、未知trust key、fingerprint不符和篡改签名。
+- **专项测试：** 16项全部通过；含同一公钥改标为另一个key ID时签名验证失败的替换攻击测试。
+- **最终代码CI：** [Knowledge Quality Run 46242883695](https://github.com/rexyll/cnc-knowledge/actions/runs/46242883695)，代码提交329a7e4b799fbc156a88d834d0fadcb73ae035e9。两个必需Job均completed/success；全库829项unittest运行、40项环境跳过、789项通过；CH12数值资源143项通过；knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0，business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **主要限制：** 本轮只实现独立Attestation协议模块，尚未集成Round101 SQLite Witness状态转换与Etcd Floor写入成功门禁；不提供生产私钥KMS/HSM、信任注册表持久化/轮换/撤销、域外minimum revision/root anchor、独立物理/备份故障域或真实Etcd/Raft/quorum验证。签名不能防止Witness数据库及签名记录整体恢复旧快照。Production Unified schema-v2仍为唯一生产authority；Grant-aware Restore/Cutover未实现，含Grant历史的通用Restore继续fail-closed。
