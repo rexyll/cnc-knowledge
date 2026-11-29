@@ -517,10 +517,6 @@ class SQLiteProviderGrantFloorWitnessAuthority:
     ) -> None:
         if self._attestation_signer is None:
             return
-        if intent.operation_id is None or intent.command_digest_sha256 is None:
-            raise ProviderGrantFloorWitnessError(
-                "signed Witness attestations require operation_id and command_digest_sha256"
-            )
         head = connection.execute(
             "SELECT head_sequence, head_root_sha256, pending_intent_id, revision "
             "FROM witness_namespaces WHERE namespace_id=?",

@@ -36,6 +36,14 @@ class WitnessAttestationProtocolTests(unittest.TestCase):
                     expected_phase=phase,minimum_witness_revision=8)
                 self.assertEqual(v.phase,phase); self.assertEqual(v.trust_revision,3)
                 self.assertEqual(len(v.attestation_digest),64); self.assertIsInstance(v.canonical_envelope,bytes)
+    def test_attestation_supports_admin_events_without_operation_or_command(self):
+        envelope=sign_witness_attestation(
+            _claims(operation_id=None,command_digest_sha256=None),
+            key_id=_KEY,private_key=self.private)
+        verified=verify_witness_attestation(envelope,trust_key=self.trust)
+        self.assertIsNone(verified.operation_id)
+        self.assertIsNone(verified.command_digest_sha256)
+
     def test_claim_tamper_is_rejected(self):
         e=self.signed(); e["attestation"]["operation_id"]="forged"
         with self.assertRaisesRegex(WitnessAttestationError,"signature verification failed"):

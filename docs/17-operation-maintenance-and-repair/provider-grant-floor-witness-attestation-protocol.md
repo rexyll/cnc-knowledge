@@ -18,7 +18,7 @@ Round102定义并实现Witness状态证明的Ed25519认证信封，补充Round10
 
 外层Envelope精确包含format、attestation、signature三个字段。format固定为cnc-provider-grant-floor-witness-attestation-envelope-v1；signature精确包含algorithm=Ed25519、key_id和value_base64。
 
-attestation字段集合精确包括：format、witness_id、namespace_id、intent_id、intent_sha256、phase、previous_sequence、previous_root_sha256、next_sequence、next_root_sha256、operation_id、command_digest_sha256、event_sha256、witness_revision、head_sequence、head_root_sha256、pending_intent_id。拒绝未知/缺失字段、重复JSON key、非法隔离namespace和不规范摘要。
+attestation字段集合精确包括：format、witness_id、namespace_id、intent_id、intent_sha256、phase、previous_sequence、previous_root_sha256、next_sequence、next_root_sha256、operation_id、command_digest_sha256、event_sha256、witness_revision、head_sequence、head_root_sha256、pending_intent_id。operation_id和command_digest_sha256允许为null（例如管理员密钥注册事件没有Coordinator命令），其他摘要和身份按各字段约束验证；拒绝未知/缺失字段、重复JSON key、非法隔离namespace和不规范摘要。
 
 所有摘要使用小写64位SHA-256十六进制字符串；序号是非负SQLite-safe整数，拒绝bool、浮点数、数字字符串和超界值。namespace必须是唯一隔离路径/cnc/migration/isolated/{single-id}/，不允许生产前缀、嵌套层级或路径穿越。
 

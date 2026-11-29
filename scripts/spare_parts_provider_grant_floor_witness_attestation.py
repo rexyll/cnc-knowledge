@@ -87,8 +87,8 @@ class VerifiedWitnessAttestation:
     previous_root_sha256:str
     next_sequence:int
     next_root_sha256:str
-    operation_id:str
-    command_digest_sha256:str
+    operation_id:str|None
+    command_digest_sha256:str|None
     event_sha256:str
     witness_revision:int
     head_sequence:int
@@ -118,8 +118,11 @@ def _validate_claims(value:Any)->dict[str,Any]:
     if claims["format"]!=CLAIMS_FORMAT: raise WitnessAttestationError("unsupported attestation claims format")
     _identity(claims["witness_id"],"witness_id"); _namespace(claims["namespace_id"])
     _identity(claims["intent_id"],"intent_id"); _digest(claims["intent_sha256"],"intent_sha256")
-    _identity(claims["operation_id"],"operation_id")
-    for f in ("command_digest_sha256","event_sha256","previous_root_sha256","next_root_sha256","head_root_sha256"):
+    if claims["operation_id"] is not None:
+        _identity(claims["operation_id"],"operation_id")
+    if claims["command_digest_sha256"] is not None:
+        _digest(claims["command_digest_sha256"],"command_digest_sha256")
+    for f in ("event_sha256","previous_root_sha256","next_root_sha256","head_root_sha256"):
         _digest(claims[f],f)
     phase=_text(claims["phase"],"phase",16)
     if phase not in _PHASES: raise WitnessAttestationError("unsupported Witness phase")
