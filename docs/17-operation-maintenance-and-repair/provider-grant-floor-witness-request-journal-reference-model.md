@@ -65,3 +65,12 @@ Latest Knowledge Quality validation for the lazy request-ID allocation regressio
 - Persist and compare service identity/epoch/key/trust/policy revision in the client's trust configuration; changes must fail closed.
 - Exercise process restart at each crash boundary, including after service commit but before journal COMMITTED.
 - Keep the distinction between a durable client journal and a durable, independently administered monotonicity service explicit.
+
+
+## End-to-end client coordinator
+
+The Round110 implementation now includes `scripts/spare_parts_provider_grant_floor_witness_durable_client.py`. It commits the canonical request to SQLite before sending, performs GetRequest-first recovery, retries only after the service proves the original request was not committed, and preserves the original request ID and payload. Receipt verification uses an out-of-band pinned public key and checks service ID, epoch, key ID, trust revision, policy revision, request identity/digest, operation, witness/namespace and record digest. If a result exists but its receipt or trust context cannot be verified, the journal remains OUTCOME_UNKNOWN rather than being marked COMMITTED.
+
+The Round109 Round107-protocol adapter also supports optional SQLite journal integration. End-to-end tests cover Initialize, AdvanceCAS, pre-commit failure, post-commit lost response followed by journal reopen, service outage followed by recovery, and epoch mismatch. Validation: [Knowledge Quality run 46261609378](https://github.com/rexyll/cnc-knowledge/actions/runs/46261609378), both required jobs successful; full suite 925 tests with 40 environment skips; CH12 numerical tests 143 passed.
+
+Remaining review: journal corruption and event deletion, trust/key rotation, concurrent recovery across independent client processes, and consistency between the optional adapter-journal path and the standalone DurableWitnessClient coordinator.
