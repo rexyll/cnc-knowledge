@@ -107,7 +107,7 @@ class SQLiteClientRequestJournal:
                     namespace_id TEXT NOT NULL,
                     canonical_request BLOB NOT NULL,
                     request_digest TEXT NOT NULL,
-                    created_at_ns INTEGER NOT NULL
+                    created_at_ms INTEGER NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS journal_events (
                     request_id TEXT NOT NULL REFERENCES journal_requests(request_id),
@@ -117,7 +117,7 @@ class SQLiteClientRequestJournal:
                     details_json BLOB NOT NULL,
                     previous_event_digest TEXT NOT NULL,
                     event_digest TEXT NOT NULL,
-                    created_at_ns INTEGER NOT NULL,
+                    created_at_ms INTEGER NOT NULL,
                     PRIMARY KEY(request_id, sequence)
                 );
                 CREATE TRIGGER IF NOT EXISTS journal_requests_no_update
@@ -159,12 +159,12 @@ class SQLiteClientRequestJournal:
         fields = {
             "request_id": request_id, "sequence": sequence, "event_type": event_type,
             "state": state, "details": dict(details), "previous_event_digest": previous,
-            "created_at_ns": created,
+            "created_at_ms": created,
         }
         digest = _event_digest(fields)
         self._db.execute(
             """INSERT INTO journal_events
-               (request_id,sequence,event_type,state,details_json,previous_event_digest,event_digest,created_at_ns)
+               (request_id,sequence,event_type,state,details_json,previous_event_digest,event_digest,created_at_ms)
                VALUES(?,?,?,?,?,?,?,?)""",
             (request_id, sequence, event_type, state, details_json, previous, digest, created),
         )
@@ -205,7 +205,7 @@ class SQLiteClientRequestJournal:
                     return self.get_request(rid)
                 self._db.execute(
                     """INSERT INTO journal_requests
-                       (request_id,operation,witness_id,namespace_id,canonical_request,request_digest,created_at_ns)
+                       (request_id,operation,witness_id,namespace_id,canonical_request,request_digest,created_at_ms)
                        VALUES(?,?,?,?,?,?,?)""",
                     (rid, op, wid, namespace_id, canonical_request, digest, time.time_ns() // 1_000_000),
                 )
@@ -332,7 +332,7 @@ class SQLiteClientRequestJournal:
                    JOIN journal_events e ON e.request_id=r.request_id
                    WHERE e.sequence=(SELECT MAX(x.sequence) FROM journal_events x WHERE x.request_id=r.request_id)
                      AND e.state IN ('PENDING','OUTCOME_UNKNOWN')
-                   ORDER BY r.created_at_ns,r.request_id"""
+                   ORDER BY r.created_at_ms,r.request_id"""
             ).fetchall()
             return tuple(self.get_request(row["request_id"]) for row in rows)
 
@@ -374,7 +374,7 @@ class SQLiteClientRequestJournal:
                         "request_id": rid, "sequence": event["sequence"],
                         "event_type": event["event_type"], "state": event["state"],
                         "details": details, "previous_event_digest": event["previous_event_digest"],
-                        "created_at_ns": event["created_at_ns"],
+                        "created_at_ms": event["created_at_ms"],
                     }
                     expected_states = {
                         "REQUEST_PERSISTED": "PENDING",
