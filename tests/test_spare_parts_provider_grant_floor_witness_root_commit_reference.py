@@ -249,6 +249,20 @@ class RootCommitReferenceTests(unittest.TestCase):
         with self.assertRaises(RootCommitIntegrityError):
             self.anchor.verify_chain()
 
+    def test_abort_before_root_commit_keeps_permanent_request_id_tombstone(self):
+        self.root.prepare_request(
+            request_id="governance-abort", witness_id=WITNESS, namespace_id=NAMESPACE,
+            namespace_generation=NAMESPACE_GENERATION, operation="AdvanceCAS",
+            expected_sequence=0, expected_record_digest=ZERO, payload=self.payload("a"),
+        )
+        aborted = self.root.abort_request("governance-abort")
+        self.assertEqual(aborted["status"], "ABORTED")
+        replay = self.submit("governance-abort")
+        self.assertEqual(replay["status"], "ABORTED")
+        self.assertEqual(self.root.get_head(WITNESS, NAMESPACE, NAMESPACE_GENERATION), (0, ZERO))
+        with self.assertRaises(RootCommitConflict):
+            self.root.abort_request("governance-abort")
+
     def test_candidate_receipt_claim_is_not_a_committed_receipt(self):
         with self.assertRaises(SimulatedCrash):
             self.submit("candidate-only", crash_at="after_archive_write")
