@@ -177,6 +177,7 @@ class MonotonicityWitnessServiceAdapterTests(SQLiteExternalWitnessAnchorTests):
         self.assertEqual(advanced.sequence, 1)
         self.assertEqual(service.get_request("adapter-advance-stable").record.record_digest,
                          service.get_head(_WITNESS, _NAMESPACE).record_digest)
+        self.assertEqual(next(request_ids), "should-not-be-used")
 
 
 if __name__ == "__main__":
