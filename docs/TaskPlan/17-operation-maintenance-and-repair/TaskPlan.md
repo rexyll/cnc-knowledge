@@ -1868,3 +1868,6 @@
 
 
 **Round110端到端集成更新：** 新增DurableWitnessClient coordinator，连接SQLite journal与Round109服务fake；流程先落盘、再发送，未知结果先GetRequest，明确未提交才原ID原payload重试；回执验签绑定service ID/epoch/key ID/public key及trust/policy revision。信任校验失败时状态保持OUTCOME_UNKNOWN。Round109 MonotonicityWitness适配器同时支持可选journal。最新CI `46261609378` 两个必需Job成功，全库925项运行、40项环境跳过，CH12 143项通过。**状态：IN PROGRESS**，下一步做journal损坏、trust/key轮换和适配器重启一致性测试。
+
+
+**Round110 adapter重启恢复：** 可选journal adapter现执行GetRequest-first，服务查明原请求已提交时先验签并恢复，不会盲目重新发送；只有GetRequest明确未找到才使用journal内原ID和原payload调用。新增journal reopen + commit-response-lost + original-ID reuse测试。最新CI `46262085892` 两个必需Job成功，全库926项运行、40项环境跳过，CH12 143项通过。**状态：IN PROGRESS**，下一步覆盖journal事件链删除/重排、trust/key轮换及并发恢复。
