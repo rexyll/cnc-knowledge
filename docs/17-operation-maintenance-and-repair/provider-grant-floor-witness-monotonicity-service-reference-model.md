@@ -73,3 +73,11 @@ Validation: [Knowledge Quality run 46259289180](https://github.com/rexyll/cnc-kn
 Two independent adapters sharing the same local service were tested. A fresh adapter can reconstruct the legacy-protocol-to-service digest mapping from the current service head. Concurrent CAS attempts against the same old head have exactly one winner. The adapter retains unresolved request IDs in process memory; after a temporary outage it queries the original request and, only when the service proves it was not committed, retries the identical request with the same ID. This cache is not durable and does not survive process restart; it is not a production client request journal.
 
 Validation: [Knowledge Quality run 46259766192](https://github.com/rexyll/cnc-knowledge/actions/runs/46259766192) passed both required jobs. Full unit suite: 908 tests, 40 environment skips. The next step is final boundary review of client durable-request journaling versus server-side persistence/consensus and restart behavior.
+
+## Round109 completion
+
+Round109 is complete. The local volatile service model, Round107 protocol adapter, dual-digest mapping, Ed25519 receipts, idempotency, failure injection, strict checkpoint/pending tuple, record/audit chain verification, multi-adapter CAS and unknown-outcome recovery are implemented and tested. Final validation: [Knowledge Quality run 46259935065](https://github.com/rexyll/cnc-knowledge/actions/runs/46259935065), both required jobs succeeded; 908 unit tests ran with 40 environment skips.
+
+## Round110 plan — Local Durable Client Request Journal
+
+Implement a separate local SQLite journal that persists the exact canonical request, request ID, request digest, expected head and PENDING status before transmission. After restart, query GetRequest with the original ID; verify a committed receipt against pinned trust and request digest, retry only when the service proves the request was not committed, and remain fail-closed when the outcome is unknown or the service is unavailable. Test crash points, lost responses, restart recovery, ID reuse, journal tampering, trust/key/epoch changes and concurrent recovery. This remains a local test model: no credentials or private keys, no production connection, and no claim that ordinary local SQLite is an independent anti-rollback authority.
