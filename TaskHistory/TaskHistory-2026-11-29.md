@@ -489,3 +489,11 @@
 - **资源：** 新增ASSET-000099 resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-continuity-operations-observability.md；同步CH17任务计划、正文README、资源README和ASSET索引。
 - **数据限制：** Root log当前没有经过认证的commit timestamp；不使用文件mtime、客户端本地时钟或CI时间伪造backlog age。现阶段只提供位置/数量积压。吞吐、年龄告警、重试预算、SLO和batch阈值待生产架构/运维评审。
 - **状态边界：** 仅本地SQLite合成参考模型；没有真实跨故障域、分布式调度或生产运维平台。R111-09/R111-10继续BLOCKING；ASSET-000093/094/095仍PROPOSED_NOT_APPROVED / NOT_RUN；不进行生产部署、云资源操作、迁移、Restore、激活或Cutover。
+
+
+### Round111 Root Continuity 运维观测首轮CI失败记录（2026-11-29）
+
+- **CI run：** [Knowledge Quality run 46275862593](https://github.com/rexyll/cnc-knowledge/actions/runs/46275862593)，对应main提交 f1fb8b4729ccbe7f036a46c14393e96f6879c57c。
+- **结果：** Knowledge structure and data quality Job在全库单元测试阶段失败；976项测试运行，40项环境skip，1项ERROR。错误是新增分类测试使用RootGenerationMismatch时漏掉测试文件import，属于测试导入遗漏；不是生产/外部服务故障。该run保留为FAIL，不计为验收通过。
+- **其他覆盖：** 新增14个Root Continuity reconciler专项方法中，读写预检、typed错误、Root log篡改等其余13项通过。CH12数值资源Job在本次读取时仍处于运行中；不把它单独作为全run验收。
+- **修复：** 测试模块补充RootGenerationMismatch导入；继续执行新的main-head CI，只有两个必需Job均success才可更新最终验收状态。

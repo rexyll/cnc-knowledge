@@ -16,6 +16,7 @@ from scripts.spare_parts_provider_grant_floor_witness_root_commit_reference impo
     RootBehindAnchorError,
     RootAnchorDivergenceError,
     RootLogIntegrityError,
+    RootGenerationMismatch,
     RootContinuityFailureCode,
     RootContinuityBacklogState,
     RootContinuityReconciler,
