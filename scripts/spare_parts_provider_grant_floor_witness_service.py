@@ -391,6 +391,8 @@ class InMemoryMonotonicityWitnessService:
                 previous = entry["audit_digest"]
             if len(entries) != len(records):
                 raise WitnessIntegrityError("audit chain does not cover all records")
+            if self._audit_heads.get(scope) != previous:
+                raise WitnessIntegrityError("audit head pointer does not match the verified chain")
             head = self._heads.get(scope)
             if head is None or head.record_digest != previous_record_digest:
                 raise WitnessIntegrityError("current head does not match the immutable record chain")
@@ -416,10 +418,36 @@ def verify_service_receipt(
         raise WitnessIntegrityError("receipt claims fields mismatch")
     if claims["format"] != FORMAT or claims["service_id"] != expected_service_id:
         raise WitnessIntegrityError("receipt service identity mismatch")
+    try:
+        _identity(claims["service_id"], "service_id")
+        _identity(claims["witness_id"], "witness_id")
+        _namespace(claims["namespace_id"])
+        _identity(claims["request_id"], "request_id")
+        _identity(claims["key_id"], "key_id")
+        for field in ("service_epoch", "commit_index", "trust_revision", "policy_revision"):
+            _integer(claims[field], field, 1)
+        sequence = _integer(claims["sequence"], "sequence")
+        for field in ("request_digest", "record_digest", "previous_record_digest"):
+            if not isinstance(claims[field], str) or not DIGEST.fullmatch(claims[field]):
+                raise WitnessIntegrityError(f"receipt {field} is not canonical SHA-256")
+        operation = claims["operation"]
+        if operation == "Initialize":
+            if claims["previous_sequence"] is not None or sequence != 0 or claims["previous_record_digest"] != ZERO:
+                raise WitnessIntegrityError("Initialize receipt has invalid sequence binding")
+        elif operation == "AdvanceCAS":
+            previous_sequence = _integer(claims["previous_sequence"], "previous_sequence")
+            if previous_sequence >= (1 << 63) - 1 or sequence != previous_sequence + 1:
+                raise WitnessIntegrityError("AdvanceCAS receipt sequence is not exactly previous + 1")
+        else:
+            raise WitnessIntegrityError("receipt operation is unsupported")
+    except WitnessServiceError as exc:
+        raise WitnessIntegrityError(str(exc)) from exc
     if claims["service_epoch"] != expected_service_epoch:
         raise WitnessIntegrityError("receipt service epoch mismatch")
     if claims["request_id"] != expected_request_id or claims["request_digest"] != expected_request_digest:
         raise WitnessIntegrityError("receipt request binding mismatch")
+    if not isinstance(receipt.signature, bytes) or len(receipt.signature) != 64:
+        raise WitnessIntegrityError("receipt signature must be 64 Ed25519 bytes")
     if receipt.key_id != claims["key_id"]:
         raise WitnessIntegrityError("receipt key_id mismatch")
     if not isinstance(trusted_public_key, bytes) or len(trusted_public_key) != 32:
