@@ -173,5 +173,15 @@ class SQLiteClientRequestJournalTests(unittest.TestCase):
             self.journal.verify_integrity(item.request_id)
 
 
+    def test_event_deletion_after_trigger_bypass_is_detected(self):
+        item = self.prepare()
+        self.journal._db.execute("DROP TRIGGER journal_events_no_delete")
+        self.journal._db.execute(
+            "DELETE FROM journal_events WHERE request_id=? AND sequence=1", (item.request_id,)
+        )
+        with self.assertRaises(RequestJournalCorruption):
+            self.journal.verify_integrity(item.request_id)
+
+
 if __name__ == "__main__":
     unittest.main()
