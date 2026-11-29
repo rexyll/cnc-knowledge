@@ -926,3 +926,9 @@ Added `RootContinuityReconciler` and bounded Root proof listing, with the Anchor
 
 
 ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run 46279076967](https://github.com/rexyll/cnc-knowledge/actions/runs/46279076967)（两个必需Job成功；976项测试/40项环境skip，CH12 143项，lint 0 errors，CH17离线30/0失败）。该结果不代表真实TSA接入或生产时间证明验收。
+
+
+### Round111-TAI-01 — Time Authority本地耐久参考模型
+
+- [Time Authority本地耐久状态机与Provider能力参考模型](./provider-grant-floor-witness-time-authority-reference-model.md) — 说明SQLite请求账本、追加式事件链、内容寻址Token合成字节归档和C1/C2/C3离线Provider语义；不是RFC 3161实现或生产TSA适配器。
+- [本地参考模型测试矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-reference-model-v1.csv) — 28个专项unittest场景，对应ASSET-000103；测试状态待本轮CI确认。

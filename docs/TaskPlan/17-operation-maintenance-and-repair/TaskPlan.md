@@ -2018,4 +2018,4 @@
 - **交付物：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_reference.py`、专项测试、`provider-grant-floor-witness-time-authority-reference-model.md`、ASSET-000103及对应资源索引。
 - **验收标准：** 覆盖并发唯一提交、同ID同摘要幂等、同ID异摘要冲突、C1/C2 exact recovery、C3 lost response fail-closed、RESERVED与SUBMISSION_UNKNOWN崩溃窗口、token归档原字节验证、epoch/policy/provider pinning、事件链完整性/删除检测；全库Knowledge Quality两必需Job通过。
 - **限制：** 仅本机SQLite/文件/合成provider，不生成可被误认为真实TSA签发的RFC 3161 Token，不实现真实ASN.1/CMS/X.509密码学验证，不接互联网/外部TSA，不部署服务，不创建密钥/证书/HSM/KMS，不接生产Root/Anchor。不得将本地fake描述为远端C1/C2能力已被证明。
-- **状态：** TODO（计划登记）；实施开始后再更新为IN_PROGRESS，只有交付与测试证据齐全才标记DONE。R111-11仍BLOCKING。
+- **状态：** IN_PROGRESS（本地参考模型与专项测试实现中）；只有交付与测试证据齐全才标记DONE。R111-11仍BLOCKING。

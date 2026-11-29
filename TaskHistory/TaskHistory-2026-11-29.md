@@ -541,3 +541,13 @@
 
 **Round111 Time Authority接口契约（ADR-111-003）— 仓库CI最终验收（2026-11-29）：** 提交 `b137b6825544053584abb7dbdd4b1253805103d9` 的 [Knowledge Quality run 46279076967](https://github.com/rexyll/cnc-knowledge/actions/runs/46279076967) completed/success，两个必需Job均成功：全库976项测试运行、40项环境skip；CH12数值资源测试143项通过；Knowledge lint 0 errors（205 Markdown files、673 internal links）；CH17离线模拟30项、0失败、business_test_status=NOT_RUN、external_connections=NO、writes=NO。  
 本次只验证仓库文档、链接、既有测试和离线合成检查；27项ASSET-000102矩阵仍全部PROPOSED_NOT_APPROVED / NOT_RUN。CI没有调用真实TSA、没有测试远端C1/C2幂等/查询承诺、没有验证可信UTC、原DER远端恢复或生产Root/Anchor。ADR-111-003仍PROPOSED / NOT APPROVED；R111-11仍BLOCKING。
+
+
+## Round111-TAI-01 Time Authority本地耐久参考模型（2026-11-29，实施中）
+
+- **任务计划：** 已登记在根TaskPlan及CH17子计划；状态IN_PROGRESS。
+- **实现草案：** 新增本地SQLite Time Authority journal、固定authority ID/epoch/cluster、原始请求bytes与request digest、append-only事件链、内容寻址Token合成字节归档，以及C1/C2/C3 synthetic provider能力模型。
+- **测试草案：** 新增28项专项unittest，覆盖request ID冲突、响应丢失、提交窗口崩溃、C1/C2 exact recovery、C3 unknown不重发、并发、epoch/profile mismatch、错误nonce隔离、归档损坏和事件链篡改。
+- **资源：** 新增参考模型边界文档和ASSET-000103测试矩阵；矩阵初始状态PENDING_CI。
+- **严格边界：** Token字节是明确标记的synthetic JSON，不是RFC 3161 DER/CMS，不含签名，不证明UTC；Provider是本机fake，不能证明真实供应商C1/C2承诺或独立故障域。没有接入真实TSA/Root/Anchor，没有生产部署或密钥材料。
+- **后续验收：** 先由Knowledge Quality运行专项和全库测试；只有CI通过后才将本地矩阵更新为synthetic-test pass。生产ADR审批及R111-11继续BLOCKING。

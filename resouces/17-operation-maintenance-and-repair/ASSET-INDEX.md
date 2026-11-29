@@ -222,3 +222,5 @@
 | provider-grant-floor-witness-root-commit-time-attestation-failure-matrix-v1.csv | Root commit可信时间证明故障矩阵 / ASSET-000101 | 项目原创设计场景 | 2026-11-29 | 原创场景，待批准和执行 | CH17 / Round111 / ADR-111-002 | 16项覆盖时间请求响应丢失、TSA outage、nonce/imprint/signature/policy/accuracy、serial回滚、证书撤销、证据归档、Anchor digest和监控时钟不确定；全部PROPOSED_NOT_APPROVED / NOT_RUN |
 
 | provider-grant-floor-witness-time-authority-interface-contract-v1.csv | Time Authority接口/恢复契约验收矩阵 / ASSET-000102 | 项目原创设计场景 | 2026-11-29 | 原创设计场景，待审批和执行 | CH17-T004 / Round111 / ADR-111-003 | 27项覆盖TA durable ledger、C1/C2/C3上游能力、响应丢失、nonce与idempotency边界、NotFound、authority rollback、token验证、accuracy/serial语义和Anchor绑定；全部PROPOSED_NOT_APPROVED / NOT_RUN |
+
+| provider-grant-floor-witness-time-authority-reference-model-v1.csv | Time Authority本地参考模型测试矩阵 / ASSET-000103 | 项目原创测试场景 | 2026-11-29 | 本地合成参考模型测试用例，非生产验证 | CH17 / Round111-TAI-01 / ADR-111-003 | 28项C1/C2/C3、崩溃恢复、并发、幂等、epoch固定绑定、原始Token字节归档与事件链完整性场景；仅本地synthetic provider，不是真实TSA验证。 |

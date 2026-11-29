@@ -1,0 +1,479 @@
+from __future__ import annotations
+
+import concurrent.futures
+import json
+import tempfile
+import unittest
+from dataclasses import replace
+from pathlib import Path
+
+import rfc8785
+
+from scripts.spare_parts_provider_grant_floor_witness_time_authority_reference import (
+    FileTimeEvidenceArchive,
+    ProviderCapability,
+    ProviderOperationExists,
+    ProviderResponseLost,
+    SimulatedTimeAuthorityCrash,
+    SQLiteTimeAuthorityJournal,
+    SyntheticTimeStampProvider,
+    TimeAuthorityConflict,
+    TimeAuthorityGenerationMismatch,
+    TimeAuthorityIntegrityError,
+    TimeAuthorityReferenceService,
+    TimeAuthorityUnknown,
+    TimeRequestContext,
+)
+
+
+AUTHORITY_ID = "round111-ta-authority"
+AUTHORITY_EPOCH = 7
+AUTHORITY_CLUSTER_ID = "round111-ta-cluster"
+ROOT_SERVICE_ID = "round111-root"
+ROOT_SERVICE_EPOCH = 12
+ROOT_CLUSTER_ID = "round111-root-cluster"
+PROVIDER_PROFILE_ID = "synthetic-tsa-profile"
+PROVIDER_PROFILE_REVISION = 3
+SHA256_OID = "2.16.840.1.101.3.4.2.1"
+TSA_POLICY_OID = "1.3.6.1.4.1.55555.1.1"
+
+
+def make_context(
+    request_id: str = "intent-request-1",
+    *,
+    nonce: str = "nonce-round111-00000001",
+    phase: str = "INTENT",
+    policy_revision: int = 4,
+    provider_profile_id: str = PROVIDER_PROFILE_ID,
+    provider_profile_revision: int = PROVIDER_PROFILE_REVISION,
+) -> TimeRequestContext:
+    return TimeRequestContext(
+        authority_id=AUTHORITY_ID,
+        authority_epoch=AUTHORITY_EPOCH,
+        authority_cluster_id=AUTHORITY_CLUSTER_ID,
+        time_request_id=request_id,
+        phase=phase,
+        root_service_id=ROOT_SERVICE_ID,
+        root_service_epoch=ROOT_SERVICE_EPOCH,
+        root_cluster_id=ROOT_CLUSTER_ID,
+        root_request_id=f"root-{request_id}",
+        policy_revision=policy_revision,
+        provider_profile_id=provider_profile_id,
+        provider_profile_revision=provider_profile_revision,
+        nonce=nonce,
+        imprint_algorithm_oid=SHA256_OID,
+        imprint_hex="a" * 64,
+        tsa_policy_oid=TSA_POLICY_OID,
+    )
+
+
+class FlakyArchive(FileTimeEvidenceArchive):
+    def __init__(self, directory: Path):
+        super().__init__(directory)
+        self.fail_once = True
+
+    def put(self, token_bytes: bytes) -> str:
+        if self.fail_once:
+            self.fail_once = False
+            raise OSError("synthetic archive write failure")
+        return super().put(token_bytes)
+
+
+class InvalidNonceProvider(SyntheticTimeStampProvider):
+    def submit(self, record, *, lose_response_after_issue=False):
+        token = super().submit(
+            record, lose_response_after_issue=lose_response_after_issue
+        )
+        value = json.loads(token.decode("utf-8"))
+        value["nonce"] = "nonce-deliberately-wrong"
+        return rfc8785.dumps(value)
+
+
+class TimeAuthorityReferenceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.directory = Path(self.temp.name)
+        self._open_journal()
+        self.archive = FileTimeEvidenceArchive(self.directory / "evidence")
+        self.service = TimeAuthorityReferenceService(self.journal, self.archive)
+
+    def tearDown(self):
+        self.journal.close()
+        self.temp.cleanup()
+
+    def _open_journal(self):
+        self.journal = SQLiteTimeAuthorityJournal(
+            self.directory / "ta-journal.sqlite3",
+            authority_id=AUTHORITY_ID,
+            authority_epoch=AUTHORITY_EPOCH,
+            authority_cluster_id=AUTHORITY_CLUSTER_ID,
+        )
+
+    def _provider(
+        self,
+        capability: ProviderCapability,
+        *,
+        profile_id: str = PROVIDER_PROFILE_ID,
+        revision: int = PROVIDER_PROFILE_REVISION,
+    ) -> SyntheticTimeStampProvider:
+        return SyntheticTimeStampProvider(
+            self.directory / f"provider-{capability.value}.sqlite3",
+            capability=capability,
+            provider_profile_id=profile_id,
+            provider_profile_revision=revision,
+        )
+
+    def _reserve(
+        self, request_id: str = "intent-request-1", request_der: bytes = b"synthetic-tsq-der-1"
+    ):
+        context = make_context(request_id)
+        return self.service.reserve(context, request_der)
+
+    def test_reserve_same_id_and_exact_bytes_is_idempotent(self):
+        first = self._reserve()
+        replay = self._reserve()
+        self.assertEqual(first.request_digest, replay.request_digest)
+        self.assertEqual(first.state, "RESERVED")
+        self.assertEqual(replay.event_count, 1)
+        self.assertEqual(self.journal.verify_integrity(first.request_id), 1)
+
+    def test_same_id_with_different_original_request_bytes_is_rejected(self):
+        self._reserve()
+        with self.assertRaisesRegex(TimeAuthorityConflict, "IDEMPOTENCY_KEY_REUSE"):
+            self._reserve(request_der=b"different-tsq-der")
+
+    def test_same_id_with_changed_nonce_or_policy_is_rejected(self):
+        self._reserve()
+        changed = make_context(
+            nonce="nonce-round111-00000002", policy_revision=5
+        )
+        with self.assertRaisesRegex(TimeAuthorityConflict, "IDEMPOTENCY_KEY_REUSE"):
+            self.service.reserve(changed, b"synthetic-tsq-der-1")
+
+    def test_c1_lost_response_recovers_the_exact_original_token(self):
+        record = self._reserve()
+        provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        pending = self.service.advance(
+            record.request_id, provider, lose_response_after_issue=True
+        )
+        self.assertEqual(pending.state, "SUBMISSION_UNKNOWN")
+        self.assertEqual(provider.issue_count, 1)
+
+        durable = self.service.recover(record.request_id, provider)
+        self.assertEqual(durable.state, "TOKEN_DURABLE")
+        token = self.service.get_time_evidence(record.request_id)
+        lookup_status, provider_bytes = provider.lookup(durable)
+        self.assertEqual(lookup_status, "ISSUED")
+        self.assertEqual(token, provider_bytes)
+        self.assertEqual(durable.token_digest, durable.archive_ref)
+        self.assertEqual(provider.issue_count, 1)
+
+    def test_c1_recovery_survives_time_authority_and_provider_reopen(self):
+        record = self._reserve("restart-c1")
+        provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        self.service.advance(
+            record.request_id, provider, lose_response_after_issue=True
+        )
+        self.journal.close()
+        self._open_journal()
+        reopened_provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        reopened_service = TimeAuthorityReferenceService(self.journal, self.archive)
+        recovered = reopened_service.recover(record.request_id, reopened_provider)
+        self.assertEqual(recovered.state, "TOKEN_DURABLE")
+        self.assertEqual(reopened_provider.issue_count, 1)
+        self.assertEqual(
+            reopened_service.get_time_evidence(record.request_id),
+            reopened_provider.lookup(recovered)[1],
+        )
+
+    def test_c2_stable_client_id_recovers_response_without_poll_handle(self):
+        record = self._reserve("lost-c2-handle")
+        provider = self._provider(ProviderCapability.C2_DURABLE_LOOKUP)
+        pending = self.service.advance(
+            record.request_id, provider, lose_response_after_issue=True
+        )
+        self.assertEqual(pending.state, "SUBMISSION_UNKNOWN")
+        self.assertEqual(provider.issue_count, 1)
+        recovered = self.service.recover(record.request_id, provider)
+        self.assertEqual(recovered.state, "TOKEN_DURABLE")
+        self.assertEqual(provider.issue_count, 1)
+        self.assertEqual(
+            self.service.get_time_evidence(record.request_id),
+            provider.lookup(recovered)[1],
+        )
+
+    def test_c2_restart_recovers_by_the_client_preselected_stable_id(self):
+        record = self._reserve("restart-c2")
+        provider = self._provider(ProviderCapability.C2_DURABLE_LOOKUP)
+        self.service.advance(
+            record.request_id, provider, lose_response_after_issue=True
+        )
+        restarted = self._provider(ProviderCapability.C2_DURABLE_LOOKUP)
+        recovered = self.service.recover(record.request_id, restarted)
+        self.assertEqual(recovered.state, "TOKEN_DURABLE")
+        self.assertEqual(restarted.issue_count, 1)
+
+    def test_c1_authoritative_not_accepted_allows_same_id_exact_request_retry(self):
+        record = self._reserve("crash-before-c1-send")
+        provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        with self.assertRaises(SimulatedTimeAuthorityCrash):
+            self.service.advance(
+                record.request_id, provider, crash_at="after_begin_before_send"
+            )
+        self.assertEqual(
+            self.journal.get_request(record.request_id).state,
+            "SUBMISSION_UNKNOWN",
+        )
+        recovered = self.service.recover(record.request_id, provider)
+        self.assertEqual(recovered.state, "TOKEN_DURABLE")
+        self.assertEqual(provider.issue_count, 1)
+
+    def test_c2_authoritative_not_accepted_allows_same_id_exact_request_retry(self):
+        record = self._reserve("crash-before-c2-send")
+        provider = self._provider(ProviderCapability.C2_DURABLE_LOOKUP)
+        with self.assertRaises(SimulatedTimeAuthorityCrash):
+            self.service.advance(
+                record.request_id, provider, crash_at="after_begin_before_send"
+            )
+        recovered = self.service.recover(record.request_id, provider)
+        self.assertEqual(recovered.state, "TOKEN_DURABLE")
+        self.assertEqual(provider.issue_count, 1)
+
+    def test_c3_lost_response_remains_unknown_and_is_never_resubmitted(self):
+        record = self._reserve("lost-c3-response")
+        provider = self._provider(ProviderCapability.C3_RAW_RFC3161)
+        pending = self.service.advance(
+            record.request_id, provider, lose_response_after_issue=True
+        )
+        self.assertEqual(pending.state, "SUBMISSION_UNKNOWN")
+        self.assertEqual(provider.issue_count, 1)
+        for _ in range(3):
+            pending = self.service.recover(record.request_id, provider)
+            self.assertEqual(pending.state, "SUBMISSION_UNKNOWN")
+        self.assertEqual(provider.issue_count, 1)
+
+    def test_c3_crash_before_send_stays_unknown_without_false_not_accepted(self):
+        record = self._reserve("crash-before-c3-send")
+        provider = self._provider(ProviderCapability.C3_RAW_RFC3161)
+        with self.assertRaises(SimulatedTimeAuthorityCrash):
+            self.service.advance(
+                record.request_id, provider, crash_at="after_begin_before_send"
+            )
+        pending = self.service.recover(record.request_id, provider)
+        self.assertEqual(pending.state, "SUBMISSION_UNKNOWN")
+        self.assertEqual(provider.issue_count, 0)
+
+    def test_c3_response_received_but_archive_failure_does_not_trigger_retry(self):
+        record = self._reserve("archive-failure-c3")
+        provider = self._provider(ProviderCapability.C3_RAW_RFC3161)
+        flaky = FlakyArchive(self.directory / "flaky-c3-archive")
+        service = TimeAuthorityReferenceService(self.journal, flaky)
+        with self.assertRaisesRegex(OSError, "archive write failure"):
+            service.advance(record.request_id, provider)
+        self.assertEqual(
+            self.journal.get_request(record.request_id).state,
+            "SUBMISSION_UNKNOWN",
+        )
+        pending = service.recover(record.request_id, provider)
+        self.assertEqual(pending.state, "SUBMISSION_UNKNOWN")
+        self.assertEqual(provider.issue_count, 1)
+
+    def test_archive_failure_for_c1_recovers_original_provider_token(self):
+        record = self._reserve("archive-failure-c1")
+        provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        flaky = FlakyArchive(self.directory / "flaky-c1-archive")
+        service = TimeAuthorityReferenceService(self.journal, flaky)
+        with self.assertRaisesRegex(OSError, "archive write failure"):
+            service.advance(record.request_id, provider)
+        self.assertEqual(provider.issue_count, 1)
+        recovered = service.recover(record.request_id, provider)
+        self.assertEqual(recovered.state, "TOKEN_DURABLE")
+        self.assertEqual(provider.issue_count, 1)
+
+    def test_two_concurrent_c1_workers_issue_one_token_and_converge(self):
+        record = self._reserve("parallel-c1")
+        second_journal = SQLiteTimeAuthorityJournal(
+            self.directory / "ta-journal.sqlite3",
+            authority_id=AUTHORITY_ID,
+            authority_epoch=AUTHORITY_EPOCH,
+            authority_cluster_id=AUTHORITY_CLUSTER_ID,
+        )
+        second_service = TimeAuthorityReferenceService(
+            second_journal, self.archive
+        )
+        provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        try:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(
+                    lambda service: service.advance(record.request_id, provider),
+                    (self.service, second_service),
+                ))
+            self.assertEqual({item.state for item in results}, {"TOKEN_DURABLE"})
+            self.assertEqual(provider.issue_count, 1)
+            self.assertEqual(
+                self.service.get_time_evidence(record.request_id),
+                second_service.get_time_evidence(record.request_id),
+            )
+        finally:
+            second_journal.close()
+
+    def test_two_concurrent_c2_workers_converge_through_stable_lookup(self):
+        record = self._reserve("parallel-c2")
+        second_journal = SQLiteTimeAuthorityJournal(
+            self.directory / "ta-journal.sqlite3",
+            authority_id=AUTHORITY_ID,
+            authority_epoch=AUTHORITY_EPOCH,
+            authority_cluster_id=AUTHORITY_CLUSTER_ID,
+        )
+        second_service = TimeAuthorityReferenceService(second_journal, self.archive)
+        provider = self._provider(ProviderCapability.C2_DURABLE_LOOKUP)
+        try:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(
+                    lambda service: service.advance(record.request_id, provider),
+                    (self.service, second_service),
+                ))
+            self.assertEqual({item.state for item in results}, {"TOKEN_DURABLE"})
+            self.assertEqual(provider.issue_count, 1)
+        finally:
+            second_journal.close()
+
+    def test_c3_provider_exposes_no_durable_lookup(self):
+        record = self._reserve("c3-no-lookup")
+        provider = self._provider(ProviderCapability.C3_RAW_RFC3161)
+        self.assertEqual(provider.lookup(record), ("UNSUPPORTED", None))
+
+    def test_profile_revision_mismatch_fails_closed_before_provider_issue(self):
+        record = self._reserve("profile-mismatch")
+        wrong_provider = self._provider(
+            ProviderCapability.C1_NATIVE_IDEMPOTENCY,
+            profile_id="different-profile",
+            revision=99,
+        )
+        with self.assertRaises(TimeAuthorityGenerationMismatch):
+            self.service.advance(record.request_id, wrong_provider)
+        self.assertEqual(wrong_provider.issue_count, 0)
+        self.assertEqual(
+            self.journal.get_request(record.request_id).state,
+            "SUBMISSION_UNKNOWN",
+        )
+
+    def test_authority_epoch_mismatch_cannot_read_or_recover_request(self):
+        record = self._reserve("epoch-mismatch")
+        with self.assertRaises(TimeAuthorityGenerationMismatch):
+            self.journal.get_request(
+                record.request_id, expected_authority_epoch=AUTHORITY_EPOCH + 1
+            )
+
+    def test_opening_journal_under_a_different_epoch_is_rejected(self):
+        self._reserve("epoch-reopen")
+        self.journal.close()
+        with self.assertRaises(TimeAuthorityGenerationMismatch):
+            SQLiteTimeAuthorityJournal(
+                self.directory / "ta-journal.sqlite3",
+                authority_id=AUTHORITY_ID,
+                authority_epoch=AUTHORITY_EPOCH + 1,
+                authority_cluster_id=AUTHORITY_CLUSTER_ID,
+            )
+
+    def test_invalid_token_nonce_quarantines_request_before_archive(self):
+        record = self._reserve("invalid-token-nonce")
+        provider = InvalidNonceProvider(
+            self.directory / "invalid-token-provider.sqlite3",
+            capability=ProviderCapability.C1_NATIVE_IDEMPOTENCY,
+            provider_profile_id=PROVIDER_PROFILE_ID,
+            provider_profile_revision=PROVIDER_PROFILE_REVISION,
+        )
+        with self.assertRaisesRegex(TimeAuthorityIntegrityError, "nonce"):
+            self.service.advance(record.request_id, provider)
+        self.assertEqual(
+            self.journal.get_request(record.request_id).state,
+            "QUARANTINED",
+        )
+        self.assertEqual(list((self.directory / "evidence").glob("*.token")), [])
+
+    def test_journal_event_tampering_is_detected(self):
+        record = self._reserve("journal-tamper")
+        self.journal._db.execute("DROP TRIGGER ta_events_no_update")
+        self.journal._db.execute(
+            "UPDATE ta_events SET details_json=? WHERE request_id=? AND sequence=1",
+            (b'{"request_digest":"' + b"0" * 64 + b'"}', record.request_id),
+        )
+        with self.assertRaises(TimeAuthorityIntegrityError):
+            self.journal.verify_integrity(record.request_id)
+
+    def test_journal_event_deletion_is_detected(self):
+        record = self._reserve("journal-delete-event")
+        self.journal._db.execute("DROP TRIGGER ta_events_no_delete")
+        self.journal._db.execute(
+            "DELETE FROM ta_events WHERE request_id=? AND sequence=1",
+            (record.request_id,),
+        )
+        with self.assertRaises(TimeAuthorityIntegrityError):
+            self.journal.verify_integrity(record.request_id)
+
+    def test_get_evidence_requires_token_durable(self):
+        record = self._reserve("evidence-not-ready")
+        with self.assertRaises(TimeAuthorityUnknown):
+            self.service.get_time_evidence(record.request_id)
+
+    def test_durable_evidence_is_exact_original_byte_sequence(self):
+        record = self._reserve("exact-byte-sequence")
+        provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        durable = self.service.advance(record.request_id, provider)
+        token = self.service.get_time_evidence(record.request_id)
+        self.assertEqual(token, provider.lookup(durable)[1])
+        self.assertEqual(len(token), len(self.service.archive.read(durable.archive_ref)))
+        self.assertEqual(durable.token_digest, durable.archive_ref)
+
+    def test_repeated_advance_after_token_durable_does_not_issue_again(self):
+        record = self._reserve("durable-repeat")
+        provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        first = self.service.advance(record.request_id, provider)
+        second = self.service.advance(record.request_id, provider)
+        self.assertEqual(first.state, "TOKEN_DURABLE")
+        self.assertEqual(second.state, "TOKEN_DURABLE")
+        self.assertEqual(provider.issue_count, 1)
+
+    def test_provider_stable_operation_id_cannot_bind_different_digest(self):
+        context = make_context("provider-key-conflict")
+        first = self.journal.reserve(context, b"original-tsq")
+        second_journal = SQLiteTimeAuthorityJournal(
+            self.directory / "alternate-journal.sqlite3",
+            authority_id=AUTHORITY_ID,
+            authority_epoch=AUTHORITY_EPOCH,
+            authority_cluster_id=AUTHORITY_CLUSTER_ID,
+        )
+        try:
+            second = second_journal.reserve(context, b"different-tsq")
+            provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+            provider.submit(first)
+            with self.assertRaises(TimeAuthorityConflict):
+                provider.submit(second)
+        finally:
+            second_journal.close()
+
+    def test_content_addressed_archive_detects_post_write_corruption(self):
+        record = self._reserve("archive-tamper")
+        provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        durable = self.service.advance(record.request_id, provider)
+        path = self.directory / "evidence" / f"{durable.archive_ref}.token"
+        path.write_bytes(b"tampered-token")
+        with self.assertRaises(TimeAuthorityIntegrityError):
+            self.service.get_time_evidence(record.request_id)
+
+    def test_event_chain_survives_multiple_state_and_recovery_events(self):
+        record = self._reserve("event-chain")
+        provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        self.service.advance(
+            record.request_id, provider, lose_response_after_issue=True
+        )
+        self.service.recover(record.request_id, provider)
+        final = self.journal.get_request(record.request_id)
+        self.assertEqual(final.state, "TOKEN_DURABLE")
+        self.assertGreaterEqual(final.event_count, 4)
+        self.assertEqual(self.journal.verify_integrity(record.request_id), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
