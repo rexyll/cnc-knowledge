@@ -226,6 +226,26 @@ class MonotonicityWitnessServiceAdapter:
     def _invoke_with_recovery(
         self, invoke, *, request_id: str, request_digest: str, **expected,
     ) -> MonotonicityRecord:
+        if self.request_journal is not None:
+            try:
+                prior = self.service.get_request(request_id)
+            except WitnessNotFound:
+                pass
+            except WitnessUnavailable as exc:
+                self._journal_mark_unknown(request_id, str(exc))
+                raise
+            else:
+                try:
+                    recovered = self._accept(
+                        prior, request_id=request_id, request_digest=request_digest, **expected
+                    )
+                except Exception:
+                    self._journal_mark_unknown(
+                        request_id, "GetRequest returned a result that failed receipt/trust validation"
+                    )
+                    raise
+                self._journal_mark_committed(request_id, prior)
+                return recovered
         try:
             result = invoke()
         except WitnessConflict as exc:
