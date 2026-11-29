@@ -81,3 +81,10 @@ Remaining review: journal corruption and event deletion, trust/key rotation, con
 When the optional SQLite journal is enabled on the Round107 adapter, every replay now begins with GetRequest using the original request ID. A committed result is verified and recorded; only an explicit not-found result authorizes sending the exact journaled request again. An unavailable GetRequest leaves the journal unresolved and fails closed. A restart test closes/reopens SQLite after a committed response is lost, then confirms the adapter finds the same request ID and recovers the result without allocating a replacement ID.
 
 Validation: [Knowledge Quality run 46262085892](https://github.com/rexyll/cnc-knowledge/actions/runs/46262085892), both required jobs successful; 926 full-suite tests with 40 environment skips; CH12 numerical resource suite passed 143 tests.
+
+
+## Concurrent recovery and integrity validation
+
+Added coverage for deletion of the first event after bypassing SQLite triggers, trust-revision mismatch, and two independent SQLite connections recovering the same OUTCOME_UNKNOWN request concurrently. The concurrency test exposed a race where one client had already committed while another still attempted retry authorization; the client now reloads the journal after a transition conflict and accepts a terminal COMMITTED/REJECTED state rather than resending. The Round107 adapter's optional journal path also locates the original request by operation, witness, namespace and canonical payload, then uses GetRequest-first recovery after restart for Initialize and AdvanceCAS.
+
+Validation: [Knowledge Quality run 46262626337](https://github.com/rexyll/cnc-knowledge/actions/runs/46262626337), both required jobs successful; full suite 934 tests with 40 environment skips; CH12 numerical resource job successful.
