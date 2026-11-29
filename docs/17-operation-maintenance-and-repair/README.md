@@ -883,3 +883,7 @@ Round110客户端durable request journal及端到端恢复实现已完成。覆�
 新增设计文档 [provider-grant-floor-witness-production-readiness-architecture-and-threat-model.md](./provider-grant-floor-witness-production-readiness-architecture-and-threat-model.md)，提供ADR-111-001、trust-boundary Mermaid图、service epoch/high-water、存储候选比较、HSM receipt原子性边界、威胁模型、运维监控、隔离恢复流程、RPO/RTO约束和生产验收门槛。
 
 资源目录新增[32项威胁/故障矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-round111-threat-failure-matrix-v1.csv)（ASSET-000093）、[33项生产验收门禁](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-round111-production-acceptance-checklist-v1.csv)（ASSET-000094）及[32项同步Root提交崩溃窗口矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-round111-synchronous-root-commit-crash-matrix-v1.csv)（ASSET-000095）。架构补充了PrepareRequest请求预留、不可变envelope写入与绑定、Root CommitCAS、Root Continuity Anchor、Root状态机/恢复语义及Root自身回滚边界。所有CSV仍为PROPOSED_NOT_APPROVED / NOT_RUN，不构成实际执行或生产验收。Round111保持IN PROGRESS；未部署、未接生产，未执行迁移/Restore/激活/Cutover。
+
+### Round111：同步Root提交协议本地参考模型
+
+新增[同步Root提交协议本地参考模型](provider-grant-floor-witness-root-commit-reference-model.md)，对应实现位于`../../scripts/spare_parts_provider_grant_floor_witness_root_commit_reference.py`，专项测试位于`../../tests/test_spare_parts_provider_grant_floor_witness_root_commit_reference.py`。该模型用本地SQLite Root/连续性锚/读模型和内容寻址文件归档覆盖请求预留、不可变envelope、Root CommitCAS、连续性追加、投影重放及六个进程崩溃点。它是单机可丢弃测试fake，不构成etcd/Raft、跨主机一致性、独立管理域、WORM、真实HSM/PKI或生产Root-of-roots；正式验收矩阵仍保持PROPOSED_NOT_APPROVED / NOT_RUN。
