@@ -1862,3 +1862,6 @@
 
 
 **Round110实施进度：** 已新增SQLite客户端请求journal模块、专项测试和实现边界文档。支持canonical request持久化、request digest兼容、append-only事件状态、OUTCOME_UNKNOWN、服务明确未提交后的原ID重试授权、重启恢复和完整性校验。最新代码提交 `8b8700dbe6fd878d54086691dbe90b12d2438cb2` 两个必需CI Job均通过；全库919项运行、40项环境跳过；CH12资源Job成功。当前尚未集成到Round109 adapter发送流程；不将本地SQLite描述为独立防回滚authority。**状态：IN PROGRESS。**
+
+
+**Round110实施进度：** 已新增SQLite durable request journal模块及专项测试，具备发送前持久化、canonical request digest、request_id幂等/复用拒绝、PENDING/OUTCOME_UNKNOWN/COMMITTED/REJECTED状态、append-only事件hash chain、精确重试授权、重启后恢复、不可变触发器及篡改检测。Round109 adapter request-id惰性分配已修复并有回归断言。参考模型文档已新增。最新CI `46260863461` 两个必需Job成功；全库918项运行、40项环境跳过；CH12 143项通过。**状态：IN PROGRESS**；下一步实现journal-service coordinator，完成GetRequest恢复、固定trust receipt验签、原request_id重试与进程崩溃联测。
