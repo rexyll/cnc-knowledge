@@ -420,3 +420,12 @@ ABORT marker是Etcd内的恢复证据，并不是域外信任锚；它本身会�
 EtcdProviderGrantFloorAuthority新增require_signed_witness_attestations和witness_attestation_trust_key。强制模式核对外部TrustKey与SQLite pinned identity，在每个Witness阶段和unknown-outcome精确读回后验签，并在启动时审核整个namespace的phase链、签名完整性、跨intent revision单调性及当前head revision与最后签名revision相等。管理类事件可将operation_id/command_digest_sha256明确标为null。
 
 该集成目前只在本地SQLite + InMemoryEtcdV3Client契约Fake上验证；无生产KMS/HSM、TrustKey注册表轮换/撤销、域外minimum revision/root anchor、独立物理/备份故障域或真实Etcd/Raft/quorum/Restore演练。
+## 18. Round104 域外 External Witness Anchor 与 Trust Registry
+
+见[External Witness Anchor与Trust Registry设计](provider-grant-floor-witness-external-anchor-design.md)。Round104明确：Round103签名表、Signer identity与Witness head同在SQLite回滚域，整库旧快照回滚不能由内部签名自证。最低可信checkpoint必须放在独立管理/存储故障域，并按(witness_id, namespace_id)绑定anchor revision、witness revision、head sequence/root、last attestation digest、trust revision/key fingerprint和前序checkpoint digest。
+
+每个Witness phase采用EWA Prepare CAS → SQLite phase+signature事务 → EWA Commit CAS → 线性一致read-back。跨SQLite/EWA不存在普通原子事务，因此pending transition必须持久化且不得TTL自动释放；未知结果只能用原transition ID精确恢复。Witness低于EWA是整体回滚，Witness高于EWA是未锚定phase，两者都fail-closed；Etcd已COMMIT不得回滚。
+
+External Trust Registry与Anchor checkpoint通过trust_revision绑定，定义域外双人审批、单调revision、旧新key双签轮换和单向撤销。EWA不可用、读到陈旧副本或无法证明其自身单调性时停止strict-witness写服务。生产RPO/RTO在独立故障域和恢复演练前均标记UNKNOWN；digest不能重建丢失业务正文。
+
+Round104仅冻结架构，不实现生产EWA、Trust Registry、KMS/HSM或真实Etcd adapter；Production Unified schema-v2仍为唯一生产authority，Grant-aware Restore/Cutover仍未授权。

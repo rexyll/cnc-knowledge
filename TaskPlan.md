@@ -1629,3 +1629,15 @@
 - 全库834项unittest运行、40项环境跳过、794项通过；CH12数值资源143项通过；knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO。
 - 安全边界：private key仅进程内注入；外部TrustKey由调用方提供；无KMS/HSM、生产TrustKey注册表轮换/撤销、域外revision/root anchor或独立物理/备份故障域。Witness数据库与签名表整体恢复旧快照时，签名不能自行检测整体回滚。
 - Etcd仍为InMemory契约Fake，不代表真实Raft/quorum；Production Unified schema-v2仍为唯一生产authority；Grant-aware Restore/Cutover未实现，含Grant history的通用Restore继续fail-closed。
+### 第一百零四轮任务计划：Witness 域外 Anti-Rollback Authority 与 Trust Registry
+
+- **背景：** Round103完成SQLite Witness四阶段Ed25519 attestation与Etcd strict-witness验签，但签名表、head与Signer identity仍在同一SQLite回滚域。整个数据库恢复旧快照时，内部签名链无法证明自己没有整体回退。
+- **目标：** 冻结独立External Witness Anchor（EWA）与External Trust Registry架构，定义域外minimum checkpoint、CAS、pending transition、双阶段锚定、未知结果恢复、key rotation/revocation和故障域验收。
+- **Anchor checkpoint：** 按(witness_id, namespace_id)维护单调anchor_revision、witness_revision、head sequence/root、last attestation digest、trust revision及前序checkpoint digest；最多一个pending transition。
+- **转换协议：** EWA Prepare CAS → SQLite Witness phase+signature单事务提交 → EWA Commit CAS → 线性一致read-back。跨存储不宣称原子提交；pending不自动过期，未知结果沿用原transition ID，任何不确定状态均OUTCOME_UNKNOWN并fail-closed。
+- **恢复语义：** Witness低于EWA为整体回滚，拒绝启动；Witness高于EWA为未锚定phase，拒绝自动adopt；EWA pending与Witness目标attestation精确匹配时才允许完成原Anchor Commit。Etcd已COMMIT不得回滚。
+- **Trust Registry：** 域外注册、双人审批、trust revision单调、旧新key双签轮换、单向撤销；不接受SQLite或Envelope自举信任。Anchor checkpoint绑定当前trust revision/key fingerprint。
+- **交付：** 新增provider-grant-floor-witness-external-anchor-design.md；同步Etcd-native atomicity design §18、CH17 README、根/章节TaskPlan和当日TaskHistory。
+- **本轮限制：** 只交付协议/威胁模型设计；不实现生产EWA、Trust Registry、KMS/HSM或Etcd adapter，不连接真实Etcd，不执行数据库迁移、Restore、业务激活或Cutover。明确本地SQLite/Etcd fake不能证明物理独立故障域或零RPO。
+- **后续门槛：** Round105实现可故障注入的Anchor/Trust Registry接口参考模型，并对整库旧快照、CAS冲突、pending窗口、rotation/revocation竞态做测试；生产启用必须另行完成独立服务、强一致存储、RBAC/mTLS、备份恢复及故障域审计。
+- **验收：** 文档与任务计划同步；Knowledge Quality CI两个必需Job通过；本轮不改变Production Unified schema-v2 authority和Restore/Cutover安全边界。

@@ -1731,3 +1731,14 @@
 - 全库834项unittest运行、40项环境跳过、794项通过；CH12数值资源143项通过；knowledge lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO。
 - 安全边界：private key仅进程内注入；外部TrustKey由调用方提供；无KMS/HSM、生产TrustKey注册表轮换/撤销、域外revision/root anchor或独立物理/备份故障域。Witness数据库与签名表整体恢复旧快照时，签名不能自行检测整体回滚。
 - Etcd仍为InMemory契约Fake，不代表真实Raft/quorum；Production Unified schema-v2仍为唯一生产authority；Grant-aware Restore/Cutover未实现，含Grant history的通用Restore继续fail-closed。
+### 第一百零四轮任务计划：Witness 域外 Anti-Rollback Authority
+
+- 背景：Round103签名Witness仍无法识别整个SQLite文件及签名表一起恢复旧快照。
+- 目标：设计独立External Witness Anchor（EWA）和External Trust Registry，提供域外minimum checkpoint、单调anchor revision、CAS、pending transition、可信key lifecycle与启动/逐笔核对协议。
+- checkpoint字段：witness/namespace identity、anchor_revision、witness_revision、head sequence/root、last attestation digest、trust revision/key fingerprint、previous checkpoint digest、pending transition。
+- phase锚定：EWA Prepare → SQLite Witness phase+signature单事务 → EWA Commit → 线性一致read-back；跨库无原子事务，不得宣称原子提交。未知结果必须用同一transition ID恢复，pending不得TTL自动释放。
+- 整体回滚检测：Witness revision/root/digest低于EWA即拒绝启动；Witness高于EWA视为未锚定历史并隔离；EWA pending只有与Witness目标签名Envelope精确匹配才可完成Commit。
+- Trust Registry：域外初始化、双人审批、trust revision单调、旧/新key双签轮换、单向撤销；Anchor绑定适用trust revision与fingerprint。
+- 故障矩阵：Witness整库旧snapshot、Etcd旧snapshot、各prepare/commit响应丢失、CAS竞争、EWA不可用/陈旧副本、key alias/rotation/revoke竞态。
+- 本轮只交付架构设计；不实现生产服务、KMS/HSM或Etcd adapter，不执行Restore/Cutover。Round105再实现本地参考模型并明确其不具备物理anti-rollback保证。
+- 验收：文档、根/章节计划、README、TaskHistory同步；全库Knowledge Quality CI通过；Production Unified schema-v2仍为唯一生产authority。

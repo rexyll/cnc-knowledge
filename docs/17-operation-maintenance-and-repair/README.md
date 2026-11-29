@@ -735,3 +735,10 @@ Etcd Floor强制模式要求调用方提供域外WitnessAttestationTrustKey，�
 验证：[Knowledge Quality Run 46244437063](https://github.com/rexyll/cnc-knowledge/actions/runs/46244437063)，全库834项运行、40项环境跳过、794项通过；CH12数值资源143项通过；lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0。
 
 边界：当前是本地SQLite + Etcd InMemory契约Fake；无生产KMS/HSM、TrustKey rotation/revocation、域外anti-rollback anchor、独立物理故障域或真实Etcd/Raft验收。
+### 第一百零四轮：Witness 域外 Anti-Rollback Authority 设计
+
+新增[External Witness Anchor与Trust Registry设计](provider-grant-floor-witness-external-anchor-design.md)。该设计针对整个SQLite Witness数据库（包含签名表、Signer identity和head）恢复旧快照的风险，定义独立域外checkpoint、anchor revision、last attestation digest、trust revision和单pending transition。
+
+每个Witness phase采用EWA Prepare CAS → SQLite phase+signature事务 → EWA Commit CAS → 线性一致read-back。跨库不宣称原子提交；未知结果沿用原transition ID，pending不自动过期，任何不确定状态保持OUTCOME_UNKNOWN并fail-closed。Trust Registry在域外管理，定义双人审批、trust revision、双签轮换与单向撤销。
+
+本轮只冻结协议和威胁模型，不实现生产EWA/KMS/HSM/Etcd adapter。Witness整库回滚、Etcd旧snapshot、CAS竞争、每个崩溃窗口、EWA不可用/陈旧副本和key lifecycle竞态列入后续验收。生产独立故障域与RPO/RTO在演练前均为UNKNOWN；Production Unified schema-v2仍为唯一生产authority，Grant-aware Restore/Cutover继续禁止。

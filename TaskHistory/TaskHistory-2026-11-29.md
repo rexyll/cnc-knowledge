@@ -125,3 +125,13 @@
 - 最终CI：[Knowledge Quality Run 46244437063](https://github.com/rexyll/cnc-knowledge/actions/runs/46244437063)，最终代码HEAD feafa4ab4421cb542e67bacaffa85a8ea415bf6c，两个必需Job均success；全库834项运行、40项跳过、794项通过；CH12 143项通过；lint 0 errors / 5 warnings；结构/data 0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO。
 - 边界：仅本地SQLite和Etcd InMemory契约Fake；无KMS/HSM、生产TrustKey注册表/rotation/revocation、域外anti-rollback anchor、独立物理/备份故障域或真实Etcd/Raft/quorum。整库旧快照回滚不能由同一回滚域内的签名表自证。Production Unified schema-v2仍为唯一生产authority；Grant-aware Restore/Cutover未实现，含Grant history的通用Restore继续fail-closed。
 - 状态：DONE（2026-11-29；代码、集成测试和全库Knowledge Quality CI通过main）。
+## CNC Knowledge Base — Round 104（Witness 域外 Anti-Rollback Authority 设计，2026-11-29，Asia/Shanghai）
+
+- **Repository/branch：** rexyll/cnc-knowledge / main；只在main操作，未创建分支。
+- **背景：** Round103已把Ed25519签名接入SQLite Witness和Etcd strict-witness，但Signer identity、attestation表、Witness head同属SQLite回滚域；整库旧快照恢复仍可整体回退revision和签名历史。
+- **交付：** 新增provider-grant-floor-witness-external-anchor-design.md，定义External Witness Anchor（EWA）与External Trust Registry信任边界、单调checkpoint、CAS、pending transition、跨库Prepare/Commit恢复、整体回滚/分叉检测、key rotation/revocation、Etcd三方协调和生产故障演练要求。
+- **核心协议：** 每个Witness phase使用EWA Prepare CAS → SQLite Witness phase+signature单事务 → EWA Commit CAS → 线性一致read-back。明确跨存储不具备普通原子事务；pending不允许TTL自动释放；未知结果只能沿用原transition ID恢复。Witness低于EWA或高于EWA均fail-closed；Etcd确定COMMIT后不得回滚。
+- **信任治理：** Trust Registry必须域外初始化并双人审批；trust revision单调；轮换要求旧/新key双签；撤销单向；Anchor checkpoint绑定key fingerprint与trust revision。EWA不可用或不能证明自身单调性时停止strict-witness服务。
+- **本轮限制：** 只交付设计，不实现生产EWA/Trust Registry/KMS/HSM/Etcd adapter；本地SQLite/Etcd fake不具备物理独立故障域证明。RPO/RTO未演练前为UNKNOWN；digest不能重建丢失的scope/operation/event正文。
+- **安全边界：** Production Unified schema-v2仍为唯一生产authority；不执行迁移、Restore、业务激活或Cutover；含Grant history的通用Restore继续fail-closed。
+- **状态：** 设计文档与计划同步后待Knowledge Quality CI验收；CI通过后标记DONE。
