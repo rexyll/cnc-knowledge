@@ -182,8 +182,8 @@ class EtcdProviderGrantFloorAuthority:
             if (
                 initial_meta.get("pending_witness_intent") is None
                 and (
-                    head.head_sequence != initial_meta["last_witnessed_sequence"]
-                    or head.head_root_sha256 != initial_meta["last_witnessed_root_sha256"]
+                    head.head_sequence != initial_meta["event_sequence"]
+                    or head.head_root_sha256 != initial_meta["state_root_sha256"]
                     or head.pending_intent_id is not None
                 )
             ):
@@ -846,6 +846,8 @@ class EtcdProviderGrantFloorAuthority:
                 raise ProviderGrantFloorConflict(
                     "operation ID was already used for a different signed Floor reservation"
                 )
+            if self.witness_protocol is not None:
+                self.reconcile_witness_pending()
             return ProviderGrantFloorReservation(
                 operation_id=operation_id, action=action, key=key, grant_id=grant_id,
                 generation=int(existing["generation"]), command_digest=command_digest,
