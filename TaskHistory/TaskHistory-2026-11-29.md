@@ -279,3 +279,13 @@
 - 测试崩溃点、响应丢失、重启恢复、并发恢复、服务不可用及journal篡改。
 - 仅本地测试SQLite，不保存私钥或凭证，不连接生产服务，不将本地磁盘journal视为独立防回滚authority。
 - **状态：PLANNED。**
+
+
+## Round110 首个实现阶段（2026-11-29）
+
+- 新增 `scripts/spare_parts_provider_grant_floor_witness_request_journal.py`：SQLite本地客户端request journal，file-backed配置WAL + synchronous FULL，使用BEGIN IMMEDIATE事务。
+- 新增 `tests/test_spare_parts_provider_grant_floor_witness_request_journal.py`：覆盖persist-before-send、request digest与Round109服务协议一致、request ID幂等/冲突、OUTCOME_UNKNOWN重启恢复、proof-gated exact retry、COMMITTED/REJECTED终态、SQLite不可变触发器、request/event篡改检测、输入校验和并发重复登记。
+- 新增 `docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-client-request-journal.md`，明确本地SQLite可检测一般篡改但不能抵抗有文件权限攻击者的重写/回滚；不存储凭证，不验证签名，不连接生产服务。
+- **CI：** 代码提交 `8b8700dbe6fd878d54086691dbe90b12d2438cb2` 对应Knowledge Quality两个必需Job通过；全库919项测试运行、40项环境跳过；CH12资源测试Job成功。
+- **下一步：** 将journal与Round109 adapter做本地集成，保证先落盘再发送；用模拟服务覆盖提交成功、响应丢失、服务明确未提交和进程重启后的GetRequest/精确重放。
+- **状态：** IN PROGRESS。journal仅为客户端本地恢复记录，不是独立anti-rollback authority；服务端仍是volatile fake。
