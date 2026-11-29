@@ -13,6 +13,17 @@ import re
 import sqlite3
 import time
 from dataclasses import dataclass
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from scripts.spare_parts_provider_grant_floor_witness_attestation import (
+    WitnessAttestationError,
+    canonical_witness_attestation_json,
+    parse_witness_attestation_envelope,
+    sign_witness_attestation,
+)
+
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
@@ -237,6 +248,9 @@ class SQLiteProviderGrantFloorWitnessAuthority:
         *,
         busy_timeout_seconds: float = 5.0,
         after_commit_hook: Callable[[str], None] | None = None,
+        witness_id: str | None = None,
+        attestation_key_id: str | None = None,
+        attestation_signing_key: Ed25519PrivateKey | bytes | None = None,
     ) -> None:
         if not isinstance(database_path, (str, Path)) or not str(database_path).strip():
             raise ProviderGrantFloorWitnessError("Witness database path is required")
@@ -252,7 +266,35 @@ class SQLiteProviderGrantFloorWitnessAuthority:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.busy_timeout_seconds = float(busy_timeout_seconds)
         self.after_commit_hook = after_commit_hook
+        provided = (witness_id is not None, attestation_key_id is not None, attestation_signing_key is not None)
+        if any(provided) and not all(provided):
+            raise ProviderGrantFloorWitnessError(
+                "witness_id, attestation_key_id and attestation_signing_key must be supplied together"
+            )
+        self.witness_id = None
+        self.attestation_key_id = None
+        self._attestation_signer = None
+        self.attestation_public_key_sha256 = None
+        if all(provided):
+            self.witness_id = _identity(witness_id, "witness_id")
+            self.attestation_key_id = attestation_key_id
+            if isinstance(attestation_signing_key, bytes):
+                if len(attestation_signing_key) != 32:
+                    raise ProviderGrantFloorWitnessError("Witness Ed25519 private key must be 32 raw bytes")
+                self._attestation_signer = Ed25519PrivateKey.from_private_bytes(attestation_signing_key)
+            elif isinstance(attestation_signing_key, Ed25519PrivateKey):
+                self._attestation_signer = attestation_signing_key
+            else:
+                raise ProviderGrantFloorWitnessError("attestation_signing_key must be an Ed25519 private key")
+            public_key = self._attestation_signer.public_key().public_bytes(
+                serialization.Encoding.Raw, serialization.PublicFormat.Raw
+            )
+            self.attestation_public_key_sha256 = hashlib.sha256(public_key).hexdigest()
+            if not isinstance(self.attestation_key_id, str) or not self.attestation_key_id:
+                raise ProviderGrantFloorWitnessError("attestation_key_id is required")
         self._initialize()
+        if self._attestation_signer is not None:
+            self._bind_attestation_signer_identity()
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(
@@ -301,6 +343,52 @@ class SQLiteProviderGrantFloorWitnessAuthority:
             )
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_witness_intents_status ON witness_intents(namespace_id, status)"
+            )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS witness_signer_identity (
+                    singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
+                    witness_id TEXT NOT NULL,
+                    key_id TEXT NOT NULL,
+                    public_key_sha256 TEXT NOT NULL,
+                    trust_revision INTEGER NOT NULL CHECK(trust_revision >= 1)
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS witness_attestations (
+                    namespace_id TEXT NOT NULL,
+                    intent_id TEXT NOT NULL,
+                    phase TEXT NOT NULL CHECK(phase IN ('PREPARED','COMMITTED','ABORTED','FINALIZED')),
+                    witness_revision INTEGER NOT NULL CHECK(witness_revision >= 1),
+                    envelope_json TEXT NOT NULL,
+                    envelope_sha256 TEXT NOT NULL,
+                    created_at_unix REAL NOT NULL,
+                    PRIMARY KEY(namespace_id, intent_id, phase),
+                    UNIQUE(namespace_id, witness_revision),
+                    FOREIGN KEY(namespace_id, intent_id)
+                        REFERENCES witness_intents(namespace_id, intent_id)
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TRIGGER IF NOT EXISTS witness_attestations_no_update
+                BEFORE UPDATE ON witness_attestations
+                BEGIN
+                    SELECT RAISE(ABORT, 'Witness attestation records are append-only');
+                END
+                """
+            )
+            connection.execute(
+                """
+                CREATE TRIGGER IF NOT EXISTS witness_attestations_no_delete
+                BEFORE DELETE ON witness_attestations
+                BEGIN
+                    SELECT RAISE(ABORT, 'Witness attestation records are append-only');
+                END
+                """
             )
 
     def _after_commit(self, operation: str) -> None:
@@ -360,6 +448,190 @@ class SQLiteProviderGrantFloorWitnessAuthority:
             pending_intent_id=row["pending_intent_id"],
             revision=int(row["revision"]),
         )
+
+    @property
+    def attestation_signer_enabled(self) -> bool:
+        return self._attestation_signer is not None
+
+    @property
+    def attestation_signer_identity(self) -> dict[str, Any] | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT witness_id, key_id, public_key_sha256, trust_revision "
+                "FROM witness_signer_identity WHERE singleton=1"
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "witness_id": row["witness_id"],
+            "key_id": row["key_id"],
+            "public_key_sha256": row["public_key_sha256"],
+            "trust_revision": int(row["trust_revision"]),
+        }
+
+    def _bind_attestation_signer_identity(self) -> None:
+        connection = self._connect()
+        try:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT witness_id, key_id, public_key_sha256, trust_revision "
+                "FROM witness_signer_identity WHERE singleton=1"
+            ).fetchone()
+            expected = (
+                self.witness_id, self.attestation_key_id,
+                self.attestation_public_key_sha256, 1,
+            )
+            if row is None:
+                existing = int(connection.execute(
+                    "SELECT COUNT(*) FROM witness_attestations"
+                ).fetchone()[0])
+                if existing:
+                    raise ProviderGrantFloorWitnessCorruption(
+                        "signed Witness history has no pinned signer identity; automatic adoption is forbidden"
+                    )
+                connection.execute(
+                    "INSERT INTO witness_signer_identity "
+                    "(singleton, witness_id, key_id, public_key_sha256, trust_revision) "
+                    "VALUES (1, ?, ?, ?, 1)",
+                    expected[:3],
+                )
+            else:
+                actual = (
+                    row["witness_id"], row["key_id"], row["public_key_sha256"],
+                    int(row["trust_revision"]),
+                )
+                if actual != expected:
+                    raise ProviderGrantFloorWitnessConflict(
+                        "Witness signer identity is already pinned and cannot be silently replaced"
+                    )
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
+    def _persist_attestation(
+        self, connection: sqlite3.Connection,
+        intent: ProviderGrantFloorWitnessIntent, phase: str,
+    ) -> None:
+        if self._attestation_signer is None:
+            return
+        if intent.operation_id is None or intent.command_digest_sha256 is None:
+            raise ProviderGrantFloorWitnessError(
+                "signed Witness attestations require operation_id and command_digest_sha256"
+            )
+        head = connection.execute(
+            "SELECT head_sequence, head_root_sha256, pending_intent_id, revision "
+            "FROM witness_namespaces WHERE namespace_id=?",
+            (intent.namespace_id,),
+        ).fetchone()
+        if head is None:
+            raise ProviderGrantFloorWitnessCorruption(
+                "cannot attest a transition whose Witness namespace disappeared"
+            )
+        claims = {
+            "witness_id": self.witness_id,
+            "namespace_id": intent.namespace_id,
+            "intent_id": intent.intent_id,
+            "intent_sha256": intent.intent_sha256,
+            "phase": phase,
+            "previous_sequence": intent.previous_sequence,
+            "previous_root_sha256": intent.previous_root_sha256,
+            "next_sequence": intent.next_sequence,
+            "next_root_sha256": intent.next_root_sha256,
+            "operation_id": intent.operation_id,
+            "command_digest_sha256": intent.command_digest_sha256,
+            "event_sha256": intent.event_sha256,
+            "witness_revision": int(head["revision"]),
+            "head_sequence": int(head["head_sequence"]),
+            "head_root_sha256": head["head_root_sha256"],
+            "pending_intent_id": head["pending_intent_id"],
+        }
+        try:
+            envelope = sign_witness_attestation(
+                claims, key_id=self.attestation_key_id,
+                private_key=self._attestation_signer,
+            )
+            canonical = canonical_witness_attestation_json(envelope)
+        except WitnessAttestationError as exc:
+            raise ProviderGrantFloorWitnessError(
+                "Witness state transition could not be signed; transaction must roll back"
+            ) from exc
+        connection.execute(
+            """
+            INSERT INTO witness_attestations
+            (namespace_id, intent_id, phase, witness_revision, envelope_json,
+             envelope_sha256, created_at_unix)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                intent.namespace_id, intent.intent_id, phase, int(head["revision"]),
+                canonical.decode("utf-8"), hashlib.sha256(canonical).hexdigest(), time.time(),
+            ),
+        )
+
+    def get_attestation(
+        self, namespace_id: str, intent_id: str, phase: str,
+    ) -> dict[str, Any] | None:
+        namespace_id = _namespace(namespace_id)
+        _identity(intent_id, "intent_id")
+        if phase not in {"PREPARED", "COMMITTED", "ABORTED", "FINALIZED"}:
+            raise ProviderGrantFloorWitnessError("unsupported Witness attestation phase")
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT envelope_json, envelope_sha256 FROM witness_attestations "
+                "WHERE namespace_id=? AND intent_id=? AND phase=?",
+                (namespace_id, intent_id, phase),
+            ).fetchone()
+        if row is None:
+            return None
+        try:
+            encoded = row["envelope_json"].encode("utf-8")
+            if hashlib.sha256(encoded).hexdigest() != row["envelope_sha256"]:
+                raise ProviderGrantFloorWitnessCorruption(
+                    "persisted Witness attestation digest does not match its envelope"
+                )
+            envelope = json.loads(encoded.decode("utf-8"))
+            if canonical_witness_attestation_json(envelope) != encoded:
+                raise ProviderGrantFloorWitnessCorruption(
+                    "persisted Witness attestation envelope is not canonical"
+                )
+            return parse_witness_attestation_envelope(envelope)
+        except ProviderGrantFloorWitnessCorruption:
+            raise
+        except Exception as exc:
+            raise ProviderGrantFloorWitnessCorruption(
+                "persisted Witness attestation envelope is invalid"
+            ) from exc
+
+    def list_attestations(
+        self, namespace_id: str, intent_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        namespace_id = _namespace(namespace_id)
+        if intent_id is not None:
+            _identity(intent_id, "intent_id")
+        with self._connect() as connection:
+            if intent_id is None:
+                rows = connection.execute(
+                    "SELECT intent_id, phase, witness_revision FROM witness_attestations "
+                    "WHERE namespace_id=? ORDER BY witness_revision",
+                    (namespace_id,),
+                ).fetchall()
+            else:
+                rows = connection.execute(
+                    "SELECT intent_id, phase, witness_revision FROM witness_attestations "
+                    "WHERE namespace_id=? AND intent_id=? ORDER BY witness_revision",
+                    (namespace_id, intent_id),
+                ).fetchall()
+        result = []
+        for row in rows:
+            envelope = self.get_attestation(namespace_id, row["intent_id"], row["phase"])
+            result.append({
+                "intent_id": row["intent_id"], "phase": row["phase"],
+                "witness_revision": int(row["witness_revision"]), "envelope": envelope,
+            })
+        return result
 
     @staticmethod
     def _decode_intent_record(row: sqlite3.Row) -> ProviderGrantFloorWitnessIntentRecord:
@@ -483,6 +755,7 @@ class SQLiteProviderGrantFloorWitnessAuthority:
                 raise ProviderGrantFloorWitnessConflict(
                     "Witness head CAS lost during PREPARE"
                 )
+            self._persist_attestation(connection, intent, "PREPARED")
             row = connection.execute(
                 "SELECT * FROM witness_intents WHERE namespace_id=? AND intent_id=?",
                 (intent.namespace_id, intent.intent_id),
@@ -549,6 +822,7 @@ class SQLiteProviderGrantFloorWitnessAuthority:
                 """,
                 (now, namespace_id, intent_id),
             )
+            self._persist_attestation(connection, record.intent, "COMMITTED")
             row = connection.execute(
                 "SELECT * FROM witness_intents WHERE namespace_id=? AND intent_id=?",
                 (namespace_id, intent_id),
@@ -638,6 +912,7 @@ class SQLiteProviderGrantFloorWitnessAuthority:
                     proof.kind, proof.evidence_sha256, now, namespace_id, intent_id,
                 ),
             )
+            self._persist_attestation(connection, record.intent, "ABORTED")
             row = connection.execute(
                 "SELECT * FROM witness_intents WHERE namespace_id=? AND intent_id=?",
                 (namespace_id, intent_id),
@@ -719,6 +994,7 @@ class SQLiteProviderGrantFloorWitnessAuthority:
                 """,
                 (proof.evidence_sha256, now, namespace_id, intent_id),
             )
+            self._persist_attestation(connection, record.intent, "FINALIZED")
             row = connection.execute(
                 "SELECT * FROM witness_intents WHERE namespace_id=? AND intent_id=?",
                 (namespace_id, intent_id),
@@ -764,6 +1040,8 @@ class EtcdProviderGrantFloorWitnessProtocol:
         meta_key: bytes,
         max_transaction_operations: int = 24,
         max_transaction_bytes: int = 192 * 1024,
+        attestation_trust_key: Any | None = None,
+        require_signed_attestations: bool = False,
     ) -> None:
         self.store = store
         self.witness = witness
@@ -772,6 +1050,12 @@ class EtcdProviderGrantFloorWitnessProtocol:
         self.meta_key = meta_key
         self.max_transaction_operations = max_transaction_operations
         self.max_transaction_bytes = max_transaction_bytes
+        self.attestation_trust_key = attestation_trust_key
+        self.require_signed_attestations = bool(require_signed_attestations)
+        if self.require_signed_attestations and self.attestation_trust_key is None:
+            raise ProviderGrantFloorWitnessError(
+                "signed Witness mode requires an out-of-band attestation trust key"
+            )
 
     def _decode_meta(self, entry: AuthorityStoreEntry | None) -> tuple[dict[str, Any], AuthorityStoreEntry]:
         if entry is None:
@@ -813,53 +1097,129 @@ class EtcdProviderGrantFloorWitnessProtocol:
     def _intent_equal(left: ProviderGrantFloorWitnessIntent, right: ProviderGrantFloorWitnessIntent) -> bool:
         return left.immutable_dict() == right.immutable_dict()
 
+    def _verify_witness_attestation(
+        self, intent: ProviderGrantFloorWitnessIntent, phase: str,
+    ):
+        if not self.require_signed_attestations:
+            return None
+        envelope = self.witness.get_attestation(self.namespace_id, intent.intent_id, phase)
+        if envelope is None:
+            raise ProviderGrantFloorWitnessCorruption(
+                f"required signed Witness {phase} attestation is missing"
+            )
+        try:
+            verified = verify_witness_attestation(
+                envelope, trust_key=self.attestation_trust_key,
+                expected_witness_id=self.attestation_trust_key.witness_id,
+                expected_namespace=self.namespace_id,
+                expected_intent_id=intent.intent_id, expected_phase=phase,
+            )
+        except Exception as exc:
+            raise ProviderGrantFloorWitnessCorruption(
+                f"Witness {phase} attestation failed external trust verification"
+            ) from exc
+        expected = (
+            intent.intent_sha256, intent.operation_id, intent.command_digest_sha256,
+            intent.event_sha256, intent.previous_sequence, intent.previous_root_sha256,
+            intent.next_sequence, intent.next_root_sha256,
+        )
+        actual = (
+            verified.intent_sha256, verified.operation_id, verified.command_digest_sha256,
+            verified.event_sha256, verified.previous_sequence, verified.previous_root_sha256,
+            verified.next_sequence, verified.next_root_sha256,
+        )
+        if actual != expected:
+            raise ProviderGrantFloorWitnessCorruption(
+                f"Witness {phase} attestation claims do not match the immutable Etcd intent"
+            )
+        return verified
+
+    def verify_attestation_history(self) -> dict[str, Any]:
+        if not self.require_signed_attestations:
+            return {"verified": 0, "required": False}
+        records = self.witness.list_intents(self.namespace_id)
+        expected_phases = {
+            "PREPARED": ("PREPARED",),
+            "COMMITTED": ("PREPARED", "COMMITTED"),
+            "ABORTED": ("PREPARED", "ABORTED"),
+            "FINALIZED": ("PREPARED", "COMMITTED", "FINALIZED"),
+        }
+        expected_count = 0
+        for record in records:
+            phases = expected_phases.get(record.status)
+            if phases is None:
+                raise ProviderGrantFloorWitnessCorruption(
+                    "Witness history contains an unsupported lifecycle status"
+                )
+            stored = self.witness.list_attestations(self.namespace_id, record.intent.intent_id)
+            if tuple(item["phase"] for item in stored) != phases:
+                raise ProviderGrantFloorWitnessCorruption(
+                    "Witness history has missing, reordered or unexpected signed phases"
+                )
+            for phase in phases:
+                self._verify_witness_attestation(record.intent, phase)
+            expected_count += len(phases)
+        all_attestations = self.witness.list_attestations(self.namespace_id)
+        revisions = [item["witness_revision"] for item in all_attestations]
+        if len(all_attestations) != expected_count or any(
+            right <= left for left, right in zip(revisions, revisions[1:])
+        ):
+            raise ProviderGrantFloorWitnessCorruption(
+                "Witness attestation history is incomplete or non-monotonic"
+            )
+        return {"verified": expected_count, "required": True}
+
     def _witness_prepare(self, intent: ProviderGrantFloorWitnessIntent):
         try:
-            return self.witness.prepare(intent)
+            record = self.witness.prepare(intent)
         except ProviderGrantFloorWitnessOutcomeUnknown as unknown:
             try:
                 record = self.witness.get_intent(intent.namespace_id, intent.intent_id)
             except Exception as readback_error:
                 raise unknown from readback_error
-            if record is not None and self._intent_equal(record.intent, intent) and record.status in {"PREPARED", "COMMITTED", "FINALIZED"}:
-                return record
-            raise unknown
+            if record is None or not self._intent_equal(record.intent, intent) or record.status not in {"PREPARED", "COMMITTED", "FINALIZED"}:
+                raise unknown
+        self._verify_witness_attestation(intent, "PREPARED")
+        return record
 
     def _witness_commit(self, intent: ProviderGrantFloorWitnessIntent):
         try:
-            return self.witness.commit(intent.namespace_id, intent.intent_id)
+            record = self.witness.commit(intent.namespace_id, intent.intent_id)
         except ProviderGrantFloorWitnessOutcomeUnknown as unknown:
             try:
                 record = self.witness.get_intent(intent.namespace_id, intent.intent_id)
             except Exception as readback_error:
                 raise unknown from readback_error
-            if record is not None and self._intent_equal(record.intent, intent) and record.status in {"COMMITTED", "FINALIZED"}:
-                return record
-            raise unknown
+            if record is None or not self._intent_equal(record.intent, intent) or record.status not in {"COMMITTED", "FINALIZED"}:
+                raise unknown
+        self._verify_witness_attestation(intent, "COMMITTED")
+        return record
 
     def _witness_abort(self, intent: ProviderGrantFloorWitnessIntent, proof: EtcdWitnessAbortProof):
         try:
-            return self.witness.abort(intent.namespace_id, intent.intent_id, proof)
+            record = self.witness.abort(intent.namespace_id, intent.intent_id, proof)
         except ProviderGrantFloorWitnessOutcomeUnknown as unknown:
             try:
                 record = self.witness.get_intent(intent.namespace_id, intent.intent_id)
             except Exception as readback_error:
                 raise unknown from readback_error
-            if record is not None and record.status == "ABORTED" and record.abort_proof_sha256 == proof.evidence_sha256:
-                return record
-            raise unknown
+            if record is None or record.status != "ABORTED" or record.abort_proof_sha256 != proof.evidence_sha256:
+                raise unknown
+        self._verify_witness_attestation(intent, "ABORTED")
+        return record
 
     def _witness_finalize(self, intent: ProviderGrantFloorWitnessIntent, proof: EtcdWitnessFinalizeProof):
         try:
-            return self.witness.finalize(intent.namespace_id, intent.intent_id, proof)
+            record = self.witness.finalize(intent.namespace_id, intent.intent_id, proof)
         except ProviderGrantFloorWitnessOutcomeUnknown as unknown:
             try:
                 record = self.witness.get_intent(intent.namespace_id, intent.intent_id)
             except Exception as readback_error:
                 raise unknown from readback_error
-            if record is not None and self._intent_equal(record.intent, intent) and record.status == "FINALIZED" and record.finalize_proof_sha256 == proof.evidence_sha256:
-                return record
-            raise unknown
+            if record is None or not self._intent_equal(record.intent, intent) or record.status != "FINALIZED" or record.finalize_proof_sha256 != proof.evidence_sha256:
+                raise unknown
+        self._verify_witness_attestation(intent, "FINALIZED")
+        return record
 
     def _prepare_etcd(
         self,
