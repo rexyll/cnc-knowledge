@@ -4,7 +4,6 @@ from scripts.spare_parts_provider_grant_floor_witness_external_anchor import Ext
 from scripts.spare_parts_provider_grant_floor_witness_monotonicity import MonotonicityGuardedAnchor
 from scripts.spare_parts_provider_grant_floor_witness_service import (
     InMemoryMonotonicityWitnessService,
-    WitnessNotFound,
     WitnessUnavailable,
 )
 from scripts.spare_parts_provider_grant_floor_witness_service_adapter import MonotonicityWitnessServiceAdapter
@@ -71,19 +70,18 @@ class MonotonicityWitnessServiceAdapterTests(SQLiteExternalWitnessAnchorTests):
         self.assertEqual(guarded.get_pending(_WITNESS, _NAMESPACE), pending)
         self.assertEqual(service.get_head(_WITNESS, _NAMESPACE).sequence, 1)
 
-    def test_precommit_service_failure_leaves_guarded_anchor_fail_closed(self):
+    def test_precommit_failure_retries_exact_original_request_and_completes(self):
         service, adapter = self._service_adapter()
         guarded = MonotonicityGuardedAnchor(self.anchor, adapter)
         service.inject_failure_once("before_commit")
         envelope = self.envelope()
-        with self.assertRaises(WitnessNotFound):
-            guarded.prepare(
-                _WITNESS, _NAMESPACE, "precommit-failure-transition", envelope,
-                expected_anchor_revision=0, expected_checkpoint_digest=self.cp.checkpoint_digest,
-            )
-        with self.assertRaises(ExternalAnchorCorruption):
-            guarded.get_checkpoint(_WITNESS, _NAMESPACE)
-        self.assertEqual(service.get_head(_WITNESS, _NAMESPACE).sequence, 0)
+        pending = guarded.prepare(
+            _WITNESS, _NAMESPACE, "precommit-retry-transition", envelope,
+            expected_anchor_revision=0, expected_checkpoint_digest=self.cp.checkpoint_digest,
+        )
+        self.assertEqual(pending.transition_id, "precommit-retry-transition")
+        self.assertEqual(guarded.get_pending(_WITNESS, _NAMESPACE), pending)
+        self.assertEqual(service.get_head(_WITNESS, _NAMESPACE).sequence, 1)
 
     def test_service_unavailable_during_unknown_result_recovery_fails_closed(self):
         service, adapter = self._service_adapter()
