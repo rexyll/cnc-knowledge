@@ -847,3 +847,13 @@ Round109已完成：本地volatile服务参考模型、Round107 MonotonicityWitn
 可选SQLite journal的Round107 adapter路径现已在任何重放前先执行GetRequest：若已提交，验签并确认journal；只有服务明确返回未找到，才发送journal保存的原request_id与原payload；服务不可用则保留OUTCOME_UNKNOWN并fail-closed。新增关闭并重开SQLite journal后，adapter从find_request恢复同一request_id、GetRequest-first读取已提交receipt且不分配新ID的测试。
 
 最新Knowledge Quality run `46262085892` 两个必需Job均success；全库926项运行、40项环境跳过；CH12数值资源测试143项通过。Round110继续IN PROGRESS。
+
+
+### Round110：并发恢复、事件完整性与信任修订验证
+
+- 增加journal首事件删除（绕过SQLite delete trigger后）的完整性检测。
+- 增加service trust_revision不匹配测试：服务端可能已经提交，但客户端不信任回执时journal保持OUTCOME_UNKNOWN，不标记COMMITTED。
+- 增加两个独立SQLite连接/客户端并发恢复同一请求测试。测试发现并修复竞争条件：若另一个客户端已完成COMMITTED/REJECTED，当前客户端重读journal并接受终态，不再尝试二次retry authorization。
+- Round107 adapter的journal路径增加重启后按请求意图定位原请求、GetRequest-first恢复Initialize与AdvanceCAS覆盖。
+- **CI：** [Knowledge Quality run 46262626337](https://github.com/rexyll/cnc-knowledge/actions/runs/46262626337)，两个必需Job成功；全库934项运行、40项环境跳过；CH12数值资源Job成功。
+- **状态：** IN PROGRESS。后续继续验证跨进程竞争、journal合法重算篡改的威胁边界、service/key/trust/policy轮换及最终协议审查。
