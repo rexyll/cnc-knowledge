@@ -588,12 +588,19 @@ class SQLiteRootAuthority:
             connection.execute("BEGIN IMMEDIATE")
             self._assert_active(connection)
             request = self._select_request(connection, request_id)
-            if request["status"] == "ENVELOPE_BOUND":
-                if (request["envelope_ref"], request["envelope_digest"]) != (reference.uri, reference.digest):
-                    connection.rollback()
-                    raise RootCommitIntegrityError("reservation is already bound to another envelope")
+            bound_reference = (request["envelope_ref"], request["envelope_digest"])
+            exact_reference = (reference.uri, reference.digest)
+            if request["status"] in {
+                "ENVELOPE_BOUND", "ROOT_COMMITTED_PENDING_CONTINUITY", "REJECTED", "ABORTED"
+            } and bound_reference == exact_reference:
+                # Concurrent recovery may reach BindEnvelope after another
+                # coordinator has already advanced the same immutable request.
+                # Exact replay is a no-op; it never changes a later state.
                 connection.commit()
                 return self._get_request(request_id)
+            if request["envelope_ref"] is not None or request["envelope_digest"] is not None:
+                connection.rollback()
+                raise RootCommitIntegrityError("reservation is already bound to another envelope")
             if request["status"] != "PREPARED":
                 connection.rollback()
                 raise RootCommitConflict("request is not in PREPARED state")
