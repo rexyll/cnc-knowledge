@@ -210,5 +210,12 @@ class MonotonicityWitnessServiceTests(unittest.TestCase):
         self.assertEqual(self.service.get_head(WITNESS, NS_A).state["checkpoint"]["digest"], "a" * 64)
 
 
+    def test_record_state_tampering_is_detected_even_if_audit_entry_is_unchanged(self):
+        self.initialize()
+        self.service._records[(WITNESS, NS_A)][0].state["checkpoint_digest"] = "f" * 64
+        with self.assertRaises(WitnessIntegrityError):
+            self.service.verify_audit(WITNESS, NS_A)
+
+
 if __name__ == "__main__":
     unittest.main()
