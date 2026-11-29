@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import tempfile
+
 from scripts.spare_parts_provider_grant_floor_witness_external_anchor import ExternalAnchorCorruption
 from scripts.spare_parts_provider_grant_floor_witness_monotonicity import MonotonicityGuardedAnchor
 from scripts.spare_parts_provider_grant_floor_witness_service import (
     InMemoryMonotonicityWitnessService,
     WitnessUnavailable,
 )
+from scripts.spare_parts_provider_grant_floor_witness_request_journal import SQLiteClientRequestJournal
 from scripts.spare_parts_provider_grant_floor_witness_service_adapter import MonotonicityWitnessServiceAdapter
 from tests.test_spare_parts_provider_grant_floor_witness_external_anchor_sqlite import (
     SQLiteExternalWitnessAnchorTests,
@@ -178,6 +181,43 @@ class MonotonicityWitnessServiceAdapterTests(SQLiteExternalWitnessAnchorTests):
         self.assertEqual(service.get_request("adapter-advance-stable").record.record_digest,
                          service.get_head(_WITNESS, _NAMESPACE).record_digest)
         self.assertEqual(next(request_ids), "should-not-be-used")
+
+
+    def test_adapter_journal_reopens_and_getrequest_recovers_same_request_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = f"{directory}/adapter-journal.sqlite3"
+            service = InMemoryMonotonicityWitnessService(
+                service_id="round110-adapter-service", service_epoch=10,
+                key_id="round110-adapter-key", private_key=bytes.fromhex("55" * 32),
+                trust_revision=3, policy_revision=6,
+            )
+            journal = SQLiteClientRequestJournal(path)
+            ids = iter(("durable-adapter-init", "must-not-be-consumed"))
+            adapter = MonotonicityWitnessServiceAdapter(
+                service, trusted_public_key=service.public_key,
+                expected_service_id="round110-adapter-service", expected_service_epoch=10,
+                expected_key_id="round110-adapter-key",
+                request_id_factory=lambda: next(ids), request_journal=journal,
+            )
+            service.inject_failure_once("after_commit_response_lost")
+            initial = adapter.initialize(self.cp, None)
+            self.assertEqual(initial.sequence, 0)
+            self.assertEqual(journal.get_request("durable-adapter-init").state, "COMMITTED")
+            journal.close()
+
+            journal = SQLiteClientRequestJournal(path)
+            adapter_after_restart = MonotonicityWitnessServiceAdapter(
+                service, trusted_public_key=service.public_key,
+                expected_service_id="round110-adapter-service", expected_service_epoch=10,
+                expected_key_id="round110-adapter-key",
+                request_id_factory=lambda: (_ for _ in ()).throw(AssertionError("new ID must not be allocated")),
+                request_journal=journal,
+            )
+            recovered = adapter_after_restart.initialize(self.cp, None)
+            self.assertEqual(recovered, initial)
+            self.assertEqual(service.get_request("durable-adapter-init").record.sequence, 0)
+            self.assertEqual(journal.get_request("durable-adapter-init").state, "COMMITTED")
+            journal.close()
 
 
 if __name__ == "__main__":
