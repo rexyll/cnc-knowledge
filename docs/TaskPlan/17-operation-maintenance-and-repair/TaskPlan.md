@@ -1874,3 +1874,6 @@
 
 
 **Round110并发恢复修复：** 两个独立客户端连接并发恢复同一OUTCOME_UNKNOWN请求时，若另一客户端已提交，当前客户端重新读取journal并接受已验证的COMMITTED/REJECTED终态，不再重复授权或发送。新增初始事件删除检测和trust_revision mismatch fail-closed测试；adapter journal在重启后可通过请求意图定位原request_id并恢复Initialize/AdvanceCAS。最新CI `46262626337` 两个必需Job通过，全库934项运行、40项环境跳过，CH12资源Job成功。**状态：IN PROGRESS**，继续进行最终安全边界和跨实例测试。
+
+
+**Round110恢复与信任边界测试更新：** 已覆盖AdvanceCAS提交后响应丢失的journal重启恢复、签名key轮换后的旧trust拒绝/新trust恢复；Round109 adapter的journal模式也可在重启后定位原AdvanceCAS，校验历史协议digest并GetRequest-first恢复。最新CI run `46263008402` 两个必需Job通过；全库936项运行、40项环境跳过；CH12资源测试143项通过。**状态仍为IN PROGRESS**，待最终状态机和生产边界审查。
