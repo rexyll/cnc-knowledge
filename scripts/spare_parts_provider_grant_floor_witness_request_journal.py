@@ -327,6 +327,36 @@ class SQLiteClientRequestJournal:
             ).fetchone()
             return None if row is None else self.get_request(row["request_id"])
 
+    def find_advance_request(
+        self, *, witness_id: str, namespace_id: str,
+        expected_sequence: int, next_state: Mapping[str, Any],
+    ) -> JournalRequest | None:
+        """Find a previously persisted AdvanceCAS by its Round107 client-side intent."""
+        wid = _identity(witness_id, "witness_id")
+        if not isinstance(namespace_id, str) or not NAMESPACE.fullmatch(namespace_id):
+            raise RequestJournalError("namespace_id must be one isolated migration namespace")
+        if isinstance(expected_sequence, bool) or not isinstance(expected_sequence, int) or expected_sequence < 0:
+            raise RequestJournalError("expected_sequence must be a non-negative integer")
+        matches = []
+        with self._lock:
+            rows = self._db.execute(
+                """SELECT request_id,canonical_request FROM journal_requests
+                   WHERE operation='AdvanceCAS' AND witness_id=? AND namespace_id=?""",
+                (wid, namespace_id),
+            ).fetchall()
+            for row in rows:
+                try:
+                    request = json.loads(bytes(row["canonical_request"]).decode("utf-8"))
+                except (UnicodeError, json.JSONDecodeError) as exc:
+                    raise RequestJournalCorruption("stored AdvanceCAS request cannot be decoded") from exc
+                payload = request.get("payload", {}) if isinstance(request, dict) else {}
+                if (payload.get("expected_sequence") == expected_sequence
+                        and payload.get("next_state") == dict(next_state)):
+                    matches.append(self.get_request(row["request_id"]))
+        if len(matches) > 1:
+            raise RequestJournalConflict("multiple journaled AdvanceCAS requests match the same expected head and next state")
+        return matches[0] if matches else None
+
     def get_request(self, request_id: str) -> JournalRequest:
         rid = _identity(request_id, "request_id")
         with self._lock:
