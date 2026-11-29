@@ -90,6 +90,7 @@ class TrustKeyRecord:
     status: str
     registered_revision: int
     status_revision: int
+    activation_anchor_revision: int | None = None
 
 
 class InMemoryExternalTrustRegistry:
@@ -174,8 +175,12 @@ class InMemoryExternalTrustRegistry:
             except (InvalidSignature, ValueError) as exc:
                 raise ExternalTrustRegistryError("rotation requires valid old-key and new-key signatures") from exc
             revision = current + 1
-            self._records[(wid, old.key_id)] = TrustKeyRecord(old, "RETIRING", old.trust_revision, revision)
-            self._records[(wid, new_key.key_id)] = TrustKeyRecord(new_key, "ACTIVE", revision, revision)
+            old_record = self._records[(wid, old.key_id)]
+            self._records[(wid, old.key_id)] = TrustKeyRecord(
+                old, "RETIRING", old_record.registered_revision, revision,
+                old_record.activation_anchor_revision)
+            self._records[(wid, new_key.key_id)] = TrustKeyRecord(
+                new_key, "ACTIVE", revision, revision, effective_anchor_revision)
             self._active[wid] = new_key.key_id
             self._revision[wid] = revision
             return revision
@@ -283,8 +288,11 @@ class InMemoryExternalWitnessAnchor:
             if identity in self._pending:
                 raise ExternalAnchorConflict("cannot synchronize trust while a transition is pending")
             key = self._registry.get_active(wid)
+            key_record = self._registry.get_record(wid, key.key_id)
             if key.trust_revision <= cp.trust_revision:
                 raise ExternalAnchorConflict("trust registry has no newer active revision")
+            if key_record.activation_anchor_revision != cp.anchor_revision + 1:
+                raise ExternalAnchorConflict("key rotation is not effective at the next anchor revision")
             fields = {name: getattr(cp, name) for name in cp.__dataclass_fields__ if name != "checkpoint_digest"}
             fields.update({"anchor_revision": cp.anchor_revision + 1, "trust_revision": key.trust_revision,
                            "key_id": key.key_id, "public_key_sha256": key.public_key_sha256,

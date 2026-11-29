@@ -185,11 +185,11 @@ class ExternalAnchorReferenceTests(unittest.TestCase):
 
     def test_rotation_requires_dual_signatures_and_distinct_approvers(self):
         new_private, new_key = _key(b"round105-new", "key-105b", 2)
-        claims = _rotation_claims(self.old_key, new_key, 5)
+        claims = _rotation_claims(self.old_key, new_key, 1)
         old_sig, new_sig = sign_key_rotation(claims, private_key=self.old_private), sign_key_rotation(claims, private_key=new_private)
         with self.assertRaises(ExternalTrustRegistryError):
             self.registry.rotate(new_key, old_signature=old_sig, new_signature=b"bad",
-                effective_anchor_revision=5, expected_revision=1, approvers=("a", "b"))
+                effective_anchor_revision=1, expected_revision=1, approvers=("a", "b"))
         with self.assertRaises(ExternalAnchorError):
             self.registry.rotate(new_key, old_signature=old_sig, new_signature=new_sig,
                 effective_anchor_revision=5, expected_revision=1, approvers=("a", "a"))
@@ -203,7 +203,7 @@ class ExternalAnchorReferenceTests(unittest.TestCase):
 
     def test_anchor_requires_trust_revision_sync_after_rotation(self):
         new_private, new_key = _key(b"round105-next", "key-105c", 2)
-        claims = _rotation_claims(self.old_key, new_key, 3)
+        claims = _rotation_claims(self.old_key, new_key, 1)
         self.registry.rotate(new_key, old_signature=sign_key_rotation(claims, private_key=self.old_private),
             new_signature=sign_key_rotation(claims, private_key=new_private), effective_anchor_revision=3,
             expected_revision=1, approvers=("a", "b"))
