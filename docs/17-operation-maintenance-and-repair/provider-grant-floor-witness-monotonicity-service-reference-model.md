@@ -67,3 +67,9 @@ The implementation and strict state/receipt validation passed [Knowledge Quality
 Added `scripts/spare_parts_provider_grant_floor_witness_service_adapter.py` to implement the Round107 initialize/read/advance protocol shape over the Round109 service fake. The adapter maps Round107 protocol record digests to service-native record digests: callers retain the legacy protocol digest while service CAS uses the service digest. Guarded Anchor integration tests cover normal prepare/commit, exact retry after a proven pre-commit failure, recovery after a committed response is lost, and fail-closed behavior when the service is unavailable.
 
 Validation: [Knowledge Quality run 46259289180](https://github.com/rexyll/cnc-knowledge/actions/runs/46259289180) passed both required jobs. Full unit suite: 905 tests, 40 environment skips. CH12 numerical resource suite: 143 tests passed. Round109 remains in progress; next verify multiple adapter instances, concurrent CAS and process-restart limitations.
+
+## Multi-adapter and request-retry verification
+
+Two independent adapters sharing the same local service were tested. A fresh adapter can reconstruct the legacy-protocol-to-service digest mapping from the current service head. Concurrent CAS attempts against the same old head have exactly one winner. The adapter retains unresolved request IDs in process memory; after a temporary outage it queries the original request and, only when the service proves it was not committed, retries the identical request with the same ID. This cache is not durable and does not survive process restart; it is not a production client request journal.
+
+Validation: [Knowledge Quality run 46259766192](https://github.com/rexyll/cnc-knowledge/actions/runs/46259766192) passed both required jobs. Full unit suite: 908 tests, 40 environment skips. The next step is final boundary review of client durable-request journaling versus server-side persistence/consensus and restart behavior.
