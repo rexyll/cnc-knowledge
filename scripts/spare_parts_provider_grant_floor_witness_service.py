@@ -364,7 +364,23 @@ class InMemoryMonotonicityWitnessService:
             if entries is None:
                 raise WitnessNotFound("witness namespace is not initialized")
             previous = ZERO
+            previous_record_digest = ZERO
             records = {r.sequence: r for r in self._records[scope]}
+            for expected_sequence, record in enumerate(self._records[scope]):
+                record_fields = {
+                    "format": record.format, "witness_id": record.witness_id,
+                    "namespace_id": record.namespace_id, "service_epoch": record.service_epoch,
+                    "sequence": record.sequence, "state": record.state,
+                    "state_digest": record.state_digest,
+                    "previous_record_digest": record.previous_record_digest,
+                    "commit_index": record.commit_index,
+                }
+                if (record.sequence != expected_sequence or
+                        record.previous_record_digest != previous_record_digest or
+                        record.state_digest != _digest(STATE_DOMAIN, record.state) or
+                        record.record_digest != _digest(RECORD_DOMAIN, record_fields)):
+                    raise WitnessIntegrityError("immutable record chain or state digest is invalid")
+                previous_record_digest = record.record_digest
             for entry in entries:
                 fields = {k: v for k, v in entry.items() if k != "audit_digest"}
                 if fields["previous_audit_digest"] != previous or _digest(AUDIT_DOMAIN, fields) != entry["audit_digest"]:
@@ -375,6 +391,9 @@ class InMemoryMonotonicityWitnessService:
                 previous = entry["audit_digest"]
             if len(entries) != len(records):
                 raise WitnessIntegrityError("audit chain does not cover all records")
+            head = self._heads.get(scope)
+            if head is None or head.record_digest != previous_record_digest:
+                raise WitnessIntegrityError("current head does not match the immutable record chain")
             return True
 
 
