@@ -333,3 +333,13 @@
 - **CI：** [Knowledge Quality run 46262626337](https://github.com/rexyll/cnc-knowledge/actions/runs/46262626337)，两个必需Job均success；全库934项运行、40项环境跳过；CH12资源测试Job成功。
 - **下一步：** 明确本地hash chain无法抵抗攻击者整体重写数据库并重算hash的限制；测试key rotation/service epoch变更、并发Initialize/AdvanceCAS及journal文件恢复策略。
 - **状态：** IN PROGRESS。SQLite journal是客户端崩溃恢复工具，不是独立防回滚authority；Round109 service fake仍为进程内volatile。
+
+
+## Round110 恢复与信任轮换专项验证（2026-11-29）
+
+- **AdvanceCAS崩溃恢复：** 新增服务已提交但响应丢失后关闭/重开SQLite journal，再通过原request_id恢复AdvanceCAS结果。
+- **签名key轮换：** 使用新key_id/public key签名的服务结果，旧trust必须拒绝并保持OUTCOME_UNKNOWN；更新固定key identity/public key/trust revision后，可对同一request_id执行GetRequest并完成恢复。
+- **适配器跨重启AdvanceCAS：** 新增service `get_record(sequence)`和journal `find_advance_request`；新adapter从journal中的原请求恢复service-native expected digest，再读取历史记录验证Round107 protocol digest，最后GetRequest-first恢复原结果，不分配替代request_id。
+- **最新CI：** [Knowledge Quality run 46263008402](https://github.com/rexyll/cnc-knowledge/actions/runs/46263008402)，两个必需Job均success；全库936项单元测试运行、40项环境跳过；CH12数值资源测试143项通过。
+- **下一步：** 完成Round110最终审查：统一DurableWitnessClient与adapter journal状态转换语义；明确本地SQLite event chain无法独立防止有权限攻击者对整个文件做tail truncation/rollback；检查trust revision/key/policy变化的fail-closed路径。生产独立服务仍不在本轮范围。
+- **状态：** IN PROGRESS。服务端仍为volatile fake；客户端SQLite不是独立anti-rollback authority；未接入生产authority，不执行迁移、Restore、激活或Cutover。
