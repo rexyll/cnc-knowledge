@@ -23,12 +23,17 @@ from scripts.spare_parts_provider_grant_floor import (
 from scripts.spare_parts_provider_grant_floor_etcd import (
     EtcdProviderGrantFloorAuthority,
     EtcdProviderGrantFloorConflict,
+    EtcdProviderGrantFloorError,
+)
+from scripts.spare_parts_provider_grant_floor_witness_attestation import (
+    WitnessAttestationTrustKey,
 )
 from scripts.spare_parts_provider_grant_floor_witness import (
     EtcdProviderGrantFloorWitnessProtocol,
     EtcdWitnessAbortProof,
     EtcdWitnessFinalizeProof,
     ProviderGrantFloorWitnessConflict,
+    ProviderGrantFloorWitnessCorruption,
     ProviderGrantFloorWitnessError,
     ProviderGrantFloorWitnessIntent,
     ProviderGrantFloorWitnessOutcomeUnknown,
@@ -287,8 +292,19 @@ class EtcdWitnessFloorIntegrationTests(unittest.TestCase):
         self.base = Path(self.temp.name)
         self.client = InMemoryEtcdV3Client()
         self.store = EtcdV3CoordinatorAuthorityStore(self.client)
-        self.witness = SQLiteProviderGrantFloorWitnessAuthority(self.base / "witness.sqlite")
-        self.namespace = "/cnc/migration/isolated/round101-floor/"
+        self.namespace = "/cnc/migration/isolated/round103-floor/"
+        self.witness_signer = Ed25519PrivateKey.generate()
+        self.witness_id = "witness-round103-local"
+        self.witness_key_id = "witness-round103-key"
+        self.witness_public_key = self._public(self.witness_signer)
+        self.witness_trust_key = WitnessAttestationTrustKey(
+            witness_id=self.witness_id,
+            key_id=self.witness_key_id,
+            public_key=self.witness_public_key,
+            public_key_sha256=hashlib.sha256(self.witness_public_key).hexdigest(),
+            trust_revision=1,
+        )
+        self.witness = self.open_witness()
         self.authority = EtcdProviderGrantFloorAuthority(
             self.store,
             coordinator_namespace=self.namespace,
@@ -296,6 +312,8 @@ class EtcdWitnessFloorIntegrationTests(unittest.TestCase):
             witness_store=self.witness,
             require_witness=True,
             bootstrap_witness=True,
+            require_signed_witness_attestations=True,
+            witness_attestation_trust_key=self.witness_trust_key,
         )
         self.coordinator_signer = Ed25519PrivateKey.generate()
         self.coordinator_public_key = self._public(self.coordinator_signer)
@@ -323,6 +341,14 @@ class EtcdWitnessFloorIntegrationTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def open_witness(self):
+        return SQLiteProviderGrantFloorWitnessAuthority(
+            self.base / "witness.sqlite",
+            witness_id=self.witness_id,
+            attestation_key_id=self.witness_key_id,
+            attestation_signing_key=self.witness_signer,
+        )
 
     @staticmethod
     def _public(signer):
@@ -408,6 +434,87 @@ class EtcdWitnessFloorIntegrationTests(unittest.TestCase):
             receipt_envelope=receipt or self.receipt(reservation),
             expected_revision=reservation.reserved_scope_revision,
         )
+
+    def test_strict_signed_witness_persists_every_phase_and_audits_history(self):
+        fence, _ = self.reserve_fence(operation_id="signed-attestation-fence")
+        self.assertEqual(self.confirm(fence).state, "FENCED")
+        records = self.witness.list_intents(self.namespace)
+        self.assertTrue(records)
+        total = 0
+        for record in records:
+            entries = self.witness.list_attestations(self.namespace, record.intent.intent_id)
+            expected = {
+                "PREPARED": ("PREPARED",),
+                "COMMITTED": ("PREPARED", "COMMITTED"),
+                "ABORTED": ("PREPARED", "ABORTED"),
+                "FINALIZED": ("PREPARED", "COMMITTED", "FINALIZED"),
+            }[record.status]
+            self.assertEqual(tuple(item["phase"] for item in entries), expected)
+            for item in entries:
+                self.assertEqual(item["envelope"]["signature"]["key_id"], self.witness_key_id)
+                total += 1
+        self.assertEqual(total, len(self.witness.list_attestations(self.namespace)))
+        self.assertGreater(total, 0)
+        self.assertTrue(self.authority.witness_protocol.verify_attestation_history()["required"])
+
+    def test_signed_witness_requires_external_trust_and_a_pinned_signer(self):
+        with self.assertRaisesRegex(EtcdProviderGrantFloorError, "out-of-band"):
+            EtcdProviderGrantFloorAuthority(
+                self.store,
+                coordinator_namespace=self.namespace,
+                witness_store=self.witness,
+                require_witness=True,
+                require_signed_witness_attestations=True,
+            )
+        wrong_signer = Ed25519PrivateKey.generate()
+        wrong_public = self._public(wrong_signer)
+        wrong_trust = WitnessAttestationTrustKey(
+            witness_id=self.witness_id,
+            key_id=self.witness_key_id,
+            public_key=wrong_public,
+            public_key_sha256=hashlib.sha256(wrong_public).hexdigest(),
+            trust_revision=1,
+        )
+        with self.assertRaisesRegex(EtcdProviderGrantFloorError, "does not match"):
+            EtcdProviderGrantFloorAuthority(
+                self.store,
+                coordinator_namespace=self.namespace,
+                witness_store=self.witness,
+                require_witness=True,
+                require_signed_witness_attestations=True,
+                witness_attestation_trust_key=wrong_trust,
+            )
+        unsigned = SQLiteProviderGrantFloorWitnessAuthority(self.base / "unsigned.sqlite")
+        with self.assertRaisesRegex(EtcdProviderGrantFloorError, "unsigned local Witness"):
+            EtcdProviderGrantFloorAuthority(
+                self.store,
+                coordinator_namespace=self.namespace,
+                witness_store=unsigned,
+                require_witness=True,
+                require_signed_witness_attestations=True,
+                witness_attestation_trust_key=self.witness_trust_key,
+            )
+
+    def test_attestation_envelope_tamper_is_detected_on_read(self):
+        fence, _ = self.reserve_fence(operation_id="tamper-attestation-fence")
+        self.confirm(fence)
+        record = next(
+            r for r in self.witness.list_intents(self.namespace)
+            if r.intent.operation_id == fence.operation_id
+        )
+        connection = self.witness._connect()
+        try:
+            connection.execute("DROP TRIGGER witness_attestations_no_update")
+            connection.execute(
+                "UPDATE witness_attestations SET envelope_json=? "
+                "WHERE namespace_id=? AND intent_id=? AND phase='PREPARED'",
+                ('{"tampered":true}', self.namespace, record.intent.intent_id),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+        with self.assertRaisesRegex(ProviderGrantFloorWitnessCorruption, "digest"):
+            self.witness.get_attestation(self.namespace, record.intent.intent_id, "PREPARED")
 
     def test_strict_witness_covers_trust_fence_receipt_activate_and_receipt(self):
         fence, _ = self.reserve_fence()
@@ -498,8 +605,10 @@ class EtcdWitnessFloorIntegrationTests(unittest.TestCase):
         self.witness.commit = original_commit
         restarted = EtcdProviderGrantFloorAuthority(
             self.store, coordinator_namespace=self.namespace,
-            witness_store=SQLiteProviderGrantFloorWitnessAuthority(self.base / "witness.sqlite"),
+            witness_store=self.open_witness(),
             require_witness=True,
+            require_signed_witness_attestations=True,
+            witness_attestation_trust_key=self.witness_trust_key,
         )
         recovered = restarted.reconcile_witness_pending()
         self.assertIsNone(recovered["pending_witness_intent"])
