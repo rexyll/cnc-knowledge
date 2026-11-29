@@ -13,6 +13,7 @@ import json
 import os
 import re
 import sqlite3
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
@@ -192,11 +193,15 @@ class SQLiteRootContinuityAnchor:
                 """
             )
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self):
         connection = sqlite3.connect(self.database, timeout=15, isolation_level=None)
-        connection.execute("PRAGMA busy_timeout=15000")
-        connection.execute("PRAGMA synchronous=FULL")
-        return connection
+        try:
+            connection.execute("PRAGMA busy_timeout=15000")
+            connection.execute("PRAGMA synchronous=FULL")
+            yield connection
+        finally:
+            connection.close()
 
     def head(self) -> tuple[int, str]:
         with self._connect() as connection:
@@ -390,12 +395,16 @@ class SQLiteRootAuthority:
             elif row != (self.service_id, self.service_epoch, self.cluster_id):
                 raise RootGenerationMismatch("constructor identity differs from persisted active Root generation")
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self):
         connection = sqlite3.connect(self.database, timeout=15, isolation_level=None)
-        connection.execute("PRAGMA busy_timeout=15000")
-        connection.execute("PRAGMA foreign_keys=ON")
-        connection.execute("PRAGMA synchronous=FULL")
-        return connection
+        try:
+            connection.execute("PRAGMA busy_timeout=15000")
+            connection.execute("PRAGMA foreign_keys=ON")
+            connection.execute("PRAGMA synchronous=FULL")
+            yield connection
+        finally:
+            connection.close()
 
     def _assert_active(self, connection: sqlite3.Connection) -> None:
         row = connection.execute(
@@ -757,11 +766,15 @@ class SQLiteServingProjection:
                 )"""
             )
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self):
         connection = sqlite3.connect(self.database, timeout=15, isolation_level=None)
-        connection.execute("PRAGMA busy_timeout=15000")
-        connection.execute("PRAGMA synchronous=FULL")
-        return connection
+        try:
+            connection.execute("PRAGMA busy_timeout=15000")
+            connection.execute("PRAGMA synchronous=FULL")
+            yield connection
+        finally:
+            connection.close()
 
     def apply(self, envelope: Mapping[str, Any], root_position: int) -> None:
         record = dict(envelope["record"])
@@ -888,8 +901,8 @@ class RootCommitCoordinator:
 
 __all__ = [
     "EnvelopeReference", "ImmutableEnvelopeArchive", "RootCommitConflict",
-    "RootCommitContinuityAnchor", "RootCommitCoordinator", "RootCommitError",
-    "RootCommitIntegrityError", "RootContinuityGap", "RootGenerationMismatch",
-    "RootCommitAuthority", "SQLiteRootAuthority", "SQLiteRootContinuityAnchor",
+    "RootCommitCoordinator", "RootCommitError", "RootCommitIntegrityError",
+    "RootContinuityGap", "RootGenerationMismatch", "SQLiteRootAuthority",
+    "SQLiteRootContinuityAnchor",
     "SQLiteServingProjection", "SimulatedCrash", "ZERO",
 ]
