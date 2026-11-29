@@ -978,12 +978,17 @@ class EtcdProviderGrantFloorWitnessProtocol:
         try:
             result = self.store.transact(compares, puts, [AuthorityStoreGet(self.meta_key)])
         except AuthorityStoreOutcomeUnknownError as unknown:
-            current, current_entry = self._read_meta()
-            marker_entry, _ = self.store.linearizable_get(marker_key)
-            if current_entry.value == _canonical(abort_meta) and marker_entry is not None and marker_entry.value == _canonical(marker):
-                revision = current_entry.mod_revision
-            else:
-                raise unknown
+            try:
+                current, current_entry = self._read_meta()
+                marker_entry, _ = self.store.linearizable_get(marker_key)
+                if current_entry.value == _canonical(abort_meta) and marker_entry is not None and marker_entry.value == _canonical(marker):
+                    revision = current_entry.mod_revision
+                else:
+                    raise unknown
+            except AuthorityStoreOutcomeUnknownError:
+                raise
+            except Exception as readback_error:
+                raise unknown from readback_error
         else:
             if not result.succeeded:
                 raise ProviderGrantFloorWitnessConflict(
@@ -1134,27 +1139,35 @@ class EtcdProviderGrantFloorWitnessProtocol:
         try:
             result = self.store.transact(compare, put, [AuthorityStoreGet(self.meta_key)])
         except AuthorityStoreOutcomeUnknownError as unknown:
-            current, current_entry = self._read_meta()
-            if current_entry.value == final_value:
-                revision = current_entry.mod_revision
-            elif current_entry.value == committed_entry.value:
-                try:
-                    retry = self.store.transact(compare, put, [AuthorityStoreGet(self.meta_key)])
-                except AuthorityStoreOutcomeUnknownError as retry_unknown:
-                    retry_meta, retry_entry = self._read_meta()
-                    if retry_entry.value == final_value:
-                        current, current_entry, revision = retry_meta, retry_entry, retry_entry.mod_revision
+            try:
+                current, current_entry = self._read_meta()
+                if current_entry.value == final_value:
+                    revision = current_entry.mod_revision
+                elif current_entry.value == committed_entry.value:
+                    try:
+                        retry = self.store.transact(compare, put, [AuthorityStoreGet(self.meta_key)])
+                    except AuthorityStoreOutcomeUnknownError as retry_unknown:
+                        try:
+                            retry_meta, retry_entry = self._read_meta()
+                            if retry_entry.value == final_value:
+                                current, current_entry, revision = retry_meta, retry_entry, retry_entry.mod_revision
+                            else:
+                                raise retry_unknown
+                        except Exception as readback_error:
+                            raise retry_unknown from readback_error
                     else:
-                        raise retry_unknown
+                        if not retry.succeeded:
+                            raise unknown
+                        current, current_entry = self._read_meta()
+                        if current_entry.value != final_value:
+                            raise ProviderGrantFloorWitnessCorruption("Etcd FINALIZE retry read-back mismatch")
+                        revision = retry.revision
                 else:
-                    if not retry.succeeded:
-                        raise unknown
-                    current, current_entry = self._read_meta()
-                    if current_entry.value != final_value:
-                        raise ProviderGrantFloorWitnessCorruption("Etcd FINALIZE retry read-back mismatch")
-                    revision = retry.revision
-            else:
-                raise unknown
+                    raise unknown
+            except AuthorityStoreOutcomeUnknownError:
+                raise
+            except Exception as readback_error:
+                raise unknown from readback_error
         else:
             if not result.succeeded:
                 current, current_entry = self._read_meta()
