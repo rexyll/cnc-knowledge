@@ -442,3 +442,14 @@
 - **测试覆盖：** 14个本地专项测试方法，包含六个可注入持久化崩溃窗口、restart exact recovery、same-ID idempotency / changed-payload reuse拒绝、orphan envelope、archive tamper、continuity pending/gap/chain tamper、同head CAS单赢家、projection lag replay、epoch replacement、Root restore behind anchor、pre-commit ABORTED tombstone及candidate receipt非签名边界。
 - **结论：** Round111本地Root commit状态机参考模型完成当前本地契约范围验证；不代表etcd/Raft或跨故障域生产验证，不证明独立Root Continuity Anchor、WORM/HSM、真实mTLS/RBAC或Root-of-roots安全。ASSET-000093～000095仍全部PROPOSED_NOT_APPROVED / NOT_RUN；R111-09/R111-10继续BLOCKING。Round111维持IN PROGRESS。
 
+
+
+## Round111 Durable Root Client集成（2026-11-29）
+
+- 新增 `scripts/spare_parts_provider_grant_floor_witness_root_durable_client.py`：Root专用 `SQLiteRootCommitClientJournal` 与 `DurableRootCommitClient`；新增 `tests/test_spare_parts_provider_grant_floor_witness_root_durable_client.py`。
+- **不复用Round110摘要格式：** Round110格式为Witness Service v1，Round111请求还绑定service ID/epoch/cluster、namespace generation、expected sequence/digest、key ID、trust revision和policy revision，且使用Root专用digest domain。共用Root侧`build_root_request`和`root_request_digest`，确保本地journal canonical bytes与Root保留请求完全一致；Round110接口保持兼容。
+- **恢复语义：** 客户端发送前持久化；恢复时GetRequest-first；已存在请求按原ID继续；只有同一固定service ID/epoch/cluster权威查询为NotFound时才为OUTCOME_UNKNOWN请求追加精确重试授权；Root/Continuity exact proof验证后本地才标记COMMITTED。
+- **测试覆盖：** 六个持久崩溃窗口重启恢复、已Root提交但待Continuity时不重复提交、GetRequest不可用保持unknown、generation rollover拒绝旧请求重放、同ID幂等/变payload拒绝、CAS冲突终态、双客户端并发与journal事件篡改。
+- **失败与修复记录：** 首轮新增测试CI run `46268808045` 发现两个并发客户端都验证同一Root commit后，journal可能出现`COMMITTED → COMMITTED`竞态；后续改为终态转移幂等。run `46268870437`进一步暴露request ID正则结束锚双重转义，导致14项测试失败；修复后当前main代码提交为`742bedff8a8d17fc78d73f09226de98d51bcbc1b`。这些失败均保留，不能算作验收通过。
+- **CI状态：** 最新代码提交触发的Knowledge Quality run `46268911341` 当时仍pending；后续将以包含文档/任务记录的最新main-head workflow验收为准。
+- **安全边界：** 本地fake；SQLite journal/Root/Continuity/archive仍共享主机和管理域。无真实远程Root transport、PKI/mTLS、RBAC、HSM、WORM、Root-of-roots或生产DR。ASSET-000093/094/095仍`PROPOSED_NOT_APPROVED / NOT_RUN`，R111-09/R111-10仍BLOCKING。
