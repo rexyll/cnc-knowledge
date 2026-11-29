@@ -1846,3 +1846,16 @@
 
 
 **多适配器验证：** 已覆盖两个独立适配器实例共享服务、无本地映射时从service head重建摘要映射，以及同一旧head并发CAS单赢家。适配器在进程内缓存未知请求的原request_id；GetRequest确认未提交时使用原ID和原请求重试。该缓存不跨进程重启。最新CI run `46259766192` 两个必需Job通过；全库908项运行、40项环境跳过。**状态：IN PROGRESS。** 后续重点是把客户端请求journal持久化设计与服务端volatile限制分离说明，并完成最终边界审查。
+
+
+### Round109结项
+
+**状态：DONE。** 本地服务模型、Round107接口适配器、签名receipt、严格checkpoint/pending状态、append-only record/audit链、CAS并发单赢家、提交前精确重试、提交后未知结果恢复及多适配器digest映射均已实现。最终 [Knowledge Quality run 46259935065](https://github.com/rexyll/cnc-knowledge/actions/runs/46259935065) 两个必需Job通过；全库908项运行、40项环境跳过。生产差距仍明确：服务无持久化/真实quorum，客户端未决request_id缓存不跨进程重启。
+
+### Round110计划：客户端Durable Request Journal本地参考模型
+
+- 以独立SQLite journal保存发送前的canonical request、request_id、request digest、expected head和请求状态；先落盘再发送。
+- 重启后扫描PENDING/OUTCOME_UNKNOWN，使用原request_id查询GetRequest；若服务明确未提交，仅重发原request；未知或不可用则保持fail-closed。
+- 覆盖进程崩溃、响应丢失、journal篡改、request_id复用、签名/epoch变化、并发恢复。
+- 仅本地测试模型，不保存密钥，不连接生产服务，不把普通本地SQLite称为独立防回滚authority。
+- **状态：PLANNED。**
