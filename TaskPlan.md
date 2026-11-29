@@ -1674,3 +1674,13 @@
 - **CI：** [Knowledge Quality Run 46251056949](https://github.com/rexyll/cnc-knowledge/actions/runs/46251056949)，代码head c11283b7b9482b1f518d8db7d793df465dc3eb8b，两个必需Job均success；全库850项运行、40项跳过、810项通过；CH12 143项通过；lint 0 errors / 5 warnings；结构/data 0 errors；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO。
 - **实现边界：** 模型为进程内volatile状态，无持久化/重启恢复、跨进程/跨主机线性一致、mTLS/RBAC或真实审批身份认证；未接入SQLite Witness、Etcd或Production Unified，不构成生产anti-rollback能力。
 - **安全边界：** Production Unified schema-v2仍为唯一生产authority；不执行迁移、Restore、业务激活或Cutover；含Grant history的通用Restore继续fail-closed。
+
+
+### 第一百零六轮任务计划：SQLite External Witness Anchor 持久化适配器
+
+- **目标：** 将Round105进程内Anchor状态持久化到独立SQLite文件，验证进程重启后的checkpoint、pending transition和transition history恢复。
+- **实现：** 新增scripts/spare_parts_provider_grant_floor_witness_external_anchor_sqlite.py；以SQLite WAL、synchronous=FULL和BEGIN IMMEDIATE串行化单机写操作；checkpoint摘要重验、pending签名Envelope重验、transition ID历史持久化。
+- **测试：** 新增专项测试，覆盖checkpoint重开、pending重启恢复并继续Commit、commit精确重放readback、checkpoint载荷篡改拒绝。
+- **限制：** Trust Registry仍由调用方注入，当前InMemory registry本身不持久化；Anchor数据库自身回滚不能仅靠该数据库内部数据检测；单机SQLite不构成多主机线性一致或独立物理/备份故障域；跨Witness/Anchor/Etcd无共同原子事务。
+- **生产门槛：** 后续必须增加进程终止/WAL故障注入、备份恢复、Anchor独立回滚外部检测、多进程竞争、磁盘满/IO错误及跨存储unknown-outcome演练。不得把本轮称为生产EWA。
+- **状态：** IN_PROGRESS，等待专项与全库CI验证。
