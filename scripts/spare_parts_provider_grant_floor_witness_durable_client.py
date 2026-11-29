@@ -86,6 +86,8 @@ class DurableWitnessClient:
             return self.service.initialize(
                 item.witness_id, item.namespace_id, payload["state"],
                 request_id=item.request_id, expected_absent=True,
+                expected_service_id=self.trust.service_id,
+                expected_service_epoch=self.trust.service_epoch,
             )
         if item.operation == "AdvanceCAS":
             if set(payload) != {"expected_sequence", "expected_record_digest", "next_state"}:
@@ -95,6 +97,8 @@ class DurableWitnessClient:
                 expected_sequence=payload["expected_sequence"],
                 expected_record_digest=payload["expected_record_digest"],
                 next_state=payload["next_state"], request_id=item.request_id,
+                expected_service_id=self.trust.service_id,
+                expected_service_epoch=self.trust.service_epoch,
             )
         raise RequestJournalError("unsupported stored operation")
 
@@ -162,7 +166,11 @@ class DurableWitnessClient:
         if item.state in {"COMMITTED", "REJECTED"}:
             return item
         try:
-            result = self.service.get_request(item.request_id)
+            result = self.service.get_request(
+                item.request_id,
+                expected_service_id=self.trust.service_id,
+                expected_service_epoch=self.trust.service_epoch,
+            )
         except WitnessNotFound:
             pass
         except WitnessUnavailable:

@@ -14,6 +14,7 @@ from scripts.spare_parts_provider_grant_floor_witness_request_journal import (
 from scripts.spare_parts_provider_grant_floor_witness_service import (
     InMemoryMonotonicityWitnessService,
     WitnessIntegrityError,
+    WitnessNotFound,
     WitnessUnavailable,
 )
 
@@ -96,11 +97,9 @@ class DurableWitnessClientTests(unittest.TestCase):
         self.assertEqual(len(recovered), 1)
         self.assertEqual(recovered[0].state, "COMMITTED")
 
-    def test_trust_epoch_mismatch_fails_closed_without_committing_journal(self):
+    def test_trust_epoch_mismatch_is_rejected_before_service_side_effect(self):
         item = self._initialize()
         self.assertEqual(item.state, "COMMITTED")
-        # A later request is signed under the service's current identity, but the
-        # client is intentionally pinned to the wrong epoch.
         wrong_trust = PinnedServiceTrust(
             service_id="round110-service", service_epoch=12,
             key_id="round110-key", public_key=self.service.public_key,
@@ -120,10 +119,39 @@ class DurableWitnessClientTests(unittest.TestCase):
                     request_id="wrong-trust-advance", operation="AdvanceCAS",
                     witness_id=WITNESS, namespace_id=NAMESPACE, payload=payload,
                 )
-            self.assertEqual(other_journal.get_request("wrong-trust-advance").state, "OUTCOME_UNKNOWN")
-            self.assertEqual(self.service.get_head(WITNESS, NAMESPACE).sequence, 1)
+            self.assertEqual(other_journal.get_request("wrong-trust-advance").state, "PENDING")
+            self.assertEqual(self.service.get_head(WITNESS, NAMESPACE).sequence, 0)
         finally:
             other_journal.close()
+
+    def test_epoch_rollover_does_not_treat_new_epoch_absence_as_old_noncommit(self):
+        self.service.inject_failure_once("after_commit_response_lost")
+        with self.assertRaises(WitnessUnavailable):
+            self._initialize("epoch-rollover-lost-response")
+        self.assertEqual(
+            self.journal.get_request("epoch-rollover-lost-response").state,
+            "OUTCOME_UNKNOWN",
+        )
+        # The old generation did commit. A newly instantiated volatile service
+        # has no request cache; that absence cannot authorize replay in epoch 12.
+        self.assertEqual(
+            self.service.get_request("epoch-rollover-lost-response").request_id,
+            "epoch-rollover-lost-response",
+        )
+        replacement = InMemoryMonotonicityWitnessService(
+            service_id="round110-service", service_epoch=12,
+            key_id="round110-key-v2", private_key=bytes.fromhex("77" * 32),
+            trust_revision=4, policy_revision=5,
+        )
+        replacement_client = DurableWitnessClient(self.journal, replacement, trust=self.trust)
+        with self.assertRaises(WitnessIntegrityError):
+            replacement_client.recover_request("epoch-rollover-lost-response")
+        self.assertEqual(
+            self.journal.get_request("epoch-rollover-lost-response").state,
+            "OUTCOME_UNKNOWN",
+        )
+        with self.assertRaises(WitnessNotFound):
+            replacement.get_head(WITNESS, NAMESPACE)
 
     def test_advance_cas_uses_exact_persisted_payload(self):
         self._initialize()

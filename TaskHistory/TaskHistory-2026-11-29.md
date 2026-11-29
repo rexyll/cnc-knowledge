@@ -361,3 +361,12 @@
 - 输出ADR、trust-boundary diagram、threat model、failure matrix、运维/灾备checklist和production acceptance criteria。
 - **限制：** 只做设计和离线验证，不部署、不连接生产、不执行迁移、Restore、激活或Cutover。
 - **状态：PLANNED。**
+
+
+## Round110 服务epoch边界加固（2026-11-29）
+
+- **发现的问题：** 旧service epoch的请求可能已提交但响应丢失；若服务端重启/替换后丢失请求幂等缓存，新epoch的GetRequest(NotFound)不能证明旧epoch未提交，若继续沿用旧request_id向新epoch重放，会跨服务代际执行不安全重试。
+- **实现：** Round109参考服务新增expected_service_id与expected_service_epoch条件；Initialize、AdvanceCAS、GetRequest、GetHead、GetRecord在服务锁内、查询幂等缓存或修改状态前校验条件。DurableWitnessClient和Round107 adapter在GetRequest和精确重试/读路径传递调用方固定的服务身份及epoch。
+- **回归测试：** 错误固定epoch首发前拒绝且不产生服务端写入；模拟旧epoch在响应丢失前已提交，再用空状态新epoch实例恢复，客户端保持OUTCOME_UNKNOWN且新实例不产生记录。
+- **安全边界：** 仅为本地volatile fake的原子条件校验。生产远程API必须在认证请求和服务端原子事务中强制expected service ID/epoch；客户端单独预检查无法消除TOCTOU。fake构造时指定的epoch不是耐久或独立单调信任根。
+- **状态：** IN_PROGRESS，待专项测试与Knowledge Quality CI验证。

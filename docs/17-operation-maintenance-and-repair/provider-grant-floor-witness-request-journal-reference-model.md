@@ -39,8 +39,9 @@ SQLite uses WAL and synchronous=FULL for file-backed journals. Request and event
 4. After process restart, enumerate PENDING and OUTCOME_UNKNOWN requests.
 5. Query GetRequest with the original request ID before any retry.
 6. If a committed result is returned, verify the receipt against the independently pinned service identity, epoch, key ID and public key, and compare its request digest with the journal.
-7. If the service explicitly proves no committed result exists, authorize retry of the exact stored request with the same request ID.
-8. If the service is unavailable, the response is ambiguous, or trust metadata differs, keep the request unresolved and fail closed.
+7. The GetRequest lookup and any exact retry must be fenced by the pinned service ID and service epoch, checked atomically by the service before request lookup, replay, or mutation. A mismatch is not a not-found result.
+8. Only if the same pinned service generation explicitly proves no committed result exists may the exact stored request be retried with the same request ID.
+9. If the service is unavailable, the response is ambiguous, or trust metadata differs, keep the request unresolved and fail closed.
 
 End-to-end coordinator: `scripts/spare_parts_provider_grant_floor_witness_durable_client.py` implements persist-before-send, GetRequest-first recovery, receipt verification against a pinned service ID/epoch/key ID/public key/trust revision/policy revision, and exact same-ID replay only after GetRequest proves non-commit. `mark_committed` remains a low-level journal primitive that accepts a digest; the coordinator calls it only after receipt verification. Direct callers must not treat the journal API itself as a signature verifier.
 
@@ -50,7 +51,7 @@ End-to-end coordinator: `scripts/spare_parts_provider_grant_floor_witness_durabl
 - SQLite triggers are defense-in-depth, not tamper-proof storage.
 - The journal stores no private key, credential, or trusted public key.
 - Service ID, epoch, key ID, trust revision, and policy revision must be pinned and checked by the eventual client coordinator; this local journal alone does not establish trust continuity.
-- Process restart persistence applies to the local journal only. The Round109 in-memory service fake remains volatile and loses its records and idempotency cache when its process is recreated.
+- Process restart persistence applies to the local journal only. The Round109 in-memory service fake remains volatile and loses its records and idempotency cache when its process is recreated. A new service epoch prevents the old client from treating the new instance's empty request cache as proof that the old generation did not commit; it does not itself make the epoch durable or independently monotonic.
 - No production service, production authority, migration, Restore, activation, or Cutover is involved.
 
 ## Validation
@@ -71,7 +72,7 @@ Latest Knowledge Quality validation for the lazy request-ID allocation regressio
 
 The Round110 implementation now includes `scripts/spare_parts_provider_grant_floor_witness_durable_client.py`. It commits the canonical request to SQLite before sending, performs GetRequest-first recovery, retries only after the service proves the original request was not committed, and preserves the original request ID and payload. Receipt verification uses an out-of-band pinned public key and checks service ID, epoch, key ID, trust revision, policy revision, request identity/digest, operation, witness/namespace and record digest. If a result exists but its receipt or trust context cannot be verified, the journal remains OUTCOME_UNKNOWN rather than being marked COMMITTED.
 
-The Round109 Round107-protocol adapter also supports optional SQLite journal integration. End-to-end tests cover Initialize, AdvanceCAS, pre-commit failure, post-commit lost response followed by journal reopen, service outage followed by recovery, and epoch mismatch. Validation: [Knowledge Quality run 46261609378](https://github.com/rexyll/cnc-knowledge/actions/runs/46261609378), both required jobs successful; full suite 925 tests with 40 environment skips; CH12 numerical tests 143 passed.
+The Round109 Round107-protocol adapter also supports optional SQLite journal integration. Durable client and adapter calls carry an expected service ID and epoch on GetRequest, Initialize, AdvanceCAS, GetHead, and GetRecord; the reference service validates these preconditions inside the same lock as lookup/replay/mutation. An epoch mismatch is rejected before treating a missing request as proof of non-commit. End-to-end tests cover Initialize, AdvanceCAS, pre-commit failure, post-commit lost response followed by journal reopen, service outage followed by recovery, and epoch mismatch. Validation: [Knowledge Quality run 46261609378](https://github.com/rexyll/cnc-knowledge/actions/runs/46261609378), both required jobs successful; full suite 925 tests with 40 environment skips; CH12 numerical tests 143 passed.
 
 Remaining review: journal corruption and event deletion, trust/key rotation, concurrent recovery across independent client processes, and consistency between the optional adapter-journal path and the standalone DurableWitnessClient coordinator.
 
@@ -105,3 +106,11 @@ Limitations remain explicit: the service is still a volatile in-process fake, an
 ## Round111 plan — Production-readiness architecture and threat model
 
 Produce an architecture decision record, trust-boundary diagram, threat model, failure matrix, operations/DR checklist, and production acceptance criteria for an independently administered monotonicity witness service. Compare Etcd/Raft and managed consistency-store options; define quorum, linearizable CAS, service epochs, independent high-water protection, PKI/mTLS, RBAC/ABAC, KMS/HSM, immutable audit, backup/DR and SLO/RPO/RTO. Design and offline review only; no production deployment or connection.
+
+## Service-epoch-fenced recovery
+
+The client now supplies its pinned `service_id` and `service_epoch` as explicit preconditions to every GetRequest and exact Initialize/AdvanceCAS replay. The reference fake checks those preconditions while holding its service lock and before checking the idempotency cache or modifying a head. The Round107 adapter uses the same fence for GetRequest, GetHead, GetRecord and writes.
+
+This closes an important generation-boundary ambiguity: after the old service generation committed a request but lost its response, replacing the volatile fake with an empty instance at a new epoch must not let GetRequest(NotFound) authorize a replay in that new generation. The regression test proves the old request remains OUTCOME_UNKNOWN and the replacement service remains uninitialized. A wrong pinned epoch on a not-yet-dispatched request leaves it PENDING and causes no service-side write.
+
+A production remote service must enforce the expected service identity/epoch as an authenticated, atomic request precondition. A client-side metadata check alone is subject to a time-of-check/time-of-use race. The local fake's constructor-supplied epoch is test data, not a durable epoch authority; a production epoch must be protected by the independently administered trust/anti-rollback mechanism described in the monotonicity service protocol.

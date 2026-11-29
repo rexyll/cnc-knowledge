@@ -210,6 +210,20 @@ class InMemoryMonotonicityWitnessService:
         if self._unavailable:
             raise WitnessUnavailable("service unavailable; no stale head fallback")
 
+    def _validate_expected_service(
+        self, expected_service_id: str | None, expected_service_epoch: int | None,
+    ) -> None:
+        """Fence lookups and writes to the caller's pinned service generation."""
+        if expected_service_id is None and expected_service_epoch is None:
+            return
+        if expected_service_id is None or expected_service_epoch is None:
+            raise WitnessServiceError("expected service ID and epoch must be supplied together")
+        if (
+            _identity(expected_service_id, "expected_service_id") != self.service_id
+            or _integer(expected_service_epoch, "expected_service_epoch", 1) != self.service_epoch
+        ):
+            raise WitnessIntegrityError("service identity or epoch precondition mismatch")
+
     def _request_digest(self, operation: str, witness_id: str, namespace_id: str, payload: Any) -> str:
         return _digest(REQUEST_DOMAIN, {
             "format": FORMAT, "operation": operation, "witness_id": witness_id,
@@ -307,6 +321,8 @@ class InMemoryMonotonicityWitnessService:
     def initialize(
         self, witness_id: str, namespace_id: str, state: Mapping[str, Any] | bytes | str,
         *, request_id: str, expected_absent: bool = True,
+        expected_service_id: str | None = None,
+        expected_service_epoch: int | None = None,
     ) -> RequestResult:
         wid, ns, rid = _identity(witness_id, "witness_id"), _namespace(namespace_id), _identity(request_id, "request_id")
         if expected_absent is not True:
@@ -316,6 +332,7 @@ class InMemoryMonotonicityWitnessService:
         scope = (wid, ns)
         with self._lock:
             self._available()
+            self._validate_expected_service(expected_service_id, expected_service_epoch)
             replay = self._replay(rid, digest, scope)
             if replay is not None:
                 return replay
@@ -323,21 +340,31 @@ class InMemoryMonotonicityWitnessService:
                 raise WitnessConflict("namespace already initialized")
             return self._commit("Initialize", rid, digest, scope, None, normalized)
 
-    def get_head(self, witness_id: str, namespace_id: str) -> WitnessRecord:
+    def get_head(
+        self, witness_id: str, namespace_id: str, *,
+        expected_service_id: str | None = None,
+        expected_service_epoch: int | None = None,
+    ) -> WitnessRecord:
         scope = (_identity(witness_id, "witness_id"), _namespace(namespace_id))
         with self._lock:
             self._available()
+            self._validate_expected_service(expected_service_id, expected_service_epoch)
             try:
                 return self._clone_record(self._heads[scope])
             except KeyError as exc:
                 raise WitnessNotFound("witness namespace is not initialized") from exc
 
-    def get_record(self, witness_id: str, namespace_id: str, sequence: int) -> WitnessRecord:
+    def get_record(
+        self, witness_id: str, namespace_id: str, sequence: int, *,
+        expected_service_id: str | None = None,
+        expected_service_epoch: int | None = None,
+    ) -> WitnessRecord:
         """Read one immutable committed record by sequence from the local test fake."""
         scope = (_identity(witness_id, "witness_id"), _namespace(namespace_id))
         seq = _integer(sequence, "sequence")
         with self._lock:
             self._available()
+            self._validate_expected_service(expected_service_id, expected_service_epoch)
             records = self._records.get(scope)
             if records is None:
                 raise WitnessNotFound("witness namespace is not initialized")
@@ -349,6 +376,8 @@ class InMemoryMonotonicityWitnessService:
         self, witness_id: str, namespace_id: str, *,
         expected_sequence: int, expected_record_digest: str,
         next_state: Mapping[str, Any] | bytes | str, request_id: str,
+        expected_service_id: str | None = None,
+        expected_service_epoch: int | None = None,
     ) -> RequestResult:
         wid, ns, rid = _identity(witness_id, "witness_id"), _namespace(namespace_id), _identity(request_id, "request_id")
         seq = _integer(expected_sequence, "expected_sequence")
@@ -360,6 +389,7 @@ class InMemoryMonotonicityWitnessService:
         scope = (wid, ns)
         with self._lock:
             self._available()
+            self._validate_expected_service(expected_service_id, expected_service_epoch)
             replay = self._replay(rid, digest, scope)
             if replay is not None:
                 return replay
@@ -371,10 +401,15 @@ class InMemoryMonotonicityWitnessService:
                 raise WitnessConflict("monotonicity CAS expected head mismatch")
             return self._commit("AdvanceCAS", rid, digest, scope, current, normalized)
 
-    def get_request(self, request_id: str) -> RequestResult:
+    def get_request(
+        self, request_id: str, *,
+        expected_service_id: str | None = None,
+        expected_service_epoch: int | None = None,
+    ) -> RequestResult:
         rid = _identity(request_id, "request_id")
         with self._lock:
             self._available()
+            self._validate_expected_service(expected_service_id, expected_service_epoch)
             try:
                 return self._clone_result(self._requests[rid])
             except KeyError as exc:

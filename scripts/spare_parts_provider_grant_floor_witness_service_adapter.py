@@ -216,7 +216,11 @@ class MonotonicityWitnessServiceAdapter:
         return protocol_record
 
     def _recover(self, request_id: str, request_digest: str, **expected):
-        result = self.service.get_request(request_id)
+        result = self.service.get_request(
+            request_id,
+            expected_service_id=self.expected_service_id,
+            expected_service_epoch=self.expected_service_epoch,
+        )
         record = self._accept(
             result, request_id=request_id, request_digest=request_digest, **expected
         )
@@ -228,7 +232,11 @@ class MonotonicityWitnessServiceAdapter:
     ) -> MonotonicityRecord:
         if self.request_journal is not None:
             try:
-                prior = self.service.get_request(request_id)
+                prior = self.service.get_request(
+                    request_id,
+                    expected_service_id=self.expected_service_id,
+                    expected_service_epoch=self.expected_service_epoch,
+                )
             except WitnessNotFound:
                 pass
             except WitnessUnavailable as exc:
@@ -294,6 +302,8 @@ class MonotonicityWitnessServiceAdapter:
             lambda: self.service.initialize(
                 checkpoint.witness_id, checkpoint.namespace_id, state,
                 request_id=request_id, expected_absent=True,
+                expected_service_id=self.expected_service_id,
+                expected_service_epoch=self.expected_service_epoch,
             ),
             request_id=request_id, request_digest=request_digest,
             operation="Initialize", witness_id=checkpoint.witness_id,
@@ -306,7 +316,11 @@ class MonotonicityWitnessServiceAdapter:
         return result
 
     def read(self, witness_id: str, namespace_id: str) -> MonotonicityRecord:
-        service_record = self.service.get_head(witness_id, namespace_id)
+        service_record = self.service.get_head(
+            witness_id, namespace_id,
+            expected_service_id=self.expected_service_id,
+            expected_service_epoch=self.expected_service_epoch,
+        )
         protocol_record = self._record(service_record)
         self._service_digests[(
             protocol_record.witness_id, protocol_record.namespace_id,
@@ -337,13 +351,19 @@ class MonotonicityWitnessServiceAdapter:
                 service_expected_digest = stored_request["payload"]["expected_record_digest"]
                 historical = self.service.get_record(
                     checkpoint.witness_id, checkpoint.namespace_id, expected_sequence,
+                    expected_service_id=self.expected_service_id,
+                    expected_service_epoch=self.expected_service_epoch,
                 )
                 observed = self._record(historical)
                 if observed.record_digest != expected_record_digest:
                     raise ExternalAnchorError("journaled AdvanceCAS does not match the Round107 expected record")
                 self._service_digests[mapping_key] = service_expected_digest
         if service_expected_digest is None:
-            current = self.service.get_head(checkpoint.witness_id, checkpoint.namespace_id)
+            current = self.service.get_head(
+                checkpoint.witness_id, checkpoint.namespace_id,
+                expected_service_id=self.expected_service_id,
+                expected_service_epoch=self.expected_service_epoch,
+            )
             observed = self._record(current)
             if observed.sequence != expected_sequence or observed.record_digest != expected_record_digest:
                 raise ExternalAnchorError("Round107 expected head does not match the local service head")
@@ -367,6 +387,8 @@ class MonotonicityWitnessServiceAdapter:
                 expected_sequence=expected_sequence,
                 expected_record_digest=service_expected_digest,
                 next_state=state, request_id=request_id,
+                expected_service_id=self.expected_service_id,
+                expected_service_epoch=self.expected_service_epoch,
             ),
             request_id=request_id, request_digest=request_digest,
             operation="AdvanceCAS", witness_id=checkpoint.witness_id,
