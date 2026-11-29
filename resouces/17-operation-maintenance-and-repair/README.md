@@ -725,3 +725,8 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套正文：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-production-readiness-architecture-and-threat-model.md`。
 - 配套Root状态机/恢复说明：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-commit-reference-model.md`；本地实现和测试分别位于`scripts/`与`tests/`，不属于可独立复用的生产资源。
 - 两份CSV均为项目原创设计资产，不含真实密钥、证书、客户数据、集群地址或已批准阈值。
+
+
+## Round111 — Durable Root Client本地集成
+
+- [provider-grant-floor-witness-root-durable-client-integration.md](./provider-grant-floor-witness-root-durable-client-integration.md) — Round111 Root专用客户端journal与恢复适配器边界文档；与Round110 Witness Service v1 journal格式分离；只记录本地合成模型，不代表生产远程客户端或独立防回滚信任根。对应ASSET-000097。
