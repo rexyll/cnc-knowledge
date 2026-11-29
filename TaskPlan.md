@@ -1724,3 +1724,18 @@
 - **限制：** 仅协议设计，不创建服务/适配器，不配置真实PKI、Etcd、云服务、KMS/HSM或硬件根，不执行生产迁移、Restore、激活或Cutover。Production Unified schema-v2仍是唯一生产authority。
 - **最终验证：** [Knowledge Quality Run 46255927941](https://github.com/rexyll/cnc-knowledge/actions/runs/46255927941) 两个必需Job均success；全库872项unittest运行、40项环境跳过；CH12数值资源测试通过；CH17离线模拟30项、failed=0、external_connections=NO、writes=NO；knowledge lint 0 errors；结构/data检查0 errors。
 - **状态：** DONE（2026-11-29；协议文档及仓库质量门禁通过，生产服务未实现）。
+
+
+### 第一百零九轮任务计划：独立单调见证服务本地契约参考实现
+
+- **背景：** Round108已冻结远程Monotonicity Witness Service协议，但尚无可执行的服务端契约模型；Round107的InMemoryMonotonicityWitness仅提供最小initialize/read/advance接口，未覆盖服务级request id、持久结果查询、签名receipt及审计链。
+- **目标：** 在不部署远程服务、不引入生产依赖的前提下，构建确定性、可故障注入的本地服务参考模型，验证Round108协议的核心安全语义。
+- **服务模型：** 按(witness_id, namespace_id)隔离命名空间；实现显式Initialize(expected_absent)、线性化GetHead、AdvanceCAS(expected_sequence + expected_record_digest)、GetRequest和只读AuditRange。所有状态变更在同一临界区内原子完成，sequence由服务端生成且严格+1。
+- **记录与摘要：** 使用RFC 8785 JCS及domain-separated SHA-256；记录不可变、previous_record_digest连续、state_digest覆盖checkpoint与pending完整元组；拒绝重复JSON key、未知字段、非规范摘要、bool/float伪装整数、partial pending tuple及非法identity。
+- **幂等与未知结果：** request_id绑定canonical request digest；相同ID/相同请求精确返回原结果，相同ID/不同请求拒绝且不写入。提供提交前失败、提交后丢失响应、服务不可用等可控故障注入；客户端只允许使用原request_id和原始规范请求恢复，不得猜测sequence。
+- **签名回执：** 本地测试Signer使用Ed25519内存私钥；receipt绑定service identity/epoch、namespace、request_id/request digest、前后sequence与record digest、commit index、trust/policy revision和key_id。Verifier只接受调用方预置的信任公钥，不接受receipt自带公钥建立信任。
+- **并发与审计：** N路同head CAS最多一个成功；审计链只追加并可独立重算校验；GetHead/GetRequest在同一锁保护下模拟线性化读取。跨namespace隔离必须覆盖并发用例。
+- **交付：** 新增本地服务参考模块、独立测试、协议实现边界文档；同步CH17 README、章节TaskPlan、根TaskPlan和当日TaskHistory。
+- **限制：** 仅进程内volatile模型；不提供网络/gRPC/HTTP服务、真实Etcd/Raft/quorum、跨进程持久性、mTLS/PKI/RBAC真实身份认证、KMS/HSM、独立高水位根或生产SLA/RPO/RTO。不得把本地锁称为分布式线性一致。
+- **安全边界：** 不接入Production Unified、SQLite Witness或Etcd业务authority；不执行迁移、Restore、业务激活或Cutover；含Grant history的通用Restore继续fail-closed。
+- **验收：** 专项测试覆盖bootstrap、CAS冲突、幂等命中/ID复用、提交前失败、提交后响应丢失精确恢复、签名/claims篡改、trust key错配、审计链篡改、并发单赢家和namespace隔离；全库Knowledge Quality CI两个必需Job通过后结项。
