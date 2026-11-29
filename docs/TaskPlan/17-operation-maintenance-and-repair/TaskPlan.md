@@ -1859,3 +1859,6 @@
 - 覆盖进程崩溃、响应丢失、journal篡改、request_id复用、签名/epoch变化、并发恢复。
 - 仅本地测试模型，不保存密钥，不连接生产服务，不把普通本地SQLite称为独立防回滚authority。
 - **状态：PLANNED。**
+
+
+**Round110实施进度：** 已新增SQLite客户端请求journal模块、专项测试和实现边界文档。支持canonical request持久化、request digest兼容、append-only事件状态、OUTCOME_UNKNOWN、服务明确未提交后的原ID重试授权、重启恢复和完整性校验。最新代码提交 `8b8700dbe6fd878d54086691dbe90b12d2438cb2` 两个必需CI Job均通过；全库919项运行、40项环境跳过；CH12资源Job成功。当前尚未集成到Round109 adapter发送流程；不将本地SQLite描述为独立防回滚authority。**状态：IN PROGRESS。**
