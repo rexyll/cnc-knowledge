@@ -862,3 +862,12 @@ Round109已完成：本地volatile服务参考模型、Round107 MonotonicityWitn
 ### Round110：客户端journal端到端恢复与信任轮换验证
 
 Round110新增测试覆盖AdvanceCAS提交后响应丢失、关闭并重开journal后的恢复；服务签名key轮换时旧key ID/public key拒绝结果并保持OUTCOME_UNKNOWN，更新固定trust后可恢复；Round109 adapter的journal路径也支持重启后根据原AdvanceCAS intent恢复服务digest映射，再执行GetRequest-first。最新 [Knowledge Quality run 46263008402](https://github.com/rexyll/cnc-knowledge/actions/runs/46263008402) 两个必需Job成功，全库936项运行、40项环境跳过，CH12资源测试143项通过。
+
+
+### Round110结项
+
+Round110客户端durable request journal及端到端恢复实现已完成。覆盖SQLite persist-before-send、GetRequest-first、原request_id重试、Initialize/AdvanceCAS重启恢复、receipt验签、trust/key/epoch/policy绑定、多个客户端并发恢复、journal篡改和事件删除检测。最终Knowledge Quality run `46263404626` 两个必需Job成功；全库937项运行、40项环境跳过；CH12数值资源测试143项通过。服务端仍是volatile fake；本地SQLite不提供独立防回滚能力。
+
+### Round111：生产就绪架构与威胁模型（计划）
+
+形成独立单调见证服务的Architecture Decision Record、威胁模型、信任边界图、故障矩阵、运维与灾备清单和生产验收标准。评估Etcd/Raft/一致性数据库、quorum、独立高水位、PKI/mTLS、RBAC/ABAC、KMS/HSM、不可变审计、备份恢复及SLO/RPO/RTO。只做架构设计与离线验证，不部署、不接入生产。
