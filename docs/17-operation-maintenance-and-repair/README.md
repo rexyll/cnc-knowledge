@@ -812,3 +812,12 @@ Round109本地服务模型专项测试已纳入全库CI并通过：最新Knowled
 ### Round109：多适配器、并发CAS与未知请求重试
 
 已验证多个独立适配器实例共享同一服务；新实例可读取service head并重建Round107 protocol digest与service digest映射。两个适配器基于相同旧head并发AdvanceCAS时只有一个成功。适配器在进程内保留未决request_id；GetRequest不可用时保留该ID，恢复后先查询原请求，只有服务证明未提交才使用相同ID和相同请求重试。此客户端缓存不具备跨进程持久性。
+
+
+### Round109结项：本地服务与Round107适配
+
+Round109已完成：本地volatile服务参考模型、Round107 MonotonicityWitness适配器、服务/协议双摘要映射、Ed25519回执、request幂等、故障注入、审计与记录链校验、多适配器并发CAS和未知请求恢复。最终Knowledge Quality run `46259935065` 两个必需Job通过；全库908项运行、40项环境跳过。当前客户端未决request_id仅在进程内缓存，服务本身也无持久化或真实quorum。
+
+### Round110：客户端Durable Request Journal本地参考模型（计划）
+
+下一轮将独立实现本地SQLite请求journal：发送前持久化原始canonical request与request_id；进程重启后先GetRequest，确认未提交才原样重试；未知结果继续fail-closed。仅为本地测试模型，不作为生产独立防回滚authority。
