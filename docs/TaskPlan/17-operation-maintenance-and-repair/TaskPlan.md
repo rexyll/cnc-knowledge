@@ -1676,4 +1676,11 @@
 - 所有Unknown Outcome使用同intent精确读回；readback不可用时保持pending并fail-closed。Etcd COMMIT确定后禁止Witness ABORT。
 - 测试覆盖Witness持久化/重启、单namespace pending独占、exact replay、Etcd PREPARE/COMMIT/ABORT/FINALIZE未知结果、Witness PREPARE/COMMIT/FINALIZE未知、同intent COMMIT/ABORT仲裁、pending阻断普通Floor写和最终恢复/cleanup。
 - **限制：** 仅本地Etcd契约fake与独立SQLite文件验证；不证明真实Etcd quorum或Witness处于独立物理/备份故障域。生产独立Witness、KMS/HSM、RBAC、真实回滚恢复演练仍未完成；Production Unified schema-v2仍为唯一生产authority。
-- **状态：** IN_PROGRESS（2026-11-29；严格逐笔witness提交实现与专项验证中）。
+- **实现：** 新增 `scripts/spare_parts_provider_grant_floor_witness.py`，用独立SQLite文件保存Witness namespace head/immutable intent，支持显式bootstrap、单pending、PREPARE/COMMIT/ABORT/FINALIZED、WAL+FULL同步、exact replay和重启读回。
+- **Etcd接入：** Round100 Etcd Floor构造器新增 `witness_store` / `require_witness` / `bootstrap_witness`；strict模式通过Witness PREPARE、Etcd PREPARE、业务单Txn COMMIT、Witness COMMIT、Etcd FINALIZE、Witness FINALIZED收敛。pending intent存在时普通写和snapshot拒绝绕过。
+- **ABORT与未知结果：** Etcd COMMIT/ABORT共享intent和prepared meta Compare；新增PREPARE compare-failed和Etcd ABORT exact marker，重启后只有marker、intent、previous head、meta digest全部一致才允许Witness ABORT。marker缺失或readback不可用保持OUTCOME_UNKNOWN。Etcd COMMIT后禁止ABORT。
+- **重启恢复：** 支持Etcd PREPARE/COMMIT/FINALIZE、Witness PREPARE/COMMIT以及ABORT marker提交后中断的状态检查与恢复；已ABORTED intent不得复用。对不一致或无证明的历史状态不自动adopt。
+- **测试：** 新增 `tests/test_spare_parts_provider_grant_floor_witness.py`；覆盖完整FENCE/Receipt/ACTIVATE/Receipt、各阶段lost response、SQLite witness重启、Etcd/Witness中间态恢复、同namespace pending竞争、跨namespace隔离、ABORT proof和pending普通写门禁。
+- **最终验证：** [Knowledge Quality Run 46241436503](https://github.com/rexyll/cnc-knowledge/actions/runs/46241436503) 两个必需Job均success；全库813项测试运行、40项环境跳过；CH12 143项通过；lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0，且business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **限制：** SQLite Witness仅是本地持久化参考，不是生产独立故障域或本机rollback防护；proof未使用KMS/HSM签名。Etcd只由InMemory契约fake验证，无真实Raft/quorum、多主机/RBAC/恢复演练；Production Unified schema-v2仍是唯一生产authority。未实现Grant-aware Restore/Cutover，通用Restore对Grant history继续fail-closed。
+- **状态：** DONE（2026-11-29；strict-witness本地逐笔协议及恢复测试通过main CI）。
