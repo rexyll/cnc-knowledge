@@ -260,5 +260,34 @@ class DurableWitnessClientTests(unittest.TestCase):
             second_journal.close()
 
 
+    def test_signing_key_rotation_requires_new_pinned_key_id_and_public_key(self):
+        rotated_service = InMemoryMonotonicityWitnessService(
+            service_id="round110-service", service_epoch=11,
+            key_id="round110-key-v2", private_key=bytes.fromhex("77" * 32),
+            trust_revision=4, policy_revision=5,
+        )
+        rotated_path = self.path.parent / "rotated-key.sqlite3"
+        rotated_journal = SQLiteClientRequestJournal(rotated_path)
+        try:
+            old_trust_client = DurableWitnessClient(rotated_journal, rotated_service, trust=self.trust)
+            with self.assertRaises(WitnessIntegrityError):
+                old_trust_client.submit(
+                    request_id="rotated-key-request", operation="Initialize",
+                    witness_id=WITNESS, namespace_id=NAMESPACE,
+                    payload={"expected_absent": True, "state": INITIAL_STATE},
+                )
+            self.assertEqual(rotated_journal.get_request("rotated-key-request").state, "OUTCOME_UNKNOWN")
+            new_trust = PinnedServiceTrust(
+                service_id="round110-service", service_epoch=11,
+                key_id="round110-key-v2", public_key=rotated_service.public_key,
+                trust_revision=4, policy_revision=5,
+            )
+            new_trust_client = DurableWitnessClient(rotated_journal, rotated_service, trust=new_trust)
+            recovered = new_trust_client.recover_request("rotated-key-request")
+            self.assertEqual(recovered.state, "COMMITTED")
+        finally:
+            rotated_journal.close()
+
+
 if __name__ == "__main__":
     unittest.main()
