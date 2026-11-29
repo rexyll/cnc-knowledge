@@ -1,6 +1,6 @@
 # Root Continuity 运维观测与失败分类
 
-**Status:** LOCAL REFERENCE MODEL ADDENDUM / CI PENDING  
+**Status:** LOCAL REFERENCE MODEL ADDENDUM / CI ACCEPTED (main-head run 46276043088)  
 **Date:** 2026-11-29  
 **Related implementation:** scripts/spare_parts_provider_grant_floor_witness_root_commit_reference.py  
 **Related tests:** tests/test_spare_parts_provider_grant_floor_witness_root_continuity_reconciler.py  
@@ -49,3 +49,14 @@ Do not infer age from file modification time, local wall clock, client timestamp
 ## 6. Acceptance boundary
 
 This is a local SQLite reference-model extension only. No cross-fault-domain behavior, distributed scheduler, remote transport, WORM, PKI/mTLS, KMS/HSM, Root-of-roots or production operations platform was tested. R111-09 and R111-10 remain BLOCKING. ASSET-000093/000094/000095 remain PROPOSED_NOT_APPROVED / NOT_RUN. No production migration, Restore, activation or Cutover is authorized.
+
+
+## 7. CI evidence
+
+The current main-head [Knowledge Quality run 46276043088](https://github.com/rexyll/cnc-knowledge/actions/runs/46276043088) at `1a0aad2e2e28f594bc5202706e74d8bc2881c785` passed both required jobs:
+- 976 repository tests passed; 40 environment-gated tests skipped;
+- CH12 numerical-resource tests: 143 passed;
+- strict knowledge validation: 0 errors, 202 Markdown files and 661 internal links;
+- CH17 offline simulation: 30 scenarios, 0 failed, no external connections or writes; business acceptance remains NOT_RUN.
+
+The first run `46275862593` remains recorded as failed due to a missing test import; the corrective commit `1a0aad2e` includes the import and the passing rerun. This acceptance applies to the local synthetic model only.

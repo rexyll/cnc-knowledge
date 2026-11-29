@@ -216,4 +216,4 @@
 
 | provider-grant-floor-witness-root-continuity-reconciler.md | 本地参考模型设计/实现边界文档 / ASSET-000098 | 项目原创 | 2026-11-29 | 原创，可在项目内使用 | CH17 / Round111 / Root commit continuity reconciliation | 说明有界Root proof读取、按position连续追加、Anchor head恢复游标、批次中断恢复、精确幂等和并发协调测试；本地参考模型；Knowledge Quality run 46274596897通过（973测试/40环境skip，CH12 143，0 errors，CH17模拟30/0失败）；非生产 |
 
-| provider-grant-floor-witness-root-continuity-operations-observability.md | 运维观测/失败分类设计说明 / ASSET-000099 | 项目原创 | 2026-11-29 | 原创，可在项目内使用 | CH17 / Round111 / Root Continuity operations | 只读backlog预检、verified状态/position指标、typed失败分类、人工暂停/恢复约束及backlog age限制；CI待当前main-head验收；非生产控制面 |
+| provider-grant-floor-witness-root-continuity-operations-observability.md | 运维观测/失败分类设计说明 / ASSET-000099 | 项目原创 | 2026-11-29 | 原创，可在项目内使用 | CH17 / Round111 / Root Continuity operations | 只读backlog预检、verified状态/position指标、typed失败分类、人工暂停/恢复约束及backlog age限制；Knowledge Quality run 46276043088通过（976测试/40环境skip，CH12 143，0 lint errors）；非生产控制面 |

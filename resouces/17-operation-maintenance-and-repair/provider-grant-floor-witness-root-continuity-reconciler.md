@@ -136,3 +136,14 @@ Do not derive age from file modification time, local wall clock, client timestam
 - This is synthetic local contract evidence only. It does not approve production migration, Restore, activation or Cutover.
 
 R111-09 (cross-fault-domain Root commit/reconciliation) and R111-10 (Root-of-roots continuity and terminal trust anchor) remain BLOCKING. Formal matrix assets ASSET-000093/000094/000095 remain `PROPOSED_NOT_APPROVED / NOT_RUN`; this observability layer does not change those statuses.
+
+
+### 2026-11-29 operations observability extension — final CI acceptance
+
+The operational observability extension (read-only backlog inspection, stable typed failure classification and conservative operator controls) is included in main-head [Knowledge Quality run 46276043088](https://github.com/rexyll/cnc-knowledge/actions/runs/46276043088), commit `1a0aad2e2e28f594bc5202706e74d8bc2881c785`. Both required jobs passed:
+- repository unit tests: 976 passed; 40 environment-gated tests skipped;
+- CH12 numerical-resource tests: 143 passed;
+- strict knowledge validation: `RESULT: PASS (0 errors)`, 202 Markdown files and 661 internal links;
+- CH17 offline simulation: 30 scenarios, 0 failures, `business_test_status=NOT_RUN`, `external_connections=NO`, `writes=NO`.
+
+The run includes the 14-method reconciler test suite and the ASSET-000099 operations addendum. The earlier run 46275862593 failed only because the new classification test omitted a `RootGenerationMismatch` import; the failure is preserved in TaskHistory and the missing import was fixed in commit `1a0aad2e`. Neither run is evidence of distributed production recovery or formal acceptance of R111-09/R111-10.

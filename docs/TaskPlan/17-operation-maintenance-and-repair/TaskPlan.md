@@ -1961,3 +1961,12 @@
 - **测试：** 专项测试扩展至14个方法，覆盖只读检查不写Anchor、pending→drained状态、失败类型与自动重试禁用、具体Root/Anchor错误类型。
 - **资源：** ASSET-000099，resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-continuity-operations-observability.md。
 - **状态：** 实现与测试已准备，等待最新main-head Knowledge Quality CI；R111-09/R111-10继续BLOCKING，ASSET-000093～000095保持PROPOSED_NOT_APPROVED / NOT_RUN。
+
+
+### Round111 Root Continuity 运维观测与失败分类 — 最终CI验收（2026-11-29）
+
+- **修复记录：** 首轮Knowledge Quality run 46275862593发现分类测试漏导入RootGenerationMismatch；保留失败记录，已由commit 1a0aad2e补齐import。
+- **最终提交：** `1a0aad2e2e28f594bc5202706e74d8bc2881c785`；[Knowledge Quality run 46276043088](https://github.com/rexyll/cnc-knowledge/actions/runs/46276043088)两个必需Job均success。
+- **验收：** 全库976项测试通过、40项环境skip；CH12 143项通过；知识库strict lint 0 errors（202 Markdown files、661 internal links）；CH17离线模拟30项、0失败、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **交付：** 只读backlog inspection、verified state/position telemetry、typed failure classification、无自动重试、14项专项测试；ASSET-000099。
+- **边界：** 本地参考模型CI通过不等于跨主机/分布式生产验收。R111-09/R111-10继续BLOCKING，ASSET-000093/000094/000095继续PROPOSED_NOT_APPROVED / NOT_RUN。

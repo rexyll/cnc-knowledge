@@ -744,4 +744,4 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 ## Round111 — Root Continuity 运维观测与失败分类
 
-- [provider-grant-floor-witness-root-continuity-operations-observability.md](./provider-grant-floor-witness-root-continuity-operations-observability.md) — 只读backlog inspection、verified backlog count/position、typed failure categories、人工暂停/恢复约束与backlog age指标限制。对应ASSET-000099；非生产运维控制面，CI待验收。
+- [provider-grant-floor-witness-root-continuity-operations-observability.md](./provider-grant-floor-witness-root-continuity-operations-observability.md) — 只读backlog inspection、verified backlog count/position、typed failure categories、人工暂停/恢复约束与backlog age指标限制。对应ASSET-000099；[Knowledge Quality run 46276043088](https://github.com/rexyll/cnc-knowledge/actions/runs/46276043088)两个必需Job通过（976测试/40环境skip、CH12 143、lint 0 errors、离线模拟30/0失败）；非生产运维控制面。

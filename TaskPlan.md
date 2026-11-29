@@ -1832,3 +1832,11 @@
 ## Round111 Root Continuity 运维观测与失败分类
 
 在已通过的有界backlog reconciler上增加只读inspect_backlog()预检、verified backlog状态/位置指标、稳定失败分类和人工暂停/恢复规则；不启用后台loop或自动重试。可信commit timestamp尚未纳入Root摘要，因此不报告backlog age或延迟SLA。实现、14项专项测试与ASSET-000099由CH17子计划跟踪；正式R111-09/R111-10门禁仍阻塞，矩阵ASSET-000093～000095维持未批准/未运行。
+
+
+### Round111 Root Continuity 运维观测与失败分类 — 最终验收（2026-11-29）
+
+- Main提交：`1a0aad2e2e28f594bc5202706e74d8bc2881c785`；[Knowledge Quality run 46276043088](https://github.com/rexyll/cnc-knowledge/actions/runs/46276043088)两个必需Job均成功。
+- 新增只读backlog预检、位置积压指标、verified drained/backlog状态、稳定失败分类及人工暂停/恢复约束；14项专项方法通过。全库976项测试通过、40项环境skip；CH12 143项通过；202 Markdown files / 661 internal links，lint 0 errors；CH17离线模拟30项/0失败，无外部连接或写入。
+- 首轮run 46275862593的缺少测试import错误已保留并修复；不得抹去失败历史。
+- 无可信Root commit timestamp，故不提供backlog age/SLO；无后台调度或自动重试。R111-09/R111-10仍BLOCKING，ASSET-000093～000095仍PROPOSED_NOT_APPROVED / NOT_RUN。
