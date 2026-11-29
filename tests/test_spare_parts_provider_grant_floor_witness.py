@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
 import tempfile
 import time
 import unittest
@@ -493,6 +494,25 @@ class EtcdWitnessFloorIntegrationTests(unittest.TestCase):
                 require_witness=True,
                 require_signed_witness_attestations=True,
                 witness_attestation_trust_key=self.witness_trust_key,
+            )
+
+    def test_witness_signer_identity_is_pinned_and_cannot_be_replaced(self):
+        connection = self.witness._connect()
+        try:
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute(
+                    "UPDATE witness_signer_identity SET key_id='replacement-key' WHERE singleton=1"
+                )
+            connection.rollback()
+        finally:
+            connection.close()
+        replacement = Ed25519PrivateKey.generate()
+        with self.assertRaisesRegex(ProviderGrantFloorWitnessConflict, "cannot be silently replaced"):
+            SQLiteProviderGrantFloorWitnessAuthority(
+                self.base / "witness.sqlite",
+                witness_id=self.witness_id,
+                attestation_key_id="replacement-key",
+                attestation_signing_key=replacement,
             )
 
     def test_attestation_envelope_tamper_is_detected_on_read(self):

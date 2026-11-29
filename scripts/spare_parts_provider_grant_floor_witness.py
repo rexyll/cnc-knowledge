@@ -391,6 +391,24 @@ class SQLiteProviderGrantFloorWitnessAuthority:
                 END
                 """
             )
+            connection.execute(
+                """
+                CREATE TRIGGER IF NOT EXISTS witness_signer_identity_no_update
+                BEFORE UPDATE ON witness_signer_identity
+                BEGIN
+                    SELECT RAISE(ABORT, 'Witness signer identity is pinned');
+                END
+                """
+            )
+            connection.execute(
+                """
+                CREATE TRIGGER IF NOT EXISTS witness_signer_identity_no_delete
+                BEFORE DELETE ON witness_signer_identity
+                BEGIN
+                    SELECT RAISE(ABORT, 'Witness signer identity is pinned');
+                END
+                """
+            )
 
     def _after_commit(self, operation: str) -> None:
         if self.after_commit_hook is None:
@@ -1163,6 +1181,13 @@ class EtcdProviderGrantFloorWitnessProtocol:
         ):
             raise ProviderGrantFloorWitnessCorruption(
                 "Witness attestation history is incomplete or non-monotonic"
+            )
+        head = self.witness.get_head(self.namespace_id)
+        if (revisions and revisions[-1] != head.revision) or (
+            not revisions and head.revision != 0
+        ):
+            raise ProviderGrantFloorWitnessCorruption(
+                "Witness head revision does not match the final signed attestation"
             )
         return {"verified": expected_count, "required": True}
 
