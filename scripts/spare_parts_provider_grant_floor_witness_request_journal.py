@@ -359,11 +359,12 @@ class SQLiteClientRequestJournal:
                 (wid, namespace_id),
             ).fetchall()
             for row in rows:
+                self.verify_integrity(row["request_id"])
                 try:
                     request = json.loads(bytes(row["canonical_request"]).decode("utf-8"), object_pairs_hook=_unique_object)
                 except (UnicodeError, json.JSONDecodeError) as exc:
                     raise RequestJournalCorruption("stored AdvanceCAS request cannot be decoded") from exc
-                payload = request.get("payload", {}) if isinstance(request, dict) else {}
+                payload = request["payload"]
                 if (payload.get("expected_sequence") == expected_sequence
                         and payload.get("next_state") == dict(next_state)):
                     self.verify_integrity(row["request_id"])
@@ -424,6 +425,8 @@ class SQLiteClientRequestJournal:
                     raise RequestJournalCorruption("stored canonical request is not valid JSON") from exc
                 if not isinstance(decoded, dict) or set(decoded) != {"format", "operation", "witness_id", "namespace_id", "payload"}:
                     raise RequestJournalCorruption("stored canonical request fields are invalid")
+                if not isinstance(decoded["payload"], dict):
+                    raise RequestJournalCorruption("canonical request payload must be an object")
                 if (decoded["format"] != FORMAT or decoded["operation"] != row["operation"]
                         or decoded["witness_id"] != row["witness_id"]
                         or decoded["namespace_id"] != row["namespace_id"]):
