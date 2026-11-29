@@ -1903,6 +1903,6 @@
 - **实现边界文档：** `provider-grant-floor-witness-root-commit-reference-model.md`。明确本地文件仍在同一主机/权限/备份域，SQLite锁不是分布式共识，continuity fake不是WORM，candidate receipt未签名，未集成Round110远程client journal；因此不构成生产Root/Root-of-roots。
 - **资源：** ASSET-000093（32项威胁/故障矩阵）、ASSET-000094（33项生产验收门禁）、ASSET-000095（32项同步Root提交崩溃窗口矩阵）、ASSET-000096（本地参考模型边界文档）。前三份矩阵全部保持PROPOSED_NOT_APPROVED / NOT_RUN。
 - **风险：** R111-09跨故障域Root提交/崩溃恢复为BLOCKING；R111-10 Root-of-roots连续性与终端信任锚为BLOCKING。G1-03覆盖Prepare/Archive/Bind/Root CAS全窗口，G1-04覆盖Root自身回滚与终端连续性锚定。
-- **验证：** POC单元测试由Knowledge Quality CI执行；本地静态CSV检查和单元测试均不等于生产/企业场景执行。失败的CI运行必须保留记录并修复后重跑，不能标记正式矩阵PASS。
-- **限制：** 不创建云资源、不配置PKI/KMS/HSM、不部署etcd或其他服务、不接生产、不执行迁移/Restore/激活/Cutover。
-- **状态：** IN PROGRESS（本地协议参考模型已提交，等待修复后Knowledge Quality CI最终验收；随后继续与Round110 durable client接口集成和Root Continuity真实独立性设计评审）。
+- **验证：** 最终 [Knowledge Quality run 46268102235](https://github.com/rexyll/cnc-knowledge/actions/runs/46268102235) 两个必需Job均success；全库952项unit tests运行（40项环境skip）；CH12数值资源测试143项通过；knowledge lint 0 errors / 5 warnings；CH17离线模拟30项、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。POC本地测试通过不改变ASSET-000093/094/095正式场景的PROPOSED_NOT_APPROVED / NOT_RUN状态。
+- **限制：** 不创建云资源、不配置PKI/KMS/HSM、不部署etcd或其他服务、不接生产、不执行迁移/Restore/激活/Cutover。本地Root/Continuity仍共享同机/用户/备份权限，不是独立故障域或分布式共识。
+- **状态：** IN PROGRESS（本地协议参考模型与全库CI验证完成；下一步继续与Round110 durable client接口集成、设计Root日志/continuity异步积压恢复并完成Root Continuity真实独立性设计评审）。
