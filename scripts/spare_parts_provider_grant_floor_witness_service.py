@@ -289,7 +289,7 @@ class InMemoryMonotonicityWitnessService:
             return self._commit("Initialize", rid, digest, scope, None, normalized)
 
     def get_head(self, witness_id: str, namespace_id: str) -> WitnessRecord:
-        scope = (_identity(witness_id, "witness_id"), _identity(namespace_id, "namespace_id"))
+        scope = (_identity(witness_id, "witness_id"), _namespace(namespace_id))
         with self._lock:
             self._available()
             try:
@@ -302,7 +302,7 @@ class InMemoryMonotonicityWitnessService:
         expected_sequence: int, expected_record_digest: str,
         next_state: Mapping[str, Any] | bytes | str, request_id: str,
     ) -> RequestResult:
-        wid, ns, rid = _identity(witness_id, "witness_id"), _identity(namespace_id, "namespace_id"), _identity(request_id, "request_id")
+        wid, ns, rid = _identity(witness_id, "witness_id"), _namespace(namespace_id), _identity(request_id, "request_id")
         seq = _integer(expected_sequence, "expected_sequence")
         if not isinstance(expected_record_digest, str) or not DIGEST.fullmatch(expected_record_digest):
             raise WitnessServiceError("expected_record_digest must be lowercase SHA-256 hex")
@@ -333,7 +333,7 @@ class InMemoryMonotonicityWitnessService:
                 raise WitnessNotFound("request_id has no committed outcome") from exc
 
     def audit_range(self, witness_id: str, namespace_id: str, *, from_sequence: int = 0, to_sequence: int | None = None) -> tuple[dict[str, Any], ...]:
-        scope = (_identity(witness_id, "witness_id"), _identity(namespace_id, "namespace_id"))
+        scope = (_identity(witness_id, "witness_id"), _namespace(namespace_id))
         start = _integer(from_sequence, "from_sequence")
         end = None if to_sequence is None else _integer(to_sequence, "to_sequence")
         with self._lock:
@@ -345,7 +345,7 @@ class InMemoryMonotonicityWitnessService:
             return tuple(selected)
 
     def verify_audit(self, witness_id: str, namespace_id: str) -> bool:
-        scope = (_identity(witness_id, "witness_id"), _identity(namespace_id, "namespace_id"))
+        scope = (_identity(witness_id, "witness_id"), _namespace(namespace_id))
         with self._lock:
             self._available()
             entries = self._audit.get(scope)
