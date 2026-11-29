@@ -1887,3 +1887,6 @@
 
 
 **Round110服务epoch边界加固验收：** DurableWitnessClient与Round107 adapter对GetRequest及Initialize/AdvanceCAS重放显式携带固定service ID/epoch；参考服务在同一锁区间内、幂等结果查询/重放/写入之前检查服务身份与epoch precondition，GetHead/GetRecord也受相同代际约束。新增测试覆盖旧epoch已提交但响应丢失后替换成空状态新epoch实例，旧客户端仍保持OUTCOME_UNKNOWN且不跨epoch重放；错误固定epoch在首发前被拒绝且无服务端写入。最终 [Knowledge Quality run 46263869417](https://github.com/rexyll/cnc-knowledge/actions/runs/46263869417) 两个必需Job通过；938项运行、40项环境跳过；CH12 143项通过。**状态：DONE（作为Round110最后一项验收）。** fake epoch不是持久单调信任根；生产远程服务必须在认证API和服务端原子操作内强制epoch precondition。
+
+
+**Round110 service epoch fence：** 对所有客户端读/写/重试传入固定service_id和service_epoch；服务端在同一锁区间、查询幂等结果和写入前校验，防止将新服务代际的空request cache误当成旧代际未提交证明。旧epoch提交后响应丢失、替换新epoch后的恢复和错误epoch首发均有测试。最新CI run `46263869417` 两个必需Job通过；938项运行、40项环境跳过；CH12 143项通过。Round110结项保持DONE，生产epoch仍需独立防回滚信任根。
