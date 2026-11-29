@@ -36,9 +36,11 @@ This is a candidate for a controlled proof-of-concept, not authorization to depl
 
 - For one namespace generation, committed sequence increases exactly by one; records are immutable and hash-linked.
 - A write commits only if expected service ID, service epoch, namespace generation, previous sequence and previous record digest still match.
-- Namespace record, request-id outcome, receipt bytes and audit-chain head commit atomically in the selected store transaction.
-- Same request ID and identical canonical request returns the original result; same ID with a different digest is rejected without mutation.
-- Unknown outcomes are resolved by linearizable GetRequest against the same active service generation. Absence from a new generation is never proof of non-commit in the old generation.
+- In the strict production profile, the independent Root atomically commits the namespace high-water position, request outcome, immutable-envelope pointer and Root audit checkpoint; the complete payload is archived before that commit.
+- The Root's own acknowledged append is synchronously recorded by a separately governed Root Continuity Anchor. A serving Witness database is a replayable projection, not a competing commit authority.
+- Same request ID and identical canonical request returns the original reservation/outcome; same ID with a different digest is rejected without mutation. Request tombstones are retained so an old ID cannot become reusable after compaction.
+- Unknown outcomes are resolved from the original service/cluster/namespace generation against both Root and continuity evidence. Absence from a new generation is never proof of non-commit in the old generation.
+- A service signature over a candidate claim is not, by itself, proof of commit. A successful acknowledgement requires a Root commit record and its matching continuity-anchor evidence.
 - If quorum, active-epoch proof, linearizable read-back, trusted signing, authorization or required audit evidence is unavailable, fail closed.
 - Backup restore is admitted only after comparison with a separately protected minimum epoch/high-water root.
 - A digest detects divergence; it cannot reconstruct lost business records or replace immutable content backup.
@@ -53,12 +55,14 @@ This is a candidate for a controlled proof-of-concept, not authorization to depl
 | Etcd Provider Grant Floor / selected business store | Its own business CAS and committed events | A snapshot cannot self-prove no newer external state existed |
 | SQLite Witness | Local signed intent and checkpoint history | Independent anti-rollback, cross-host quorum or production truth |
 | External Witness Anchor | Highest accepted Anchor checkpoint and pending transition | Recovery of missing business payloads |
-| Monotonicity Witness service | Highest committed external Witness record per namespace generation | Business entitlement, inventory or general-purpose Restore authority |
-| Epoch and trust root | Authorized service generation and minimum accepted epoch/high-water | Ordinary business-state mutation |
+| Monotonicity Witness service | Authenticated API and replayable serving projection of Root-committed records | Independent commit ordering or authority to lower/reset the Root high-water |
+| Epoch and trust root | Authorized service generation and epoch policy | Ordinary business-state mutation |
+| Independent Root / high-water | Per-namespace committed sequence/digest, request terminal outcome and exact envelope reference | Business entitlement, inventory or general-purpose Restore authority |
+| Root Continuity Anchor | Non-rollback evidence of acknowledged Root log positions and commit digests | Business-state mutation or reconstruction without retained envelope payloads |
 | Client request journal | Exact client intent and recovery evidence | Server commit truth or independent anti-rollback |
-| Immutable audit/backup archive | Retained evidence and recovery payloads | Live linearizable CAS authority |
+| Immutable audit/backup archive | Exact payload for a Root-referenced commit, plus retained audit evidence | Live linearizable CAS authority; unreferenced objects are not commits |
 
-The Monotonicity Witness service is a security control around the Anchor, not a new business system of record. It cannot authorize acceptance of a lower business floor, recreate missing grant/event payloads, or perform business migration.
+The Witness service remains a security control around the Anchor, not a new business system of record. The Root determines the monotonic commit order; the Continuity Anchor protects acknowledged Root history against Root-store rollback. Neither may authorize acceptance of a lower business floor, recreate missing grant/event payloads without the retained envelope, or perform business migration.
 
 ### 2.2 Non-goals
 
@@ -73,10 +77,12 @@ flowchart LR
     A --> S[Witness service coordinator]
     S --> Q[(Quorum transactional store)]
     S --> K[HSM / KMS signer]
-    S --> R[Epoch and trust root]
-    R --> H[Independent monotonic high-water]
-    Q --> L[Append-only audit export]
-    L --> W[WORM / offline archive]
+    S --> R[Epoch and trust root / Root CAS]
+    R --> H[Per-namespace high-water]
+    R --> RC[Independent Root Continuity Anchor]
+    RC --> W[WORM / offline root log]
+    Q --> L[Replayable serving projection / audit export]
+    L --> W
     C --> J[(Durable client request journal)]
     C --> E[External Witness Anchor]
     E --> B[SQLite Witness / local Anchor]
@@ -141,45 +147,39 @@ Every append-only record binds protocol/canonicalization version, service ID/epo
 
 Canonicalization uses RFC 8785 JCS with duplicate-key rejection before canonicalization, strict integer typing, bounded field sizes, canonical digest spelling, explicit schema versions and domain-separated hashes. Unknown fields are rejected unless the versioned extension registry explicitly permits them.
 
-### 5.2 Single-store atomic write
+### 5.2 Strict-profile commit authority and serving projection
 
-The Initialize/AdvanceCAS transaction must atomically:
+The Round109 single-process reference fake may keep its in-memory record, request outcome, receipt and audit update under one lock for deterministic contract testing. That local atomicity is not the proposed production transaction boundary.
 
-1. compare the authorized service epoch and cluster generation;
-2. compare namespace generation and expected sequence/digest;
-3. assert request ID is unused, or return the existing outcome only when its request digest is identical;
-4. append the next immutable namespace record;
-5. write terminal idempotency outcome and exact signed receipt bytes;
-6. append/update the audit event and audit-chain head;
-7. commit under the store's quorum/transaction semantics.
+For the strict production profile, there is no claim of a cross-database ACID transaction. The independent Root is the only authority for namespace commit order and terminal request outcome. Its own quorum transaction atomically validates the service generation and expected namespace head, appends the Root commit record, advances the namespace high-water, binds the request to its terminal result and immutable-envelope reference, and updates the Root audit-chain head. The immutable payload is written and verified before this transaction; the separate Root Continuity Anchor protects the Root append before the API acknowledges it.
 
-A successful response is sent only after commit. An uncertain transport result is resolved through linearizable GetRequest, never by generating a replacement ID or guessing the sequence.
+The Witness database is a replayable serving projection. It materializes only exact envelopes referenced by Root commits, using idempotent replay keyed by service generation, namespace generation and sequence. Projection lag or loss must never cause an authoritative read to return an older head: GetHead/GetRequest either read the Root/continuity authority or prove the projection's recorded Root position is exactly current; otherwise they return unavailable/unknown.
 
-Same-ID/different-digest returns IDEMPOTENCY_KEY_REUSE and raises a security event. A stale expected head returns a typed CAS conflict and does not partially write any object.
+A successful acknowledgement is issued only after the Root commit and matching Root Continuity Anchor evidence are confirmed by authoritative reads. The serving projection may be rebuilt after acknowledgement from the retained envelope; it does not define or reverse the commit. An uncertain result is resolved using the original request ID and original service generation, never by generating a replacement ID or guessing a sequence.
+
+Same-ID/different-digest returns IDEMPOTENCY_KEY_REUSE and raises a security event. A stale expected head returns a typed terminal CAS conflict with no Root head movement or partial Root transaction.
 
 ### 5.3 Receipt signing and the HSM transaction boundary
 
-The current protocol asks the receipt to bind a committed service position. A database transaction generally cannot atomically commit an external KMS/HSM signing call. Production must not claim that an HSM operation and database quorum transaction form one distributed atomic transaction.
+A database or Root transaction generally cannot atomically commit an external KMS/HSM signing call. The design therefore distinguishes a signed candidate claim from proof of a committed operation.
 
-**Proposed safe construction:**
-- Before the store transaction, construct a deterministic receipt claim from the known per-namespace next sequence, previous digest, new record digest, request ID/digest, namespace generation, service ID/epoch, key ID and policy/trust revision.
-- Sign that exact claim using the non-exportable service signing key.
-- Include the signed receipt bytes in the same atomic store transaction as the immutable record, request outcome and audit head.
-- Do not return or expose the signature unless the transaction commits.
-- Use the namespace tuple (generation, sequence, previous digest, record digest) as the protocol's equivalent verifiable per-namespace commit position. The client also checks that the exact receipt is visible through linearizable GetRequest/read-back when resolving an unknown outcome.
+- The service may construct and sign a deterministic candidate receipt claim binding the exact canonical request digest, service ID/epoch/cluster, namespace generation, expected previous sequence and digest, proposed next record digest, key ID and trust/policy revisions.
+- A service signature proves only that the signer approved those exact bytes. If the archive write or Root CAS does not commit, the signature is an uncommitted candidate and must not be represented as a commit receipt.
+- The Root commit record binds the exact envelope digest/archive version and request outcome. The client verifies the candidate receipt against that exact envelope and obtains authoritative Root plus Continuity Anchor evidence for the same request ID and commit position.
+- If a separately Root-signed checkpoint is required, the preferred contract is a deterministic attestation over an already committed Root record. Attestation generation is idempotent and cannot allocate another namespace sequence or change the committed payload. If HSM/KMS is unavailable after Root commit, the commit remains in the Root ledger but the client remains OUTCOME_UNKNOWN until the required proof is obtainable; it must not create a replacement request.
+- If the chosen Root implementation signs a deterministic candidate checkpoint before its commit transaction, the signature is only a candidate until that exact signature and claim are stored in the atomic Root transaction and the committed Root position is confirmed. A detached signature is never sufficient.
 
-A signature over a precomputed claim alone is not proof that a transaction committed. If a selected platform requires a physical Raft term/index rather than a namespace sequence/digest, this construction is insufficient: a versioned two-stage receipt-completion protocol or signer integrated with the replicated state machine is required, followed by crash testing at every boundary. This remains a production blocker until resolved.
+The Root Continuity Anchor must independently confirm the committed Root log position before the API acknowledges COMMITTED. If the cryptographic or provider design cannot prove the Root signature, envelope pointer and Root transaction refer to the same immutable request, R111-03 remains blocking.
 
 ### 5.4 Idempotency retention
 
-- Request IDs are random, unique within a service generation and never intentionally reused.
-- The canonical request and digest are immutable.
-- PENDING and OUTCOME_UNKNOWN records cannot expire or be garbage-collected.
-- Terminal records remain queryable beyond the maximum client outage, retry horizon and disaster-recovery window.
-- If payload compaction is needed, retain a permanent tombstone of request ID, digest, terminal state and receipt/archive proof so reuse is rejected.
-- Service, namespace and trust generation transitions cannot silently reinterpret old request IDs.
+- The Root reserves request IDs in the full scope of service ID, service epoch, cluster ID, namespace generation and request ID. The reservation binds the canonical request digest, operation, expected head and pinned trust/policy/key revisions.
+- PREPARED and ROOT_COMMITTED_PENDING_CONTINUITY requests cannot expire or be garbage-collected. Terminal request IDs retain permanent anti-reuse tombstones even if large payloads are archived.
+- A request ID plus identical digest returns the same reservation, envelope binding or terminal outcome. The same ID with a different digest is rejected at the Root before any new envelope can be adopted.
+- Request IDs are never intentionally reused across epochs or namespace generations. Querying a retired generation is an explicit historical lookup, not an implicit retry against a replacement generation.
+- Archive retention must outlive every Root reference to an envelope and the approved recovery/audit horizon. A referenced envelope cannot be deleted while any live or restored Root may require it.
 
-Server idempotency retention must exceed the client's durable journal and every supported restore point. The retention policy must be measured and audited.
+Retention and legal-hold policy must be measured, independently administered and audited.
 
 ## 6. Technology comparison and conditional selection
 
@@ -259,21 +259,67 @@ A practical model is a minimal, tightly governed epoch/checkpoint registry with 
 
 ### 8.2.1 Synchronous high-water anchoring for acknowledged writes
 
-A periodic or asynchronous export is useful for audit and recovery, but it does **not** guarantee rollback detection for every acknowledged record. If the quorum database and its local backups are restored to a point after the latest external export but before the most recent acknowledged commits, the external root cannot prove the missing suffix. The exposure window is at least the unanchored export interval. Periodic checkpoints alone therefore cannot support a zero-rollback claim.
+A periodic or asynchronous export is useful for audit and recovery, but it does **not** guarantee rollback detection for every acknowledged record. If the Root store and its local backups are restored to a point after the latest external export but before the most recent acknowledged Root commits, the external evidence cannot prove the missing suffix. The exposure window is at least the unanchored export interval. Periodic checkpoints alone therefore cannot support a zero-rollback claim.
 
-For the strict profile, every acknowledged AdvanceCAS must be synchronously anchored in an independent root. A proposed split-store commit protocol is:
+For the strict profile, every acknowledged AdvanceCAS must have (a) a Root commit record, (b) a matching synchronous append to the independent Root Continuity Anchor, and (c) a retrievable immutable envelope. The proposed flow is:
 
-1. The client persists the exact canonical request and request ID in its durable journal.
-2. The Witness service computes the next immutable record and deterministic receipt envelope. The complete envelope (record, request result, receipt claim/signature and audit fields) is conditionally written to an immutable content-addressed archive in a separately administered failure domain, then read back by exact version and digest.
-3. The Epoch/High-water Root performs a monotonic conditional append comparing active service epoch, namespace generation, previous sequence/digest and request ID. It stores the new sequence/digest, request digest, envelope digest/archive version and signed commit checkpoint. **This root append is the authoritative per-namespace commit point.**
-4. The quorum database materializes the committed record, request outcome, receipt and audit pointer from that exact archived envelope. It cannot invent a different sequence or result.
-5. The API returns COMMITTED only after the root's linearizable GetRequest/GetHead confirms the commit and the serving projection is verified. If response or projection finalization is lost, the client remains OUTCOME_UNKNOWN and queries the same request ID; no replacement ID is generated.
+1. The client persists the exact canonical request, request ID and expected Root/service generation in its durable journal before network transmission.
+2. The client calls Root PrepareRequest. The Root binds the request ID to the immutable request digest and expected head. The operation is idempotent; it does not advance namespace high-water.
+3. The Witness service derives the candidate immutable record and deterministic envelope from the exact request and pinned service/key/trust/policy revisions. It writes the complete envelope (record, candidate receipt claim/signature, outcome fields and audit evidence) using conditional PutIfAbsent to a content-addressed archive in a separately administered failure domain, then reads back the exact object version and digest.
+4. The service calls Root BindEnvelope, which idempotently binds that exact archive version/digest to the PREPARED reservation. A different pointer or digest for the same reservation is rejected.
+5. Root CommitCAS atomically verifies the active service ID/epoch/cluster, namespace generation, expected previous sequence/digest, PREPARED reservation and bound envelope. In one Root quorum transaction it appends the immutable Root commit record, advances the namespace high-water, stores the request outcome and envelope pointer, and appends the Root audit-chain head. The request enters ROOT_COMMITTED_PENDING_CONTINUITY. This defines the per-namespace commit order.
+6. The Root commit record and its exact global Root log position/digest are synchronously appended to the independent Root Continuity Anchor. The append is idempotent by Root commit ID and digest, and is read back from the continuity authority. Until this succeeds, the API must not acknowledge COMMITTED.
+7. Once the Root + Continuity Anchor pair is verified, the service may idempotently materialize the serving projection from the exact archived envelope. The projection records the Root position it represents; if it is behind, ahead or inconsistent, authoritative reads must query the Root or fail closed rather than serve a stale value.
+8. The API returns COMMITTED only after linearizable Root GetRequest confirms the terminal result and the Continuity Anchor confirms the matching Root commit digest. Projection lag does not undo the commit; it only prevents serving an unverified projection. If response or projection materialization is lost, the client queries the same request ID and recovers the original result; no replacement ID is generated.
 
-The root must bind request ID to request digest and terminal result so changed-payload reuse is rejected even when the serving projection is unavailable. An envelope archived but not referenced by a committed root entry is an orphan, not a committed Witness state; it must never be promoted automatically.
+This is a multi-domain protocol, not a cross-database ACID transaction. The Root transaction defines namespace commit order; the Continuity Anchor protects the Root log position against rollback; the immutable archive preserves the exact payload; the Witness database is a replayable projection. The strict profile intentionally fails closed when the Root or Continuity Anchor is unavailable. If a lower-availability mode uses periodic anchoring, it must declare its maximum unanchored exposure and may not claim every acknowledged write is protected against rollback.
 
-This is a multi-domain protocol, not a cross-database ACID transaction. The root's conditional append defines commit order; immutable envelope storage makes the exact committed record recoverable; the quorum database is the serving/index projection. Every acknowledged change consumes one root append and depends on root availability. If a future implementation instead selects periodic root checkpoints, it must state the maximum unanchored window as an explicit residual rollback exposure and cannot claim every acknowledged service record is protected.
+An envelope that exists in the archive but is not referenced by a Root commit is an orphan, not a committed Witness state. A Root commit without a matching Continuity Anchor record is ROOT_COMMITTED_PENDING_CONTINUITY, not an acknowledged success. Orphans are never auto-promoted. A Root-committed record whose serving projection is missing remains committed; recover the exact archived envelope and replay it idempotently without advancing the namespace sequence.
 
-This exact protocol (root idempotency, archive object retention, root outage behavior and crashes between steps 2–5) remains a blocking proof-of-concept item before production. It must preserve Round108 API semantics and Round110 GetRequest-first/service-epoch fencing.
+### 8.2.2 Request reservation, immutable envelope and binding
+
+The Root PrepareRequest key is scoped by immutable service ID, service epoch, cluster ID, namespace generation and request ID. The request digest covers the canonical request bytes, operation, witness/namespace identity, expected previous sequence and digest, transition/checkpoint payload, canonicalization version, pinned signing-key ID/fingerprint, and trust/policy revisions. The Root stores the digest and all fields needed to verify that a replay is the same intent.
+
+- Same scope + same request ID + same digest returns the original reservation and state.
+- Same scope + same request ID + different digest returns IDEMPOTENCY_KEY_REUSE, records a security event and does not mutate the reservation, archive pointer or namespace head.
+- Concurrent requests with different IDs may both reserve the same expected head. Reservation is not a lock and does not allocate the winning sequence; CommitCAS performs the final compare. At most one can advance a given head.
+- The archive object key is deterministic from the request scope. PutIfAbsent must be write-once. If the upload response is lost, read the exact key/version and compare the complete digest before retrying; never overwrite or regenerate a different envelope under the same request.
+- BindEnvelope is idempotent for the exact same version/digest and permanently rejects a changed pointer. Read-back mismatch, object replacement or digest collision quarantines the request and blocks commit.
+- PREPARED reservations and archive references are retained until a terminal Root outcome is established. Cleanup of unbound orphan envelopes requires a separately approved retention/hold procedure and must never infer commit from object presence alone.
+
+### 8.2.3 Root commit state machine and recovery semantics
+
+The Root exposes the following durable request states:
+
+| Root state | Meaning | Permitted recovery |
+|---|---|---|
+| PREPARED | Request ID and digest reserved; no namespace commit | Resume the exact same canonical request and request ID; produce/bind the original deterministic envelope |
+| ENVELOPE_BOUND | Exact immutable archive version/digest bound; no namespace commit | Retry the same CommitCAS with the exact expected head and request ID |
+| ROOT_COMMITTED_PENDING_CONTINUITY | Root namespace commit exists, but matching continuity append is not yet confirmed | Query Root and Continuity Anchor; finish the same commit's continuity append idempotently; do not acknowledge |
+| COMMITTED | Root commit and matching Continuity Anchor record are both confirmed | Return original Root proof/receipt; materialize or repair serving projection without changing sequence |
+| REJECTED | Terminal failure such as stale-head CAS or invalid active epoch | Do not reuse this request ID; a genuinely new intent after re-reading state requires a new ID |
+| ABORTED | Governance-approved terminal cancellation, permitted only when no Root commit can have occurred | Retain permanent tombstone; never reuse the ID |
+
+OUTCOME_UNKNOWN is a client knowledge state, not a Root terminal state. A timeout or unavailable Root/Continuity Anchor is not NOT_FOUND. GetRequest may return authoritative NOT_FOUND only for the exact original service/cluster/namespace generation after a linearizable lookup in the active Root ledger and the continuity/recovery index. NOT_FOUND in a replacement epoch never proves that an old-epoch request did not commit. If the original generation's ledger or continuity evidence cannot be queried, keep OUTCOME_UNKNOWN and escalate.
+
+Recovery is Root-first and exact:
+- PREPARED / ENVELOPE_BOUND: fetch the client journal's exact request, then query or recreate only the exact deterministic envelope and retry the same state transition.
+- ROOT_COMMITTED_PENDING_CONTINUITY: locate the Root commit by the original request ID; append/read back the same Root digest in the Continuity Anchor. Never rerun the namespace CAS.
+- COMMITTED: verify the Root record, continuity proof, archive version/digest and candidate receipt; return the exact result and rebuild the projection idempotently.
+- REJECTED / ABORTED: terminal. A different future intent is a distinct request with a new ID.
+- Same-generation authoritative NOT_FOUND: only an exact replay of the original canonical request with the original ID may be considered. The request digest must match; never guess sequence or create a substitute ID.
+
+A Root CommitCAS rejection caused by stale expected sequence/digest is terminal for that request. After re-reading the Root head, a user-authorized new intent uses a new request ID; the old reservation/tombstone remains retained. No client or service may automatically mutate the original payload to make the stale request pass.
+
+### 8.2.4 Root continuity, restore lineage and ultimate trust boundary
+
+The Root is itself a security-critical stateful system. Storing its epoch and high-water only in the Root's own database or backups is circular: an administrator who can restore both can make the Root appear to have forgotten its own acknowledged suffix. Therefore the Root Continuity Anchor must be separately administered, use independent credentials and recovery principals, and preserve an append-only sequence of Root commit IDs, Root log positions, predecessor digests, commit digests, service/cluster epochs and envelope references. Every acknowledged Root commit must synchronously appear there.
+
+On startup, restore or failover, the Root compares its recovered log against the Continuity Anchor. A Root behind the anchor must be quarantined and reconstructed from the anchored commit record plus the exact retained envelope; it must not serve NOT_FOUND, accept writes or reopen traffic while any anchored position is missing. A Root that is ahead of, forked from or inconsistent with the continuity log also fails closed pending reconciliation.
+
+The Continuity Anchor itself must terminate at an explicitly declared non-rollback trust boundary: for example, an independently administered append-only/WORM control plane combined with separately protected hardware-backed trust and offline recovery evidence. The actual primitive, deletion/retention controls, recovery authority and compromise boundary are unresolved and must be proven, not assumed from a vendor label. If the project cannot identify and test a credible terminal anchor, the strict zero-unacknowledged-rollback claim is not established and production remains blocked. Compromise or rollback of both the Root Continuity Anchor and its declared ultimate trust anchor is a catastrophic residual risk, not something a local hash chain can solve.
+
+A Root may never lower a high-water because the serving projection is stale, an object is temporarily unavailable, an operator requests rollback, or a backup is older. Any recovery that cannot prove the complete anchored suffix and exact envelope availability remains quarantined.
 
 ## 9. Operations, observability and SLO model
 
@@ -403,7 +449,8 @@ Any failed or UNKNOWN gate blocks production enablement. Unit tests and the Roun
 | R111-06 | Backup/immutable archive provider | Snapshot and root may share compromise domain | Separate-account restore drill | OPEN |
 | R111-07 | Human dual-control identity | Approval strings do not prove two distinct humans | Federated identity and approval audit | OPEN |
 | R111-08 | HSM/KMS integration | Signing availability/compromise boundary | Provider signing/rotation/revocation tests | OPEN |
-| R111-09 | Synchronous root append/commit protocol | Periodic checkpoints leave an unanchored acknowledged suffix; root and serving DB are not one ACID transaction | Archive-envelope + root-CAS + local-materialization crash-window POC, including root idempotency | BLOCKING |
+| R111-09 | Synchronous root append/commit protocol | Prepare, envelope binding, Root CAS, continuity append and projection recovery span multiple failure domains | Crash-window POC for request reservation, immutable archive, Root CAS, continuity anchor and exact replay | BLOCKING |
+| R111-10 | Root-of-roots continuity and restore lineage | The Root can itself be rolled back unless its acknowledged log is protected outside its own database/backup domain | Independent terminal anchor selection, append-only root-log proof, restore/rollback injection and recovery authority review | BLOCKING |
 
 ### 14.1 Recommended next engineering sequence
 
@@ -411,9 +458,10 @@ Any failed or UNKNOWN gate blocks production enablement. Unit tests and the Roun
 2. Implement a provider-neutral conformance test contract in isolated development only.
 3. Build disposable etcd and managed-store comparison POCs using synthetic namespaces and no business data.
 4. Validate receipt/HSM and epoch-root protocols before throughput optimization.
-5. Execute failure-matrix rows in a disposable environment; store logs, config versions and hashes under CH17 resources.
-6. Conduct independent security/design review; update ADR and risk register.
-7. Obtain separate approval before any production deployment or business-authority change.
+5. Define and review the dedicated synchronous Root-commit crash matrix (prepare, archive, bind, Root CAS, continuity append, projection and recovery); keep all cases NOT_RUN until an authorized environment exists.
+6. Execute approved failure-matrix rows only in a disposable environment; store logs, config versions and hashes under CH17 resources.
+7. Conduct independent security/design review; update ADR and risk register.
+8. Obtain separate approval before any production deployment or business-authority change.
 
 ## 15. Evidence and status
 
@@ -440,4 +488,4 @@ Official documentation reviewed 2026-11-29. Revalidate exact service version, re
 
 ## 17. Round111 status
 
-**IN PROGRESS — initial architecture/ADR, trust-boundary model, threat model, operations/DR checklist and acceptance gates drafted.** No provider is finally selected; R111-02 (independent Epoch Authority) and R111-03 (receipt/HSM commit boundary) remain explicit production blockers.
+**IN PROGRESS — architecture/ADR, trust-boundary model, threat model, operations/DR checklist and acceptance gates drafted; the strict Root commit protocol now has an explicit request-reservation state machine and crash matrix.** No provider or terminal Root Continuity Anchor primitive is finally selected. R111-02, R111-03, R111-09 and R111-10 remain production blockers. All design matrices remain PROPOSED_NOT_APPROVED / NOT_RUN; no remote service or production environment was deployed or contacted.
