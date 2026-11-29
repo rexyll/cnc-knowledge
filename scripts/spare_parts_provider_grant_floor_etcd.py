@@ -632,6 +632,10 @@ class EtcdProviderGrantFloorAuthority:
         return self._scope_from_entry(key, entry), entry
 
     @staticmethod
+    def _reconcile_witness_before_read(self) -> None:
+        if self.witness_protocol is not None:
+            self.reconcile_witness_pending()
+
     def _snapshot(key: ProviderGrantScopeKey, row: Mapping[str, Any], authority_revision: int):
         return ProviderGrantFloorSnapshot(
             key=key,
@@ -660,6 +664,7 @@ class EtcdProviderGrantFloorAuthority:
         self, key: ProviderGrantScopeKey, *, minimum_revision: int | None = None
     ) -> ProviderGrantFloorSnapshot:
         SQLiteProviderGrantFloorAuthority._key_tuple(key)
+        self._reconcile_witness_before_read()
         if minimum_revision is not None:
             SQLiteProviderGrantFloorAuthority._integer(
                 minimum_revision, "minimum_revision", minimum=0
@@ -723,6 +728,7 @@ class EtcdProviderGrantFloorAuthority:
         )
 
     def operation_status(self, operation_id: str) -> ProviderGrantFloorOperation | None:
+        self._reconcile_witness_before_read()
         meta, _ = self._read_meta()
         self._validate_event_head(meta)
         record, _ = self._read_operation(operation_id)
@@ -1054,6 +1060,7 @@ class EtcdProviderGrantFloorAuthority:
                 or row.get("key_id") != key_id
             ):
                 raise ProviderGrantFloorConflict("Coordinator key ID is already bound to different key material")
+            self._reconcile_witness_before_read()
             return dict(row)
         meta, meta_entry = self._read_meta()
         row = {
@@ -1093,6 +1100,7 @@ class EtcdProviderGrantFloorAuthority:
                 or row.get("key_id") != key_id
             ):
                 raise ProviderGrantFloorConflict("Provider receipt key ID is already bound to different key material")
+            self._reconcile_witness_before_read()
             return dict(row)
         meta, meta_entry = self._read_meta()
         row = {
@@ -1179,6 +1187,7 @@ class EtcdProviderGrantFloorAuthority:
                 and old.get("revocation_effective_at") == revoked
                 and old.get("revocation_reason") == reason
             ):
+                self._reconcile_witness_before_read()
                 return dict(old)
         if old["status"] not in {"ACTIVE", "RETIRING"}:
             raise ProviderGrantFloorConflict("trust key lifecycle transition is invalid")
