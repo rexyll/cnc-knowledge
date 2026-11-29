@@ -1939,3 +1939,15 @@
 - **Coverage:** added `tests/test_spare_parts_provider_grant_floor_witness_root_continuity_reconciler.py` for 2/2/1 bounded drain, empty backlog, interruption/restart, limits, out-of-order append, exact replay, two workers, Root/Anchor tamper and stale Root snapshot.
 - **Resource:** ASSET-000098, `resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-continuity-reconciler.md`.
 - **Status:** implementation/tests added; latest main-head CI pending. Local fake only. R111-09 / R111-10 remain BLOCKING; formal matrices remain PROPOSED_NOT_APPROVED / NOT_RUN.
+
+
+### Round111 Root Continuity backlog reconciler — CI accepted (2026-11-29)
+
+- **Implementation:** bounded `RootContinuityReconciler.run_once(batch_size)`, `RootContinuityBatchResult`, and Root proof slicing API `list_commit_proofs(after_position, limit)`.
+- **Resume cursor:** the durable Anchor `head_position` is the only cursor. Every committed append remains durable; a restarted worker resumes after the current Anchor head.
+- **Safety:** strict increasing Root position; exact replay requires matching position, commit ID, commit digest and Root predecessor digest. Missing predecessor, different evidence, tampered Root/Anchor chain or stale Root restore fail closed.
+- **Concurrency:** two independently opened local workers converge through transactional Anchor appends and exact-entry confirmation.
+- **Tests:** 11 dedicated test methods; includes 2/2/1 bounded drain, empty backlog, interrupted batch restart, bounds, out-of-order rejection, exact replay, concurrent workers and tamper/restore checks.
+- **Final CI:** [Knowledge Quality run 46274596897](https://github.com/rexyll/cnc-knowledge/actions/runs/46274596897) — both required jobs success; 973 repository tests passed (40 environment skips), CH12 143 passed, lint/structure 0 errors, CH17 30 offline scenarios / 0 failed / no external connections / no writes.
+- **Resource:** ASSET-000098, `resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-continuity-reconciler.md`.
+- **Boundary:** local synthetic model only; no distributed lock, scheduler, remote service, WORM, KMS/HSM or Root-of-roots. R111-09/R111-10 remain BLOCKING; formal matrices remain PROPOSED_NOT_APPROVED / NOT_RUN.

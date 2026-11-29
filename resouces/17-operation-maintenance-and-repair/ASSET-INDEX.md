@@ -214,4 +214,4 @@
 
 | provider-grant-floor-witness-root-durable-client-integration.md | 本地参考模型边界文档 / ASSET-000097 | 项目原创 | 2026-11-29 | 原创，可在项目内使用 | CH17 / Round111 / Root commit + Durable client | 记录Root专用canonical request、Round110/111 journal格式隔离、GetRequest-first、精确重试、连续性确认、六崩溃点和并发恢复；Knowledge Quality run 46269488349已通过（962测试/40环境skip，CH12 143，0 lint errors）；非生产实现 |
 
-| provider-grant-floor-witness-root-continuity-reconciler.md | 本地参考模型设计/实现边界文档 / ASSET-000098 | 项目原创 | 2026-11-29 | 原创，可在项目内使用 | CH17 / Round111 / Root commit continuity reconciliation | 说明有界Root proof读取、按position连续追加、Anchor head恢复游标、批次中断恢复、精确幂等和并发协调测试；本地参考模型，CI待本轮main-head验证 |
+| provider-grant-floor-witness-root-continuity-reconciler.md | 本地参考模型设计/实现边界文档 / ASSET-000098 | 项目原创 | 2026-11-29 | 原创，可在项目内使用 | CH17 / Round111 / Root commit continuity reconciliation | 说明有界Root proof读取、按position连续追加、Anchor head恢复游标、批次中断恢复、精确幂等和并发协调测试；本地参考模型；Knowledge Quality run 46274596897通过（973测试/40环境skip，CH12 143，0 errors，CH17模拟30/0失败）；非生产 |

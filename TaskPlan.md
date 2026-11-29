@@ -1824,3 +1824,6 @@
 
 
 **Round111 Root Continuity backlog reconciler进展（2026-11-29）：** 新增`RootContinuityReconciler`/`RootContinuityBatchResult`及Root有界proof读取接口。Continuity Anchor的durable head_position为唯一恢复游标；每轮先校验Root/Anchor完整链，再按position递增追加限定批次，结束时再次核验并报告remaining backlog。Anchor重复append只有在position、commit_id、commit_digest和Root predecessor digest完全一致时才幂等；乱序、不同证据、Root/Anchor篡改、Root恢复落后于Anchor均fail-closed。新增专项测试覆盖2/2/1批次排空、空积压、中途崩溃重启、参数边界、缺口/乱序、精确重放、双协调器并发和篡改。资源登记ASSET-000098。当前CI待验收；本地fake不构成分布式/生产协调服务，R111-09/R111-10继续BLOCKING。
+
+
+**Round111 Root Continuity backlog reconciler最终验收（2026-11-29）：** 新增`RootContinuityReconciler.run_once(batch_size)`、`RootContinuityBatchResult`和有界`list_commit_proofs(after_position, limit)`接口。Anchor durable head_position是唯一恢复游标；每轮严格按Root position递增、有界读取和追加，append只对完全一致的position/commit_id/commit_digest/Root前驱digest幂等；中断后按Anchor持久head续跑；缺口、不同证据、Root/Anchor链篡改和Root落后于Anchor均fail-closed。专项测试11个方法，覆盖2/2/1批次、空积压、中断重启、有界参数、乱序、精确重放、双协调器并发、Root/Anchor篡改及旧Root恢复。最终 [Knowledge Quality run 46274596897](https://github.com/rexyll/cnc-knowledge/actions/runs/46274596897) 两个必需Job均success：全库973项运行、40项环境skip；CH12 143项通过；knowledge lint/结构0 errors（201 Markdown、659内部链接）；CH17离线模拟30项、0失败、无外部连接、无业务写入。资源登记ASSET-000098。实现仅为单机SQLite/文件fake；没有分布式调度、跨主机一致性、WORM/PKI/HSM或Root-of-roots。Round111仍IN PROGRESS，R111-09/R111-10仍BLOCKING；正式矩阵未批准/未执行。

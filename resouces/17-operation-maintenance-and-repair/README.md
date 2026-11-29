@@ -735,3 +735,8 @@ python scripts/spare_parts_fixture_validator.py --root . \
 ## Round111 — Root Continuity backlog reconciler
 
 - [provider-grant-floor-witness-root-continuity-reconciler.md](./provider-grant-floor-witness-root-continuity-reconciler.md) — Root提交日志到Continuity Anchor有界积压协调器；Anchor head作为唯一持久恢复游标，记录有序批次、崩溃恢复、精确幂等、并发收敛和fail-closed限制。对应ASSET-000098。
+
+
+## Round111 — Root Continuity backlog reconciler
+
+- [provider-grant-floor-witness-root-continuity-reconciler.md](./provider-grant-floor-witness-root-continuity-reconciler.md) — 本地有界批次协调器说明；Anchor head是唯一持久恢复游标，支持有序append、批次中断恢复、精确幂等与并发收敛。最终 [Knowledge Quality run 46274596897](https://github.com/rexyll/cnc-knowledge/actions/runs/46274596897) 两个必需Job成功：全库973测试（40环境skip）、CH12 143项、结构检查0 errors；CH17离线30项/0失败/无外部连接/无业务写入。对应ASSET-000098；非生产实现。

@@ -1,6 +1,6 @@
 # Root Commit → Root Continuity Anchor backlog reconciler
 
-**Status:** LOCAL REFERENCE IMPLEMENTATION / CI PENDING  
+**Status:** LOCAL REFERENCE IMPLEMENTATION / CI ACCEPTED (latest main-head run 46274596897)  
 **Date:** 2026-11-29  
 **Related protocol:** [Synchronous Root Commit Protocol — Local Reference Model](../../docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-commit-reference-model.md)  
 **Related client:** [Durable Root Client integration boundary](./provider-grant-floor-witness-root-durable-client-integration.md)
@@ -71,7 +71,7 @@ The Anchor is append-only in the reference model. There is no operator “force 
 
 ## 6. Test coverage
 
-The new suite has 10 test methods covering:
+The new suite has 11 test methods covering:
 - draining a five-commit backlog in 2/2/1 batches;
 - empty backlog;
 - mid-batch crash and restart recovery;
@@ -86,7 +86,17 @@ The new suite has 10 test methods covering:
 
 Test methods include multiple assertions and failure windows; the method count is not a formal production acceptance count.
 
-## 7. Operational usage model
+## 7. CI evidence
+
+The latest main-head [Knowledge Quality run 46274596897](https://github.com/rexyll/cnc-knowledge/actions/runs/46274596897) completed successfully, with both required jobs passing:
+- full repository suite: 973 tests ran successfully; 40 environment-gated tests were skipped;
+- CH12 numerical-resource suite: 143 tests passed;
+- repository structure/data check: `RESULT: PASS (0 errors)`, covering 201 Markdown files and 659 internal links;
+- CH17 offline simulation: 30 scenarios, 0 failures, `business_test_status=NOT_RUN`, `external_connections=NO`, `writes=NO`.
+
+The full main-head run covers the current reconciler implementation, its 11-method dedicated test suite, the ASSET-000098 documentation and the task-plan/resource index updates. The successful CI proves only the local synthetic contract and does not constitute a production or formal acceptance-matrix execution.
+
+## 8. Operational usage model
 
 A production worker would be scheduled or invoked by a controlled recovery operator with:
 - a fixed maximum batch size approved by service policy;
@@ -97,7 +107,7 @@ A production worker would be scheduled or invoked by a controlled recovery opera
 
 This repository implementation intentionally provides only the local `run_once` contract. It does not create a scheduler, background thread, automatic retry loop, external API, production dashboard or alert delivery.
 
-## 8. Explicit limitations
+## 9. Explicit limitations
 
 - Root SQLite, Anchor SQLite, client journal and archive share the same host, filesystem, OS identity, administrator and backup domain.
 - SQLite transaction serialization is not a distributed lease or cross-host leader election.
