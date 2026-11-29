@@ -177,10 +177,12 @@ class SQLiteRootContinuityAnchor:
                 CREATE TABLE IF NOT EXISTS anchor_meta (
                     singleton INTEGER PRIMARY KEY CHECK(singleton=1),
                     head_position INTEGER NOT NULL,
-                    head_digest TEXT NOT NULL
+                    head_digest TEXT NOT NULL,
+                    head_root_digest TEXT NOT NULL DEFAULT '0000000000000000000000000000000000000000000000000000000000000000'
                 );
-                INSERT OR IGNORE INTO anchor_meta(singleton, head_position, head_digest)
-                VALUES(1, 0, '0000000000000000000000000000000000000000000000000000000000000000');
+                INSERT OR IGNORE INTO anchor_meta(singleton, head_position, head_digest, head_root_digest)
+                VALUES(1, 0, '0000000000000000000000000000000000000000000000000000000000000000',
+                          '0000000000000000000000000000000000000000000000000000000000000000');
                 CREATE TABLE IF NOT EXISTS anchor_entries (
                     position INTEGER PRIMARY KEY,
                     commit_id TEXT NOT NULL UNIQUE,
@@ -230,10 +232,10 @@ class SQLiteRootContinuityAnchor:
                     raise RootCommitIntegrityError("Root commit ID is already anchored with different evidence")
                 connection.commit()
                 return self.get_entry(position)
-            head_position, head_digest = connection.execute(
-                "SELECT head_position, head_digest FROM anchor_meta WHERE singleton=1"
+            head_position, anchor_head_digest, root_head_digest = connection.execute(
+                "SELECT head_position, head_digest, head_root_digest FROM anchor_meta WHERE singleton=1"
             ).fetchone()
-            if position != int(head_position) + 1 or previous_root_digest != head_digest:
+            if position != int(head_position) + 1 or previous_root_digest != root_head_digest:
                 connection.rollback()
                 raise RootContinuityGap("continuity append must be the next contiguous Root position")
             fields = {
@@ -241,7 +243,7 @@ class SQLiteRootContinuityAnchor:
                 "commit_id": commit_id,
                 "commit_digest": commit_digest,
                 "root_previous_digest": previous_root_digest,
-                "anchor_previous_digest": head_digest,
+                "anchor_previous_digest": anchor_head_digest,
             }
             entry_digest = _digest(CONTINUITY_DOMAIN, fields)
             connection.execute(
@@ -252,8 +254,8 @@ class SQLiteRootContinuityAnchor:
                 (position, commit_id, commit_digest, previous_root_digest, head_digest, entry_digest),
             )
             connection.execute(
-                "UPDATE anchor_meta SET head_position=?, head_digest=? WHERE singleton=1",
-                (position, entry_digest),
+                "UPDATE anchor_meta SET head_position=?, head_digest=?, head_root_digest=? WHERE singleton=1",
+                (position, entry_digest, commit_digest),
             )
             connection.commit()
         return self.get_entry(position)
@@ -313,10 +315,13 @@ class SQLiteRootContinuityAnchor:
                 raise RootCommitIntegrityError("continuity entry digest mismatch")
             previous_entry_digest = expected
             previous_root_digest = fields["commit_digest"]
-        declared = self.head()
-        if declared != (position, previous_entry_digest):
+        with self._connect() as connection:
+            declared = connection.execute(
+                "SELECT head_position, head_digest, head_root_digest FROM anchor_meta WHERE singleton=1"
+            ).fetchone()
+        if declared != (position, previous_entry_digest, previous_root_digest):
             raise RootCommitIntegrityError("continuity head does not match append-only entries")
-        return declared
+        return int(position), str(previous_entry_digest)
 
 
 class SQLiteRootAuthority:
