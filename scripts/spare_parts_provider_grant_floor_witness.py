@@ -904,26 +904,26 @@ class EtcdProviderGrantFloorWitnessProtocol:
                 and failed_meta.get("event_sequence") == intent.previous_sequence
                 and failed_meta.get("state_root_sha256") == intent.previous_root_sha256
             ):
-            evidence = {
-                "kind": "ETCD_PREPARE_COMPARE_FAILED",
-                "namespace_id": intent.namespace_id,
-                "intent_id": intent.intent_id,
-                "etcd_revision": result.revision,
-                "meta_sha256": hashlib.sha256(failed_entry.value).hexdigest(),
-            }
-            proof = EtcdWitnessAbortProof(
-                namespace_id=intent.namespace_id,
-                intent_id=intent.intent_id,
-                kind="ETCD_PREPARE_COMPARE_FAILED",
-                previous_sequence=intent.previous_sequence,
-                previous_root_sha256=intent.previous_root_sha256,
-                etcd_revision=result.revision,
-                evidence_sha256=self._proof_digest(evidence),
+                evidence = {
+                    "kind": "ETCD_PREPARE_COMPARE_FAILED",
+                    "namespace_id": intent.namespace_id,
+                    "intent_id": intent.intent_id,
+                    "etcd_revision": result.revision,
+                    "meta_sha256": hashlib.sha256(failed_entry.value).hexdigest(),
+                }
+                proof = EtcdWitnessAbortProof(
+                    namespace_id=intent.namespace_id,
+                    intent_id=intent.intent_id,
+                    kind="ETCD_PREPARE_COMPARE_FAILED",
+                    previous_sequence=intent.previous_sequence,
+                    previous_root_sha256=intent.previous_root_sha256,
+                    etcd_revision=result.revision,
+                    evidence_sha256=self._proof_digest(evidence),
+                )
+                self._witness_abort(intent, proof)
+            raise ProviderGrantFloorWitnessConflict(
+                "Etcd PREPARE compare failed; Witness intent was ABORTED only after same-Txn failure evidence"
             )
-            self._witness_abort(intent, proof)
-        raise ProviderGrantFloorWitnessConflict(
-            "Etcd PREPARE compare failed; Witness intent was ABORTED only after same-Txn failure evidence"
-        )
 
     def _write_etcd_abort(
         self,
