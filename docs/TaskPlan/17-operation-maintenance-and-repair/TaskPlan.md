@@ -1684,3 +1684,15 @@
 - **最终验证：** [Knowledge Quality Run 46241436503](https://github.com/rexyll/cnc-knowledge/actions/runs/46241436503) 两个必需Job均success；全库813项测试运行、40项环境跳过；CH12 143项通过；lint 0 errors / 5 warnings；结构/data检查0 errors；CH17离线模拟30项、failed=0，且business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - **限制：** SQLite Witness仅是本地持久化参考，不是生产独立故障域或本机rollback防护；proof未使用KMS/HSM签名。Etcd只由InMemory契约fake验证，无真实Raft/quorum、多主机/RBAC/恢复演练；Production Unified schema-v2仍是唯一生产authority。未实现Grant-aware Restore/Cutover，通用Restore对Grant history继续fail-closed。
 - **状态：** DONE（2026-11-29；strict-witness本地逐笔协议及恢复测试通过main CI）。
+
+
+### 第一百零二轮任务计划：Provider Grant Floor Witness Ed25519 状态证明协议
+
+- **背景：** Round101已实现SQLite Witness持久化参考状态机及Etcd逐笔严格提交协议；但Etcd abort/finalize proof主要是结构化digest，缺少可由验证方独立认证的Witness signer证据。SQLite Witness与Etcd仍未部署在独立生产故障域。
+- **目标：** 定义并实现独立Witness状态证明Envelope v1，使用Ed25519对Witness phase/head/intent/operation/event身份绑定签名，使验证方能通过预先固定的Witness public key验证来源和完整性。
+- **Claims：** 绑定witness_id、namespace、intent ID/SHA-256、phase、previous/next sequence/root、operation ID、Coordinator command digest、canonical event digest、witness revision、attested head及pending intent。phase限定PREPARED/COMMITTED/ABORTED/FINALIZED，并定义各phase与head/pending的一致性矩阵。
+- **签名与信任：** 使用独立Witness Ed25519 key、RFC 8785 JCS和domain-separated signing input；signature为规范Base64。验证公钥必须由调用方域外配置/信任注册表提供，不接受Envelope自带公钥建立信任；校验key fingerprint及trust revision。
+- **严格输入：** 拒绝重复JSON key、未知/缺失字段、非法隔离namespace、bool/float伪装整数、超界序号、非规范摘要、phase/head/pending不一致、签名篡改及expected identity mismatch。
+- **交付：** 新增scripts/spare_parts_provider_grant_floor_witness_attestation.py、独立专项测试及provider-grant-floor-witness-attestation-protocol.md；同步Etcd-native设计文档、CH17 README、根/章节TaskPlan及当日TaskHistory。
+- **限制：** 本轮只实现独立协议模块，不修改Round101 SQLite Witness schema或Etcd strict-witness成功门禁，不注入/存储生产私钥，不建立生产Witness trust registry，不连接真实Etcd/KMS/HSM，不执行Restore/Cutover。必须明确签名不能防止Witness数据库及其签名记录整体恢复旧快照；最低可信revision/root仍需存放在域外。
+- **验收：** 独立测试覆盖四种phase、claims/signature tamper、未知/错配key、fingerprint、expected identity、minimum revision、重复JSON key、字段拒绝、整数/namespace/sequence/phase约束和canonical digest；全库Knowledge Quality CI通过后方可结项。

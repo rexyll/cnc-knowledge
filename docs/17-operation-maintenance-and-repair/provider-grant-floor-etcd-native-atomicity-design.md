@@ -403,3 +403,10 @@ ABORT marker是Etcd内的恢复证据，并不是域外信任锚；它本身会�
 - 整个测试只使用 `EtcdV3CoordinatorAuthorityStore + InMemoryEtcdV3Client`，不等于真实Etcd服务器/Raft quorum/多主机/网络分区验证。未配置生产RBAC/KMS/HSM，未执行快照恢复或RPO演练。
 - 域外sequence/root只负责检测状态回退，不能仅凭digest重建scope、operation、trust key或event正文；没有可信事件正文/备份时必须维持写隔离并逐scope受控恢复。
 - Production Unified schema-v2仍是唯一生产authority；本轮不执行SQLite迁移、Grant-aware Restore、业务激活或Cutover；含Grant history的通用Restore继续fail-closed。
+
+
+## 16. Round102 Witness Ed25519 状态证明协议
+
+见[Witness签名证明协议 v1](provider-grant-floor-witness-attestation-protocol.md)。Round102新增独立claims/envelope格式和RFC 8785 + domain-separated Ed25519验签实现，绑定Witness、namespace、intent、operation、command/event digest、前后sequence/root、Witness revision、phase/head/pending。验证方必须从域外受信注册表提供(witness_id,key_id,public_key,fingerprint,trust_revision)，Envelope不得自带公钥建立信任。
+
+当前实现尚未接入Round101 SQLite Witness schema与Etcd strict-witness成功门禁；因此不能把独立样例验签表述为现有Floor调用已获得签名Witness保证。签名也不能防止Witness数据库及签名记录整体回滚；域外minimum revision/root、独立物理/备份故障域、KMS/HSM和真实Etcd/Raft仍未实现。

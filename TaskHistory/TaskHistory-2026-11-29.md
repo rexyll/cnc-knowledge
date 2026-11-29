@@ -95,3 +95,16 @@
 - **文档同步：** 更新Etcd-native atomicity设计文档§15、CH17 README、根TaskPlan、CH17章节TaskPlan；Round101登记DONE。
 - **限制：** SQLite Witness是本地持久化参考，WAL/FULL不证明其与Etcd位于独立主机/卷/备份故障域；同主机同时回滚仍可能导致两边一起回退。Etcd abort marker也在Etcd回滚域内。abort/finalize proof是本地协议生成的结构化digest证据，未使用KMS/HSM签名attestation。Etcd交互只使用 `EtcdV3CoordinatorAuthorityStore + InMemoryEtcdV3Client` 单进程契约fake，没有真实Etcd/Raft/quorum、多主机/网络分区/RBAC/快照恢复/RPO演练。Production Unified schema-v2仍是唯一生产authority；未执行迁移、Grant-aware Restore、业务激活或Cutover，含Grant history的通用Restore继续fail-closed。
 - **状态：** DONE（2026-11-29；Round101本地strict-witness参考协议及故障/重启测试通过main Knowledge Quality CI）。
+
+
+## CNC Knowledge Base — Round 102（Witness Ed25519 状态证明协议，2026-11-29，Asia/Shanghai）
+
+- **Repository / branch：** rexyll/cnc-knowledge / main；遵守仅在main操作，未创建分支。
+- **背景：** Round101已实现Witness持久状态机和Etcd strict-witness逐笔提交参考流程，但Witness的ABORT/FINALIZE proof主要由结构化摘要构成，没有独立的签名来源认证。
+- **计划交付：**
+  - 新增scripts/spare_parts_provider_grant_floor_witness_attestation.py，包含严格Witness attestation claims/envelope、RFC 8785 canonical JSON、domain-separated Ed25519签名/验签、外部信任公钥指纹和trust revision，以及不可变验签结果。
+  - 新增tests/test_spare_parts_provider_grant_floor_witness_attestation.py，15个测试覆盖四种phase、签名和claims篡改、unknown signer、fingerprint、上下文绑定、minimum revision、重复JSON key、未知字段、整数和namespace边界、phase/head一致性及canonical digest。
+  - 新增docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-attestation-protocol.md，冻结claims字段、phase/head矩阵、签名输入、域外信任和诚实边界。
+- **安全语义：** Envelope不携带公钥，不允许自带key建立信任；Verifier通过域外配置固定(witness_id,key_id,public_key,fingerprint,trust_revision)。签名覆盖namespace、intent、operation、command/event digest、前后sequence/root、Witness revision、phase/head和pending状态。minimum revision必须来自Witness数据库之外的可信存储。
+- **限制：** 协议模块尚未集成到Round101 SQLite Witness状态转换和Etcd Floor成功门禁；不提供KMS/HSM、独立物理/备份故障域、不可回滚锚点或真实Etcd/Raft验证。签名只能证明指定key对claims签名，不能防止整个Witness数据库/签名记录被回滚；Grant-aware Restore/Cutover继续禁止，含Grant历史通用Restore保持fail-closed。
+- **状态：** IN_PROGRESS；待代码专项测试、全库Knowledge Quality CI及文档同步CI通过后再结项。
