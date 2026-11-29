@@ -96,6 +96,59 @@ class MonotonicityWitnessServiceAdapterTests(SQLiteExternalWitnessAnchorTests):
             )
 
 
+    def test_fresh_adapter_reconstructs_digest_mapping_from_service_head(self):
+        service, adapter1 = self._service_adapter()
+        adapter2 = MonotonicityWitnessServiceAdapter(
+            service, trusted_public_key=service.public_key,
+            expected_service_id="round109-test-service", expected_service_epoch=9,
+            expected_key_id="round109-test-key",
+        )
+        initial = adapter1.read(_WITNESS, _NAMESPACE)
+        envelope = self.envelope()
+        pending = self.anchor.prepare(
+            _WITNESS, _NAMESPACE, "fresh-adapter-transition", envelope,
+            expected_anchor_revision=0, expected_checkpoint_digest=self.cp.checkpoint_digest,
+        )
+        checkpoint = self.anchor.get_checkpoint(_WITNESS, _NAMESPACE)
+        advanced = adapter2.advance(initial.sequence, initial.record_digest, checkpoint, pending)
+        self.assertEqual(advanced.sequence, 1)
+        self.assertEqual(adapter1.read(_WITNESS, _NAMESPACE), advanced)
+
+    def test_two_adapters_competing_on_same_head_have_one_cas_winner(self):
+        from concurrent.futures import ThreadPoolExecutor
+        import threading
+        from scripts.spare_parts_provider_grant_floor_witness_service import WitnessConflict
+
+        service, adapter1 = self._service_adapter()
+        adapter2 = MonotonicityWitnessServiceAdapter(
+            service, trusted_public_key=service.public_key,
+            expected_service_id="round109-test-service", expected_service_epoch=9,
+            expected_key_id="round109-test-key",
+        )
+        first = adapter1.read(_WITNESS, _NAMESPACE)
+        envelope = self.envelope()
+        pending = self.anchor.prepare(
+            _WITNESS, _NAMESPACE, "multi-adapter-race", envelope,
+            expected_anchor_revision=0, expected_checkpoint_digest=self.cp.checkpoint_digest,
+        )
+        checkpoint = self.anchor.get_checkpoint(_WITNESS, _NAMESPACE)
+        barrier = threading.Barrier(2)
+
+        def attempt(adapter):
+            barrier.wait()
+            try:
+                return adapter.advance(first.sequence, first.record_digest, checkpoint, pending)
+            except WitnessConflict:
+                return None
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(attempt, (adapter1, adapter2)))
+        winners = [result for result in results if result is not None]
+        self.assertEqual(len(winners), 1)
+        self.assertEqual(service.get_head(_WITNESS, _NAMESPACE).sequence, 1)
+        self.assertEqual(adapter1.read(_WITNESS, _NAMESPACE).sequence, 1)
+
+
 if __name__ == "__main__":
     import unittest
     unittest.main()
