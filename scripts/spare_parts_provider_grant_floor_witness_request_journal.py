@@ -154,7 +154,7 @@ class SQLiteClientRequestJournal:
         ).fetchone()
         sequence = 1 if row is None else row["sequence"] + 1
         previous = ZERO if row is None else row["event_digest"]
-        created = time.time_ns()
+        created = time.time_ns() // 1_000_000
         details_json = _canonical(dict(details))
         fields = {
             "request_id": request_id, "sequence": sequence, "event_type": event_type,
@@ -207,7 +207,7 @@ class SQLiteClientRequestJournal:
                     """INSERT INTO journal_requests
                        (request_id,operation,witness_id,namespace_id,canonical_request,request_digest,created_at_ns)
                        VALUES(?,?,?,?,?,?,?)""",
-                    (rid, op, wid, namespace_id, canonical_request, digest, time.time_ns()),
+                    (rid, op, wid, namespace_id, canonical_request, digest, time.time_ns() // 1_000_000),
                 )
                 self._append_event(rid, "REQUEST_PERSISTED", "PENDING", {"request_digest": digest})
                 self._db.execute("COMMIT")
