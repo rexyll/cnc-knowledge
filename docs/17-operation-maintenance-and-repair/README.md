@@ -821,3 +821,8 @@ Round109已完成：本地volatile服务参考模型、Round107 MonotonicityWitn
 ### Round110：客户端Durable Request Journal本地参考模型（计划）
 
 下一轮将独立实现本地SQLite请求journal：发送前持久化原始canonical request与request_id；进程重启后先GetRequest，确认未提交才原样重试；未知结果继续fail-closed。仅为本地测试模型，不作为生产独立防回滚authority。
+
+
+### Round110：客户端Durable Request Journal（实施中）
+
+已新增 `scripts/spare_parts_provider_grant_floor_witness_request_journal.py` 和 `tests/test_spare_parts_provider_grant_floor_witness_request_journal.py`，提供SQLite本地请求持久化、RFC8785规范请求、与Round109服务一致的request digest、append-only事件链、状态生命周期、服务明确未提交后的原ID精确重试授权、重启恢复和完整性校验。实现边界见 `provider-grant-floor-witness-client-request-journal.md`。最新代码提交 `8b8700dbe6fd878d54086691dbe90b12d2438cb2` 的Knowledge Quality两个必需Job通过，919项运行、40项环境跳过；CH12资源测试Job成功。尚未接入Round109 adapter发送流程。
