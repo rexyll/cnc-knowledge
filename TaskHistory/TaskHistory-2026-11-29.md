@@ -322,3 +322,14 @@
 - **CI：** [Knowledge Quality run 46262085892](https://github.com/rexyll/cnc-knowledge/actions/runs/46262085892)，两个必需Job成功；全库926项运行、40项环境跳过；CH12 143项通过。
 - **下一步：** 事件链删除/重排/合法重算篡改、service epoch/key/trust/policy revision轮换、跨进程并发恢复及journal损坏隔离。
 - **状态：** IN PROGRESS。服务fake仍为volatile；SQLite journal不是独立防回滚authority。
+
+
+## Round110 并发恢复与完整性验证（2026-11-29）
+
+- 新增首个journal事件被删除（绕过SQLite触发器）的检测；事件序列缺失时verify_integrity拒绝。
+- 新增trust_revision不匹配场景：服务端结果即使已提交，客户端无法在固定信任配置下验签/确认时，journal保持OUTCOME_UNKNOWN，不能写成COMMITTED。
+- 两个独立SQLite连接的客户端并发恢复同一OUTCOME_UNKNOWN请求。修复竞争：另一客户端已将journal推进到COMMITTED/REJECTED时，当前客户端重读并接受终态，不会再发起retry授权或重新发送。
+- Round107 adapter journal支持按operation/witness/namespace/canonical payload定位已有request，重启后GetRequest-first恢复Initialize和AdvanceCAS，复用原request_id。
+- **CI：** [Knowledge Quality run 46262626337](https://github.com/rexyll/cnc-knowledge/actions/runs/46262626337)，两个必需Job均success；全库934项运行、40项环境跳过；CH12资源测试Job成功。
+- **下一步：** 明确本地hash chain无法抵抗攻击者整体重写数据库并重算hash的限制；测试key rotation/service epoch变更、并发Initialize/AdvanceCAS及journal文件恢复策略。
+- **状态：** IN PROGRESS。SQLite journal是客户端崩溃恢复工具，不是独立防回滚authority；Round109 service fake仍为进程内volatile。
