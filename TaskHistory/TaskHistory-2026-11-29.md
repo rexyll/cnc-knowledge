@@ -222,3 +222,12 @@
 - **测试计划：** bootstrap/namespace隔离、CAS竞争单赢家、request exact replay与ID reuse、提交前失败、提交后响应丢失、receipt签名与claims篡改、错误trust key、audit chain篡改、并发读写。
 - **限制：** 本轮只计划本地volatile模型，不实现远程API、真实PKI/mTLS/RBAC、KMS/HSM、Etcd/Raft/quorum、持久化或独立高水位根；不接入Production Unified/SQLite Witness/Etcd业务authority，不执行迁移、Restore、激活或Cutover。Production Unified schema-v2仍为唯一生产authority。
 - **状态：** PLANNED；代码、专项测试和Knowledge Quality CI尚未执行。
+
+
+## Round 109 实施进度（2026-11-29）
+
+- 已新增本地参考模块 `scripts/spare_parts_provider_grant_floor_witness_service.py` 和专项测试 `tests/test_spare_parts_provider_grant_floor_witness_service.py`。
+- 已新增实现边界文档 `docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-monotonicity-service-reference-model.md`。
+- 当前实现范围：显式Initialize、GetHead、双字段AdvanceCAS、GetRequest、AuditRange、request_id幂等、提交前失败/提交后响应丢失/服务不可用故障注入、Ed25519签名回执和固定公钥验签、审计链完整性、并发单赢家、namespace隔离和调用方状态对象隔离。
+- 首轮CI曾因namespace正则定义遗漏而失败，已修正；后续提交正在重新验证。不得把早期失败运行标记为通过。
+- **状态：IN PROGRESS。** 本地volatile fake不提供远程API、跨进程持久性、真实quorum、mTLS/RBAC、KMS/HSM或独立高水位根；未接入生产authority，不执行迁移、Restore、激活或Cutover。
