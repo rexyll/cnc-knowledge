@@ -1772,3 +1772,6 @@
 
 
 **Round110实施进度：** 已新增 `scripts/spare_parts_provider_grant_floor_witness_request_journal.py`、专项测试及客户端journal边界文档。当前提供SQLite persist-before-send、RFC8785 canonical request及与Round109服务一致的request digest、append-only事件链、PENDING/OUTCOME_UNKNOWN/COMMITTED/REJECTED状态、服务明确未提交后原ID精确重试授权、重启恢复和完整性验证。最新代码提交 `8b8700dbe6fd878d54086691dbe90b12d2438cb2` 的Knowledge Quality两个必需Job通过：919项单元测试运行、40项环境跳过；CH12数值资源测试Job成功。journal尚未接入Round109 adapter传输路径；本地SQLite不构成独立防回滚authority。**状态：IN PROGRESS。**
+
+
+**Round110实施进度更新：** 已新增 `scripts/spare_parts_provider_grant_floor_witness_request_journal.py` 与专项测试，采用SQLite WAL + synchronous=FULL，发送前持久化RFC8785 canonical request、request_id与摘要；PENDING/OUTCOME_UNKNOWN/COMMITTED/REJECTED通过append-only SHA-256事件链表达，精确重试必须有服务明确未提交证明。已增加request/event不可变触发器和完整性重算。另修复Round109适配器对request_id factory的惰性分配问题，回归断言确保未知结果恢复不消耗替代ID。参考文档 `provider-grant-floor-witness-request-journal-reference-model.md` 已建立。最新CI run `46260863461` 两个必需Job成功：全库918项运行、40项环境跳过；CH12资源测试143项通过。**Round110仍IN PROGRESS**：当前仅有journal原语，尚未完成journal与服务端GetRequest/receipt验签/精确重试的端到端coordinator。
