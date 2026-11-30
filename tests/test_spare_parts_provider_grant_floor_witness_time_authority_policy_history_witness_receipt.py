@@ -373,10 +373,10 @@ class PolicyHistoryWitnessSignedReceiptTests(unittest.TestCase):
 
     def test_service_receipt_key_is_separate_from_policy_authority_key(self):
         self.assertEqual(len(self.service.public_key), 32)
-        self.assertNotEqual(self.service.public_key, self.authority_cert.public_key().public_bytes(
-            serialization.Encoding.Raw if hasattr(serialization.Encoding, "Raw") else serialization.Encoding.DER,
-            serialization.PublicFormat.Raw if hasattr(serialization.PublicFormat, "Raw") else serialization.PublicFormat.SubjectPublicKeyInfo,
-        ))
+        authority_public_key_der = self.authority_cert.public_key().public_bytes(
+            serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
+        self.assertNotEqual(self.service.public_key, authority_public_key_der)
         self.assertTrue(self.service.local_only)
 
     def test_nonce_factory_returns_256_bit_hex(self):
