@@ -1099,3 +1099,11 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 ## Round116-TAI-10 — 外部单调锚定协议（设计阶段）
 
 新增 [Policy History外部单调锚定协议](provider-grant-floor-witness-time-authority-policy-history-external-monotonic-anchor-contract.md) 和 [TAIEA-001～TAIEA-020矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-external-anchor-v1.csv)。设计将Root的quorum-linearizable high-water、独立Root Continuity Anchor和immutable payload archive分离，覆盖本地/Root整体回滚、分叉、unknown outcome及灾备恢复。当前仅为提案，未部署、未批准、未接入生产。
+
+
+## Round116-TAI-10 implementation slice 1 — local protocol model
+
+- [External Anchor protocol contract](./provider-grant-floor-witness-time-authority-policy-history-external-monotonic-anchor-contract.md) remains the design authority.
+- [Local reference model](./provider-grant-floor-witness-time-authority-policy-history-external-anchor-reference-model.md) and its ten unittest cases exercise archive/read-back, Root CAS, Continuity acknowledgement, idempotency, unknown-outcome recovery and fail-closed local-head comparison.
+- Module: `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_external_anchor_reference.py`; tests: `tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_external_anchor_reference.py`.
+- These fakes share one process and one failure domain. TAIEA-001..020 remain unapproved/not run; local unit tests cannot validate remote consensus, WORM or independent rollback protection.

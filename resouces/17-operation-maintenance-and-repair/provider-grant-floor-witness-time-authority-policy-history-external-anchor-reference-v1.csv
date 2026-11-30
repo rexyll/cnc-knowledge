@@ -1,0 +1,11 @@
+scenario_id,threat,stimulus,expected_result,status,evidence,notes
+TAIEM-001,archive exact-byte readback,write and retrieve canonical envelope,exact bytes and digest match,PENDING_CI,LOCAL_UNIT_TEST,Not WORM
+TAIEM-002,Root head CAS,advance from expected sequence and digest,one monotonic successor,PENDING_CI,LOCAL_UNIT_TEST,Single-process fake only
+TAIEM-003,request replay,same request ID and payload,return original commit,PENDING_CI,LOCAL_UNIT_TEST,In-memory request journal
+TAIEM-004,idempotency conflict,same request ID different payload,IDEMPOTENCY_KEY_REUSE,PENDING_CI,LOCAL_UNIT_TEST,No mutation
+TAIEM-005,local rollback,local sequence below Root,LOCAL_ROLLBACK_DETECTED,PENDING_CI,LOCAL_UNIT_TEST,No production trust
+TAIEM-006,unanchored local advance,local sequence above Root,UNANCHORED_LOCAL_ADVANCE,PENDING_CI,LOCAL_UNIT_TEST,No local promotion
+TAIEM-007,fork detection,same sequence different record digest,FORK_DETECTED,PENDING_CI,LOCAL_UNIT_TEST,Preserve evidence
+TAIEM-008,continuity unavailable,Root commit succeeds but continuity append fails,COMMIT_UNACKNOWLEDGED no success return,PENDING_CI,LOCAL_UNIT_TEST,Resolve original request after recovery
+TAIEM-009,unknown outcome recovery,lookup original request after continuity recovers,return exact commit and proof,PENDING_CI,LOCAL_UNIT_TEST,No new request ID
+TAIEM-010,archive tamper,alter stored envelope bytes,ARCHIVE_OBJECT_MISSING_OR_TAMPERED,PENDING_CI,LOCAL_UNIT_TEST,In-process test hook

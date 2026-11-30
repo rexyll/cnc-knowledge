@@ -2331,3 +2331,13 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **矩阵：** [TAIEA-001～TAIEA-020](../../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-external-anchor-v1.csv)，ASSET-000117。
 - **门禁：** Root与Continuity Anchor必须分属独立管理/备份/恢复域；Root线性一致事务、连续性证明、不可变payload archive、mTLS/RBAC、双人恢复和灾备回放均需真实PoC证据。
 - **当前状态：** DESIGN_IN_PROGRESS；20项均PROPOSED_NOT_APPROVED / NOT_RUN。没有生产服务或外部Anchor部署。
+
+
+## Round116-TAI-10 implementation slice 1 — deterministic external-anchor reference model
+
+- Added `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_external_anchor_reference.py` and ten focused unit tests.
+- Model flow: canonical request digest -> exact envelope archive/read-back -> Root CAS and request outcome -> Continuity proof -> success return. A Root commit without Continuity proof raises `COMMIT_UNACKNOWLEDGED`; retry resolves using the original request ID and payload.
+- Includes domain-separated SHA-256, generation/epoch checks, exact request idempotency, local-head rollback/unanchored/fork classification and archive tamper detection.
+- Added a dedicated ASSET-000118 local-model test matrix. All results are pending CI at this point; TAIEA-001..020 remain PROPOSED_NOT_APPROVED / NOT_RUN.
+- Critical boundary: Root, Continuity and archive are in-process fakes in one rollback domain. No quorum consensus, independent administrators/backups, WORM, network, mTLS, RBAC, HSM/KMS, dual-control or production service is implemented.
+- Status: IMPLEMENTATION_IN_PROGRESS; local model only, NOT_PRODUCTION_VALIDATION.

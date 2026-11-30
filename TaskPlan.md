@@ -2022,3 +2022,13 @@
 - **场景：** TAIEA-001～TAIEA-020，覆盖本地/Root/Continuity整体回滚、分叉、丢失响应、quorum不可用、跨主机CAS、epoch/generation回退、archive缺失、双人恢复与信任根注入。
 - **限制：** 仅设计基线；20项均PROPOSED_NOT_APPROVED / NOT_RUN；无远端服务、供应商选型、WORM、mTLS/RBAC、KMS/HSM、独立故障域或生产接线。
 - **状态：** DESIGN_IN_PROGRESS；等待架构审查，不得标记生产通过。
+
+
+## Round116-TAI-10 implementation slice 1 — deterministic external-anchor reference model
+
+- Added `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_external_anchor_reference.py` and ten focused unit tests.
+- Model flow: canonical request digest -> exact envelope archive/read-back -> Root CAS and request outcome -> Continuity proof -> success return. A Root commit without Continuity proof raises `COMMIT_UNACKNOWLEDGED`; retry resolves using the original request ID and payload.
+- Includes domain-separated SHA-256, generation/epoch checks, exact request idempotency, local-head rollback/unanchored/fork classification and archive tamper detection.
+- Added a dedicated ASSET-000118 local-model test matrix. All results are pending CI at this point; TAIEA-001..020 remain PROPOSED_NOT_APPROVED / NOT_RUN.
+- Critical boundary: Root, Continuity and archive are in-process fakes in one rollback domain. No quorum consensus, independent administrators/backups, WORM, network, mTLS, RBAC, HSM/KMS, dual-control or production service is implemented.
+- Status: IMPLEMENTATION_IN_PROGRESS; local model only, NOT_PRODUCTION_VALIDATION.

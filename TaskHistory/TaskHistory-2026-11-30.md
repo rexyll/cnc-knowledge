@@ -311,3 +311,13 @@
 - **新增资源：** resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-external-anchor-v1.csv，ASSET-000117，TAIEA-001～TAIEA-020。
 - **关键约束：** Root的quorum-linearizable high-water与Root Continuity Anchor分域管理；精确immutable envelope必须归档并read-back；只有Root commit与Continuity evidence匹配后才允许返回成功receipt；哈希不能替代数据备份。
 - **状态：** DESIGN_IN_PROGRESS；矩阵全部PROPOSED_NOT_APPROVED / NOT_RUN；没有供应商、远端服务、WORM、mTLS/RBAC、HSM或生产接线。
+
+
+## Round116-TAI-10 implementation slice 1 — deterministic external-anchor reference model
+
+- Added `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_external_anchor_reference.py` and ten focused unit tests.
+- Model flow: canonical request digest -> exact envelope archive/read-back -> Root CAS and request outcome -> Continuity proof -> success return. A Root commit without Continuity proof raises `COMMIT_UNACKNOWLEDGED`; retry resolves using the original request ID and payload.
+- Includes domain-separated SHA-256, generation/epoch checks, exact request idempotency, local-head rollback/unanchored/fork classification and archive tamper detection.
+- Added a dedicated ASSET-000118 local-model test matrix. All results are pending CI at this point; TAIEA-001..020 remain PROPOSED_NOT_APPROVED / NOT_RUN.
+- Critical boundary: Root, Continuity and archive are in-process fakes in one rollback domain. No quorum consensus, independent administrators/backups, WORM, network, mTLS, RBAC, HSM/KMS, dual-control or production service is implemented.
+- Status: IMPLEMENTATION_IN_PROGRESS; local model only, NOT_PRODUCTION_VALIDATION.
