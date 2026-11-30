@@ -259,3 +259,5 @@
 | provider-grant-floor-witness-time-authority-policy-history-external-anchor-sqlite-v1.csv | 外部单调锚定Root/Continuity/客户端日志SQLite持久化矩阵 / ASSET-000119 | 项目原创本地合成测试场景 | 2026-11-30 | 单机SQLite参考实现，不是独立故障域或WORM | CH17 / Round117-TAI-11 / KNOW-000063 | TAIDB-001～TAIDB-010覆盖重启、Root CAS/幂等、identity/epoch pin、Continuity gap/fork及客户端请求日志恢复；等待CI。 |
 
 | provider-grant-floor-witness-time-authority-policy-history-external-anchor-sqlite-v1.csv | 外部单调锚定Root/Continuity/客户端日志SQLite持久化矩阵 / ASSET-000119 | 项目原创本地合成测试场景 | 2026-11-30 | 单机SQLite参考实现；非独立故障域或WORM | CH17 / Round117-TAI-11 / KNOW-000063 | TAIDB-001～TAIDB-010共10项通过Knowledge Quality Run 46422074635（commit 741c5e1c696ca2c13ab328c6b077d5d98e89063f）；全库1281 tests/40 skipped，结构0 errors、strict校验0 errors，CH12通过。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。 |
+
+| provider-grant-floor-witness-time-authority-policy-history-external-anchor-sqlite-v1.csv | 外部单调锚定恢复协调器测试矩阵 / ASSET-000120 | 项目原创本地合成测试场景 | 2026-11-30 | Root/Continuity/Client Journal恢复协调；非生产防回滚证明 | CH17 / Round117-TAI-12 / KNOW-000063 | TAIRC-001～TAIRC-012覆盖未提交重试、未知结果恢复、连续性补写、幂等、链损坏/超前、ACK后单侧回滚和重启恢复；待CI。 |

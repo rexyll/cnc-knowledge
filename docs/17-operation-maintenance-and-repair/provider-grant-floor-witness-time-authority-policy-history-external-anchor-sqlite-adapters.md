@@ -1,6 +1,6 @@
 # Round117-TAI-11 — Durable Root / Continuity / Client Journal Reference Adapters
 
-**Status:** LOCAL IMPLEMENTATION / PENDING CI / NOT PRODUCTION VALIDATION  
+**Status:** LOCAL IMPLEMENTATION / CI PENDING FOR ROUND117-TAI-12 / NOT PRODUCTION VALIDATION  
 **Scope:** Single-host SQLite persistence and process-restart recovery semantics.
 
 ## Components
@@ -25,3 +25,10 @@ The companion suite covers Root identity/epoch pinning, CAS, idempotent replay, 
 ## Limitations
 
 The three adapters use local SQLite files. Separate files, WAL mode, FULL synchronous writes and append-only logical tables do not establish independent administrators, credentials, backup operators, recovery keys or physical failure domains. SQLite files and backups can still be jointly replaced or rolled back. No remote quorum, cross-host linearizability, WORM, mTLS, RBAC/ABAC, HSM/KMS, dual-control, independent backup or production service is implemented. The tests are local synthetic protocol checks only.
+
+
+## Recovery coordinator (Round117-TAI-12)
+
+The recovery coordinator reads the complete ordered Root log and Continuity proof log before mutating state. It validates sequence/root-position continuity and the previous-record digest chain, and requires the Continuity log to be an exact prefix of Root. If Root is ahead, missing proofs are appended one by one and verified before the client journal can reach ACKNOWLEDGED. A PREPARED request absent from Root remains retryable; a request already ACKNOWLEDGED whose Root or Continuity evidence has disappeared is rejected. Forks, ahead-of-Root proofs, malformed chains and journal-position conflicts fail closed.
+
+The coordinator cannot detect coordinated rollback of Root, Continuity and Client Journal to a mutually consistent old snapshot. This remains a single-host synthetic recovery model, NOT_PRODUCTION_VALIDATION.

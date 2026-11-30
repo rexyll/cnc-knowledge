@@ -174,6 +174,15 @@ class SQLiteExternalMonotonicRoot:
         finally:
             db.close()
 
+    def get_commits(self) -> list[Commit]:
+        """Return the ordered durable Root log for integrity-checked recovery."""
+        db = _connect(self.database, self.timeout)
+        try:
+            return [_commit_from_row(row) for row in db.execute(
+                "SELECT * FROM anchor_root_commits ORDER BY root_position").fetchall()]
+        finally:
+            db.close()
+
     def get_request(self, request_id: str, request_digest: str) -> Optional[Commit]:
         db = _connect(self.database, self.timeout)
         try:
@@ -253,6 +262,17 @@ class SQLiteRootContinuityAnchor:
             if db.in_transaction:
                 db.execute("ROLLBACK")
             raise
+        finally:
+            db.close()
+
+    def get_proofs(self) -> list[ContinuityProof]:
+        """Return the complete ordered continuity log for prefix comparison."""
+        db = _connect(self.database, self.timeout)
+        try:
+            rows = db.execute(
+                "SELECT * FROM anchor_continuity_proofs ORDER BY continuity_position").fetchall()
+            return [ContinuityProof(int(row["root_position"]), str(row["commit_digest"]),
+                                    int(row["continuity_position"])) for row in rows]
         finally:
             db.close()
 

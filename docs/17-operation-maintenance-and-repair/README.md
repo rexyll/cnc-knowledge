@@ -1122,3 +1122,14 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 
 
 **Round117-TAI-11 CI result:** [Run 46422074635](https://github.com/rexyll/cnc-knowledge/actions/runs/46422074635), commit `741c5e1c696ca2c13ab328c6b077d5d98e89063f`; both required jobs passed. TAIDB-001..010 passed; repository suite 1281 tests / 40 skipped; structure/data quality passed (0 errors, 5 warnings), strict knowledge validation passed (0 errors), and CH12 numerical resource job passed. ASSET-000119 is LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION. The SQLite files remain within one local administrative/backup domain; TAIEA-001..020 remain unapproved/not run.
+
+
+### Round117-TAI-12 — Durable anchor recovery coordinator
+
+- 新增 `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_external_anchor_recovery.py`，协调Root、Continuity和Client Journal的重启恢复；Root/Continuity适配器新增完整有序日志只读接口。
+- 恢复前校验Root从position/sequence 1开始的完整链、previous_record_digest连续性，以及Continuity是否为Root日志的精确前缀；Root高于Continuity时逐条补写缺失证明，不跳过中间position。
+- PREPARED且Root无request outcome时返回可重试状态，不伪造提交；Root已提交时按request_id与request_digest定位原commit，恢复ROOT_COMMITTED、Continuity证明及ACKNOWLEDGED。
+- 对Continuity超前、proof fork、Root链损坏、Journal位置冲突、ACK后Root/Continuity缺失等情况fail closed；已ACK的请求只允许核验原始证据，不重新签发成功。
+- 新增TAIRC-001～TAIRC-012，覆盖未提交重试、Root已提交未知结果、Continuity补写、幂等、超前/分叉、Root链损坏、已ACK后回滚、身份epoch pin及重启恢复。
+- **限制：** 这仍是同一主机SQLite参考实现。协调器只能检测可观察到的单侧丢失/不一致；Root、Continuity与Journal若被共同回滚到相互一致的旧快照，仍无法识别。无远端quorum、WORM、独立管理员/备份域或生产服务。
+- **状态：** 本地实现切片，等待CI；NOT_PRODUCTION_VALIDATION。TAIEA-001～TAIEA-020仍为PROPOSED_NOT_APPROVED / NOT_RUN。
