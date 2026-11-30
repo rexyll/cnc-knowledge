@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 import threading
 import unittest
@@ -177,6 +178,32 @@ class RemoteWitnessProtocolTests(unittest.TestCase):
     def test_transport_contract_is_implemented_by_local_fake(self):
         self.assertIsInstance(self.service, object)
         self.assertTrue(self.service.local_only)
+
+
+    def test_stale_follower_read_is_rejected(self):
+        nonce = "4" * 64
+        response = self.service.get_head(
+            self.namespace, principal_id="cnc-knowledge-test-client",
+            challenge_nonce=nonce)
+        parsed = json.loads(response.receipt_envelope)
+        parsed["claims"]["consistency"] = "STALE"
+        signed = (
+            b"cnc-time-authority-remote-witness-receipt-v1" + bytes([0])
+            + self.trust.key_id.encode("ascii") + b"."
+            + rfc8785.dumps(parsed["claims"])
+        )
+        parsed["signature"]["value_base64"] = base64.b64encode(
+            self.service._signer.sign(signed)
+        ).decode("ascii")
+        stale_response = type(response)(response.record, rfc8785.dumps(parsed))
+        with self.assertRaisesRegex(RemoteWitnessProtocolError, "does not bind this exact request"):
+            verify_remote_witness_response(
+                stale_response, trust=self.trust, expected_operation="GET_HEAD",
+                expected_request_id=None,
+                expected_request_digest=build_get_head_request_digest(self.namespace),
+                expected_challenge_nonce=nonce,
+            )
+
 
 
 if __name__ == "__main__":
