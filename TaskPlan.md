@@ -1881,3 +1881,6 @@
 
 
 **Round111-TAI-03 — Provider候选筛选与C1/C2技术PoC协议（2026-11-30）：** CH17新增Provider候选筛选与技术PoC协议，定义S0业务/法务基线至S5选型建议的阶段门、供应商身份/合同硬门禁、C1/C2操作ID和恢复语义、权威NOT_ACCEPTED证明、Provider节点/区域/epoch/灾备故障注入、原始Token DER精确回取及证据包要求；新增ASSET-000106 / POC-001～POC-042共42项矩阵。**状态：IN_PROGRESS（协议草案已建立；候选名单、供应商问卷答复和真实POC未执行）。** 未批准法域、业务用途、数据驻留、SLO、RPO/RTO、保留期和预算前，不进行供应商排名、采购或生产接入；42项全部PROPOSED_NOT_APPROVED / NOT_RUN，R111-11继续BLOCKING。
+
+
+**Round111-TAI-03 Adapter实施切片（2026-11-30）：** 新增Provider-neutral Adapter契约模块，显式固定provider service/namespace/tenant/epoch/operation ID/request digest/profile revision；原始request bytes摘要校验；定义ProviderAdapter Protocol与Lookup状态归一；普通404/NOT_FOUND/cache miss/超时不等于NOT_ACCEPTED；C2的NOT_ACCEPTED须由同key、LINEARIZABLE proof和独立verifier验证；C1/C2/C3恢复动作分别处理。新增ASSET-000107 / ADP-001～ADP-020共20项测试场景。**状态：IN_PROGRESS（契约代码与测试建立，待CI及ReferenceService注入）；** 当前fixture仅进程内合成模拟，未连真实Provider、未实现RFC 3161密码学、未替换现有TimeAuthorityReferenceService直接依赖。

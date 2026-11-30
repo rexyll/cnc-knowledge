@@ -232,3 +232,5 @@
 
 
 | provider-grant-floor-witness-time-authority-provider-poc-matrix-v1.csv | Provider候选筛选与C1/C2技术PoC矩阵 / ASSET-000106 | 项目原创测试场景 | 2026-11-30 | 原创PoC验收草案，待批准和真实供应商执行 | CH17 / Round111-TAI-03 / ADR-111-003/004 | POC-001～POC-042共42项，覆盖需求/服务身份、C1/C2稳定operation ID、响应丢失、权威NOT_ACCEPTED、节点/区域故障转移、provider epoch、账本灾备、原始DER回取、serial/nonce/imprint、Accuracy、PKI、安全审计和退出；全部PROPOSED_NOT_APPROVED / NOT_RUN，无供应商测试证据。 |
+
+| provider-grant-floor-witness-time-authority-provider-adapter-contract-v1.csv | Provider Adapter契约测试矩阵 / ASSET-000107 | 项目原创本地合成测试场景 | 2026-11-30 | 本地Protocol/状态归一测试，非生产/供应商验证 | CH17 / Round111-TAI-03 / ADR-111-003/004 | ADP-001～ADP-020共20项，覆盖服务身份/namespace/tenant/epoch/digest绑定、原始请求字节摘要、C1 exact replay、普通404降级、C2线性一致NotAccepted proof、独立verifier、Token字节完整性、恢复动作和strict capability门禁；本地fixture无网络、无持久远端能力。 |

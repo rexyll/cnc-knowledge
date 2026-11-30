@@ -2059,3 +2059,12 @@
 - **验证边界：** 本轮只完成供应商中立的筛选与PoC设计。42项全部PROPOSED_NOT_APPROVED / NOT_RUN；未选候选、未联系供应商、未调用真实TSA、未创建测试凭据/证书/密钥或生产资源。
 - **下一步：** 业务/法务批准S0用途、法域、数据驻留、SLO、RPO/RTO、保留期与预算后，才能形成候选名单、发出PA问卷并约定真实故障注入。R111-11继续BLOCKING；ADR-111-002/003/004均PROPOSED / NOT APPROVED。
 - **状态：** IN_PROGRESS（筛选及PoC协议草案完成；候选筛选和真实PoC未执行）。
+
+
+### Round111-TAI-03（Adapter实施切片）— Provider Adapter契约模块与离线测试（2026-11-30）
+
+- **目标：** 为现有本地Time Authority参考模型定义Provider无关的适配器类型、操作身份、Lookup状态归一和fail-closed恢复动作。
+- **交付物：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_contract.py`、对应20项测试场景ASSET-000107、Provider Adapter契约说明。
+- **实现范围：** ProviderOperationKey固定service/namespace/tenant/epoch/operation ID/digest/profile；ProviderSubmission校验原始请求字节摘要；ProviderAdapter Protocol统一submit/lookup；NotAccepted proof要求同key、LINEARIZABLE和独立verifier；非操作状态码/404默认为UNKNOWN；C1/C2/C3恢复动作显式区分。
+- **限制：** 新Protocol尚未替换TimeAuthorityReferenceService中对SyntheticTimeStampProvider的直接依赖；测试fixture为进程内fake，非SQLite远端账本、非网络适配器；无RFC 3161 DER/CMS、无签名/UTC验证、无真实Provider连接。
+- **状态：** IN_PROGRESS（契约模块与本地测试已建立；待CI验收及后续ReferenceService Protocol注入）。

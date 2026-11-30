@@ -787,3 +787,12 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套正文：[Time Authority Provider候选筛选与C1/C2技术PoC协议](../../docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-provider-poc-and-candidate-screening-protocol.md)。
 
 **状态边界：** 仅建立筛选/测试规范；未选供应商、未发问卷、未执行真实POC、未调用外部端点。任何仓库CI通过仅能验证文档、CSV和现有本地测试，不得解释为供应商能力通过。
+
+
+## Round111-TAI-03 — Provider Adapter契约本地测试（ASSET-000107）
+
+- [provider-grant-floor-witness-time-authority-provider-adapter-contract-v1.csv](./provider-grant-floor-witness-time-authority-provider-adapter-contract-v1.csv) — ADP-001～ADP-020共20项，覆盖ProviderOperationKey、请求字节摘要、C1/C2/C3状态归一、NotAccepted proof、tenant/epoch fencing与恢复决策；测试结果待CI。
+- 配套代码：`scripts/spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_contract.py`；专项测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_contract.py`。
+- 配套正文：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-provider-adapter-contract.md`。
+
+**边界：** 本地进程内fake，不调用外部服务，不生成真实RFC 3161 Token；Protocol尚未接入ReferenceService，不作为供应商准入或生产准备证明。

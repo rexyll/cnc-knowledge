@@ -953,3 +953,9 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - [Provider技术PoC矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-provider-poc-matrix-v1.csv) — POC-001～POC-042，共42项；所有状态均PROPOSED_NOT_APPROVED / NOT_RUN；没有候选服务和真实测试结果，对C1/C2的支持仍待供应商证据与实测。
 
 **本轮限制：** 未明确业务法域、用途、数据驻留、SLO、预算等S0输入；不发正式RFP、不选供应商、不执行外部签发测试。C3普通RFC 3161在响应结果未知时仍不得自动重发。
+
+
+### Round111-TAI-03 — Provider Adapter契约模块与本地测试（ASSET-000107）
+
+- [Provider Adapter契约说明](./provider-grant-floor-witness-time-authority-provider-adapter-contract.md) — 定义ProviderOperationKey、ProviderSubmission、ProviderAdapter Protocol、Lookup结果校验与C1/C2/C3恢复动作；尚未注入现有ReferenceService。
+- [Provider Adapter契约测试矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-provider-adapter-contract-v1.csv) — ADP-001～ADP-020共20项本地测试场景；待CI执行，非供应商/生产验证。

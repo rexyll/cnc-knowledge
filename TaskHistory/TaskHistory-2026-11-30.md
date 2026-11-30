@@ -11,3 +11,13 @@
 - **状态：** 协议与矩阵只是PROPOSED草案；POC-001～042全部 `PROPOSED_NOT_APPROVED / NOT_RUN`。尚无候选供应商、问卷答复或真实测试；未联系厂商、未调用真实TSA、未签发Token、未创建任何密钥/证书、未采购、未部署、未接生产Root/Anchor。
 - **前置缺口：** 业务用途/法域/法律效力、数据驻留、吞吐/延迟/可用性、RPO/RTO、证据保留期和预算仍需Business/Legal/Security/Operations批准。S0未批准前不发正式RFP、不作qualified服务目标判断。
 - **验收限制：** 后续仓库CI只验证文档/索引/CSV结构和现有自动化测试，不证明任何供应商C1/C2声明、可信UTC、PKI、远端幂等或生产恢复。R111-11继续BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。
+
+
+## Round111-TAI-03 Adapter实施切片：Provider Adapter契约模块与离线测试
+
+- **基线：** 开始前main HEAD为 `7c46895b40b735e05ee99c3e65c8f32f4f3312c6`；只在main操作，不创建分支。
+- **新增模块：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_contract.py`。定义ProviderOperationKey（service/namespace/tenant/epoch/operation ID/request digest/profile revision）、ProviderSubmission原始请求字节SHA-256校验、ProviderAdapter Protocol、ProviderLookupResult、NotAccepted proof、Lookup状态评估和RecoveryAction。
+- **Fail-closed行为：** 未知状态/HTTP 404/NOT_FOUND/CACHE_MISS→UNKNOWN；服务、namespace/tenant、epoch mismatch→拒绝响应；C2 NotAccepted必须绑定相同完整operation key、LINEARIZABLE、存在ledger revision/payload/signature且通过外部提供的proof verifier；C1仅允许同ID同字节的幂等重放；C2未经权威NotAccepted不得重提；C3在未知窗口始终不自动重发。
+- **测试：** 新增 `tests/test_spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_contract.py`，覆盖键和digest校验、Protocol结构、C1 exact replay/conflict、404归一、跨service/tenant/epoch拒绝、C2 proof验证/弱一致/错误签名/错误digest/无verifier、ISSUED Token byte要求、C1/C2/C3恢复决策及strict capability门禁。新增ASSET-000107 / ADP-001～ADP-020共20项测试场景。
+- **资源/文档：** 新增Provider Adapter契约说明和CSV矩阵；同步CH17 TaskPlan、正文README、资源README、ASSET-INDEX与根TaskPlan。
+- **限制：** 本地fixture为进程内字典，不是持久账本；无网络、无供应商SDK、无DER/CMS/X.509验证、无真实签名或UTC；新Protocol尚未注入TimeAuthorityReferenceService。所有矩阵执行状态待CI，不把本地contract test等同真实Provider C1/C2证明。
