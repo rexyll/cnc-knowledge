@@ -10,6 +10,7 @@ from scripts.spare_parts_provider_grant_floor_witness_time_authority_provider_ad
     LookupAssessment,
     ProviderAdapter,
     ProviderAdapterContractError,
+    ProviderAdapterError,
     ProviderAdapterGenerationMismatch,
     ProviderConsistencyLevel,
     ProviderLookupResult,
@@ -101,11 +102,11 @@ class InMemoryC1Adapter:
 
 class ProviderAdapterContractTests(unittest.TestCase):
     def test_operation_key_requires_complete_service_namespace_and_epoch(self):
-        with self.assertRaisesRegex(ValueError, "provider_epoch"):
+        with self.assertRaisesRegex(ProviderAdapterError, "provider_epoch"):
             make_key(provider_epoch=0)
-        with self.assertRaisesRegex(ValueError, "request_digest"):
+        with self.assertRaisesRegex(ProviderAdapterError, "request_digest"):
             make_key(request_digest="not-a-digest")
-        with self.assertRaisesRegex(ValueError, "tenant_id"):
+        with self.assertRaisesRegex(ProviderAdapterError, "tenant_id"):
             make_key(tenant_id="../other-tenant")
 
     def test_submission_binds_the_exact_request_bytes(self):

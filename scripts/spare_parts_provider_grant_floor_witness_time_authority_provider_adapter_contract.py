@@ -18,8 +18,8 @@ from scripts.spare_parts_provider_grant_floor_witness_time_authority_reference i
     ProviderCapability,
 )
 
-_IDENTITY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,255}\\Z")
-_DIGEST = re.compile(r"[0-9a-f]{64}\\Z")
+_IDENTITY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,255}\Z")
+_DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 
 
 class ProviderAdapterError(RuntimeError):

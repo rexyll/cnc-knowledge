@@ -21,3 +21,10 @@
 - **测试：** 新增 `tests/test_spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_contract.py`，覆盖键和digest校验、Protocol结构、C1 exact replay/conflict、404归一、跨service/tenant/epoch拒绝、C2 proof验证/弱一致/错误签名/错误digest/无verifier、ISSUED Token byte要求、C1/C2/C3恢复决策及strict capability门禁。新增ASSET-000107 / ADP-001～ADP-020共20项测试场景。
 - **资源/文档：** 新增Provider Adapter契约说明和CSV矩阵；同步CH17 TaskPlan、正文README、资源README、ASSET-INDEX与根TaskPlan。
 - **限制：** 本地fixture为进程内字典，不是持久账本；无网络、无供应商SDK、无DER/CMS/X.509验证、无真实签名或UTC；新Protocol尚未注入TimeAuthorityReferenceService。所有矩阵执行状态待CI，不把本地contract test等同真实Provider C1/C2证明。
+
+
+### Adapter契约首轮CI失败记录（2026-11-30）
+
+- **Run：** [Knowledge Quality run 46345491028](https://github.com/rexyll/cnc-knowledge/actions/runs/46345491028)，对应提交 `123a2b07fb408ad6e6317c4da230e8b6e3aeee71`，最终FAIL。
+- **结果：** 全库1030项测试运行、40项环境skip；新Adapter专项测试中15项ERROR。根因一是身份/Digest正则的结束锚点在生成时多转义一层，合法值被拒绝；根因二是参数校验异常类型继承ProviderAdapterError（RuntimeError），而3项测试错误期待ValueError。CH12数值资源Job成功；知识质量Job因上述单元测试失败。
+- **修复：** 将正则结束锚点改为单层转义；将三项参数校验断言改为ProviderAdapterError。保留原失败Run，不将其覆盖为成功；修复提交触发新main-head CI。
