@@ -1045,7 +1045,10 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 ## Round112-TAI-06 — TrustPolicySnapshot历史SQLite持久化适配器
 
 - [SQLite适配器专题](./provider-grant-floor-witness-time-authority-policy-history-sqlite-adapter.md) — 记录结构、事务语义、幂等规则、重启恢复和外部checkpoint核验边界。
-- [TAISQL-001～TAISQL-018测试矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-sqlite-v1.csv) — 覆盖本地持久化/恢复和故障注入；仓库CI通过前仍为PROPOSED_NOT_APPROVED / NOT_RUN。
+- [TAISQL-001～TAISQL-018测试矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-sqlite-v1.csv) — 覆盖本地持久化/恢复和故障注入；[Knowledge Quality Run 46404138116](https://github.com/rexyll/cnc-knowledge/actions/runs/46404138116)对应提交94cc475d321ebbc839f0bd6d30f57b8bea6c7835，18/18专项测试通过，TAISQL-001～TAISQL-018标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - 模块：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_sqlite.py`；专项测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_sqlite.py`（18项）。
 - 适配器以BEGIN IMMEDIATE串行化追加，精确重复幂等，拒绝revision/previous digest冲突，并通过触发器拒绝常规UPDATE/DELETE；读取时重算摘要及canonical快照。
 - **信任边界：** 最新checkpoint和PolicyHistoryAuthoritySnapshot仅由调用方从库外注入；本SQLite文件不存储checkpoint、Authority pin或私钥。SQLite触发器不是WORM，旧备份回滚检测依赖checkpoint确实独立保存。当前IN_PROGRESS，等待Knowledge Quality CI，不是生产防回滚或断电认证。
+
+
+**Round112-TAI-06最终CI验收：** [Knowledge Quality Run 46404138116](https://github.com/rexyll/cnc-knowledge/actions/runs/46404138116)对应main提交`94cc475d321ebbc839f0bd6d30f57b8bea6c7835`，两个必需Job通过；SQLite适配器18/18专项测试通过，全库1207 tests / 40 skipped，CH12 143 tests，strict lint 0 errors（217 Markdown、713 links、837 chapter source citations）；CH17离线模拟30/30、0失败、无外部连接/业务写入。仅本地合成验证；无WORM/外部Anchor/HSM/KMS/真实TSA/PKI或断电认证。

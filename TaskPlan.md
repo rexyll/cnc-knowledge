@@ -1943,7 +1943,10 @@
 - **非目标：** 不接WORM、透明日志、外部Witness、HSM/KMS、云对象存储、真实TSA/PKI或生产Provider；不改变R111-11及ADR审批状态；不声称生产防回滚或断电认证。
 - **交付物：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_sqlite.py`、专项测试、CH17专题文档、ASSET-000113测试矩阵及章节索引/历史记录更新。
 - **验收：** 覆盖重启恢复、精确重复幂等、revision/链完整性、并发追加、行篡改、SQL更新/删除阻断、旧备份相对域外checkpoint的回滚检测；执行专项测试、全库Knowledge Quality、CH12和strict lint。状态只可记为`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
-- **状态：** IN_PROGRESS。
+- **状态：** DONE（LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）；不含WORM、外部Anchor、生产PKI或断电认证。
 
 
 **Round112-TAI-06实施切片一（2026-11-30T18:50:49+08:00）：** 新增SQLite TrustPolicySnapshot历史持久化适配器实现与18项专项单测。追加通过BEGIN IMMEDIATE串行化，精确重复记录幂等，拒绝同revision异内容、revision回退/跳号、previous digest断裂与记录时间倒退；使用UPDATE/DELETE触发器阻止常规行修改；恢复时重算snapshot SHA-256/record digest并重新解析canonical字节。验证入口始终从调用方接收域外TrustPolicyHistoryAnchorCheckpoint和PolicyHistoryAuthoritySnapshot，SQLite不保存checkpoint、Authority pin或私钥；新增ASSET-000113测试矩阵与CH17专题文档。**状态：IN_PROGRESS，等待仓库CI。** 未完成CI前所有TAISQL场景保持PROPOSED_NOT_APPROVED / NOT_RUN；不声称WORM、独立故障域、生产防回滚或断电认证。
+
+
+**Round112-TAI-06最终本地合成验收（2026-11-30T18:54:10+08:00）：** SQLite适配器18/18专项测试通过；[Knowledge Quality Run 46404138116](https://github.com/rexyll/cnc-knowledge/actions/runs/46404138116)与提交head `94cc475d321ebbc839f0bd6d30f57b8bea6c7835`一致，两个必需Job completed/success。全库1207 tests / 40 skipped，CH12数值资源143 tests通过，strict knowledge lint 0 errors（217 Markdown、713内部链接、837章节来源引用）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。ASSET-000113的TAISQL-001～TAISQL-018均标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。该结果只证明本地合成存储/恢复行为；SQLite触发器不是WORM，checkpoint与Authority pin仍须由调用方独立保存；未完成生产防回滚、HSM/KMS、真实TSA/PKI、断电和灾备验收。

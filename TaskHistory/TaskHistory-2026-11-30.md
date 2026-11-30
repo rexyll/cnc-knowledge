@@ -215,3 +215,16 @@
 - **验收结果：** 待CI；18个TAISQL场景均保持PROPOSED_NOT_APPROVED / NOT_RUN。未连接外部网络/Provider，未使用生产PKI/WORM/HSM。
 - **提交SHA：** 待提交后补录。
 - **遗留事项：** CI运行、修复可能出现的测试/lint错误、按实际结果更新ASSET-000113，不将本地SQLite描述为独立防回滚域。
+
+
+## Round112-TAI-06最终本地合成CI验收（2026-11-30T18:54:10+08:00）
+
+- **实现提交：** `94cc475d321ebbc839f0bd6d30f57b8bea6c7835`；验收记录继续留在main，不创建分支。
+- **CI：** [Knowledge Quality Run 46404138116](https://github.com/rexyll/cnc-knowledge/actions/runs/46404138116)，head SHA与实现提交一致，两个必需Job completed/success。
+- **专项测试：** SQLite历史适配器18/18通过；日志逐项确认重启恢复、并发幂等、revision与previous digest校验、签名失败、SQL更新/删除触发器、行篡改和旧备份回滚场景均为ok。
+- **全库结果：** 1207 tests / 40 skipped；CH12数值资源143 tests通过；strict knowledge lint 0 errors（217 Markdown、713内部链接、837章节来源引用）。
+- **CH17隔离边界：** 离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **ASSET-000113：** TAISQL-001～TAISQL-018全部更新为`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`，每行保留CI run与提交SHA证据。
+- **任务状态：** SQLite本地适配器实现切片完成（DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。这不关闭Round111遗留生产门禁，也不把Round112后续外部Anchor/WORM/HSM/PKI工作认定完成。
+- **安全限制：** SQL触发器不是WORM；SQLite不持有checkpoint/Authority pin/private key；旧备份回滚检测依赖调用方提供真实独立保存的当前checkpoint。无WORM、透明日志、外部Witness、HSM/KMS、真实TSA/PKI、持久化QUARANTINE、断电或灾备认证。
+- **失败记录：** 本次Run 46404138116最终成功；该轮未出现需要代码修复的失败测试。CI中的40项skip属于专用环境集成测试门禁，不计入通过数。

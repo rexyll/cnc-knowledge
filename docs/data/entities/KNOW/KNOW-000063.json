@@ -34,7 +34,7 @@
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-11-30T12:37:00+08:00",
-  "updated_at": "2026-11-30T18:50:49+08:00",
+  "updated_at": "2026-11-30T18:54:10+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -45,7 +45,7 @@
   ],
   "attributes": {
     "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-validation-and-historical-trust.md",
-    "article_version": "1.2",
+    "article_version": "1.3",
     "reviewed_on": "2026-11-30",
     "content_scope": "Direct-issuer CRL and strict nonce-bound OCSP offline verification, in-memory raw evidence Bundle/read-back, CRL/OCSP conflict adjudication, independently signed Root compromise event replay, and signed TrustPolicySnapshot history anti-rollback model; all REV-001..REV-030 local synthetic tests pass, but external WORM/anchor, HSM/KMS, durable quarantine and production TSA/PKI/provider integration remain pending",
     "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-evidence-v1.csv",
@@ -64,7 +64,11 @@
     "history_sqlite_adapter_module": "scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_sqlite.py",
     "history_sqlite_adapter_tests": "tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_sqlite.py",
     "history_sqlite_adapter_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-sqlite-v1.csv",
-    "history_sqlite_adapter_asset_id": "ASSET-000113"
+    "history_sqlite_adapter_asset_id": "ASSET-000113",
+    "history_sqlite_adapter_ci_run": "46404138116",
+    "history_sqlite_adapter_ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46404138116",
+    "history_sqlite_adapter_commit": "94cc475d321ebbc839f0bd6d30f57b8bea6c7835",
+    "history_sqlite_adapter_test_status": "LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION"
   },
-  "notes": "REV-001..REV-030 all have local synthetic test pass records (30/30). REV-030 signed TrustPolicySnapshot history verifier passed 20 dedicated tests in Knowledge Quality Run 46395950546 (1189 tests, 40 skipped; CH12 143; lint 0 errors). It verifies canonical raw snapshot bytes, per-revision PolicyHistoryAuthority signatures, contiguous hash links, exact readback, and separately signed first/head checkpoint. The authority pin and latest checkpoint must be held outside the rollbackable history store; if both history and checkpoint are rolled back together, this local verifier cannot detect coordinated rollback. No external WORM/transparency log/HSM/KMS/monotonic hardware counter, durable quarantine, real TSA/PKI or provider integration is implemented. All results are NOT_PRODUCTION_VALIDATION. Round112-TAI-06 adds a single-host SQLite adapter for signed TrustPolicySnapshot history. The adapter stores exact snapshot BLOBs and record fields, serializes appends with BEGIN IMMEDIATE, rejects ordinary UPDATE/DELETE via triggers, and verifies restored history using caller-supplied external checkpoint and PolicyHistoryAuthoritySnapshot. These inputs are not stored in SQLite. The implementation and 18-case matrix are awaiting Knowledge Quality CI; not WORM, not production anti-rollback, and not power-loss certification."
+  "notes": "REV-001..REV-030 all have local synthetic test pass records (30/30). REV-030 signed TrustPolicySnapshot history verifier passed 20 dedicated tests in Knowledge Quality Run 46395950546 (1189 tests, 40 skipped; CH12 143; lint 0 errors). It verifies canonical raw snapshot bytes, per-revision PolicyHistoryAuthority signatures, contiguous hash links, exact readback, and separately signed first/head checkpoint. The authority pin and latest checkpoint must be held outside the rollbackable history store; if both history and checkpoint are rolled back together, this local verifier cannot detect coordinated rollback. No external WORM/transparency log/HSM/KMS/monotonic hardware counter, durable quarantine, real TSA/PKI or provider integration is implemented. All results are NOT_PRODUCTION_VALIDATION. Round112-TAI-06 adds a single-host SQLite adapter for signed TrustPolicySnapshot history. The adapter stores exact snapshot BLOBs and record fields, serializes appends with BEGIN IMMEDIATE, rejects ordinary UPDATE/DELETE via triggers, and verifies restored history using caller-supplied external checkpoint and PolicyHistoryAuthoritySnapshot. These inputs are not stored in SQLite. The implementation passed Knowledge Quality Run 46404138116 with 18/18 adapter tests (repository 1207 tests / 40 skipped; CH12 143; strict lint 0 errors); ASSET-000113 TAISQL-001..TAISQL-018 are LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION; not WORM, not production anti-rollback, and not power-loss certification. CI evidence head SHA matches implementation commit 94cc475d321ebbc839f0bd6d30f57b8bea6c7835. CH17 offline simulation reported 30/30, failed=0, business_test_status=NOT_RUN, external_connections=NO, writes=NO. This remains a single-host local SQLite model, not WORM or production anti-rollback."
 }

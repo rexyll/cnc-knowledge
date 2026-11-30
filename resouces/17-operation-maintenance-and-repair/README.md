@@ -866,7 +866,10 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 ## Round112-TAI-06 — SQLite历史持久化适配器（ASSET-000113）
 
-- [TrustPolicySnapshot历史SQLite适配器测试矩阵](./provider-grant-floor-witness-time-authority-policy-history-sqlite-v1.csv) — TAISQL-001～TAISQL-018共18项本地合成场景，当前等待仓库CI验收。
+- [TrustPolicySnapshot历史SQLite适配器测试矩阵](./provider-grant-floor-witness-time-authority-policy-history-sqlite-v1.csv) — TAISQL-001～TAISQL-018共18项本地合成场景，已由[Knowledge Quality Run 46404138116](https://github.com/rexyll/cnc-knowledge/actions/runs/46404138116)验收18/18；全库1207 tests/40 skipped，CH12 143 tests，strict lint 0 errors。全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - 配套正文：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-sqlite-adapter.md`。
 - 配套实现：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_sqlite.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_sqlite.py`。
 - 当前只实现单机SQLite追加存储、事务串行化、重启读取和域外checkpoint验证入口；未部署WORM/透明日志/HSM/KMS或生产存储。
+
+
+**ASSET-000113最终验收：** [Knowledge Quality Run 46404138116](https://github.com/rexyll/cnc-knowledge/actions/runs/46404138116)对应提交`94cc475d321ebbc839f0bd6d30f57b8bea6c7835`；TAISQL-001～TAISQL-018共18/18通过。CH17离线模拟30/30、failed=0、external_connections=NO、writes=NO。仅验证本地SQLite参考适配器，不代表WORM、生产防回滚、外部可信Anchor或断电认证。

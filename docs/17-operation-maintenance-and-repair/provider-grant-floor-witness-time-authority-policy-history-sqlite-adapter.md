@@ -2,7 +2,7 @@
 
 **任务：** Round112-TAI-06  
 **日期：** 2026-11-30  
-**状态：** IN_PROGRESS（实现与测试已提交，等待Knowledge Quality CI）  
+**状态：** LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION  
 **关联知识实体：** KNOW-000063  
 **关联资源：** ASSET-000113  
 **前置模型：** Round111-TAI-05 / REV-030
@@ -90,3 +90,16 @@ ASSET-000113将每个故障场景逐项登记。实现和测试在仓库CI通过
 5. 执行真实PKI/TSA/Provider、备份回滚、文件损坏、断电和灾难恢复验收。
 
 **结论：** 本切片只建立本地SQLite追加存储和外部checkpoint核验接入点。任何测试通过都只代表本地合成场景，不代表WORM、外部防回滚、可靠断电恢复、真实TSA/PKI或生产能力。
+
+
+## 8. 最终本地合成验收
+
+**CI：** [Knowledge Quality Run 46404138116](https://github.com/rexyll/cnc-knowledge/actions/runs/46404138116)，对应提交head `94cc475d321ebbc839f0bd6d30f57b8bea6c7835`，两个必需Job completed/success。
+
+- SQLite适配器专项测试：18/18通过；CI日志逐项显示18个测试均为ok。
+- 全库：1207 tests / 40 skipped；CH12数值资源：143 tests通过。
+- Strict knowledge lint：0 errors；当前仓库统计为217 Markdown、713 internal links、837 chapter source citations。
+- CH17离线模拟：30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- ASSET-000113矩阵TAISQL-001～TAISQL-018：全部为`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+
+**通过范围：** 仅为本地合成SQLite持久化与恢复模型。上述通过结果不代表真实电源故障下持久性、文件系统/控制器缓存行为、WORM、外部Anchor、独立故障域或生产防回滚。外部checkpoint与Authority pin仍需由调用方从SQLite之外提供；若二者与数据库一起被回滚，本地验证无法识别协同回滚。生产化待办见第7节。

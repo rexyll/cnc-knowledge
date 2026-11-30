@@ -2232,7 +2232,7 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **非目标：** 不接WORM、透明日志、外部Witness、HSM/KMS、云对象存储、真实TSA/PKI或生产Provider；不改变R111-11及ADR审批状态；不声称生产防回滚或断电认证。
 - **交付物：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_sqlite.py`、专项测试、CH17专题文档、ASSET-000113测试矩阵及章节索引/历史记录更新。
 - **验收：** 覆盖重启恢复、精确重复幂等、revision/链完整性、并发追加、行篡改、SQL更新/删除阻断、旧备份相对域外checkpoint的回滚检测；执行专项测试、全库Knowledge Quality、CH12和strict lint。状态只可记为`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
-- **状态：** IN_PROGRESS。
+- **状态：** DONE（LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）；生产化待办仍保留。
 
 
 ## Round112-TAI-06实施切片一进展（2026-11-30T18:50:49+08:00）
@@ -2242,3 +2242,12 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **防误用：** UPDATE/DELETE触发器拒绝常规DML；读取时重算snapshot SHA-256和record digest并解析canonical snapshot；外部checkpoint与Authority pin由调用方传入，不落库；不支持:memory:以避免跨连接内存库错配。
 - **交付：** SQLite模块、18项专项测试、CH17专题文档、ASSET-000113矩阵、资源索引和章节入口更新。
 - **状态：** IN_PROGRESS；等待Knowledge Quality CI。矩阵场景尚未标记通过，失败或生产边界不得省略。
+
+
+### Round112-TAI-06本地合成验收结果
+
+- **提交：** `94cc475d321ebbc839f0bd6d30f57b8bea6c7835`，main；Knowledge Quality Run [46404138116](https://github.com/rexyll/cnc-knowledge/actions/runs/46404138116)对应head SHA一致，两个必需Job均completed/success。
+- **专项测试：** SQLite适配器18/18通过，包含重启恢复、exact duplicate幂等、revision与前序摘要校验、并发追加、SQL UPDATE/DELETE触发器、行篡改和旧备份相对外部checkpoint的回滚检测。
+- **全库验证：** 1207 tests / 40 skipped；CH12 143 tests；strict knowledge lint 0 errors（217 Markdown、713内部链接、837章节来源引用）。CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **矩阵：** ASSET-000113的TAISQL-001～TAISQL-018全部标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+- **限制：** 本地SQLite adapter，不是WORM或独立故障域；域外checkpoint和Authority pin必须由调用方独立持有。无外部Anchor、HSM/KMS、真实TSA/PKI、生产隔离账本、断电认证或灾备证明。
