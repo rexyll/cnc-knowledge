@@ -1901,3 +1901,6 @@
 
 
 **Round111-TAI-03 Adapter实施切片三读取端补强（2026-11-30）：** 已清除`get_time_evidence()`对`_verify_synthetic_token()`的直接依赖；归档读取和返回前复验均通过注入的`TimeEvidenceVerifier`，仅接受显式True。新增断言确保归档前与读取时Verifier接收相同原始Token bytes。**状态：IN_PROGRESS，等待最新main-head CI。**
+
+
+**Round111-TAI-03 Adapter实施切片三最终验收（2026-11-30）：** `TimeEvidenceVerifier`可注入，local-only合成验证器与ProviderAdapter边界隔离；Verifier必须显式返回True，提交前验证和`get_time_evidence()`读取复验均使用同一注入接口；非本地Adapter在状态变更/provider I/O前拒绝，失败不归档并隔离。ADP-001～ADP-032共32项通过[Knowledge Quality Run 46348282179](https://github.com/rexyll/cnc-knowledge/actions/runs/46348282179)：全库1039 tests/40 skipped、CH12 143、lint 0 errors/5 warnings、CH17离线30/0失败无外部连接/业务写入。**子切片状态：DONE（仅本地合成验证）；Round111-TAI-03整体仍IN_PROGRESS。** 真实Provider/RFC 3161密码学/UTC/生产PoC未实现，R111-11继续BLOCKING。

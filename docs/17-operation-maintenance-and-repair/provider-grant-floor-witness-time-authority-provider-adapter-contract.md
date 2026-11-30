@@ -144,3 +144,8 @@ Time Authority coordinator现通过`TimeEvidenceVerifier`验证Provider返回的
 本地结构测试夹具也必须显式声明`local_only=True`。验证器返回值采用严格正向确认：只有布尔单例`True`通过，`False`或`None`均拒绝，避免“未给出否定”被误解为验证成功。
 
 读取端的`get_time_evidence()`同样使用注入的Verifier复验归档原始字节，并且在验证成功前不向调用方返回证据；这避免服务写入路径和证据读取路径采用不同Token格式假设。
+
+
+### 切片三本地验收（2026-11-30）
+
+[Knowledge Quality Run 46348282179](https://github.com/rexyll/cnc-knowledge/actions/runs/46348282179)在最终提交`b999c64f06ebe79fea94152d43d81a3dd3c2c4fb`上通过：全库1039 tests/40 skipped；CH12 143 tests通过；知识lint 0 errors/5 warnings；CH17离线合成检查30项、0失败、无外部连接和业务写入。ASSET-000107扩展至ADP-001～ADP-032，全部标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。这只证明本地接口和夹具行为，不证明真实Provider、RFC 3161密码学、UTC或生产服务能力。

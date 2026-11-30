@@ -75,3 +75,13 @@
 - **追加审查：** 在注入Verifier已用于`_persist_token()`后，继续发现`get_time_evidence()`归档读取路径仍直接调用`_verify_synthetic_token()`。
 - **修复：** 读取端现在也通过同一注入Verifier对归档原始字节复验；只有显式返回True才向调用方返回证据，异常或False/None均fail-closed。更新注入Verifier测试，要求归档前和读取时两次接收完全相同Token bytes。
 - **状态：** 已提交，等待main-head Knowledge Quality CI。此处不修改既有journal schema，也不重新序列化Token bytes。
+
+
+## Round111-TAI-03 Adapter实施切片三最终验收（2026-11-30T11:38:51+08:00）
+
+- **最终实现提交：** `b999c64f06ebe79fea94152d43d81a3dd3c2c4fb`；仅推进main。
+- **最终CI：** [Knowledge Quality Run 46348282179](https://github.com/rexyll/cnc-knowledge/actions/runs/46348282179)对应head SHA与最终提交一致，两个必需Job completed/success：Knowledge structure and data quality、CH12 numerical resource tests。
+- **测试结果：** 全库1039 tests / OK (skipped=40)；CH12数值资源143 tests通过；strict knowledge lint 0 errors / 5既有warnings；CH17离线合成检查30项、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **交付：** `TimeEvidenceVerifier` Protocol、local-only `SyntheticTimeEvidenceVerifier`、ProviderAdapter.local_only显式声明、Verifier显式True门槛、advance/recover前置隔离、原始Token bytes归档前验证与读取时复验、失败QUARANTINED且不归档；ASSET-000107扩展ADP-001～ADP-032，32项均为`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+- **失败透明：** 首轮Run 46347963094因既有InMemoryC1Adapter测试夹具缺少local_only字段而失败（1038 tests/40 skipped，1 failure）；保留该失败。修复后Run 46348165930和最终代码Run 46348282179通过。后者包含读取端注入Verifier复验改动。
+- **状态边界：** 切片三标记DONE仅表示本地接口、隔离与合成测试完成。未实现真实RFC 3161 DER/ASN.1/CMS、签名/证书/撤销/可信UTC/Accuracy验证；无真实Provider、供应商POC、分布式账本或生产部署。ADR-111-002/003/004仍PROPOSED / NOT APPROVED，R111-11继续BLOCKING；Round111-TAI-03整体仍IN_PROGRESS。

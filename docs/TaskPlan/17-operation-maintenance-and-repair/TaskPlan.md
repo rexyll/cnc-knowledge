@@ -2109,4 +2109,7 @@
   - 既有Protocol结构测试夹具显式声明local_only；ADP-032覆盖Verifier返回False时的隔离路径。
 - **依赖：** Round111-TAI-01本地Time Authority参考模型；Round111-TAI-03 Adapter Protocol及ReferenceService Protocol注入切片。
 - **限制：** 本任务只建立抽象接口与本地测试隔离，不实现真实RFC 3161 DER/CMS解析、签名/证书/撤销验证、可信UTC/Accuracy判断，不连接TSA/Provider，不证明任何供应商C1/C2能力，不解除R111-11。
-- **状态：** IN_PROGRESS（Verifier接口与隔离实现已提交；首轮CI发现结构测试夹具缺少local_only声明，已修复并增加False verdict fail-closed测试，待重跑CI）。
+- **状态：** DONE（仅本地Verifier接口、local-only隔离、原始Token字节归档/读取复验及ADP-001～ADP-032合成测试；Knowledge Quality Run 46348282179两个必需Job通过）。
+
+
+**验收边界：** 本子任务DONE不代表真实RFC 3161密码学验证、TSA/Provider C1/C2能力、可信UTC、供应商PoC或生产批准；Round111-TAI-03整体继续IN_PROGRESS，R111-11继续BLOCKING。
