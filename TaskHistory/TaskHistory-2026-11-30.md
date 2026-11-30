@@ -85,3 +85,12 @@
 - **交付：** `TimeEvidenceVerifier` Protocol、local-only `SyntheticTimeEvidenceVerifier`、ProviderAdapter.local_only显式声明、Verifier显式True门槛、advance/recover前置隔离、原始Token bytes归档前验证与读取时复验、失败QUARANTINED且不归档；ASSET-000107扩展ADP-001～ADP-032，32项均为`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 - **失败透明：** 首轮Run 46347963094因既有InMemoryC1Adapter测试夹具缺少local_only字段而失败（1038 tests/40 skipped，1 failure）；保留该失败。修复后Run 46348165930和最终代码Run 46348282179通过。后者包含读取端注入Verifier复验改动。
 - **状态边界：** 切片三标记DONE仅表示本地接口、隔离与合成测试完成。未实现真实RFC 3161 DER/ASN.1/CMS、签名/证书/撤销/可信UTC/Accuracy验证；无真实Provider、供应商POC、分布式账本或生产部署。ADR-111-002/003/004仍PROPOSED / NOT APPROVED，R111-11继续BLOCKING；Round111-TAI-03整体仍IN_PROGRESS。
+
+## Round111-TAI-04 — RFC 3161离线Token验证器任务规划
+
+- **基线：** main HEAD为`ea9daec4d6a295879b41430555ce5ad98aed0655`；仅在main工作，不创建分支。
+- **目标：** 为已注入的TimeEvidenceVerifier协议建立真实RFC 3161 DER/CMS解析与OpenSSL签名/证书链离线验证原型。
+- **方案：** 固定asn1crypto解析请求、CMS SignedData、TSTInfo与ESSCertID(v2)；通过OpenSSL `ts -verify`命令验证原始Token DER与原始request DER、显式固定CA bundle和untrusted链；匹配messageImprint、nonce、policy、serial、genTime及Accuracy。
+- **安全边界：** 本地临时CA/TSA密钥仅在测试临时目录创建，不进入Git；验证器保持local_only=True。无外部TSA连接、无生产证书、无C1/C2或可信UTC结论；CRL/OCSP长期撤销、UTC traceability/holdover、Root/Anchor生产集成另行规划。
+- **交付与验收：** RFC3161 verifier模块、依赖、OpenSSL离线fixture和正负向测试、ASSET-000108矩阵、CH17正文/索引/README/历史同步；最终由Knowledge Quality两个必需Job验收。
+- **状态：** PLANNED；R111-11继续BLOCKING，ADR-111-002/003/004仍PROPOSED / NOT APPROVED。

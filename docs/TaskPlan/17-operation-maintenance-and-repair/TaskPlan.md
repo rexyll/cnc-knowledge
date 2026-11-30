@@ -2113,3 +2113,32 @@
 
 
 **验收边界：** 本子任务DONE不代表真实RFC 3161密码学验证、TSA/Provider C1/C2能力、可信UTC、供应商PoC或生产批准；Round111-TAI-03整体继续IN_PROGRESS，R111-11继续BLOCKING。
+
+### Round111-TAI-04 — RFC 3161 DER/CMS结构解析与OpenSSL离线验证器参考实现
+
+- **目标：** 在已建立的`TimeEvidenceVerifier`注入边界上，增加能够处理真实RFC 3161格式请求/Token的离线验证器原型；用本地临时CA/TSA签名证书产生DER/CMS测试向量，验证结构、请求绑定和签名/证书路径，不连接外部TSA。
+- **设计选型：**
+  - 使用固定版本`asn1crypto`解析TimeStampReq、CMS ContentInfo/SignedData、TSTInfo及ESS签名者证书标识；解析仅用于结构和语义检查，不自行实现签名算法。
+  - 使用系统OpenSSL `ts -verify`执行原始Token DER的签名、请求匹配及信任链验证；通过参数数组调用，不使用shell；设置超时、尺寸上限和固定CA bundle。
+  - OpenSSL验证时使用Token genTime作为证书路径验证时点；不得把Token中的自述字段或本地系统当前时间当作可信UTC证据。
+  - 显式绑定原始TimeStampReq DER与TimeStampToken的messageImprint、算法OID、nonce及TSA policy；nonce必须以RFC 3161 INTEGER编码并与不可变请求上下文一致。
+  - Accuracy按seconds/millis/micros解析；毫秒/微秒必须在1..999范围。缺失Accuracy只能采用显式配置、版本化profile提供的非零/有限上界；没有上界则拒绝。
+  - 只接受Version 1、CMS SignedData、id-ct-TSTInfo、单一TSA signer和ESSCertID/ESSCertIDv2证书标识；未知/冲突profile字段fail-closed。Token原始DER不重编码、不修改。
+- **范围与隔离：**
+  1. 新增RFC 3161请求/Token解析模型和`OpenSSLTimeStampTokenVerifier`。
+  2. 验证证书链必须使用调用方显式提供的固定信任根CA文件；可选untrusted中间证书只用于路径构建，不得提升为信任锚。
+  3. 验证器暂时保持`local_only=True`，不得用于真实非本地Provider Adapter；本轮不提供生产准入。
+  4. 不实现在线TSA客户端、Provider C1/C2、权威NOT_ACCEPTED、CRL/OCSP/长期撤销证据、可信UTC溯源/holdover、多TSA quorum、HSM、SLO或Root/Anchor接入；上述仍独立阻塞。
+- **交付物：** RFC 3161 verifier模块；`asn1crypto`锁定依赖；OpenSSL离线测试fixture生成器/专项unittest；ASSET-000108 / TST-001起的本地验证矩阵；CH17技术文档、README、ASSET-INDEX、根/章节计划与TaskHistory同步。
+- **验收标准：**
+  - 在CI Ubuntu环境中检测OpenSSL版本和`ts -verify`能力；缺少二进制或命令异常时fail-closed，不静默绕过。
+  - 使用临时CA与具备critical timestamping EKU的TSA测试证书，能生成真实DER request/token；合法请求/Token/证书路径验证通过。
+  - 篡改签名、错误CA/链、错误imprint、算法OID不允许、nonce不匹配、policy不匹配、错误TSTInfo contentType、额外SignerInfo、无ESS证书标识、无效Accuracy、非DER/尾随数据均拒绝。
+  - Request与Token的原始字节摘要在验证器外层不发生重写；验证器不输出重签或规范化Token。
+  - 验证结果包含可审计元数据：policy、imprint OID/digest、nonce、serial、genTime、accuracy及签名者证书标识；不宣称这些元数据证明可信UTC或长期撤销状态。
+  - OpenSSL信任根由调用者显式固定；不使用系统默认根集合，不允许响应携带证书自行成为信任根。
+  - 本地验证器`local_only=True`；非本地Adapter与此验证器组合仍被现有门禁拒绝。
+  - Knowledge Quality两个必需Job通过，严格知识库lint无新增error。
+- **官方协议依据：** RFC 3161（TimeStampReq、TimeStampToken、TSTInfo、nonce、policy、genTime、Accuracy）；RFC 5816（ESSCertIDv2）；RFC 5652（CMS SignedData）；OpenSSL官方`openssl-ts`命令的`-verify/-token_in/-queryfile/-CAfile/-untrusted/-attime`语义。
+- **限制：** 即使本地签名测试通过，也只说明离线测试证书下的结构/签名/路径验证原型可执行；不证明真实TSA时钟可信、证书状态在历史时刻有效、服务C1/C2或生产Root/Anchor安全。R111-11继续BLOCKING，ADR-111-002/003/004继续PROPOSED / NOT APPROVED。
+- **状态：** PLANNED。
