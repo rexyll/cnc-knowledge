@@ -31,9 +31,9 @@ _DOMAIN = b"cnc-time-authority-remote-witness-receipt-v1\x00"
 _REQUEST_DOMAIN = b"cnc-time-authority-remote-witness-request-v1\x00"
 _ENVELOPE_DOMAIN = "TAI-REMOTE-WITNESS-ENVELOPE-v1"
 _ZERO = "0" * 64
-_HEX = re.compile(r"[0-9a-f]{64}\\Z")
-_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\\Z")
-_KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\Z")
+_HEX = re.compile(r"[0-9a-f]{64}\Z")
+_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
+_KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
 _CLAIM_FIELDS = {
     "format", "witness_id", "namespace_id", "service_id", "generation",
     "service_epoch", "trust_revision", "key_id", "operation", "consistency",
