@@ -302,3 +302,12 @@
 - **资源：** ASSET-000116 / TAIWSQL-001～TAIWSQL-018全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；实体KNOW-000063、CH17 README、资源README和ASSET-INDEX已同步。
 - **安全边界：** SQLite只用于单机参考持久化，UPDATE/DELETE触发器不是WORM；文件/备份整体回滚不能由该存储自身识别。没有remote service、mTLS/RBAC、跨主机线性一致、独立故障域、KMS/HSM或生产Witness anti-rollback。
 - **结论：** Round115完成本地合成验收；生产服务与独立反回滚门禁保持未完成。
+
+## Round116-TAI-10任务登记（2026-11-30T20:30:00+08:00）
+
+- **基线：** main @ ad8c7498718dfb5bcb3982090f593c7636e33799；遵循main-only，不创建分支。
+- **目标：** 定义Time Authority Policy History外部单调Root与独立Root Continuity Anchor，检测SQLite/Witness/本机备份整体回滚、fork和unknown outcome。
+- **新增正文：** docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-external-monotonic-anchor-contract.md。
+- **新增资源：** resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-external-anchor-v1.csv，ASSET-000117，TAIEA-001～TAIEA-020。
+- **关键约束：** Root的quorum-linearizable high-water与Root Continuity Anchor分域管理；精确immutable envelope必须归档并read-back；只有Root commit与Continuity evidence匹配后才允许返回成功receipt；哈希不能替代数据备份。
+- **状态：** DESIGN_IN_PROGRESS；矩阵全部PROPOSED_NOT_APPROVED / NOT_RUN；没有供应商、远端服务、WORM、mTLS/RBAC、HSM或生产接线。

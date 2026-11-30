@@ -2013,3 +2013,12 @@
 - CH17离线模拟：30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - ASSET-000116 / TAIWSQL-001～TAIWSQL-018全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - 安全边界：本地单机SQLite与追加触发器不是WORM；数据库文件/备份整体回滚不可由数据库自身检测。无远端服务、mTLS/RBAC、跨主机线性一致、KMS/HSM、独立故障域或Witness自身anti-rollback。
+
+## Round116-TAI-10 — Time Authority Policy History外部单调锚定协议（2026-11-30）
+
+- **目标：** 为Round115 SQLite Witness整体回滚检测定义独立External Monotonicity Root + Root Continuity Anchor协议。
+- **设计：** Root提供namespace-generation fencing、linearizable GetHead/AdvanceCAS和request terminal outcome；独立Continuity Anchor保护所有可能已确认的Root position；immutable archive保存精确envelope bytes，hash pointer不等于可恢复数据。
+- **交付：** docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-external-monotonic-anchor-contract.md；resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-external-anchor-v1.csv；ASSET-000117；同步KNOW-000063、CH17计划/README、资源README/索引和TaskHistory。
+- **场景：** TAIEA-001～TAIEA-020，覆盖本地/Root/Continuity整体回滚、分叉、丢失响应、quorum不可用、跨主机CAS、epoch/generation回退、archive缺失、双人恢复与信任根注入。
+- **限制：** 仅设计基线；20项均PROPOSED_NOT_APPROVED / NOT_RUN；无远端服务、供应商选型、WORM、mTLS/RBAC、KMS/HSM、独立故障域或生产接线。
+- **状态：** DESIGN_IN_PROGRESS；等待架构审查，不得标记生产通过。

@@ -2323,3 +2323,11 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - CH17离线模拟：30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - ASSET-000116 / TAIWSQL-001～TAIWSQL-018全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - 安全边界：本地单机SQLite与追加触发器不是WORM；数据库文件/备份整体回滚不可由数据库自身检测。无远端服务、mTLS/RBAC、跨主机线性一致、KMS/HSM、独立故障域或Witness自身anti-rollback。
+
+## Round116-TAI-10 — Time Authority Policy History外部单调锚定
+
+- **目标：** 定义独立Root + Root Continuity Anchor，解决Round115 SQLite Witness及本地备份整体回滚无法自检的问题。
+- **正文：** [外部单调锚定协议与威胁模型](../../17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-external-monotonic-anchor-contract.md)。
+- **矩阵：** [TAIEA-001～TAIEA-020](../../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-external-anchor-v1.csv)，ASSET-000117。
+- **门禁：** Root与Continuity Anchor必须分属独立管理/备份/恢复域；Root线性一致事务、连续性证明、不可变payload archive、mTLS/RBAC、双人恢复和灾备回放均需真实PoC证据。
+- **当前状态：** DESIGN_IN_PROGRESS；20项均PROPOSED_NOT_APPROVED / NOT_RUN。没有生产服务或外部Anchor部署。

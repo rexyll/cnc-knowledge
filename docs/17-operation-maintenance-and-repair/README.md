@@ -1095,3 +1095,7 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - CH17离线模拟：30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - ASSET-000116 / TAIWSQL-001～TAIWSQL-018全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - 安全边界：本地单机SQLite与追加触发器不是WORM；数据库文件/备份整体回滚不可由数据库自身检测。无远端服务、mTLS/RBAC、跨主机线性一致、KMS/HSM、独立故障域或Witness自身anti-rollback。
+
+## Round116-TAI-10 — 外部单调锚定协议（设计阶段）
+
+新增 [Policy History外部单调锚定协议](provider-grant-floor-witness-time-authority-policy-history-external-monotonic-anchor-contract.md) 和 [TAIEA-001～TAIEA-020矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-external-anchor-v1.csv)。设计将Root的quorum-linearizable high-water、独立Root Continuity Anchor和immutable payload archive分离，覆盖本地/Root整体回滚、分叉、unknown outcome及灾备恢复。当前仅为提案，未部署、未批准、未接入生产。
