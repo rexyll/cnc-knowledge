@@ -175,6 +175,8 @@ class RootKeyCompromiseReplayTests(unittest.TestCase):
                 cert_status=ocsp.OCSPCertStatus.GOOD,
                 this_update=GEN_TIME - timedelta(hours=1),
                 next_update=GEN_TIME + timedelta(hours=1),
+                revocation_time=None,
+                revocation_reason=None,
             )
             .responder_id(ocsp.OCSPResponderEncoding.HASH, self.root_cert)
             .add_extension(x509.OCSPNonce(NONCE), critical=False)
