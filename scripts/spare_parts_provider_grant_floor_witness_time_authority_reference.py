@@ -174,8 +174,8 @@ class TimeEvidenceVerifier(Protocol):
 
     def verify(
         self, record: TimeAuthorityRequestRecord, token_bytes: bytes
-    ) -> None:
-        """Raise TimeAuthorityIntegrityError when evidence is invalid."""
+    ) -> bool:
+        """Return True only when evidence is valid; False or exceptions fail closed."""
         ...
 
 
@@ -186,8 +186,9 @@ class SyntheticTimeEvidenceVerifier:
 
     def verify(
         self, record: TimeAuthorityRequestRecord, token_bytes: bytes
-    ) -> None:
+    ) -> bool:
         _verify_synthetic_token(record, token_bytes)
+        return True
 
 
 def _canonical(value: Any) -> bytes:
@@ -1174,7 +1175,11 @@ class TimeAuthorityReferenceService:
                 raise TimeAuthorityIntegrityError(
                     "provider returned empty or non-byte time evidence"
                 )
-            self.token_verifier.verify(record, token_bytes)
+            verified = self.token_verifier.verify(record, token_bytes)
+            if verified is not True:
+                raise TimeAuthorityIntegrityError(
+                    "TimeEvidenceVerifier did not explicitly affirm token validity"
+                )
         except Exception as exc:
             reason = (
                 str(exc) if isinstance(exc, TimeAuthorityIntegrityError)

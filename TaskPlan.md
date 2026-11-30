@@ -1895,3 +1895,6 @@
 
 
 **Round111-TAI-03 Adapter实施切片三进度（2026-11-30）：** 已将本地合成Token验证从TimeAuthorityReferenceService中抽离为可注入`TimeEvidenceVerifier`；默认`SyntheticTimeEvidenceVerifier`声明local-only。ProviderAdapter协议现要求显式声明`local_only`；local-only verifier阻止非本地Adapter在任何提交状态变化、lookup或submit前运行。验证异常触发QUARANTINED，不归档、不标记TOKEN_DURABLE；增加ADP-028～ADP-031四项测试。**状态：IN_PROGRESS，待CI验收。** 不含真实RFC 3161/ASN.1/CMS/签名/证书/UTC验证，不接外部Provider，R111-11继续BLOCKING。
+
+
+**Round111-TAI-03 Adapter实施切片三首轮CI修复（2026-11-30）：** [Knowledge Quality Run 46347963094](https://github.com/rexyll/cnc-knowledge/actions/runs/46347963094)发现既有`InMemoryC1Adapter`测试夹具未声明新增Protocol字段`local_only`，1038项测试中仅该结构一致性测试失败（40 skipped）；CH12资源Job未见失败。已为fixture补充`local_only=True`，并强化`TimeEvidenceVerifier.verify()`必须显式返回True（False/None/异常均fail-closed），新增ADP-032验证False结果隔离且不归档。**状态：IN_PROGRESS，等待修复提交的CI。** 首轮失败完整保留；无生产Provider或RFC 3161密码学接入。

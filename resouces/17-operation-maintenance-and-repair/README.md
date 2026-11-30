@@ -806,6 +806,6 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 ## Round111-TAI-03 — Time Evidence Verifier本地隔离切片
 
-- ASSET-000107扩展ADP-028～ADP-031，覆盖可注入Verifier、Token原始字节保真、非本地Adapter提交/恢复前置拒绝，以及Verifier异常隔离。
+- ASSET-000107扩展ADP-028～ADP-032，覆盖可注入Verifier、Token原始字节保真、非本地Adapter提交/恢复前置拒绝、Verifier异常以及False/None fail-closed。
 - 状态暂为`PENDING_CI / NOT_PRODUCTION_VALIDATION`；CI完成后按实际结果更新。
 - SyntheticTimeEvidenceVerifier仅验证本地合成JSON Token，不是RFC 3161密码学验证器；未调用真实TSA/Provider。

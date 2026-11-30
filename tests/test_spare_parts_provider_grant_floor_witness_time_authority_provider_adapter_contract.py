@@ -66,6 +66,7 @@ class InMemoryC1Adapter:
     """Test-only structural adapter; no network and no durability claim."""
 
     capability = ProviderCapability.C1_NATIVE_IDEMPOTENCY
+    local_only = True
 
     def __init__(self):
         self.operations = {}
@@ -135,6 +136,7 @@ class ProviderAdapterContractTests(unittest.TestCase):
     def test_protocol_is_structural_and_test_adapter_conforms(self):
         adapter = InMemoryC1Adapter()
         self.assertIsInstance(adapter, ProviderAdapter)
+        self.assertIs(adapter.local_only, True)
 
     def test_c1_exact_replay_returns_the_same_synthetic_result(self):
         adapter = InMemoryC1Adapter()

@@ -2099,11 +2099,13 @@
 - **交付物：** Verifier Protocol与Synthetic实现；ProviderAdapter local-only声明及兼容性门禁；专项单元测试；CH17 Adapter契约文档更新；ASSET-000107扩展ADP-028及后续场景；同步根/章节任务计划与TaskHistory。
 - **验收标准：**
   - 默认Synthetic verifier完整保留既有C1/C2/C3回归语义；
+  - Verifier必须显式返回布尔单例True才算验证通过；False、None和异常均不得归档。
   - 非本地Adapter + local-only verifier在任何状态变更/Provider调用前被拒绝，原请求保持RESERVED；
   - 验证失败时请求进入QUARANTINED，不产生Token归档文件、不进入TOKEN_DURABLE；
   - Verifier接收的Token bytes与最终归档/read-back字节完全一致，不得被重新序列化；
   - Adapter或Verifier接口缺失/抛出异常时fail-closed；
   - Knowledge Quality两个必需Job通过，严格知识库lint无新增error。
+  - 既有Protocol结构测试夹具显式声明local_only；ADP-032覆盖Verifier返回False时的隔离路径。
 - **依赖：** Round111-TAI-01本地Time Authority参考模型；Round111-TAI-03 Adapter Protocol及ReferenceService Protocol注入切片。
 - **限制：** 本任务只建立抽象接口与本地测试隔离，不实现真实RFC 3161 DER/CMS解析、签名/证书/撤销验证、可信UTC/Accuracy判断，不连接TSA/Provider，不证明任何供应商C1/C2能力，不解除R111-11。
-- **状态：** IN_PROGRESS（接口实现与专项测试已提交，待Knowledge Quality CI验收）。
+- **状态：** IN_PROGRESS（Verifier接口与隔离实现已提交；首轮CI发现结构测试夹具缺少local_only声明，已修复并增加False verdict fail-closed测试，待重跑CI）。

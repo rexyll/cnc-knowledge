@@ -108,16 +108,23 @@ class RecordingTimeEvidenceVerifier(SyntheticTimeEvidenceVerifier):
     def __init__(self):
         self.seen: list[tuple[str, bytes]] = []
 
-    def verify(self, record, token_bytes: bytes) -> None:
+    def verify(self, record, token_bytes: bytes) -> bool:
         self.seen.append((record.request_id, token_bytes))
-        super().verify(record, token_bytes)
+        return super().verify(record, token_bytes)
 
 
 class FailingTimeEvidenceVerifier:
     local_only = True
 
-    def verify(self, record, token_bytes: bytes) -> None:
+    def verify(self, record, token_bytes: bytes) -> bool:
         raise RuntimeError("synthetic verifier unavailable")
+
+
+class RejectingTimeEvidenceVerifier:
+    local_only = True
+
+    def verify(self, record, token_bytes: bytes) -> bool:
+        return False
 
 
 class NonLocalAdapter:
@@ -341,6 +348,26 @@ class TimeAuthorityReferenceTests(unittest.TestCase):
         )
         self.assertEqual(list(self.archive.directory.glob("*.token")), [])
         self.assertEqual(self.journal.get_request(record.request_id).token_digest, "")
+        self.assertEqual(provider.issue_count, 1)
+
+
+    def test_verifier_false_result_quarantines_without_archiving(self):
+        record = self._reserve("verifier-false-result-quarantine")
+        provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        adapter = SyntheticSQLiteProviderAdapter(provider, self.journal)
+        service = TimeAuthorityReferenceService(
+            self.journal, self.archive, token_verifier=RejectingTimeEvidenceVerifier()
+        )
+
+        with self.assertRaisesRegex(
+            TimeAuthorityIntegrityError, "did not explicitly affirm"
+        ):
+            service.advance(record.request_id, adapter)
+
+        self.assertEqual(
+            self.journal.get_request(record.request_id).state, "QUARANTINED"
+        )
+        self.assertEqual(list(self.archive.directory.glob("*.token")), [])
         self.assertEqual(provider.issue_count, 1)
 
     def test_reserve_same_id_and_exact_bytes_is_idempotent(self):

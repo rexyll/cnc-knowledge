@@ -60,3 +60,11 @@
 - **测试：** 新增ADP-028～ADP-031四项专项测试，覆盖注入Verifier、Token原始字节一致、非本地Adapter在首次提交与恢复路径均被提前拒绝，以及Verifier异常不归档/不进入TOKEN_DURABLE。
 - **文档/资源：** 更新CH17 Adapter契约说明、ADP-001～ADP-031矩阵、ASSET-000107索引、CH17正文/资源README和根/章节任务计划。
 - **当前状态：** 实施已提交，Knowledge Quality两个必需Job待执行；新增矩阵行暂记`PENDING_CI / NOT_PRODUCTION_VALIDATION`，不提前宣称通过。无真实Provider、RFC 3161密码学/证书/UTC验证、供应商POC或生产接入；R111-11继续BLOCKING。
+
+
+### 切片三首轮CI失败与修复（2026-11-30）
+
+- **失败运行：** [Knowledge Quality Run 46347963094](https://github.com/rexyll/cnc-knowledge/actions/runs/46347963094)，对应提交`f0132569f2fee0a1fac79e398af5e72e18957cdc`。单元测试运行1038项（40 skipped），仅1项失败；CH12 numerical resource tests未报告失败。
+- **根因：** 将`ProviderAdapter`协议扩展为必须声明`local_only`后，旧的`InMemoryC1Adapter`结构测试夹具未声明该字段，`test_protocol_is_structural_and_test_adapter_conforms`因结构不完整而失败。这是测试夹具迁移遗漏，不是隐藏/忽略的验证失败。
+- **修复：** 测试Adapter显式标记`local_only=True`并增加断言；同时将`TimeEvidenceVerifier.verify()`收紧为必须返回布尔单例`True`，False/None/异常统一fail-closed；新增ADP-032覆盖False返回隔离和不归档。
+- **状态：** 修复已提交，等待新main-head CI；保留Run 46347963094失败记录，不将其覆盖为成功。
