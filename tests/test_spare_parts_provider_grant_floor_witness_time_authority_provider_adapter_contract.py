@@ -28,6 +28,7 @@ from scripts.spare_parts_provider_grant_floor_witness_time_authority_provider_ad
 
 def make_key(**overrides) -> ProviderOperationKey:
     values = {
+        "client_request_id": "local-request-0001",
         "provider_service_id": "synthetic-service",
         "provider_namespace": "synthetic-tenant-namespace",
         "tenant_id": "tenant-a",
@@ -68,6 +69,12 @@ class InMemoryC1Adapter:
 
     def __init__(self):
         self.operations = {}
+
+    def operation_key_for(self, record):
+        raise NotImplementedError("test adapter does not resolve TA journal records")
+
+    def verify_not_accepted(self, proof):
+        return False
 
     def submit(self, submission: ProviderSubmission) -> bytes:
         old = self.operations.get(submission.key.operation_id)

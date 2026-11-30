@@ -12,7 +12,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 from enum import Enum
-from typing import Callable, Protocol, runtime_checkable
+from typing import Any, Callable, Protocol, runtime_checkable
 
 from scripts.spare_parts_provider_grant_floor_witness_time_authority_reference import (
     ProviderCapability,
@@ -62,6 +62,7 @@ class RecoveryAction(str, Enum):
 class ProviderOperationKey:
     """Immutable identity of one provider operation in its full namespace."""
 
+    client_request_id: str
     provider_service_id: str
     provider_namespace: str
     tenant_id: str
@@ -73,7 +74,7 @@ class ProviderOperationKey:
 
     def __post_init__(self) -> None:
         for name in (
-            "provider_service_id", "provider_namespace", "tenant_id",
+            "client_request_id", "provider_service_id", "provider_namespace", "tenant_id",
             "operation_id", "profile_id",
         ):
             value = getattr(self, name)
@@ -165,12 +166,20 @@ class ProviderAdapter(Protocol):
     def capability(self) -> ProviderCapability:
         ...
 
+    def operation_key_for(self, record: Any) -> ProviderOperationKey:
+        """Derive the exact immutable key for one previously reserved TA request."""
+        ...
+
     def submit(self, submission: ProviderSubmission) -> bytes:
         """Submit exact bytes under the preselected stable operation identity."""
         ...
 
     def lookup(self, key: ProviderOperationKey) -> ProviderLookupResult:
         """Query the exact operation; never infer absence from a generic 404."""
+        ...
+
+    def verify_not_accepted(self, proof: ProviderNotAcceptedProof) -> bool:
+        """Verify provider-issued proof; production implementations must be cryptographic."""
         ...
 
 

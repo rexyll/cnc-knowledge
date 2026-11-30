@@ -921,29 +921,39 @@ class SyntheticTimeStampProvider:
 
 
 class TimeAuthorityReferenceService:
-    """Local state-machine coordinator; never upgrades C3 uncertainty to a retry."""
+    """Local state-machine coordinator using the provider-neutral Adapter protocol."""
 
-    def __init__(
-        self,
-        journal: SQLiteTimeAuthorityJournal,
-        archive: FileTimeEvidenceArchive,
-    ) -> None:
+    def __init__(self, journal: SQLiteTimeAuthorityJournal, archive: FileTimeEvidenceArchive) -> None:
         self.journal = journal
         self.archive = archive
 
-    def reserve(
-        self, context: TimeRequestContext, request_der: bytes
-    ) -> TimeAuthorityRequestRecord:
+    def reserve(self, context: TimeRequestContext, request_der: bytes) -> TimeAuthorityRequestRecord:
         return self.journal.reserve(context, request_der)
+
+    def _as_adapter(self, provider: Any) -> Any:
+        from scripts.spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_contract import (
+            ProviderAdapter,
+        )
+        from scripts.spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_local import (
+            SyntheticSQLiteProviderAdapter,
+        )
+        if isinstance(provider, SyntheticSQLiteProviderAdapter):
+            return provider
+        if isinstance(provider, SyntheticTimeStampProvider):
+            return SyntheticSQLiteProviderAdapter(provider, self.journal)
+        if isinstance(provider, ProviderAdapter):
+            return provider
+        raise TimeAuthorityError("provider does not implement ProviderAdapter")
 
     def advance(
         self,
         request_id: str,
-        provider: SyntheticTimeStampProvider,
+        provider: Any,
         *,
         crash_at: str | None = None,
         lose_response_after_issue: bool = False,
     ) -> TimeAuthorityRequestRecord:
+        adapter = self._as_adapter(provider)
         record = self.journal.get_request(request_id)
         if record.state == "TOKEN_DURABLE":
             return record
@@ -955,30 +965,41 @@ class TimeAuthorityReferenceService:
                 expected_authority_epoch=record.context.authority_epoch,
             )
             if not claimed:
-                return self.recover(request_id, provider)
+                return self.recover(request_id, adapter)
             if crash_at == "after_begin_before_send":
                 raise SimulatedTimeAuthorityCrash(
                     "crashed after durable SUBMISSION_UNKNOWN and before provider send"
                 )
             return self._send(
-                record, provider,
-                lose_response_after_issue=lose_response_after_issue,
+                record, adapter, lose_response_after_issue=lose_response_after_issue
             )
         if record.state == "SUBMISSION_UNKNOWN":
-            return self.recover(request_id, provider)
+            return self.recover(request_id, adapter)
         raise TimeAuthorityConflict(f"unsupported request state: {record.state}")
 
     def _send(
         self,
         record: TimeAuthorityRequestRecord,
-        provider: SyntheticTimeStampProvider,
+        provider: Any,
         *,
         lose_response_after_issue: bool,
     ) -> TimeAuthorityRequestRecord:
+        from scripts.spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_contract import (
+            ProviderSubmission,
+        )
+        adapter = self._as_adapter(provider)
+        key = adapter.operation_key_for(record)
+        submission = ProviderSubmission.build(key, record.request_der)
         try:
-            token_bytes = provider.submit(
-                record, lose_response_after_issue=lose_response_after_issue
-            )
+            if lose_response_after_issue:
+                fault_submit = getattr(adapter, "submit_with_fault", None)
+                if not callable(fault_submit):
+                    raise TimeAuthorityError(
+                        "response-loss injection is only supported by the local synthetic adapter"
+                    )
+                token_bytes = fault_submit(submission, lose_response_after_issue=True)
+            else:
+                token_bytes = adapter.submit(submission)
         except ProviderResponseLost:
             self.journal.record_event(
                 record.request_id, "PROVIDER_RESPONSE_LOST",
@@ -986,7 +1007,7 @@ class TimeAuthorityReferenceService:
             )
             return self.journal.get_request(record.request_id)
         except ProviderOperationExists:
-            return self.recover(record.request_id, provider)
+            return self.recover(record.request_id, adapter)
         except Exception as exc:
             self.journal.record_event(
                 record.request_id, "PROVIDER_RESULT_UNKNOWN",
@@ -995,9 +1016,14 @@ class TimeAuthorityReferenceService:
             raise
         return self._persist_token(record, token_bytes)
 
-    def recover(
-        self, request_id: str, provider: SyntheticTimeStampProvider
-    ) -> TimeAuthorityRequestRecord:
+    def recover(self, request_id: str, provider: Any) -> TimeAuthorityRequestRecord:
+        from scripts.spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_contract import (
+            ProviderOperationStatus,
+            RecoveryAction,
+            assess_lookup_result,
+            recovery_action,
+        )
+        adapter = self._as_adapter(provider)
         record = self.journal.get_request(request_id)
         if record.state == "TOKEN_DURABLE":
             return record
@@ -1007,36 +1033,76 @@ class TimeAuthorityReferenceService:
             raise TimeAuthorityConflict(
                 "recovery requires SUBMISSION_UNKNOWN; RESERVED must enter through advance"
             )
-        provider._check_profile(record.context)
-        if provider.capability == ProviderCapability.C3_RAW_RFC3161:
+        key = adapter.operation_key_for(record)
+        if adapter.capability == ProviderCapability.C3_RAW_RFC3161:
             self.journal.record_event(
                 request_id, "RECOVERY_UNSUPPORTED_C3",
                 {"outcome": "OUTCOME_UNKNOWN", "automatic_resubmit": False},
             )
             return self.journal.get_request(request_id)
         try:
-            lookup_status, token_bytes = provider.lookup(record)
+            lookup_result = adapter.lookup(key)
+            assessment = assess_lookup_result(
+                key, lookup_result, verify_not_accepted=adapter.verify_not_accepted
+            )
         except Exception as exc:
             self.journal.record_event(
                 request_id, "PROVIDER_LOOKUP_UNKNOWN",
                 {"exception_type": type(exc).__name__},
             )
             raise
-        if lookup_status == "ISSUED" and token_bytes is not None:
-            return self._persist_token(record, token_bytes)
-        if lookup_status == "NOT_ACCEPTED":
+
+        action = recovery_action(adapter.capability, assessment)
+        if action == RecoveryAction.RETRIEVE_TOKEN:
+            if (
+                assessment.status != ProviderOperationStatus.ISSUED
+                or lookup_result.token_bytes is None
+            ):
+                self.journal.record_event(
+                    request_id, "PROVIDER_LOOKUP_INDETERMINATE",
+                    {"lookup_status": assessment.status.value},
+                )
+                return self.journal.get_request(request_id)
+            return self._persist_token(record, lookup_result.token_bytes)
+
+        if action == RecoveryAction.RETRY_SAME_ID_EXACT_BYTES:
+            event_type = (
+                "AUTHORITATIVE_NOT_ACCEPTED"
+                if assessment.authoritative_not_accepted
+                else "C1_IDEMPOTENT_REPLAY_AUTHORIZED"
+            )
             self.journal.record_event(
-                request_id, "AUTHORITATIVE_NOT_ACCEPTED",
-                {"provider_capability": provider.capability.value},
+                request_id, event_type,
+                {
+                    "provider_capability": adapter.capability.value,
+                    "assessment": assessment.status.value,
+                    "reason": assessment.reason,
+                    "same_operation_key": True,
+                    "same_request_bytes": True,
+                },
             )
             return self._send(
-                self.journal.get_request(request_id),
-                provider,
+                self.journal.get_request(request_id), adapter,
                 lose_response_after_issue=False,
             )
+
+        if action == RecoveryAction.POLL_SAME_OPERATION:
+            self.journal.record_event(
+                request_id, "PROVIDER_OPERATION_STILL_PROCESSING",
+                {"lookup_status": assessment.status.value},
+            )
+            return self.journal.get_request(request_id)
+
+        if action == RecoveryAction.DO_NOT_RETRY_FINAL:
+            self.journal.record_event(
+                request_id, "PROVIDER_FINAL_REJECTION",
+                {"lookup_status": assessment.status.value},
+            )
+            return self.journal.get_request(request_id)
+
         self.journal.record_event(
             request_id, "PROVIDER_LOOKUP_INDETERMINATE",
-            {"lookup_status": lookup_status},
+            {"lookup_status": assessment.status.value, "reason": assessment.reason},
         )
         return self.journal.get_request(request_id)
 
@@ -1061,9 +1127,7 @@ class TimeAuthorityReferenceService:
                 {"token_digest": hashlib.sha256(token_bytes).hexdigest()},
             )
             raise
-        return self.journal.mark_token_durable(
-            record.request_id, token_bytes, archive_ref
-        )
+        return self.journal.mark_token_durable(record.request_id, token_bytes, archive_ref)
 
     def get_time_evidence(self, request_id: str) -> bytes:
         record = self.journal.get_request(request_id)

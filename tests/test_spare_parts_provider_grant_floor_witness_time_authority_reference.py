@@ -24,6 +24,14 @@ from scripts.spare_parts_provider_grant_floor_witness_time_authority_reference i
     TimeAuthorityUnknown,
     TimeRequestContext,
 )
+from scripts.spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_contract import (
+    ProviderAdapter,
+    ProviderLookupResult,
+    ProviderOperationStatus,
+)
+from scripts.spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_local import (
+    SyntheticSQLiteProviderAdapter,
+)
 
 
 AUTHORITY_ID = "round111-ta-authority"
@@ -143,6 +151,59 @@ class TimeAuthorityReferenceTests(unittest.TestCase):
             provider_capability=capability.value,
         )
         return self.service.reserve(context, request_der)
+
+    def test_reference_service_uses_local_provider_adapter_protocol(self):
+        record = self._reserve("adapter-protocol-integration")
+        provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        adapter = SyntheticSQLiteProviderAdapter(provider, self.journal)
+        self.assertIsInstance(adapter, ProviderAdapter)
+        pending = self.service.advance(
+            record.request_id, adapter, lose_response_after_issue=True
+        )
+        self.assertEqual(pending.state, "SUBMISSION_UNKNOWN")
+        durable = self.service.recover(record.request_id, adapter)
+        self.assertEqual(durable.state, "TOKEN_DURABLE")
+        self.assertEqual(provider.issue_count, 1)
+        self.assertEqual(
+            self.service.get_time_evidence(record.request_id),
+            provider.lookup(durable)[1],
+        )
+
+    def test_c2_adapter_without_not_accepted_proof_does_not_submit(self):
+        record = self._reserve(
+            "adapter-c2-unproven-not-accepted",
+            capability=ProviderCapability.C2_DURABLE_LOOKUP,
+        )
+        provider = self._provider(ProviderCapability.C2_DURABLE_LOOKUP)
+        adapter = SyntheticSQLiteProviderAdapter(provider, self.journal)
+        with self.assertRaises(SimulatedTimeAuthorityCrash):
+            self.service.advance(
+                record.request_id, adapter, crash_at="after_begin_before_send"
+            )
+        adapter.lookup = lambda key: ProviderLookupResult(
+            key=key, status=ProviderOperationStatus.NOT_ACCEPTED,
+            provider_code="UNPROVEN_NOT_ACCEPTED",
+        )
+        pending = self.service.recover(record.request_id, adapter)
+        self.assertEqual(pending.state, "SUBMISSION_UNKNOWN")
+        self.assertEqual(provider.issue_count, 0)
+
+    def test_c1_adapter_unknown_lookup_replays_only_same_stable_operation(self):
+        record = self._reserve("adapter-c1-unknown-lookup")
+        provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        adapter = SyntheticSQLiteProviderAdapter(provider, self.journal)
+        with self.assertRaises(SimulatedTimeAuthorityCrash):
+            self.service.advance(
+                record.request_id, adapter, crash_at="after_begin_before_send"
+            )
+        original_key = adapter.operation_key_for(record)
+        adapter.lookup = lambda key: ProviderLookupResult(
+            key=key, status=ProviderOperationStatus.UNKNOWN
+        )
+        durable = self.service.recover(record.request_id, adapter)
+        self.assertEqual(durable.state, "TOKEN_DURABLE")
+        self.assertEqual(adapter.operation_key_for(record), original_key)
+        self.assertEqual(provider.issue_count, 1)
 
     def test_reserve_same_id_and_exact_bytes_is_idempotent(self):
         first = self._reserve()
