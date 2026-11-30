@@ -2179,3 +2179,12 @@
 - **矩阵状态：** REV-019～REV-027共9类OCSP场景通过；结合REV-001～REV-017，ASSET-000109的30类验收场景累计26类本地合成通过。REV-018及REV-028～REV-030继续PROPOSED_NOT_APPROVED / NOT_RUN。
 - **失败透明：** Run 46361262539的5项失败来自nextUpdate fixture默认值、共享Responder fixture状态污染和扩展错误分类；Run 46361457730的2项失败是classmethod构造器未使用实例属性。已修复fixture哨兵和显式Responder cert/key传参；Run 46361588985通过第一轮修复。之后加入issuer digitalSignature和delegated OCSPNoCheck门禁，由Run 46361927789最终通过；失败运行保留。
 - **边界：** 仍为直接固定CA窄profile，不是多级X.509路径构建器；无Responder独立撤销查询、Root key compromise历史重评、CRL/OCSP冲突处理、原始证据bundle/read-back和Provider Adapter接入。TAI-05整体继续IN_PROGRESS。
+
+### Round111-TAI-05实施切片三 — 原始证据Bundle与read-back完整性（REV-029）
+
+- **目标：** 将TAI-04 RFC 3161请求/Token、TSA/issuer证书、TAI-05 TrustPolicySnapshot与撤销证据作为原始字节绑定到同一确定性Bundle；提供Manifest摘要核对和独立read-back逐字节确认。
+- **实现：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_evidence_bundle.py`；**测试：** `tests/test_spare_parts_provider_grant_floor_witness_time_authority_evidence_bundle.py`（21项）；**资源：** ASSET-000110 manifest模板。
+- **本地验收：** 本地隔离测试21/21通过（基于固定接口契约stub验证构建/完整性逻辑）；仓库CI仍待执行。该测试不作为REV-029正式通过证据。
+- **约束：** Artifact名称/媒体类型固定；原始bytes仅接受不可变`bytes`；至少需要CRL或完整OCSP request/response pair；Bundle总量与各Artifact有界；policy snapshot包含实际信任锚DER Base64、指纹和digest；Manifest与每个Artifact的SHA-256均确定性计算。
+- **read-back：** 要求读回Artifact集合完全相同，逐项校验大小、SHA-256、原始字节和TrustPolicySnapshot序列化内容；失败抛出`TimeAuthorityIntegrityError`，上层应隔离。此模块无文件系统或持久化后端，读回映射由调用方提供。
+- **未完成：** 持久化存储/WORM/独立Anchor或签名、真实restore drill、CRL/OCSP冲突裁决、Root key compromise事件回溯、历史policy防回滚均未实现。REV-029待仓库CI后更新状态；TAI-05整体继续IN_PROGRESS。

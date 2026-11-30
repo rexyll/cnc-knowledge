@@ -153,3 +153,14 @@ OCSP GOOD只是在指定CertID、签名响应者、状态窗口和历史policy�
 - 本地合成证书和状态响应不代表真实TSA、生产PKI、可信UTC、法律效力或qualified timestamp合规。
 
 **当前状态：** TAI-05的Direct Complete CRL与严格离线OCSP两个子切片已通过本地CI；REV-001～REV-017及REV-019～REV-027共26类矩阵场景通过。REV-018 Root key compromise、REV-028 CRL/OCSP conflict、REV-029 raw evidence binding、REV-030 policy snapshot mutation仍未执行。TAI-05整体IN_PROGRESS；R111-11继续BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。
+
+## 11. 实施切片三：原始证据Bundle与读回完整性（REV-029）
+
+新增配套专题 [Time Authority证据Bundle：原始DER绑定与读回完整性](./provider-grant-floor-witness-time-authority-evidence-bundle.md)。模块 `scripts/spare_parts_provider_grant_floor_witness_time_authority_evidence_bundle.py` 以不可变内存Artifact保存原始TimeStampReq/Token、TSA/issuer证书、历史TrustPolicySnapshot及CRL或成对OCSP证据；对每个Artifact记录大小和SHA-256，对确定性规范化Manifest计算Bundle摘要。
+
+- 构建阶段要求至少提供CRL或完整OCSP request/response pair；拒绝空/可变bytes、超尺寸、重复/未知Artifact和不成对OCSP数据。
+- 验证阶段对内嵌原始字节、TrustPolicySnapshot规范化内容、read-back精确Artifact集合、大小、SHA-256和逐字节相等性进行检查；任一差异抛出`TimeAuthorityIntegrityError`，上层必须按`QUARANTINE_REQUIRED`处理。
+- 新增21项本地单测，覆盖CRL-only、OCSP-only、双证据、确定性排序与摘要、策略快照漂移、read-back缺失/多余/改变、内嵌字节篡改、Artifact SHA篡改、Manifest摘要篡改、重复名称和大小限制。当前是内存纯函数，不包含文件系统/对象存储持久化、WORM、独立签名或Root/Anchor写入。
+- 新增资源模板`provider-grant-floor-witness-time-authority-evidence-bundle-manifest-template.csv`，登记为ASSET-000110；REV-029正式矩阵状态将在仓库CI确认后更新。本地隔离测试21/21通过，仓库CI待运行。
+
+**状态边界：** 此切片只覆盖证据封装/摘要/read-back完整性检查，不提供真实性、不可否认性、存储持久性或外部防回滚。REV-018 Root key compromise、REV-028 CRL/OCSP冲突裁决、REV-030 TrustPolicySnapshot外部防回滚仍未完成；TAI-05继续IN_PROGRESS，R111-11继续BLOCKING。

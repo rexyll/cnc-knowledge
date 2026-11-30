@@ -137,3 +137,10 @@
 - **最终CI：** [Knowledge Quality Run 46361927789](https://github.com/rexyll/cnc-knowledge/actions/runs/46361927789)，head SHA为最终提交`2701fef58d5d1b355acacbde21d1e36abe00a741`，两个必需Job completed/success；全库1116 tests / OK (skipped=40)，CH12 143项数值资源通过，strict lint 0 errors，CH17离线模拟30/0失败、无外部连接、无业务写入。
 - **失败透明记录：** Run 46361262539有5项fixture/扩展错误路径失败；Run 46361457730有2项类级Responder fixture污染导致的负向测试失败。修复包含nextUpdate缺失哨兵、显式Responder cert/key入参、扩展错误分类和producedAt检查；Run 46361588985通过第一轮修复；增加签名用途/NoCheck门禁后，最终Run 46361927789通过。历史失败均保留，不覆盖。
 - **未完成项：** REV-018 Root key compromise可信事件/追溯重评；REV-028 CRL/OCSP相互矛盾时QUARANTINE裁决；REV-029原始Token/request/CRL/OCSP字节的完整bundle归档/read-back；REV-030历史TrustPolicySnapshot变更/丢失检测。多级证书链、Responder独立撤销证据、真实TSA/PKI和Provider接入也未完成。TAI-05继续IN_PROGRESS，R111-11 BLOCKING。
+
+## Round111-TAI-05实施切片三 — 原始证据Bundle与read-back完整性（2026-11-30）
+
+- **实现：** 新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_evidence_bundle.py`，提供不可变内存Artifact、策略快照规范化字节、SHA-256清单、确定性Bundle摘要和调用方read-back逐字节校验；不执行文件/对象存储或网络I/O。
+- **测试：** 新增`tests/test_spare_parts_provider_grant_floor_witness_time_authority_evidence_bundle.py`共21项，覆盖CRL-only、OCSP-only、双证据、摘要/策略快照篡改、read-back缺失/额外/改写、大小和不可变字节门禁；本地隔离测试21/21通过，仓库CI待确认。
+- **资源：** 新增ASSET-000110 manifest CSV模板；更新KNOW-000063至article_version 0.4并登记配套专题文档。
+- **状态边界：** REV-029正式矩阵状态待Knowledge Quality CI后更新。无持久化/WORM/独立签名或Anchor；REV-018 Root compromise、REV-028 CRL/OCSP冲突、REV-030历史策略防回滚尚未实现。TAI-05继续IN_PROGRESS，R111-11仍BLOCKING。

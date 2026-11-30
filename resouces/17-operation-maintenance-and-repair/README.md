@@ -832,3 +832,8 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - REV-019～REV-027九类OCSP场景已标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；与REV-001～REV-017合计26/30类场景通过。REV-018及REV-028～REV-030仍PROPOSED_NOT_APPROVED / NOT_RUN。
 - nonce本地策略依据RFC 9654来源SRC-000431：32..128字节、精确回显；比通用互操作更严格。delegated responder要求CA签发的非关键OCSPNoCheck，因为当前接口不接收独立Responder撤销证据。
 - 仅本地合成DER和固定直接CA；没有网络OCSP、CDP/AIA、真实TSA/PKI、多级证书链或生产验证。
+
+## ASSET-000110 — Time Authority证据Bundle manifest模板
+
+- [provider-grant-floor-witness-time-authority-evidence-bundle-manifest-template.csv](./provider-grant-floor-witness-time-authority-evidence-bundle-manifest-template.csv) — 8类Artifact清单字段，覆盖Bundle/TrustPolicySnapshot摘要、原始字节SHA-256/size、存储对象版本、保留策略、不可变控制和读回结果。当前均为占位/NOT_ASSESSED，不代表已配置存储。
+- 配套本地模块`scripts/spare_parts_provider_grant_floor_witness_time_authority_evidence_bundle.py`及21项单测只验证内存封装和调用方传入的读回字节；不具备文件/对象存储持久化、WORM或生产证据归档能力。

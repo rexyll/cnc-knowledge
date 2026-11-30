@@ -145,4 +145,4 @@
 
 - KNOW-000062 — Time Authority生产部署架构、Provider准入与信任域治理（CH17）。
 
-- KNOW-000063 — Time Authority TSA证书撤销证据与历史信任验证（CH17，Round111-TAI-05；Direct Complete CRL与严格离线OCSP本地切片已验收，长期历史治理待完成）。
+- KNOW-000063 — Time Authority TSA证书撤销证据与历史信任验证（CH17，Round111-TAI-05；CRL/OCSP及内存Bundle/read-back本地切片已实现，REV-029仓库CI待验；持久化归档、长期历史治理仍未完成）。

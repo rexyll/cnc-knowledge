@@ -1004,3 +1004,10 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - **测试与矩阵：** OCSP专项28/28、CRL专项33/33，合计61项单测通过；REV-019～REV-027本地合成通过。累计REV-001～REV-017及REV-019～REV-027共26/30类矩阵场景通过，REV-018及REV-028～REV-030仍未执行。
 - **最终CI：** [Knowledge Quality Run 46361927789](https://github.com/rexyll/cnc-knowledge/actions/runs/46361927789)两个必需Job成功：全库1116 tests/40 skipped，CH12 143 tests，strict lint 0 errors，CH17离线模拟30/0失败且无外部连接/业务写入。
 - **边界：** 仅本地合成CA/Responder；direct pinned issuer profile，不是通用证书链构建器；不访问OCSP/CDP/AIA网络，不连接真实TSA/Provider。NoCheck并不等于已经独立查询Responder撤销状态。Root compromise历史重评、证据冲突、原始证据归档/read-back及Provider集成仍待完成。
+
+## Round111-TAI-05 — 原始证据Bundle与读回完整性（REV-029）
+
+- [Time Authority证据Bundle专题](./provider-grant-floor-witness-time-authority-evidence-bundle.md) — 规定原始RFC 3161 request/token、TSA/issuer证书、TrustPolicySnapshot、CRL或OCSP原始DER的内存封装、Manifest摘要和逐字节read-back核验。
+- 实现：`scripts/spare_parts_provider_grant_floor_witness_time_authority_evidence_bundle.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_evidence_bundle.py`（21项）；资源模板：`provider-grant-floor-witness-time-authority-evidence-bundle-manifest-template.csv`（ASSET-000110）。
+- 本地21项单测已通过，覆盖CRL-only/OCSP-only/组合证据、确定性摘要、policy绑定、read-back缺失/额外/改写和Manifest/Artifact篡改；仓库CI待确认后再更新REV-029正式矩阵状态。
+- **边界：** 内存纯函数，不实现持久化存储、WORM/独立锚定、签名或业务隔离事务；摘要不是数字签名。REV-018、REV-028、REV-030仍未执行；TAI-05继续IN_PROGRESS。
