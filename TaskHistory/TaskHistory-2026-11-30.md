@@ -388,3 +388,13 @@
 - 新增TAIRF-001～TAIRF-012故障注入/审计矩阵，关联ASSET-000121。
 - **安全边界：** 审计链与业务数据库位于同一Journal文件、同一主机和备份域。无外部签名检查点/WORM/独立管理域时，具备局部篡改检测能力，但攻击者可重写或共同回滚整条审计链；不得称为不可篡改审计或生产防回滚。
 - **状态：** 等待本轮CI；NOT_PRODUCTION_VALIDATION。TAIEA-001～TAIEA-020仍为PROPOSED_NOT_APPROVED / NOT_RUN。
+
+
+## Round118-TAI-13 — CI验收记录
+
+- **实现提交：** ecb581f5cae985b63545ccf5a770670e83b13e8c（main）。
+- **CI：** [Knowledge Quality Run 46427722849](https://github.com/rexyll/cnc-knowledge/actions/runs/46427722849)，head SHA与实现提交一致，Knowledge structure and data quality、CH12 numerical resource tests两个Job均completed/success。
+- **专项测试：** 恢复协调器测试22/22通过，覆盖12项TAIRF矩阵场景及原有恢复场景。
+- **全库测试：** 1303 tests / 40 skipped。
+- **质量检查：** Knowledge structure/data quality PASS（0 errors、5 warnings）；strict validation PASS（0 errors）；CH17离线模拟30/30、failed=0、external_connections=NO、writes=NO；CH12数值资源测试143/143通过。
+- **安全边界：** 审计链位于Client Journal同一SQLite文件，不是WORM或独立可信锚。测试确认Root、Continuity、Journal共同恢复旧快照时，新请求会消失且旧状态仍显得一致；本地模型无法检测此类协同回滚。所有结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

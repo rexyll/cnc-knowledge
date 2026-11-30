@@ -46,3 +46,8 @@ The client journal now stores a monotonically positioned recovery audit log. Eac
 Deterministic failpoints exercise crashes after Root outcome discovery, after the client ROOT_COMMITTED transition, after each continuity append, immediately before ACK, and immediately after ACK. Restart tests prove that these local states can be resumed idempotently. Multi-request tests verify ordered proof backfill across a contiguous Root prefix.
 
 A dedicated coordinated-snapshot test restores Root, Continuity, and Client Journal together to a mutually consistent earlier snapshot. The old request remains internally consistent and the newer request disappears without detection. This is an explicit limitation, not a test pass for rollback resistance. The audit table is stored in the same Client Journal SQLite file and can itself be rewritten or rolled back with that file; without an independently retained signed checkpoint or external WORM/monotonic service, the hash chain is not immutable or independently trustworthy. All results remain local synthetic validation only.
+
+
+## CI result — Round118-TAI-13
+
+Run 46427722849 completed successfully on commit ecb581f5cae985b63545ccf5a770670e83b13e8c. The recovery coordinator suite passed 22/22; repository suite 1303 tests / 40 skipped; structure/data checks reported 0 errors and 5 warnings; strict validation reported 0 errors; CH17 offline simulation 30/30 with no external connections or writes; CH12 numerical resource tests passed 143/143. These are local synthetic results only.

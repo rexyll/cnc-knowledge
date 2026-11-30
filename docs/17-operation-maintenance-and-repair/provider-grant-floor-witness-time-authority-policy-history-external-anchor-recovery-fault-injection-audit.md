@@ -3,7 +3,7 @@
 - Chapter: CH17 — Operation, Maintenance and Repair
 - Round: 118 / TAI-13
 - Asset: ASSET-000121
-- Status: PENDING_CI / NOT_PRODUCTION_VALIDATION
+- Status: LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION
 
 ## Scope
 
@@ -36,3 +36,8 @@ See resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-ti
 ## Production boundary
 
 No external monotonic Root, independent Continuity service, WORM/transparency log, independently retained signed checkpoint, separate administrator/backup domain, HSM/KMS, mTLS/RBAC service, or production deployment is delivered by this slice. All test results must be labeled LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION.
+
+
+## CI acceptance
+
+Knowledge Quality Run 46427722849 completed successfully on commit ecb581f5cae985b63545ccf5a770670e83b13e8c. All 22 recovery coordinator tests passed; the repository suite passed 1303 tests with 40 skipped. The 12 TAIRF matrix scenarios are recorded as LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION. The coordinated three-database snapshot rollback scenario intentionally demonstrates an undetectable boundary.
