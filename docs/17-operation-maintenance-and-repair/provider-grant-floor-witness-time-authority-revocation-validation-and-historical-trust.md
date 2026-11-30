@@ -166,3 +166,13 @@ OCSP GOOD只是在指定CertID、签名响应者、状态窗口和历史policy�
 
 
 **状态边界：** 此切片只覆盖证据封装/摘要/read-back完整性检查，不提供真实性、不可否认性、存储持久性或外部防回滚。REV-018 Root key compromise、REV-028 CRL/OCSP冲突裁决、REV-030 TrustPolicySnapshot外部防回滚仍未完成；TAI-05继续IN_PROGRESS，R111-11继续BLOCKING。
+
+## 12. 实施切片四：CRL/OCSP冲突裁决与隔离（REV-028）
+
+新增专题 [Time Authority CRL/OCSP冲突裁决与隔离规则](./provider-grant-floor-witness-time-authority-crl-ocsp-conflict-adjudication.md) 和纯本地组合模块 `scripts/spare_parts_provider_grant_floor_witness_time_authority_conflict_adjudicator.py`。裁决器要求CRL/OCSP状态来自各自离线验证结果，并要求REV-029 Bundle已read-back验证且含全部原始证据；比较Token时间区间、TSA/issuer指纹、policy ID/revision/digest及CRL/OCSP原始输入摘要。
+
+- 双GOOD且上下文完全一致才返回GOOD；双REVOKED只有撤销有效时间与reason完全一致才返回REVOKED。
+- GOOD/REVOKED冲突、任一INDETERMINATE、双REVOKED元数据差异、Bundle未read-back/缺少原始OCSP或上下文漂移均返回`QUARANTINE_REQUIRED`；不设置CRL或OCSP优先级。
+- 新增15项本地测试，使用临时CA/TSA和真实DER格式的签名CRL、nonce-bound OCSP请求/响应及内存Bundle；覆盖双GOOD、两种冲突方向、双REVOKED、元数据差异、Unknown、区间/策略漂移、Bundle缺失/摘要错配和未读回。
+- **保守限制：** 当前要求CRL effective_revocation_time与OCSP revocation_time、reason完全一致；`invalidityDate`与OCSP时间口径差异可能引发隔离。该模块仅返回隔离指令，不持久化QUARANTINE状态，也未接ReferenceService/Root/Provider。
+- **状态：** 实现与15项专项测试已准备；仓库CI待运行。REV-028正式矩阵状态在CI通过后更新；REV-018与REV-030仍未完成。

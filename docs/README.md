@@ -105,3 +105,5 @@
   - [备份 Provider 熔断、半开探测、舱壁与总重试预算](17-operation-maintenance-and-repair/spare-parts-inventory-backup-provider-circuit-breaker-bulkhead-and-budget.md)
   - [备件库存备份 Coordinator 真实 etcd v3 Gateway 驱动与三节点集成环境](17-operation-maintenance-and-repair/spare-parts-inventory-backup-provider-coordinator-etcd3gw-driver-and-three-node-integration.md)
 - [Time Authority证据Bundle：原始DER绑定与读回完整性](17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-evidence-bundle.md)
+
+- [CRL/OCSP冲突裁决与隔离规则](17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-crl-ocsp-conflict-adjudication.md)

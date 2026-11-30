@@ -2188,3 +2188,10 @@
 - **约束：** Artifact名称/媒体类型固定；原始bytes仅接受不可变`bytes`；至少需要CRL或完整OCSP request/response pair；Bundle总量与各Artifact有界；policy snapshot包含实际信任锚DER Base64、指纹和digest；Manifest与每个Artifact的SHA-256均确定性计算。
 - **read-back：** 要求读回Artifact集合完全相同，逐项校验大小、SHA-256、原始字节和TrustPolicySnapshot序列化内容；失败抛出`TimeAuthorityIntegrityError`，上层应隔离。此模块无文件系统或持久化后端，读回映射由调用方提供。
 - **未完成：** 持久化存储/WORM/独立Anchor或签名、真实restore drill、CRL/OCSP冲突裁决、Root key compromise事件回溯、历史policy防回滚均未实现。REV-029已标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；REV-018、REV-028、REV-030仍未执行，TAI-05整体继续IN_PROGRESS。
+
+### Round111-TAI-05实施切片五 — CRL/OCSP冲突裁决与隔离（REV-028）
+
+- **实现：** 新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_conflict_adjudicator.py`，只组合CRL/OCSP离线Verifier结果与已read-back Bundle，不重新解释签名和DER。
+- **规则：** 双GOOD且上下文完全相同才GOOD；双REVOKED且撤销时间/原因严格一致才REVOKED；CRL/OCSP状态冲突、任一INDETERMINATE、撤销元数据不一致、原始证据Bundle不全/未read-back或Token/证书/issuer/TrustPolicySnapshot上下文漂移一律QUARANTINE_REQUIRED。
+- **测试：** 新增`tests/test_spare_parts_provider_grant_floor_witness_time_authority_conflict_adjudicator.py`共15项，使用本地临时CA/TSA、真实DER格式签名CRL和nonce-bound OCSP响应及内存Bundle。
+- **保守边界：** 双REVOKED元数据严格比较可能对CRL invalidityDate与OCSP revocationTime的合法语义差异触发隔离；不实施优先级或自动覆盖。当前仅返回QUARANTINE_REQUIRED，不持久化隔离业务状态，不接ReferenceService/Root/Anchor/Provider。仓库CI待运行，REV-028状态待验收更新。

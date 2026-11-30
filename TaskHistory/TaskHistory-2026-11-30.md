@@ -152,3 +152,11 @@
 - **最终CI：** [Knowledge Quality Run 46364537301](https://github.com/rexyll/cnc-knowledge/actions/runs/46364537301)对应上述代码提交，两个必需Job均completed/success；全库1137 tests / OK (skipped=40)，CH12数值资源143 tests通过，strict knowledge lint 0 errors（22 chapters、213 Markdown、701 internal links、262 entities、240 relationships、428 sources、837 chapter source citations）。
 - **CH17隔离边界：** 30项既有离线场景模拟、0失败；business_test_status=NOT_RUN、external_connections=NO、writes=NO。Evidence Bundle是内存态纯函数，只验证调用方提供的read-back映射，不具备持久化对象存储、WORM、独立签名/Anchor或生产归档能力；摘要不是数字签名。
 - **矩阵更新：** REV-029标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；累计REV-001～REV-017、REV-019～REV-027、REV-029共27/30类本地合成场景通过。REV-018 Root key compromise、REV-028 CRL/OCSP冲突裁决、REV-030 TrustPolicySnapshot变更/丢失检测仍`PROPOSED_NOT_APPROVED / NOT_RUN`。TAI-05保持IN_PROGRESS；R111-11仍BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。
+
+## Round111-TAI-05实施切片五 — CRL/OCSP冲突裁决与隔离（2026-11-30）
+
+- **基线：** 仅在`main`继续，开始HEAD为`c9d634560fa0ee8ab8f412de215e34a36de5d626`；REV-001～REV-017、REV-019～REV-027、REV-029共27/30类本地合成场景已有通过记录，REV-028本轮推进。
+- **实现：** 新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_conflict_adjudicator.py`，组合已验证的`CRLVerificationResult`、`OCSPVerificationResult`及REV-029 `EvidenceBundleVerificationResult`；比较Token区间、TSA/issuer指纹、policy ID/revision/digest和原始证据SHA-256。
+- **裁决：** 双GOOD且绑定一致才GOOD；双REVOKED且CRL有效撤销时间/OCSP revocationTime、reason完全相同才REVOKED。GOOD/REVOKED冲突、任一INDETERMINATE、双REVOKED元数据不一致、Bundle未read-back/缺证据、原始摘要或上下文漂移均要求`QUARANTINE_REQUIRED`；不设任何来源优先级。
+- **测试：** 新增`tests/test_spare_parts_provider_grant_floor_witness_time_authority_conflict_adjudicator.py`共15项；本地使用临时CA/TSA、签名CRL、nonce-bound OCSP DER和内存Evidence Bundle。测试覆盖双GOOD、两种状态冲突、双REVOKED一致/不一致、Unknown、上下文漂移、Bundle read-back缺失、原始证据不全和digest错配。仓库CI待运行。
+- **边界：** 当前裁决器只返回隔离指令，不持久化QUARANTINE状态，不接ReferenceService/Root/Anchor/Provider；双REVOKED严格时间比对可能对invalidityDate语义差异采取保守隔离。REV-018 Root key compromise及REV-030历史TrustPolicySnapshot防回滚尚未完成；TAI-05继续IN_PROGRESS，R111-11仍BLOCKING。

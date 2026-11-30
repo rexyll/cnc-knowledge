@@ -1012,3 +1012,12 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - 本地21项单测已通过，覆盖CRL-only/OCSP-only/组合证据、确定性摘要、policy绑定、read-back缺失/额外/改写和Manifest/Artifact篡改；REV-029已更新为LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **最终CI：** [Knowledge Quality Run 46364537301](https://github.com/rexyll/cnc-knowledge/actions/runs/46364537301)，对应代码提交`46863bc5a084870bc2e84fa1996fd3734e32ca5f`；两个必需Job成功，Bundle专项21项通过，全库1137 tests / 40 skipped，CH12 143 tests通过，strict lint 0 errors（213 Markdown、701 links、262 entities、240 relationships、428 sources、837 chapter citations）。CH17离线模拟30项/0失败、business_test_status=NOT_RUN、无外部连接/业务写入。
 - **边界：** 内存纯函数，不实现持久化存储、WORM/独立锚定、签名或业务隔离事务；摘要不是数字签名。REV-018、REV-028、REV-030仍未执行；TAI-05继续IN_PROGRESS。
+
+## Round111-TAI-05 — CRL/OCSP冲突裁决与隔离（REV-028）
+
+- [CRL/OCSP冲突裁决与隔离规则](./provider-grant-floor-witness-time-authority-crl-ocsp-conflict-adjudication.md) — 定义证据上下文/原始字节绑定与fail-closed判定。
+- 实现：`scripts/spare_parts_provider_grant_floor_witness_time_authority_conflict_adjudicator.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_conflict_adjudicator.py`（15项）。
+- 只有双GOOD且Bundle/上下文一致返回GOOD；双REVOKED且时间/原因严格一致才返回REVOKED；状态冲突、INDETERMINATE、Bundle证据缺失、读回不可信或context漂移返回`QUARANTINE_REQUIRED`。
+- 测试使用本地临时CA/TSA、签名CRL、nonce-bound OCSP request/response及REV-029内存Bundle；不连接外部TSA/PKI/网络。
+- 双REVOKED严格比对`effective_revocation_time`与`revocation_time`，可能对invalidityDate口径差异采取保守隔离。裁决器不写持久化隔离状态，生产业务集成仍未实现。
+- **状态：** IN_PROGRESS，待Knowledge Quality CI验收后更新REV-028矩阵。
