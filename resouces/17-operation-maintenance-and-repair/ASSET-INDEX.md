@@ -252,3 +252,6 @@
 | provider-grant-floor-witness-time-authority-policy-history-witness-signed-receipt-v1.csv | Time Authority策略历史Witness签名服务回执测试矩阵 / ASSET-000115 | 项目原创合成协议场景 | 2026-11-30 | 原创测试规格；非生产服务证明 | CH17 / Round114-TAI-08 / KNOW-000063 | TAIWR-001～016覆盖签名、service pin/epoch、operation/request digest、fresh nonce、record digest、严格解析和GetRequest恢复；16个矩阵场景均已通过18项专项测试验收，标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；CI Run 46411915983，head 470a5ac6f586586ad11aedaac533e23ab6a44613。 |
 
 | provider-grant-floor-witness-time-authority-policy-history-external-anchor-reference-v1.csv | 外部单调锚定本地参考模型测试矩阵 / ASSET-000118 | 项目原创本地合成测试场景 | 2026-11-30 | 本地协议参考模型，非生产服务或独立故障域证明 | CH17 / Round116-TAI-10 / KNOW-000063 | TAIEM-001～TAIEM-010覆盖归档read-back、Root CAS、幂等、回滚/分叉、Continuity未确认提交及unknown outcome恢复；等待CI验收。TAIEA-001～020仍未执行。 |
+
+
+| provider-grant-floor-witness-time-authority-policy-history-external-anchor-reference-v1.csv | 外部单调锚定本地参考模型测试矩阵 / ASSET-000118 | 项目原创本地合成测试场景 | 2026-11-30 | 本地协议参考模型；非生产服务或独立故障域证明 | CH17 / Round116-TAI-10 / KNOW-000063 | TAIEM-001～TAIEM-010共10/10通过Knowledge Quality Run 46419016168（提交cef69166f4403645fe1a75eb3605e55202877a40）；1270 tests、CH12通过、strict lint 0 errors。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；TAIEA-001～020仍未执行。 |

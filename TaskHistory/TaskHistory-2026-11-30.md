@@ -321,3 +321,13 @@
 - Added a dedicated ASSET-000118 local-model test matrix. All results are pending CI at this point; TAIEA-001..020 remain PROPOSED_NOT_APPROVED / NOT_RUN.
 - Critical boundary: Root, Continuity and archive are in-process fakes in one rollback domain. No quorum consensus, independent administrators/backups, WORM, network, mTLS, RBAC, HSM/KMS, dual-control or production service is implemented.
 - Status: IMPLEMENTATION_IN_PROGRESS; local model only, NOT_PRODUCTION_VALIDATION.
+
+
+### Round116-TAI-10 local reference model — CI验收结果
+
+- **修复提交：** `cef69166f4403645fe1a75eb3605e55202877a40`，main；修复Continuity对已提交但未确认Root position的幂等补写，使原request ID恢复可完成连续性确认。
+- **CI：** [Knowledge Quality Run 46419016168](https://github.com/rexyll/cnc-knowledge/actions/runs/46419016168)，head SHA与修复提交一致；两个必需Job均completed/success。
+- **专项测试：** TAIEM-001～TAIEM-010共10/10通过；覆盖archive read-back、Root/Continuity顺序、幂等与ID冲突、local rollback/unanchored/fork、Continuity outage、unknown outcome恢复、archive tamper和canonical JSON拒绝。
+- **全库：** 1270 tests；CH12数值资源Job success；strict knowledge lint PASS（22 chapters、222 Markdown、728 internal links、262 entities、240 relationships、428 sources、837 chapter source citations，0 errors）。
+- **矩阵：** ASSET-000118 / TAIEM-001～TAIEM-010标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，并关联CI run与commit。
+- **边界：** 所有组件仍是同进程fakes；没有远端quorum、独立Root/Continuity管理与备份域、WORM、mTLS/RBAC、HSM/KMS或真实灾备。TAIEA-001～TAIEA-020仍PROPOSED_NOT_APPROVED / NOT_RUN。仅协议逻辑本地合成验收，不是生产防回滚证明。
