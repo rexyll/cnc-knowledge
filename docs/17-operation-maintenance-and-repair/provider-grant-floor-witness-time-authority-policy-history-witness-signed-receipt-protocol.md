@@ -54,3 +54,13 @@ ASSET-000115：TAIWR-001～TAIWR-016，初始均为PROPOSED_NOT_APPROVED / NOT_R
 - 本轮回执模块（实施后）：scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness_receipt.py
 - 本轮专项测试（实施后）：tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness_receipt.py
 - 场景矩阵：resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-witness-signed-receipt-v1.csv
+
+## 7. 实现与最终CI验收（2026-11-30）
+
+已实现模块`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness_receipt.py`和专项测试`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness_receipt.py`。当前接口包含`PolicyHistoryWitnessServiceTrust`、`PolicyHistoryWitnessServiceResponse`、`VerifiedPolicyHistoryWitnessServiceReceipt`、`InProcessSignedPolicyHistoryWitnessService`、`policy_history_witness_service_request_digest`、`new_policy_history_witness_challenge_nonce`和`verify_policy_history_witness_service_response`。
+
+服务回执使用独立Ed25519 key；canonical request digest只覆盖逻辑操作及载荷，客户端challenge nonce作为另一独立签名claim绑定一次调用。客户端使用域外固定service ID/key ID/public-key fingerprint/service epoch/trust revision。验签严格校验canonical envelope、重复/未知字段、签名、请求上下文和record字段；GetRequest以新nonce恢复原mutation record。
+
+**CI：** [Knowledge Quality Run 46411915983](https://github.com/rexyll/cnc-knowledge/actions/runs/46411915983)，head `470a5ac6f586586ad11aedaac533e23ab6a44613`，成功。回执专项18/18；全库1242 tests / 40 skipped；CH12 143 tests；strict knowledge lint 0 errors；结构/数据质量0 errors、5 warnings；CH17离线模拟30/30，failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+
+**状态：LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。** In-process facade为单进程合成服务，不提供持久性或独立故障域；没有remote HTTP/gRPC、mTLS/client AuthN/RBAC、linearizable storage、durable request journal、KMS/HSM、WORM或Witness自身rollback protection。合法服务密钥在服务整体回滚后仍能对旧状态签署fresh-nonce receipt；nonce只防原样跨请求重放，不提供状态最新性证明。

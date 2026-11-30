@@ -1073,3 +1073,9 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - [签名回执与客户端验证协议](./provider-grant-floor-witness-time-authority-policy-history-witness-signed-receipt-protocol.md) — 独立service identity、Ed25519 receipt claims、域外trust pin、challenge nonce和新鲜度边界。
 - [TAIWR-001～TAIWR-016矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-witness-signed-receipt-v1.csv) — 当前全部PROPOSED_NOT_APPROVED / NOT_RUN。
 - **边界：** in-process签名封装仅用于本地测试；不能证明状态最新或防持钥服务整体回滚；无remote service、mTLS/RBAC、linearizable read、durable journal、WORM或独立故障域。
+
+**Round114-TAI-08实现与验收：**
+
+- 实现：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness_receipt.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness_receipt.py`。
+- 18/18专项测试通过，覆盖16项TAIWR场景；[Knowledge Quality Run 46411915983](https://github.com/rexyll/cnc-knowledge/actions/runs/46411915983) head `470a5ac6f586586ad11aedaac533e23ab6a44613`。全库1242 tests / 40 skipped，CH12 143，strict lint 0 errors，结构检查0 errors/5 warnings，CH17离线模拟30/30。
+- **仅本地合成验收：** 无远端Witness、mTLS/RBAC、linearizable storage、durable request journal、WORM或独立故障域。receipt不能证明服务端状态最新，也不能阻止持钥服务整体回滚。

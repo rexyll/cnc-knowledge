@@ -2292,3 +2292,13 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **交付/资产：** 专题文档、receipt模块、16项测试、ASSET-000115矩阵。
 - **验收：** 签名、pin/epoch、请求摘要、nonce和record绑定，篡改/重放拒绝，GetRequest恢复；仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **状态：** IN_PROGRESS；协议与场景矩阵登记，代码待实现。
+
+## Round114-TAI-08最终验收记录
+
+- 新增Time Authority policy-history专用Ed25519签名回执模块及18项专项单测；16项TAIWR矩阵场景全部覆盖。
+- 签名服务身份key与PolicyHistoryAuthority策略checkpoint key分离；客户端域外固定Witness ID/key ID/public-key fingerprint/service epoch/trust revision；receipt claims绑定operation、policy/request ID、canonical request digest、fresh challenge nonce及返回record digest。
+- CI [Run 46411915983](https://github.com/rexyll/cnc-knowledge/actions/runs/46411915983) head `470a5ac6f586586ad11aedaac533e23ab6a44613`：18/18专项测试通过；全库1242 tests / 40 skipped；CH12 143；strict lint 0 errors；结构检查0 errors/5 warnings；CH17离线模拟30/30、无外部连接/业务写入。
+- ASSET-000115 TAIWR-001～016全部`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+- 仅本地合成封装验收；无remote service、mTLS/RBAC、linearizable store、durable journal、WORM、独立故障域或service anti-rollback。签名回执不是状态最新性证明。
+
+**Round114状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；生产服务门禁保持未完成。**

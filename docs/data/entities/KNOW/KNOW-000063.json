@@ -7,7 +7,8 @@
     "Round111-TAI-05",
     "Historical TSA certificate status validation",
     "Round112-TAI-06",
-    "Round113-TAI-07"
+    "Round113-TAI-07",
+    "Round114-TAI-08"
   ],
   "description": "定义RFC 3161 TSA signer证书在genTime±Accuracy区间的CRL/OCSP撤销状态验证、历史信任策略快照、密钥失陷回溯和证据原始字节绑定；当前已通过本地Direct Complete CRL及严格离线OCSP测试，仍非生产PKI验证。",
   "primary_chapter": "CH17",
@@ -35,12 +36,15 @@
     "Round112",
     "Round113",
     "External Anchor",
-    "Monotonicity Witness"
+    "Monotonicity Witness",
+    "Round114",
+    "WitnessReceipt",
+    "Ed25519 service receipt"
   ],
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-11-30T12:37:00+08:00",
-  "updated_at": "2026-11-30T19:22:00+08:00",
+  "updated_at": "2026-11-30T19:45:00+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -51,7 +55,7 @@
   ],
   "attributes": {
     "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-validation-and-historical-trust.md",
-    "article_version": "1.6",
+    "article_version": "1.7",
     "reviewed_on": "2026-11-30",
     "content_scope": "Direct-issuer CRL and strict nonce-bound OCSP offline verification, in-memory raw evidence Bundle/read-back, CRL/OCSP conflict adjudication, independently signed Root compromise event replay, and signed TrustPolicySnapshot history anti-rollback model; all REV-001..REV-030 local synthetic tests pass, but external WORM/anchor, HSM/KMS, durable quarantine and production TSA/PKI/provider integration remain pending",
     "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-evidence-v1.csv",
@@ -83,7 +87,18 @@
     "policy_history_witness_status": "LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION",
     "policy_history_witness_ci_run": "46407034744",
     "policy_history_witness_ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46407034744",
-    "policy_history_witness_commit": "1d7c1a63a543fe81d68927605ca97fc61e99f1a3"
+    "policy_history_witness_commit": "1d7c1a63a543fe81d68927605ca97fc61e99f1a3",
+    "policy_history_witness_receipt_document": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-witness-signed-receipt-protocol.md",
+    "policy_history_witness_receipt_module": "scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness_receipt.py",
+    "policy_history_witness_receipt_tests": "tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness_receipt.py",
+    "policy_history_witness_receipt_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-witness-signed-receipt-v1.csv",
+    "policy_history_witness_receipt_asset_id": "ASSET-000115",
+    "policy_history_witness_receipt_status": "LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION",
+    "policy_history_witness_receipt_ci_run": "46411915983",
+    "policy_history_witness_receipt_ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46411915983",
+    "policy_history_witness_receipt_commit": "0a95e5cd2948aa44bc7e01c1d994247f87175674",
+    "policy_history_witness_receipt_test_commit": "470a5ac6f586586ad11aedaac533e23ab6a44613",
+    "policy_history_witness_receipt_test_count": "18/18"
   },
-  "notes": "REV-001..REV-030 all have local synthetic test pass records (30/30). REV-030 signed TrustPolicySnapshot history verifier passed 20 dedicated tests in Knowledge Quality Run 46395950546 (1189 tests, 40 skipped; CH12 143; lint 0 errors). It verifies canonical raw snapshot bytes, per-revision PolicyHistoryAuthority signatures, contiguous hash links, exact readback, and separately signed first/head checkpoint. The authority pin and latest checkpoint must be held outside the rollbackable history store; if both history and checkpoint are rolled back together, this local verifier cannot detect coordinated rollback. No external WORM/transparency log/HSM/KMS/monotonic hardware counter, durable quarantine, real TSA/PKI or provider integration is implemented. All results are NOT_PRODUCTION_VALIDATION. Round112-TAI-06 adds a single-host SQLite adapter for signed TrustPolicySnapshot history. The adapter stores exact snapshot BLOBs and record fields, serializes appends with BEGIN IMMEDIATE, rejects ordinary UPDATE/DELETE via triggers, and verifies restored history using caller-supplied external checkpoint and PolicyHistoryAuthoritySnapshot. These inputs are not stored in SQLite. The implementation passed Knowledge Quality Run 46404138116 with 18/18 adapter tests (repository 1207 tests / 40 skipped; CH12 143; strict lint 0 errors); ASSET-000113 TAISQL-001..TAISQL-018 are LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION; not WORM, not production anti-rollback, and not power-loss certification. CI evidence head SHA matches implementation commit 94cc475d321ebbc839f0bd6d30f57b8bea6c7835. CH17 offline simulation reported 30/30, failed=0, business_test_status=NOT_RUN, external_connections=NO, writes=NO. This remains a single-host local SQLite model, not WORM or production anti-rollback. Round113-TAI-07 specifies a separate typed Monotonic Checkpoint Witness for Time Authority policy history. It deliberately does not reuse Provider Grant Floor migration-attestation claims; the policy-specific Witness stores the complete signed checkpoint, separate monotonic sequence, previous record digest, and request idempotency semantics. Planned implementation is a volatile in-memory reference fake only; no external Witness service, separate failure domain, mTLS/RBAC, signed service receipt, WORM or production anti-rollback is delivered. Round113-TAI-07 implementation slice added a typed PolicyHistoryCheckpointWitness protocol, full signed checkpoint record, independent monotonic witness sequence, previous-record digest, dual-field CAS and request idempotency. A volatile InMemory fake and SQLite store bootstrap/publish/verify helpers are implemented with 17 synthetic tests, pending repository CI. No remote service, service-signed receipt, mTLS/RBAC, WORM or production independent failure domain. Round113-TAI-07 typed PolicyHistoryCheckpointWitness and InMemory fake passed 17/17 synthetic tests in Knowledge Quality Run 46407034744 (repository 1224 tests / 40 skipped; CH12 143; strict lint 0 errors). ASSET-000114 TAIWIT-001..TAIWIT-017 are LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION. The fake is volatile and process-local only; there is no remote Witness service, authenticated service receipt, mTLS/RBAC, WORM, independent production failure domain or production anti-rollback."
+  "notes": "REV-001..REV-030 all have local synthetic test pass records (30/30). REV-030 signed TrustPolicySnapshot history verifier passed 20 dedicated tests in Knowledge Quality Run 46395950546 (1189 tests, 40 skipped; CH12 143; lint 0 errors). It verifies canonical raw snapshot bytes, per-revision PolicyHistoryAuthority signatures, contiguous hash links, exact readback, and separately signed first/head checkpoint. The authority pin and latest checkpoint must be held outside the rollbackable history store; if both history and checkpoint are rolled back together, this local verifier cannot detect coordinated rollback. No external WORM/transparency log/HSM/KMS/monotonic hardware counter, durable quarantine, real TSA/PKI or provider integration is implemented. All results are NOT_PRODUCTION_VALIDATION. Round112-TAI-06 adds a single-host SQLite adapter for signed TrustPolicySnapshot history. The adapter stores exact snapshot BLOBs and record fields, serializes appends with BEGIN IMMEDIATE, rejects ordinary UPDATE/DELETE via triggers, and verifies restored history using caller-supplied external checkpoint and PolicyHistoryAuthoritySnapshot. These inputs are not stored in SQLite. The implementation passed Knowledge Quality Run 46404138116 with 18/18 adapter tests (repository 1207 tests / 40 skipped; CH12 143; strict lint 0 errors); ASSET-000113 TAISQL-001..TAISQL-018 are LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION; not WORM, not production anti-rollback, and not power-loss certification. CI evidence head SHA matches implementation commit 94cc475d321ebbc839f0bd6d30f57b8bea6c7835. CH17 offline simulation reported 30/30, failed=0, business_test_status=NOT_RUN, external_connections=NO, writes=NO. This remains a single-host local SQLite model, not WORM or production anti-rollback. Round113-TAI-07 specifies a separate typed Monotonic Checkpoint Witness for Time Authority policy history. It deliberately does not reuse Provider Grant Floor migration-attestation claims; the policy-specific Witness stores the complete signed checkpoint, separate monotonic sequence, previous record digest, and request idempotency semantics. Planned implementation is a volatile in-memory reference fake only; no external Witness service, separate failure domain, mTLS/RBAC, signed service receipt, WORM or production anti-rollback is delivered. Round113-TAI-07 implementation slice added a typed PolicyHistoryCheckpointWitness protocol, full signed checkpoint record, independent monotonic witness sequence, previous-record digest, dual-field CAS and request idempotency. A volatile InMemory fake and SQLite store bootstrap/publish/verify helpers are implemented with 17 synthetic tests, pending repository CI. No remote service, service-signed receipt, mTLS/RBAC, WORM or production independent failure domain. Round113-TAI-07 typed PolicyHistoryCheckpointWitness and InMemory fake passed 17/17 synthetic tests in Knowledge Quality Run 46407034744 (repository 1224 tests / 40 skipped; CH12 143; strict lint 0 errors). ASSET-000114 TAIWIT-001..TAIWIT-017 are LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION. The fake is volatile and process-local only; there is no remote Witness service, authenticated service receipt, mTLS/RBAC, WORM, independent production failure domain or production anti-rollback. Round114-TAI-08 adds a policy-history-specific Ed25519 Witness service receipt with out-of-band service identity/key/epoch pinning, RFC8785 canonical envelope, a request digest for logical operation payload distinct from each caller-generated 256-bit challenge nonce, and signed binding to the returned Witness record. Eighteen dedicated tests covering all 16 TAIWR matrix categories passed in Knowledge Quality Run 46411915983 (repository 1242 tests / 40 skipped; CH12 143; strict lint 0 errors; knowledge structure/data quality 0 errors and 5 warnings; CH17 offline simulation 30/30, failed=0, external_connections=NO, writes=NO). ASSET-000115 TAIWR-001..016 are LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION. The implementation is an in-process volatile facade only: no remote service, mTLS/RBAC, linearizable storage, durable request journal, KMS/HSM, WORM, separate failure domain or Witness-own anti-rollback. A pinned service signature authenticates a specific response but does not prove service state freshness or prevent a legitimate key holder from signing an old state after full service rollback."
 }

@@ -1981,3 +1981,13 @@
 - **交付：** 回执模块、专项测试、协议文档、CSV矩阵及CH17计划/README、资源索引和历史同步。
 - **验收：** 16项专项测试 + 全库Knowledge Quality、CH12、strict lint；通过结果仅记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **状态：** IN_PROGRESS（协议/矩阵登记后再实现）；不改变R111-11和生产PKI审批。
+
+## Round114-TAI-08最终本地合成验收（2026-11-30）
+
+- **实现：** 新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness_receipt.py`，提供独立Ed25519 Witness service receipt、域外service trust pin、RFC 8785 canonical envelope、服务epoch绑定、客户端fresh challenge nonce和请求/record摘要验签；仅提供`InProcessSignedPolicyHistoryWitnessService(local_only=True)`合成封装。
+- **专项测试：** 18/18通过，覆盖16个TAIWR场景类别，包括签名、service/key pin、epoch、operation/policy/request/digest、nonce重放、记录摘要篡改、严格envelope解析、GetRequest恢复/NOT_FOUND；额外验证request digest与单次challenge nonce分离以及receipt key与PolicyHistoryAuthority key分离。
+- **CI：** [Knowledge Quality Run 46411915983](https://github.com/rexyll/cnc-knowledge/actions/runs/46411915983)，head `470a5ac6f586586ad11aedaac533e23ab6a44613`；两个必需Job成功。
+- **全库结果：** 1242 tests / 40 skipped；CH12 143 tests通过；严格knowledge lint 0 errors，结构/数据质量阶段0 errors、5 warnings；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **资产：** ASSET-000115 / TAIWR-001～TAIWR-016全部标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；每行记录CI Run与实现/测试提交。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **生产限制：** 服务只是单进程易失封装；无remote service、mTLS、client AuthN/RBAC、linearizable storage、durable request journal、KMS/HSM、WORM、独立故障域或Witness自身anti-rollback。签名只证明被pin私钥签过本次响应，不证明状态最新；持钥服务整体回滚后仍可能用fresh nonce签发旧record。

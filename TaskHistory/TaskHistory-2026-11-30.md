@@ -269,3 +269,13 @@
 - **计划：** 传输无关receipt envelope、域外service trust pin、fresh challenge nonce、in-process signed fake、客户端验签器和16项专项测试；同步CH17文档与ASSET-000115。
 - **状态：** IN_PROGRESS；协议/矩阵登记，代码和CI待执行。
 - **生产限制：** 不含remote service、mTLS/client AuthN/RBAC、linearizable storage proof、durable request journal、KMS/HSM、WORM、独立服务故障域或service rollback protection。持钥服务回滚后仍能用fresh nonce签旧record。
+
+## Round114-TAI-08最终本地合成验收（2026-11-30）
+
+- **实现模块：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness_receipt.py`；专项测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness_receipt.py`。
+- **安全语义：** 独立Ed25519服务签名key；域外固定Witness ID/key ID/public key fingerprint/service epoch/trust revision；RFC8785严格canonical envelope；逻辑request digest与每次调用challenge nonce分离；签名回执绑定operation、policy/request范围、record sequence/checkpoint/previous/record digest；GetRequest新nonce精确恢复。
+- **专项测试：** 18/18通过，覆盖TAIWR-001～016的16个矩阵场景，包括恶意签名/记录篡改、wrong pin/epoch、跨operation/policy/request、摘要与nonce错配、duplicate/extra JSON field、bad JSON/base64、oversized envelope和恢复/NOT_FOUND。
+- **CI：** [Knowledge Quality Run 46411915983](https://github.com/rexyll/cnc-knowledge/actions/runs/46411915983)，head `470a5ac6f586586ad11aedaac533e23ab6a44613`，两个必需Job成功。全库1242 tests / 40 skipped；CH12 143；strict lint 0 errors；结构/数据质量0 errors、5 warnings；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **资产：** ASSET-000115 / TAIWR-001～TAIWR-016全标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **限制：** in-process facade单进程易失；没有远端服务、mTLS/RBAC、linearizable storage、durable request journal、KMS/HSM、WORM、独立故障域或Witness自身anti-rollback。receipt证明被pin key签署特定响应，但不能证明状态最新或抵御合法服务端整体回滚。
