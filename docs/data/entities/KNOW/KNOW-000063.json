@@ -1,0 +1,54 @@
+{
+  "entity_id": "KNOW-000063",
+  "entity_type": "knowledge_article",
+  "canonical_name": "Time Authority TSA证书撤销证据与历史信任验证",
+  "english_name": "Time Authority TSA certificate revocation evidence and historical trust validation",
+  "aliases": [
+    "Round111-TAI-05",
+    "Historical TSA certificate status validation"
+  ],
+  "description": "定义RFC 3161 TSA signer证书在genTime±Accuracy区间的CRL/OCSP撤销状态验证、历史信任策略快照、密钥失陷回溯、证据原始字节绑定和离线验证边界；当前仅为任务方案，尚未实现或生产验收。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH15",
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "Root可信时间证明",
+    "Time Authority",
+    "证书撤销与历史信任"
+  ],
+  "tags": [
+    "CH17",
+    "Round111",
+    "Time Authority",
+    "RFC3161",
+    "RFC5280",
+    "RFC6960",
+    "CRL",
+    "OCSP",
+    "PKI",
+    "historical validation"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-11-30T12:37:00+08:00",
+  "updated_at": "2026-11-30T12:37:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [
+    "SRC-000429",
+    "SRC-000430"
+  ],
+  "attributes": {
+    "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-validation-and-historical-trust.md",
+    "article_version": "0.1",
+    "reviewed_on": "2026-11-30",
+    "content_scope": "Planned offline/local-only CRL and OCSP evidence validation plus immutable historical trust snapshots; no external PKI, TSA or production validation",
+    "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-evidence-v1.csv",
+    "asset_id": "ASSET-000109"
+  },
+  "notes": "Plan and normative-source mapping only. All 30 test scenarios remain PROPOSED_NOT_APPROVED / NOT_RUN; the verifier is not implemented."
+}
