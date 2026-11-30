@@ -229,6 +229,14 @@ def _load_certificate(raw: bytes, label: str) -> x509.Certificate:
         raise TimeAuthorityIntegrityError(f"{label} could not be parsed") from exc
 
 
+def _certificate_spki_sha256(certificate: x509.Certificate) -> str:
+    raw = certificate.public_key().public_bytes(
+        serialization.Encoding.DER,
+        serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    return hashlib.sha256(raw).hexdigest()
+
+
 def _verify_signature(certificate: x509.Certificate, algorithm: str, signature: bytes, payload: bytes) -> None:
     key = certificate.public_key()
     try:
