@@ -2363,3 +2363,13 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **测试：** ASSET-000119 / TAIDB-001～TAIDB-010；覆盖重启、identity/epoch pin、CAS、幂等、冲突、continuity gap/fork、journal状态顺序及持久化路径。
 - **限制：** Root、Continuity、Client Journal虽然使用不同SQLite文件，但仍在同一主机/管理/备份域；不构成独立故障域、WORM或生产anti-rollback。远端quorum、mTLS/RBAC、HSM/KMS、双人审批、独立备份和灾备未实现。
 - **状态：** 实现已提交；CI待验收。仅本地持久化参考模型，NOT_PRODUCTION_VALIDATION。
+
+
+### Round117-TAI-11 本地持久化参考实现 — CI验收结果
+
+- **提交：** `3c27bfc402de268163ee6b8abcdb9b4e39cbdcf9`（SQLite schema初始化事务修复）及 `741c5e1c696ca2c13ab328c6b077d5d98e89063f`（文档、矩阵与实体同步），均在main。
+- **CI：** [Knowledge Quality Run 46422074635](https://github.com/rexyll/cnc-knowledge/actions/runs/46422074635)，head SHA为741c5e1c...，两个必需Job均completed/success。
+- **专项测试：** TAIDB-001～TAIDB-010共10项通过；全库1281 tests / 40 skipped。
+- **结构/数据质量：** PASS，0 errors、5 warnings；严格知识校验PASS，0 errors。CH12数值资源Job success。
+- **矩阵：** ASSET-000119 / TAIDB-001～TAIDB-010标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，并关联Run 46422074635与commit。
+- **边界：** 三个SQLite文件虽分离，但仍处于同主机、同管理和潜在同备份/恢复域；不能证明Root与Continuity独立，也不能检测三个文件被一起回滚。无远端quorum、WORM、mTLS/RBAC、HSM/KMS、独立管理员/备份/灾备或生产部署。TAIEA-001～020继续保持PROPOSED_NOT_APPROVED / NOT_RUN。

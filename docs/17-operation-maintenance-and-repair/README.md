@@ -1119,3 +1119,6 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - Design note: [Durable Root / Continuity / Client Journal adapters](./provider-grant-floor-witness-time-authority-policy-history-external-anchor-sqlite-adapters.md).
 - Separate SQLite files model durable Root CAS/request outcomes, continuity proof positions, and exact client request bytes/state across process restarts. They remain one local administrative/backup failure domain and are not WORM or production anti-rollback.
 - ASSET-000119 / TAIDB-001..010 is pending CI; all production external-anchor scenarios TAIEA-001..020 remain unapproved/not run.
+
+
+**Round117-TAI-11 CI result:** [Run 46422074635](https://github.com/rexyll/cnc-knowledge/actions/runs/46422074635), commit `741c5e1c696ca2c13ab328c6b077d5d98e89063f`; both required jobs passed. TAIDB-001..010 passed; repository suite 1281 tests / 40 skipped; structure/data quality passed (0 errors, 5 warnings), strict knowledge validation passed (0 errors), and CH12 numerical resource job passed. ASSET-000119 is LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION. The SQLite files remain within one local administrative/backup domain; TAIEA-001..020 remain unapproved/not run.
