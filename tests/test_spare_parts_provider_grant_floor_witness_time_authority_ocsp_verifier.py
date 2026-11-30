@@ -116,13 +116,20 @@ class OCSPHistoricalTrustTests(unittest.TestCase):
         certificate=None, this_update=None, next_update=_MISSING, revocation_time=None,
         revocation_reason=x509.ReasonFlags.cessation_of_operation, include_nonce=True,
         include_responder_cert=True, extra_extension=None, signature_key=None,
+        responder_certificate=None, responder_signing_key=None,
     ):
         certificate = certificate or cls.tsa_cert
         this_update = this_update or (NOW-timedelta(hours=3))
         if next_update is _MISSING:
             next_update = NOW+timedelta(hours=3)
-        signer_cert = cls.responder_cert if responder == "delegate" else cls.ca_cert
-        signer_key = cls.responder_key if responder == "delegate" else cls.ca_key
+        signer_cert = (
+            responder_certificate or cls.responder_cert
+            if responder == "delegate" else cls.ca_cert
+        )
+        signer_key = (
+            responder_signing_key or cls.responder_key
+            if responder == "delegate" else cls.ca_key
+        )
         builder = (
             ocsp.OCSPResponseBuilder()
             .add_response(
@@ -308,12 +315,10 @@ class OCSPHistoricalTrustTests(unittest.TestCase):
         no_eku = self._build_leaf(
             wrong_key, "Responder missing EKU", (ExtendedKeyUsageOID.SERVER_AUTH,), critical_eku=False
         )
-        original_cert, original_key = self.responder_cert, self.responder_key
-        self.responder_cert, self.responder_key = no_eku, wrong_key
-        try:
-            response = self._response()
-        finally:
-            self.responder_cert, self.responder_key = original_cert, original_key
+        response = self._response(
+            responder_certificate=no_eku,
+            responder_signing_key=wrong_key,
+        )
         with self.assertRaisesRegex(TimeAuthorityIntegrityError, "lacks id-kp-OCSPSigning EKU"):
             self._verify(self._request(), response)
 
@@ -323,13 +328,12 @@ class OCSPHistoricalTrustTests(unittest.TestCase):
             key, "Expired OCSP responder", (ExtendedKeyUsageOID.OCSP_SIGNING,),
             critical_eku=False, not_after=NOW-timedelta(seconds=1),
         )
-        # Rebuild a matching response fixture using the expired responder.
-        original_cert, original_key = self.responder_cert, self.responder_key
-        self.responder_cert, self.responder_key = expired, key
-        try:
-            response = self._response()
-        finally:
-            self.responder_cert, self.responder_key = original_cert, original_key
+        # Build a matching response with this explicit expired responder;
+        # avoid changing shared class-level fixtures across test cases.
+        response = self._response(
+            responder_certificate=expired,
+            responder_signing_key=key,
+        )
         with self.assertRaisesRegex(TimeAuthorityIntegrityError, "validity does not cover producedAt"):
             self._verify(self._request(), response)
 
