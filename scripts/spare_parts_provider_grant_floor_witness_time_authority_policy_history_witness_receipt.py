@@ -13,7 +13,6 @@ import json
 import re
 import secrets
 from dataclasses import dataclass
-from types import MappingProxyType
 from typing import Any, Mapping
 
 import rfc8785
@@ -39,9 +38,9 @@ _CLAIMS_FORMAT = "cnc-time-authority-policy-history-witness-service-receipt-v1"
 _SIGNING_DOMAIN = b"cnc-time-authority-policy-history-witness-service-receipt-v1\x00"
 _REQUEST_DOMAIN = b"cnc-time-authority-policy-history-witness-service-request-v1\x00"
 _MAX_ENVELOPE_BYTES = 16 * 1024
-_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\\Z")
-_KEY_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\Z")
-_HEX_RE = re.compile(r"[0-9a-f]{64}\\Z")
+_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
+_KEY_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
+_HEX_RE = re.compile(r"[0-9a-f]{64}\Z")
 _OPERATIONS = {"INITIALIZE", "ADVANCE", "READ", "GET_REQUEST"}
 _CLAIMS_FIELDS = {
     "format", "witness_id", "service_epoch", "key_id", "operation",
