@@ -207,7 +207,9 @@ class PolicyHistoryWitnessSignedReceiptTests(unittest.TestCase):
         self._bootstrap()
         old_nonce, new_nonce = "d" * 64, "e" * 64
         response = self.service.read(POLICY_ID, challenge_nonce=old_nonce)
+        old_digest = policy_history_witness_service_request_digest("READ", challenge_nonce=old_nonce, policy_id=POLICY_ID)
         new_digest = policy_history_witness_service_request_digest("READ", challenge_nonce=new_nonce, policy_id=POLICY_ID)
+        self.assertEqual(old_digest, new_digest, "logical request digest is independent from one-call challenge nonce")
         with self.assertRaises(PolicyHistoryWitnessReceiptError):
             verify_policy_history_witness_service_response(
                 response, trust=self.trust, expected_operation="READ", expected_request_digest=new_digest,
@@ -295,6 +297,18 @@ class PolicyHistoryWitnessSignedReceiptTests(unittest.TestCase):
             verify_policy_history_witness_service_response(
                 response, trust=self.trust, expected_operation="READ", expected_request_digest=digest,
                 expected_challenge_nonce=nonce, expected_policy_id="other-policy", expected_request_id=None,
+            )
+        request_id = "tai08-bootstrap-001"
+        get_nonce = "6" * 64
+        get_response = self.service.get_request(request_id, challenge_nonce=get_nonce)
+        get_digest = policy_history_witness_service_request_digest(
+            "GET_REQUEST", challenge_nonce=get_nonce, request_id=request_id,
+        )
+        with self.assertRaises(PolicyHistoryWitnessReceiptError):
+            verify_policy_history_witness_service_response(
+                get_response, trust=self.trust, expected_operation="GET_REQUEST",
+                expected_request_digest=get_digest, expected_challenge_nonce=get_nonce,
+                expected_policy_id=None, expected_request_id="tai08-other-request",
             )
 
     def test_request_digest_mismatch_is_rejected(self):
