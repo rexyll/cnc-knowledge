@@ -60,6 +60,13 @@ class ExternalAnchorRecoveryCoordinator:
         proofs = self.continuity.get_proofs()
         self._validate_root_chain(commits)
 
+        # Resolve the client's durable outcome first. For an acknowledged
+        # request, a missing Root outcome is the primary rollback signal even
+        # when the surviving Continuity proof now appears ahead of Root.
+        commit = self.root.get_request(request_id, request_digest)
+        if commit is None and row["state"] != "PREPARED":
+            raise AnchorError("ROOT_COMMIT_MISSING")
+
         # A continuity witness may only be an exact prefix of the Root log.
         if len(proofs) > len(commits):
             raise AnchorError("CONTINUITY_AHEAD_OF_ROOT")
@@ -69,10 +76,7 @@ class ExternalAnchorRecoveryCoordinator:
                     proof.commit_digest != self._commit_digest(commit)):
                 raise AnchorError("TRUST_DOMAIN_CONFLICT")
 
-        commit = self.root.get_request(request_id, request_digest)
         if commit is None:
-            if row["state"] != "PREPARED":
-                raise AnchorError("ROOT_COMMIT_MISSING")
             # Do not confuse an absent request outcome with a commit; only
             # report retryable when the complete continuity prefix is sound.
             return {"status": "RETRYABLE_NOT_COMMITTED", "request_id": request_id,
