@@ -977,3 +977,10 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - `ProviderAdapter.local_only`与`TimeEvidenceVerifier.local_only`形成边界门禁；local-only verifier拒绝非本地Adapter，且在advance/recover进行Provider I/O或改变提交状态前生效。
 - verifier异常会将请求置为`QUARANTINED`，不得归档或进入`TOKEN_DURABLE`；验证通过后仍执行原始Token bytes精确归档/read-back；`get_time_evidence()`读取时也通过同一注入Verifier复验。
 - ADP-028～ADP-032新增5项本地测试，包含Verifier显式True、False/None/异常失败关闭及证据读取复验；[Knowledge Quality Run 46348282179](https://github.com/rexyll/cnc-knowledge/actions/runs/46348282179)两个必需Job通过：全库1039 tests/40 skipped、CH12 143、lint 0 errors/5 warnings、CH17离线30/0失败，无外部连接/业务写入。该切片不实现真实RFC 3161密码学验证，也不接入供应商。
+
+## Round111-TAI-04 — RFC 3161 DER/CMS离线Token验证器（ASSET-000108）
+
+- [RFC 3161离线Token验证器原型说明](./provider-grant-floor-witness-time-authority-rfc3161-verifier-prototype.md) — asn1crypto解析TimeStampReq/CMS SignedData/TSTInfo/ESS标识；OpenSSL `ts -verify`对原始请求/Token和显式CA bundle做签名与证书路径验证；验证器保持`local_only=True`。
+- [TST-001～TST-015测试矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-rfc3161-verifier-v1.csv) — 15项真实DER/CMS格式的本地测试向量，覆盖有效Token、错误CA/签名/imprint/nonce/policy/算法/contentType、多SignerInfo、缺ESS标识、Accuracy越界、尾随DER、OpenSSL不可用和字节保真。
+- **最终CI：** [Knowledge Quality Run 46350378435](https://github.com/rexyll/cnc-knowledge/actions/runs/46350378435)两个必需Job成功：全库1054 tests/40 skipped，CH12 143 tests，strict lint 0 errors/5 warnings，CH17离线30/0失败且无外部连接/业务写入。
+- **边界：** 只证明本地临时CA/TSA测试证书下的结构、请求绑定、签名和显式信任根验证原型；不证明真实TSA、可信UTC、CRL/OCSP/长期撤销证据、C1/C2或生产PKI。

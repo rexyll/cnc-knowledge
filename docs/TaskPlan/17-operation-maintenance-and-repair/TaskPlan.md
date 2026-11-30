@@ -2131,7 +2131,7 @@
   4. 不实现在线TSA客户端、Provider C1/C2、权威NOT_ACCEPTED、CRL/OCSP/长期撤销证据、可信UTC溯源/holdover、多TSA quorum、HSM、SLO或Root/Anchor接入；上述仍独立阻塞。
 - **交付物：** RFC 3161 verifier模块；`asn1crypto`锁定依赖；OpenSSL离线测试fixture生成器/专项unittest；ASSET-000108 / TST-001起的本地验证矩阵；CH17技术文档、README、ASSET-INDEX、根/章节计划与TaskHistory同步。
 - **验收标准：**
-  - 在CI Ubuntu环境中检测OpenSSL版本和`ts -verify`能力；缺少二进制或命令异常时fail-closed，不静默绕过。
+  - 在CI Ubuntu环境确认OpenSSL可执行且`ts -verify`功能可用；缺少二进制、执行超时或命令异常时fail-closed，不静默绕过。
   - 使用临时CA与具备critical timestamping EKU的TSA测试证书，能生成真实DER request/token；合法请求/Token/证书路径验证通过。
   - 篡改签名、错误CA/链、错误imprint、算法OID不允许、nonce不匹配、policy不匹配、错误TSTInfo contentType、额外SignerInfo、无ESS证书标识、无效Accuracy、非DER/尾随数据均拒绝。
   - Request与Token的原始字节摘要在验证器外层不发生重写；验证器不输出重签或规范化Token。
@@ -2141,4 +2141,6 @@
   - Knowledge Quality两个必需Job通过，严格知识库lint无新增error。
 - **官方协议依据：** RFC 3161（TimeStampReq、TimeStampToken、TSTInfo、nonce、policy、genTime、Accuracy）；RFC 5816（ESSCertIDv2）；RFC 5652（CMS SignedData）；OpenSSL官方`openssl-ts`命令的`-verify/-token_in/-queryfile/-CAfile/-untrusted/-attime`语义。
 - **限制：** 即使本地签名测试通过，也只说明离线测试证书下的结构/签名/路径验证原型可执行；不证明真实TSA时钟可信、证书状态在历史时刻有效、服务C1/C2或生产Root/Anchor安全。R111-11继续BLOCKING，ADR-111-002/003/004继续PROPOSED / NOT APPROVED。
-- **状态：** PLANNED。
+- **状态：** DONE（仅本地真实DER/CMS测试向量、TimeStampReq/TSTInfo绑定、OpenSSL签名/显式CA路径验证及15项离线测试；Knowledge Quality Run 46350378435两个必需Job通过）。
+
+**验收边界：** 本子任务DONE不代表真实TSA、可信UTC、历史CRL/OCSP、serial全局唯一、Provider C1/C2或生产PKI/Root/Anchor通过。验证器保持`local_only=True`，R111-11继续BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。

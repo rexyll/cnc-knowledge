@@ -94,3 +94,14 @@
 - **安全边界：** 本地临时CA/TSA密钥仅在测试临时目录创建，不进入Git；验证器保持local_only=True。无外部TSA连接、无生产证书、无C1/C2或可信UTC结论；CRL/OCSP长期撤销、UTC traceability/holdover、Root/Anchor生产集成另行规划。
 - **交付与验收：** RFC3161 verifier模块、依赖、OpenSSL离线fixture和正负向测试、ASSET-000108矩阵、CH17正文/索引/README/历史同步；最终由Knowledge Quality两个必需Job验收。
 - **状态：** PLANNED；R111-11继续BLOCKING，ADR-111-002/003/004仍PROPOSED / NOT APPROVED。
+
+## Round111-TAI-04 — RFC 3161 DER/CMS离线Token验证器最终验收（2026-11-30）
+
+- **规划提交：** `b143b5c9f97a62d3a882581856ef69e20089da16`；先登记任务节点和离线边界。
+- **实现提交：** `62627ef97dcb4687b0a96286fb0a8a3c3425cdc7`，新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_rfc3161_verifier.py`、15项专项测试的初始版本及`asn1crypto==1.5.1`依赖。追加负向用例与修复提交：`a1ab5643a4af408c9f79c18ca2c0f787571be272`、`1f6874c7b49c45fab93fc42e9a2b433d507fe879`、`e8cb36f8fbb892ba5a8e5346e1a35563dc722908`。
+- **实现：** asn1crypto严格解析原始TimeStampReq DER、CMS ContentInfo/SignedData、TSTInfo、SignerInfo与ESSCertID/ESSCertIDv2；校验SHA-256 imprint、nonce、policy、serial、genTime和Accuracy。OpenSSL`ts -verify`按原始request/token、显式CA bundle、可选untrusted链及Token genTime执行签名/证书路径检查。原始DER只写入临时文件供验证，不重新编码、不替换Token。
+- **隔离边界：** `OpenSSLTimeStampTokenVerifier.local_only=True`；不允许用于非本地Provider Adapter。临时CA/TSA密钥仅由测试在临时目录创建；无外部TSA连接、无真实Provider、无生产证书/密钥。Accuracy缺失时必须传入有限正数的policy bound；本原型仅接收该数值，不负责企业policy批准或revision管理。
+- **测试：** TST-001～TST-015共15项，覆盖有效真实DER/CMS测试Token、Accuracy fallback、错误CA、签名篡改、错误imprint/nonce/policy、SHA-1请求、错误eContentType、多SignerInfo、缺少ESS标识、Accuracy越界、尾随DER、OpenSSL不可用及Token原始字节不变。
+- **CI最终验收：** [Knowledge Quality Run 46350378435](https://github.com/rexyll/cnc-knowledge/actions/runs/46350378435)对应最终实现提交`e8cb36f8fbb892ba5a8e5346e1a35563dc722908`，两个必需Job均success。全库1054 tests / OK (skipped=40)；新增RFC 3161 15项全部PASS；CH12 143 tests通过；strict knowledge lint 0 errors / 5 warnings；CH17离线模拟30项、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **失败透明记录：** 首轮扩大负向测试时Run 46350179109因asn1crypto动态TSTInfo OctetString字段错误使用字节赋值而ERROR；改为通过ParsableOctetString的ASN.1对象赋值后，Run 46350291384仍因旧解析对象缓存而未真正改变Accuracy，测试未触发拒绝分支；最终将重新编码后的TSTInfo ASN.1对象直接赋回encapsulated content，Run 46350378435通过。两次失败均保留，不覆盖。
+- **状态边界：** 子任务DONE只代表本地真实DER/CMS结构与OpenSSL签名/显式信任根验证原型。未验证CRL/OCSP/历史撤销、可信UTC溯源/holdover、全局serial唯一、真实Provider C1/C2、HSM、分布式证据归档或生产Root/Anchor。R111-11继续BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。

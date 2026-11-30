@@ -809,3 +809,11 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - ASSET-000107扩展ADP-028～ADP-032，覆盖可注入Verifier、Token原始字节保真、非本地Adapter提交/恢复前置拒绝、Verifier异常以及False/None fail-closed。
 - [Knowledge Quality Run 46348282179](https://github.com/rexyll/cnc-knowledge/actions/runs/46348282179)已通过；ADP-001～ADP-032共32项均标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 - SyntheticTimeEvidenceVerifier仅验证本地合成JSON Token，不是RFC 3161密码学验证器；未调用真实TSA/Provider。
+
+## Round111-TAI-04 — RFC 3161离线Token验证器（ASSET-000108）
+
+- [RFC 3161验证器正文](../../docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-rfc3161-verifier-prototype.md)记录DER/CMS结构、TimeStampReq/TSTInfo绑定、Accuracy和OpenSSL显式信任根验证边界。
+- `scripts/spare_parts_provider_grant_floor_witness_time_authority_rfc3161_verifier.py`与专项测试`tests/test_spare_parts_provider_grant_floor_witness_time_authority_rfc3161_verifier.py`。
+- `requirements-ch17-security.txt`固定asn1crypto 1.5.1；OpenSSL为CI系统依赖，测试私钥只在临时目录生成。
+- ASSET-000108 / TST-001～TST-015共15项由Knowledge Quality Run 46350378435通过；全部标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+- 不连接真实TSA；不验证CRL/OCSP、长期撤销、可信UTC、Provider C1/C2、HSM或生产Root/Anchor。
