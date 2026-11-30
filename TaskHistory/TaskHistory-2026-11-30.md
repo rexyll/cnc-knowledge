@@ -398,3 +398,11 @@
 - **全库测试：** 1303 tests / 40 skipped。
 - **质量检查：** Knowledge structure/data quality PASS（0 errors、5 warnings）；strict validation PASS（0 errors）；CH17离线模拟30/30、failed=0、external_connections=NO、writes=NO；CH12数值资源测试143/143通过。
 - **安全边界：** 审计链位于Client Journal同一SQLite文件，不是WORM或独立可信锚。测试确认Root、Continuity、Journal共同恢复旧快照时，新请求会消失且旧状态仍显得一致；本地模型无法检测此类协同回滚。所有结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round119-TAI-14 — 外部审计签名检查点（2026-11-30）
+
+- 新增Ed25519签名检查点模块与12项专项测试：RFC8785 canonical envelope、domain separation、signer/key/epoch/trust pin、撤销key、checkpoint sequence/previous digest、离线验签、导出导入及本地Root/Continuity/审计高水位比对。
+- 新增ASSET-000122与TAISC-001～TAISC-012矩阵；同步CH17文档、README、TaskPlan与KNOW-000063。
+- 本地单调存储为in-memory fake，仅用于协议测试；没有独立管理/备份域、WORM、远端线性一致存储、HSM/KMS或生产签名服务。签名不能证明状态最新，合法私钥持有人仍可对回滚状态重新签名。
+- 状态：等待Knowledge Quality CI；NOT_PRODUCTION_VALIDATION。

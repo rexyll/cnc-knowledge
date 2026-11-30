@@ -1145,3 +1145,6 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - 新增TAIRF-001～TAIRF-012故障注入/审计矩阵，关联ASSET-000121。
 - **安全边界：** 审计链与业务数据库位于同一Journal文件、同一主机和备份域。无外部签名检查点/WORM/独立管理域时，具备局部篡改检测能力，但攻击者可重写或共同回滚整条审计链；不得称为不可篡改审计或生产防回滚。
 - **状态：** TAIRF-001～TAIRF-012共12项矩阵场景通过；恢复协调器测试22/22通过；全库1303 tests / 40 skipped；知识结构/数据质量0 errors、5 warnings；strict validation 0 errors；CH17离线模拟30/30、failed=0；CH12数值资源测试143/143通过。证据：Knowledge Quality Run 46427722849 / commit ecb581f5cae985b63545ccf5a770670e83b13e8c。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。 NOT_PRODUCTION_VALIDATION。TAIEA-001～TAIEA-020仍为PROPOSED_NOT_APPROVED / NOT_RUN。
+
+
+外部审计签名检查点见 [Time Authority 外部审计签名检查点协议与本地参考模型](./provider-grant-floor-witness-time-authority-policy-history-external-audit-checkpoint.md)：采用Ed25519/RFC8785签名绑定Root、Continuity和恢复审计高水位，支持离线验签、导入导出、单调序列和本地状态比对。对应模块与12项TAISC测试矩阵为本地参考切片；内存存储fake不代表独立外部锚、WORM或生产防回滚。

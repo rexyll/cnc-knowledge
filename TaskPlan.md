@@ -2087,3 +2087,14 @@
 - 新增TAIRF-001～TAIRF-012故障注入/审计矩阵，关联ASSET-000121。
 - **安全边界：** 审计链与业务数据库位于同一Journal文件、同一主机和备份域。无外部签名检查点/WORM/独立管理域时，具备局部篡改检测能力，但攻击者可重写或共同回滚整条审计链；不得称为不可篡改审计或生产防回滚。
 - **状态：** TAIRF-001～TAIRF-012共12项矩阵场景通过；恢复协调器测试22/22通过；全库1303 tests / 40 skipped；知识结构/数据质量0 errors、5 warnings；strict validation 0 errors；CH17离线模拟30/30、failed=0；CH12数值资源测试143/143通过。证据：Knowledge Quality Run 46427722849 / commit ecb581f5cae985b63545ccf5a770670e83b13e8c。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。 NOT_PRODUCTION_VALIDATION。TAIEA-001～TAIEA-020仍为PROPOSED_NOT_APPROVED / NOT_RUN。
+
+
+## Round119-TAI-14 — 独立审计签名检查点（本地参考切片）
+
+- **目标：** 将Round118本地恢复审计哈希链提升为可离线导出、独立验签和跨域比对的签名检查点协议。
+- **协议：** RFC8785 canonical JSON；Ed25519签名；域分离；绑定signer/key/epoch/trust revision、checkpoint sequence/previous digest，以及Root、Continuity、Journal审计链高水位和摘要。
+- **实现：** 新增 `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_external_anchor_audit_checkpoint.py`，提供检查点签发、离线验签、精确导入、快照采集/比对和本地单调存储参考fake。
+- **失败关闭：** 签名/身份/epoch/key pin错误、撤销密钥、检查点序列/链错误、检查点存储回滚/分叉、Root/Continuity/Audit位置回退或同位置摘要重写均拒绝；本地状态领先检查点返回LOCAL_AHEAD_OF_CHECKPOINT，要求重新锚定，不误报回滚。
+- **测试矩阵：** ASSET-000122 / TAISC-001～TAISC-012；覆盖签名与离线验签、导出导入、篡改、错误pin/epoch、密钥撤销、单调CAS/链、检查点旧版本回滚、审计回滚/重写、Root回滚、本地领先状态。
+- **关键边界：** 本地store为同进程内存fake；签名私钥与trust pin在测试中由同一运行环境构造。没有独立管理员/备份域、WORM、远程线性一致服务、HSM/KMS、mTLS/RBAC或外部可信时间。签名证明被pin私钥签署了某个快照，不证明该快照是全局最新，也不能阻止私钥持有者为回滚状态重新签名。
+- **状态：** 实现与专项测试已登记，等待Knowledge Quality CI；NOT_PRODUCTION_VALIDATION。

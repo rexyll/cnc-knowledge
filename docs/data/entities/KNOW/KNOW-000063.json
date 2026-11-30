@@ -15,7 +15,7 @@
     "Round118-TAI-13",
     "Recovery fault injection and audit chain"
   ],
-  "description": "定义RFC 3161 TSA signer证书在genTime±Accuracy区间的CRL/OCSP撤销状态验证、历史信任策略快照、密钥失陷回溯和证据原始字节绑定；当前已通过本地Direct Complete CRL及严格离线OCSP测试，仍非生产PKI验证。；新增本地SQLite Root/Continuity/Client Journal恢复协调器，仍非生产外部单调锚定。",
+  "description": "定义RFC 3161 TSA signer证书在genTime±Accuracy区间的CRL/OCSP撤销状态验证、历史信任策略快照、密钥失陷回溯和证据原始字节绑定；当前已通过本地Direct Complete CRL及严格离线OCSP测试，仍非生产PKI验证。；新增本地SQLite Root/Continuity/Client Journal恢复协调器，仍非生产外部单调锚定。 Round119-TAI-14 adds Ed25519-signed external audit checkpoint envelopes with RFC8785 canonicalization, domain separation, signer/key/epoch/trust pinning, offline verification, export/import, checkpoint sequence chaining, and comparison of Root/Continuity/Journal audit high-water marks. ASSET-000122 defines TAISC-001..TAISC-012; CI pending. The monotonic checkpoint store is an in-memory local fake only. Signatures authenticate a specific snapshot but do not prove freshness or prevent a legitimate key holder from signing rolled-back state. No independent administration/backup domain, WORM, remote linearizable store, HSM/KMS, mTLS/RBAC or production anti-rollback is deployed.",
   "primary_chapter": "CH17",
   "related_chapters": [
     "CH15",
