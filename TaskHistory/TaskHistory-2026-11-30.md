@@ -160,3 +160,11 @@
 - **裁决：** 双GOOD且绑定一致才GOOD；双REVOKED且CRL有效撤销时间/OCSP revocationTime、reason完全相同才REVOKED。GOOD/REVOKED冲突、任一INDETERMINATE、双REVOKED元数据不一致、Bundle未read-back/缺证据、原始摘要或上下文漂移均要求`QUARANTINE_REQUIRED`；不设任何来源优先级。
 - **测试：** 新增`tests/test_spare_parts_provider_grant_floor_witness_time_authority_conflict_adjudicator.py`共15项；本地使用临时CA/TSA、签名CRL、nonce-bound OCSP DER和内存Evidence Bundle。测试覆盖双GOOD、两种状态冲突、双REVOKED一致/不一致、Unknown、上下文漂移、Bundle read-back缺失、原始证据不全和digest错配。仓库CI待运行。
 - **边界：** 当前裁决器只返回隔离指令，不持久化QUARANTINE状态，不接ReferenceService/Root/Anchor/Provider；双REVOKED严格时间比对可能对invalidityDate语义差异采取保守隔离。REV-018 Root key compromise及REV-030历史TrustPolicySnapshot防回滚尚未完成；TAI-05继续IN_PROGRESS，R111-11仍BLOCKING。
+
+## Round111-TAI-05实施切片五 — CRL/OCSP冲突裁决与隔离验收（2026-11-30）
+
+- **实现提交：** `2a462805618b6c299091e744354df3399a55398b`，新增本地裁决模块、15项专项测试和CRL/OCSP冲突治理专题。
+- **测试结果：** 新增15/15通过，覆盖双GOOD、CRL/OCSP相反状态、双REVOKED的时间/原因匹配与不匹配、CRL/OCSP INDETERMINATE、Token时间区间与TrustPolicySnapshot漂移、Bundle未read-back/缺少OCSP原始字节/摘要错配、错误输入类型。
+- **最终CI：** [Knowledge Quality Run 46365709288](https://github.com/rexyll/cnc-knowledge/actions/runs/46365709288)对应最终代码提交，两个必需Job completed/success；全库1152 tests / OK (skipped=40)，CH12 143 tests通过，strict knowledge lint 0 errors（22 chapters、214 Markdown、704 internal links、262 entities、240 relationships、428 sources、837 chapter source citations）；CH17离线模拟30项、0失败、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **矩阵：** REV-028标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。当前累计REV-001～REV-017、REV-019～REV-029共28/30类本地合成场景通过；仅REV-018 Root key compromise历史重评与REV-030 TrustPolicySnapshot变更/丢失/防回滚未执行。
+- **安全边界：** 只返回QUARANTINE_REQUIRED，不持久化隔离状态、不接ReferenceService/Root/Anchor/Provider；双REVOKED元数据严格比对可能对invalidityDate与OCSP revocationTime口径差异保守隔离。Direct pinned issuer窄profile、非生产验证；R111-11继续BLOCKING，ADR-111-002/003/004继续PROPOSED / NOT APPROVED。

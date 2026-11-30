@@ -175,4 +175,4 @@ OCSP GOOD只是在指定CertID、签名响应者、状态窗口和历史policy�
 - GOOD/REVOKED冲突、任一INDETERMINATE、双REVOKED元数据差异、Bundle未read-back/缺少原始OCSP或上下文漂移均返回`QUARANTINE_REQUIRED`；不设置CRL或OCSP优先级。
 - 新增15项本地测试，使用临时CA/TSA和真实DER格式的签名CRL、nonce-bound OCSP请求/响应及内存Bundle；覆盖双GOOD、两种冲突方向、双REVOKED、元数据差异、Unknown、区间/策略漂移、Bundle缺失/摘要错配和未读回。
 - **保守限制：** 当前要求CRL effective_revocation_time与OCSP revocation_time、reason完全一致；`invalidityDate`与OCSP时间口径差异可能引发隔离。该模块仅返回隔离指令，不持久化QUARANTINE状态，也未接ReferenceService/Root/Provider。
-- **状态：** 实现与15项专项测试已准备；仓库CI待运行。REV-028正式矩阵状态在CI通过后更新；REV-018与REV-030仍未完成。
+- **最终验收：** [Knowledge Quality Run 46365709288](https://github.com/rexyll/cnc-knowledge/actions/runs/46365709288)两个必需Job success；REV-028专项15/15通过，全库1152 tests / 40 skipped，CH12 143 tests通过，strict lint 0 errors，结构检查22 chapters、214 Markdown、704 internal links、262 entities、240 relationships、428 sources、837 chapter source citations。CH17离线模拟30/0失败，business_test_status=NOT_RUN、external_connections=NO、writes=NO。REV-028标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；REV-018与REV-030仍未完成。

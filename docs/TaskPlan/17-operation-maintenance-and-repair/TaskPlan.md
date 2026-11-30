@@ -2194,4 +2194,9 @@
 - **实现：** 新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_conflict_adjudicator.py`，只组合CRL/OCSP离线Verifier结果与已read-back Bundle，不重新解释签名和DER。
 - **规则：** 双GOOD且上下文完全相同才GOOD；双REVOKED且撤销时间/原因严格一致才REVOKED；CRL/OCSP状态冲突、任一INDETERMINATE、撤销元数据不一致、原始证据Bundle不全/未read-back或Token/证书/issuer/TrustPolicySnapshot上下文漂移一律QUARANTINE_REQUIRED。
 - **测试：** 新增`tests/test_spare_parts_provider_grant_floor_witness_time_authority_conflict_adjudicator.py`共15项，使用本地临时CA/TSA、真实DER格式签名CRL和nonce-bound OCSP响应及内存Bundle。
-- **保守边界：** 双REVOKED元数据严格比较可能对CRL invalidityDate与OCSP revocationTime的合法语义差异触发隔离；不实施优先级或自动覆盖。当前仅返回QUARANTINE_REQUIRED，不持久化隔离业务状态，不接ReferenceService/Root/Anchor/Provider。仓库CI待运行，REV-028状态待验收更新。
+- **保守边界：** 双REVOKED元数据严格比较可能对CRL invalidityDate与OCSP revocationTime的合法语义差异触发隔离；不实施优先级或自动覆盖。当前仅返回QUARANTINE_REQUIRED，不持久化隔离业务状态，不接ReferenceService/Root/Anchor/Provider。
+- **最终CI：** [Knowledge Quality Run 46365709288](https://github.com/rexyll/cnc-knowledge/actions/runs/46365709288)两个必需Job success，REV-028专项15/15通过，全库1152 tests / 40 skipped、CH12 143 tests、strict knowledge lint 0 errors（22章、214 Markdown、704 links、262 entities、240 relationships、428 sources、837 chapter citations）。REV-028标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；剩余未执行项为REV-018与REV-030。
+
+### REV-028最终验收状态
+
+**最终CI：** [Knowledge Quality Run 46365709288](https://github.com/rexyll/cnc-knowledge/actions/runs/46365709288)两个必需Job success，REV-028专项15/15通过，全库1152 tests / 40 skipped、CH12 143 tests、strict knowledge lint 0 errors（22章、214 Markdown、704 internal links、262 entities、240 relationships、428 sources、837 chapter source citations）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。

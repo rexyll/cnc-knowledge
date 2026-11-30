@@ -1020,4 +1020,4 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - 只有双GOOD且Bundle/上下文一致返回GOOD；双REVOKED且时间/原因严格一致才返回REVOKED；状态冲突、INDETERMINATE、Bundle证据缺失、读回不可信或context漂移返回`QUARANTINE_REQUIRED`。
 - 测试使用本地临时CA/TSA、签名CRL、nonce-bound OCSP request/response及REV-029内存Bundle；不连接外部TSA/PKI/网络。
 - 双REVOKED严格比对`effective_revocation_time`与`revocation_time`，可能对invalidityDate口径差异采取保守隔离。裁决器不写持久化隔离状态，生产业务集成仍未实现。
-- **状态：** IN_PROGRESS，待Knowledge Quality CI验收后更新REV-028矩阵。
+- **最终CI：** [Knowledge Quality Run 46365709288](https://github.com/rexyll/cnc-knowledge/actions/runs/46365709288)两个必需Job成功，REV-028专项15/15通过，全库1152 tests / 40 skipped、CH12 143 tests、strict lint 0 errors（214 Markdown / 704 links）。REV-028已标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

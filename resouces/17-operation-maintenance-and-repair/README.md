@@ -844,4 +844,4 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-crl-ocsp-conflict-adjudication.md`。
 - 本地组合模块：`scripts/spare_parts_provider_grant_floor_witness_time_authority_conflict_adjudicator.py`；专项测试15项，采用临时CA/TSA和离线签名CRL/OCSP测试向量。
 - 仅双GOOD返回GOOD；双REVOKED还需撤销时间/原因一致才返回REVOKED；任何状态冲突、未知、不确定、原始Bundle缺失/未read-back或上下文不一致必须QUARANTINE_REQUIRED。
-- 当前仅返回隔离指令，不持久化隔离状态、不接业务Root/Anchor/Provider；仓库CI待验。
+- 当前仅返回隔离指令，不持久化隔离状态、不接业务Root/Anchor/Provider。Knowledge Quality Run 46365709288两个必需Job成功，15项专项测试通过；REV-028仅为本地合成验收。
