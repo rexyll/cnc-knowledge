@@ -260,3 +260,12 @@
 - **任务状态：** typed PolicyHistoryCheckpointWitness Protocol + volatile InMemory fake + Round112 SQLite组合入口本地实现切片完成（DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
 - **生产限制：** 没有远端Witness、跨主机强一致CAS、mTLS/RBAC、服务端签名receipt、WORM、独立管理/备份域或Witness自身上层回滚保护。不得声称生产防回滚、零RPO或可信耐久性。
 - **失败记录：** 本次Run 46407034744最终成功，新增17项全部通过，无需修复失败测试；40项skip为专用环境集成门禁，不计入通过数。
+
+## Round114-TAI-08任务登记（2026-11-30）
+
+- **任务：** Policy History Witness专用签名服务回执与客户端验证。
+- **基线：** 仅main，不创建分支。
+- **设计：** 独立Ed25519 service identity和专用receipt domain separator；服务响应key与策略历史PolicyHistoryAuthority key严格分离。
+- **计划：** 传输无关receipt envelope、域外service trust pin、fresh challenge nonce、in-process signed fake、客户端验签器和16项专项测试；同步CH17文档与ASSET-000115。
+- **状态：** IN_PROGRESS；协议/矩阵登记，代码和CI待执行。
+- **生产限制：** 不含remote service、mTLS/client AuthN/RBAC、linearizable storage proof、durable request journal、KMS/HSM、WORM、独立服务故障域或service rollback protection。持钥服务回滚后仍能用fresh nonce签旧record。
