@@ -2200,3 +2200,11 @@
 ### REV-028最终验收状态
 
 **最终CI：** [Knowledge Quality Run 46365709288](https://github.com/rexyll/cnc-knowledge/actions/runs/46365709288)两个必需Job success，REV-028专项15/15通过，全库1152 tests / 40 skipped、CH12 143 tests、strict knowledge lint 0 errors（22章、214 Markdown、704 internal links、262 entities、240 relationships、428 sources、837 chapter source citations）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+
+### Round111-TAI-05实施切片六 — Root CA密钥失陷事件与历史Token重评（REV-018）
+
+- **实现：** 新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_root_compromise_replay.py`。原始事件在每次重评时由独立Incident Authority pin重新验签；事件签名覆盖Root SPKI SHA-256、疑似/确认时间、authority snapshot、登记时间及原始事故证据SHA-256。
+- **模型：** 事件使用`[suspected_compromise_from, confirmed_compromise_by]`有界不确定窗口；Token完整genTime±Accuracy上界严格早于疑似时间才NO_CHANGE；区间接触/跨越窗口为POSSIBLY_AFFECTED并隔离；Token区间下界严格晚于确认时间为DEFINITELY_AFFECTED并隔离。
+- **测试：** 新增`tests/test_spare_parts_provider_grant_floor_witness_time_authority_root_compromise_replay.py`共17项；覆盖独立签名、源证据篡改、authority revision/有效期、时间窗反转、禁止同Root自证、Token早于/相交/晚于失陷窗、无关Root、Bundle未read-back/摘要或策略错配、prior quarantine保留。
+- **资源：** 新增ASSET-000111 CSV重评登记模板；模板为空，不代表有真实事故或实际重评记录。
+- **边界：** 当前只生成单Token本地重评建议；不连接真实Incident Authority/HSM/SIEM，不存储事故/重评账本，不批量扫描历史Bundle，不持久化QUARANTINE或人工审批，不覆盖多级CA链。仓库CI待执行，REV-018正式状态待验收。

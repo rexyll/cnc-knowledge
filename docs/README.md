@@ -107,3 +107,4 @@
 - [Time Authority证据Bundle：原始DER绑定与读回完整性](17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-evidence-bundle.md)
 
 - [CRL/OCSP冲突裁决与隔离规则](17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-crl-ocsp-conflict-adjudication.md)
+- [Root CA密钥失陷事件与历史Token追溯重评](17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-root-compromise-historical-replay.md)

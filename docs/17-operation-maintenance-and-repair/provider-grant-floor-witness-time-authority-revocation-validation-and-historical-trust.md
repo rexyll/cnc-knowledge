@@ -176,3 +176,16 @@ OCSP GOOD只是在指定CertID、签名响应者、状态窗口和历史policy�
 - 新增15项本地测试，使用临时CA/TSA和真实DER格式的签名CRL、nonce-bound OCSP请求/响应及内存Bundle；覆盖双GOOD、两种冲突方向、双REVOKED、元数据差异、Unknown、区间/策略漂移、Bundle缺失/摘要错配和未读回。
 - **保守限制：** 当前要求CRL effective_revocation_time与OCSP revocation_time、reason完全一致；`invalidityDate`与OCSP时间口径差异可能引发隔离。该模块仅返回隔离指令，不持久化QUARANTINE状态，也未接ReferenceService/Root/Provider。
 - **最终验收：** [Knowledge Quality Run 46365709288](https://github.com/rexyll/cnc-knowledge/actions/runs/46365709288)两个必需Job success；REV-028专项15/15通过，全库1152 tests / 40 skipped，CH12 143 tests通过，strict lint 0 errors，结构检查22 chapters、214 Markdown、704 internal links、262 entities、240 relationships、428 sources、837 chapter source citations。CH17离线模拟30/0失败，business_test_status=NOT_RUN、external_connections=NO、writes=NO。REV-028标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；REV-018与REV-030仍未完成。
+ 
+## 13. Root CA密钥失陷事件与历史Token追溯重评（REV-018）
+
+新增专题 [Root CA密钥失陷事件与历史Token追溯重评](./provider-grant-floor-witness-time-authority-root-compromise-historical-replay.md)，本地实现模块：
+
+`scripts/spare_parts_provider_grant_floor_witness_time_authority_root_compromise_replay.py`
+
+- **事件来源：** Root密钥失陷事件由独立Incident Authority签名；授权快照包含authority ID/revision、有效区间、固定签名证书DER/指纹、SPKI和允许算法。事件将原始事故证据SHA-256纳入签名；每次历史重评重新验证事件签名。禁止事件授权方复用受影响Root密钥。
+- **时间语义：** 以最早疑似失陷时间和最迟确认失陷时间为闭区间；Token必须使用完整genTime±Accuracy闭区间。Token上界严格早于疑似失陷下界才NO_CHANGE；区间相交/触边为POSSIBLY_AFFECTED并QUARANTINE_REQUIRED；Token下界严格晚于确认失陷上界为DEFINITELY_AFFECTED并QUARANTINE_REQUIRED。
+- **证据绑定：** 要求既有CRL/OCSP裁决、TrustPolicySnapshot及REV-029 Bundle read-back结果一致；校验直接issuer Root的SPKI SHA-256、证书/CRL/OCSP/策略原始Artifact摘要和Bundle digest。prior decision已隔离时保持隔离。
+- **测试：** 新增17项本地测试，使用独立临时Incident Authority、Root CA/TSA证书、签名CRL、nonce-bound OCSP和内存Bundle；覆盖事件签名、来源字节篡改、授权快照、时间边界、不同Root、Bundle/策略错配及prior quarantine保持。
+- **资源：** 新增ASSET-000111 `provider-grant-floor-witness-time-authority-root-compromise-replay-ledger-template.csv`；空模板不代表发生过真实事故、授权审批或生产重评。
+- **边界：** 只有本地事件/单条Token重评纯函数；不接真实Incident Authority/HSM/SIEM，不持久化事件账本、历史重评队列或QUARANTINE状态，不覆盖多级CA路径或生产信任治理。当前状态为实现/测试待仓库CI，非生产验证。
