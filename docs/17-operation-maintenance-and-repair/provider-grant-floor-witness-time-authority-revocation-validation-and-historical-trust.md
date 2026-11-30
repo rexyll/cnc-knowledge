@@ -189,3 +189,16 @@ OCSP GOOD只是在指定CertID、签名响应者、状态窗口和历史policy�
 - **测试：** 新增17项本地测试，使用独立临时Incident Authority、Root CA/TSA证书、签名CRL、nonce-bound OCSP和内存Bundle；覆盖事件签名、来源字节篡改、授权快照、时间边界、不同Root、Bundle/策略错配及prior quarantine保持。
 - **资源：** 新增ASSET-000111 `provider-grant-floor-witness-time-authority-root-compromise-replay-ledger-template.csv`；空模板不代表发生过真实事故、授权审批或生产重评。
 - **边界：** 只有本地事件/单条Token重评纯函数；不接真实Incident Authority/HSM/SIEM，不持久化事件账本、历史重评队列或QUARANTINE状态，不覆盖多级CA路径或生产信任治理。当前状态为`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。[Knowledge Quality Run 46367410069](https://github.com/rexyll/cnc-knowledge/actions/runs/46367410069) for implementation commit `9a0345c68340e66b900a4feba5a7a801029bbeb3`, with the fixture correction in `235375eb1711ddd6be42f3cb56ba570558d25c62`; two required jobs success; root-compromise replay tests 17/17; repository 1169 tests / 40 skipped; CH12 143 tests; strict knowledge lint 0 errors (22 chapters, 215 Markdown, 706 internal links, 262 entities, 240 relationships, 428 sources, 837 chapter citations); CH17 simulation 30/30, failed=0, business_test_status=NOT_RUN, external_connections=NO, writes=NO. Local synthetic test only; NOT_PRODUCTION_VALIDATION.
+
+## 14. 历史TrustPolicySnapshot防篡改与防回滚（REV-030）
+
+新增专题 [Time Authority历史TrustPolicySnapshot防篡改与防回滚](./provider-grant-floor-witness-time-authority-policy-snapshot-history-and-anti-rollback.md) 和本地模块：
+
+`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history.py`
+
+- 每个revision保留完整canonical TrustPolicySnapshot JSON原始字节（包括trust anchor DER Base64）、原始字节SHA-256、前一条record digest、记录时间、独立PolicyHistoryAuthority pin与数字签名。
+- 独立签名checkpoint固定policy ID、first_revision、head_revision、head record digest和head snapshot SHA-256；每条记录revision必须连续递增，previous digest精确指向上一条record。
+- 核验执行schema/DER/fingerprint/snapshot digest、每条签名、逐revision read-back字节、revision集合、时间顺序和first/head checkpoint比对；缺失、篡改、截断、回滚、跳号、重复、链断裂、Authority pin漂移或checkpoint不符一律QUARANTINE_REQUIRED。
+- 新增20项本地合成测试。模块要求调用方从独立位置提供PolicyHistoryAuthoritySnapshot和当前可信checkpoint；不接外部WORM/Anchor、透明日志、HSM/KMS或对象存储。若历史数据与checkpoint同处一个可回滚域，本地校验无法发现同步回滚。
+- 新增ASSET-000112历史checkpoint登记模板，空白模板不代表真实外部锚定配置。
+- **状态：** REV-030实现与本地合成测试待仓库CI。

@@ -34,7 +34,7 @@
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-11-30T12:37:00+08:00",
-  "updated_at": "2026-11-30T16:25:00+08:00",
+  "updated_at": "2026-11-30T17:55:00+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -45,7 +45,7 @@
   ],
   "attributes": {
     "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-validation-and-historical-trust.md",
-    "article_version": "0.9",
+    "article_version": "1.0",
     "reviewed_on": "2026-11-30",
     "content_scope": "Direct-issuer CRL and strict nonce-bound OCSP offline verifier, in-memory raw evidence Bundle/read-back, and local CRL/OCSP conflict adjudicator; durable archive, persisted quarantine workflow, root key-compromise replay, independent policy anti-rollback, production TSA/PKI and provider integration remain pending",
     "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-evidence-v1.csv",
@@ -56,7 +56,10 @@
     "conflict_adjudicator_module": "scripts/spare_parts_provider_grant_floor_witness_time_authority_conflict_adjudicator.py",
     "root_compromise_replay_document": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-root-compromise-historical-replay.md",
     "root_compromise_replay_module": "scripts/spare_parts_provider_grant_floor_witness_time_authority_root_compromise_replay.py",
-    "root_compromise_replay_ledger_template": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-root-compromise-replay-ledger-template.csv"
+    "root_compromise_replay_ledger_template": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-root-compromise-replay-ledger-template.csv",
+    "policy_history_document": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-snapshot-history-and-anti-rollback.md",
+    "policy_history_module": "scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history.py",
+    "policy_history_anchor_register_template": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-anchor-register-template.csv"
   },
-  "notes": "REV-001..REV-029 have local synthetic test pass records (29/30 scenario rows). REV-018 independent-incident-authority signed event model and per-token replay passed 17 dedicated tests in Knowledge Quality Run 46367410069 (1169 tests, 40 skipped; CH12 143; lint 0 errors). REV-030 remains not run. Event signature covers suspected/confirmed compromise bounds, affected Root SPKI, authority snapshot, recorded_at and source-evidence SHA-256. Token intervals must be strictly before suspicion to preserve prior result; overlap/touch or after-confirmed requires quarantine. No durable event/replay ledger, batch scanner, persisted quarantine, real incident authority/HSM or production PKI integration. All results are NOT_PRODUCTION_VALIDATION."
+  "notes": "REV-001..REV-029 have local synthetic test pass records (29/30). REV-030 now has a local signed TrustPolicySnapshot history verifier: canonical snapshot bytes, per-revision PolicyHistoryAuthority signatures, contiguous hash links, exact readback, and independently signed first/head checkpoint; 20 synthetic tests prepared, repository CI pending. The authority pin and latest checkpoint must be held outside the rollbackable history store; if an attacker can roll back both records and checkpoint, this local verifier cannot detect coordinated rollback. No external WORM/transparency log/HSM/KMS/monotonic hardware counter or persisted quarantine is implemented. All results are NOT_PRODUCTION_VALIDATION."
 }

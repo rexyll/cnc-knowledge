@@ -185,3 +185,12 @@
 - **失败透明：** 首次代码提交Run 46367289506的9个ERROR均由本地OCSP fixture调用`OCSPResponseBuilder.add_response()`未给GOOD状态显式传入`revocation_time=None`和`revocation_reason=None`导致；8项事件独立签名/时间边界测试通过。修复仅补齐fixture参数，保留失败运行；修复提交为`235375eb1711ddd6be42f3cb56ba570558d25c62`，最终Run 46367410069通过。
 - **矩阵：** REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001～REV-029共29/30类场景已有本地合成验收，REV-030仍`PROPOSED_NOT_APPROVED / NOT_RUN`。
 - **边界：** 不连接真实Incident Authority/HSM/SIEM，不持久化事故/重评账本，不批量扫描历史Bundle，不持久化QUARANTINE/人工审批；direct pinned issuer窄profile，非生产验证。TAI-05整体继续IN_PROGRESS，R111-11仍BLOCKING。
+
+
+## Round111-TAI-05实施切片七 — TrustPolicySnapshot历史链与防回滚（REV-030）
+
+- **实现：** 新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history.py`，将完整canonical TrustPolicySnapshot bytes、SHA-256、独立PolicyHistoryAuthority签名和previous record digest绑定为revision链。
+- **checkpoint：** 独立签名head checkpoint同时固定first_revision、head_revision、head record digest和head snapshot SHA-256；每条快照需精确read-back。检测快照缺失/篡改、历史前缀截断、head回滚、revision跳号/重复、previous digest断裂、Authority pin错配、签名错误和checkpoint漂移。
+- **测试：** 新增`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history.py`共20项；构造独立临时PolicyHistoryAuthority和CA信任锚、三代canonical快照、签名记录与checkpoint。
+- **资源：** 新增ASSET-000112历史checkpoint登记模板；模板无外部锚定配置。
+- **边界：** checkpoint与authority pin必须由调用方独立保存；若与历史库一起同步回滚，本地验证无法识别。未接WORM/透明日志/HSM/KMS或生产业务QUARANTINE。REV-030本地模型已准备，仓库CI待执行；REV-001～REV-029已通过29/30场景，REV-030尚不计入通过。

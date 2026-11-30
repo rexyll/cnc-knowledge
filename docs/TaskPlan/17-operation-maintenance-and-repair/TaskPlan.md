@@ -2212,3 +2212,11 @@
 ### REV-018最终状态
 
 REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001～REV-029累计29/30类本地合成场景通过，唯一未执行项为REV-030。**最终CI验收：** [Knowledge Quality Run 46367410069](https://github.com/rexyll/cnc-knowledge/actions/runs/46367410069)，对应fixture修复提交`235375eb1711ddd6be42f3cb56ba570558d25c62`（实现提交`9a0345c68340e66b900a4feba5a7a801029bbeb3`）；两个必需Job success，REV-018专项17/17通过，全库1169 tests / 40 skipped，CH12 143 tests，strict knowledge lint 0 errors（22章、215 Markdown、706 links、262 entities、240 relationships、428 sources、837 citations）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。只代表本地合成验证，不是生产验证。
+
+### Round111-TAI-05实施切片七 — TrustPolicySnapshot历史链与防回滚（REV-030）
+
+- **实现：** 新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history.py`，对TrustPolicySnapshot canonical原始字节、快照内部digest、trust anchor DER指纹、记录签名、revision顺序、previous record digest、read-back字节和独立签名head checkpoint执行完整核验。
+- **防回滚边界：** PolicyHistoryAuthority与TrustPolicySnapshot中的CA trust anchors必须分离；checkpoint固定history first_revision和head revision/record/snapshot摘要。若攻击者能同步回滚历史库与checkpoint且调用方未从独立域固定checkpoint，本地验证无法识别；生产需外部WORM/透明日志/硬件单调计数器/独立恢复域。
+- **测试：** 新增`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history.py`共20项，覆盖正常连续历史、read-back缺失/篡改/额外记录、canonical JSON与内部digest篡改、记录/checkpoint签名篡改、尾部回滚、前缀截断、空历史、revision跳号/重复、链断裂、head mismatch、Authority revision错配/Root key复用和时间顺序。
+- **资源：** 新增ASSET-000112历史策略checkpoint登记模板；当前仅空模板，外部Anchor/WORM未配置。
+- **验收标准：** 只有完整revision链、精确read-back、有效独立签名和当前first/head checkpoint全部一致才ACCEPT/VERIFIED；任一异常QUARANTINE_REQUIRED。仓库CI待执行。

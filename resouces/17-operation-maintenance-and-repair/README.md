@@ -856,3 +856,9 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - Root compromise历史重评模型通过[Knowledge Quality Run 46367410069](https://github.com/rexyll/cnc-knowledge/actions/runs/46367410069)：独立Incident Authority事件验签与历史Token重评专项17/17通过，全库1169 tests / 40 skipped，CH12 143，strict knowledge lint 0 errors。
 - 该模板只记录独立事件授权、Root SPKI、疑似/确认失陷时间、原始事故证据摘要、历史Token区间与Bundle/策略摘要；当前为空白模板，不代表真实事件、批量重评或持久化QUARANTINE已部署。
 - REV-018标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；REV-001～REV-029共29/30类本地合成场景通过，唯一未执行项为REV-030。
+
+## ASSET-000112 — TrustPolicySnapshot历史链与head checkpoint登记模板
+
+- `provider-grant-floor-witness-time-authority-policy-history-anchor-register-template.csv` — 一行对应一个policy历史链的first/head revision和独立签名checkpoint；记录record/snapshot digest、PolicyHistoryAuthority pin及外部anchor位置。
+- 当前为TO_BE_FILLED/NOT_CONFIGURED占位；未接入WORM、独立透明日志、HSM/KMS、硬件单调计数器或checkpoint灾备。
+- REV-030本地模块新增20项合成测试，当前仓库CI待执行。

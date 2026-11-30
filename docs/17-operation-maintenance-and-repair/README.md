@@ -1030,3 +1030,12 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - Token完整genTime±Accuracy区间严格早于疑似失陷时间才保留原结论；相交/触边或落在确认失陷后都要求QUARANTINE_REQUIRED。
 - 新增ASSET-000111重评登记模板；空模板，不是实际事件或持久化审计账本。
 - **状态：** LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；Root compromise专项17/17、全库1169 tests / 40 skipped、CH12 143 tests、strict lint 0 errors；[Knowledge Quality Run 46367410069](https://github.com/rexyll/cnc-knowledge/actions/runs/46367410069)两个必需Job success。
+
+## Round111-TAI-05 — 历史TrustPolicySnapshot防篡改与防回滚（REV-030）
+
+- 专题：[Time Authority历史TrustPolicySnapshot防篡改与防回滚](./provider-grant-floor-witness-time-authority-policy-snapshot-history-and-anti-rollback.md)。
+- 模块：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history.py`（20项）。
+- 独立PolicyHistoryAuthority签名每一代canonical TrustPolicySnapshot原始字节；历史记录按revision严格+1并previous digest连续链接；独立签名checkpoint固定first_revision和head revision/record/snapshot摘要。
+- read-back必须完整且逐字节一致；检测缺失/篡改、前缀/尾部截断、版本回滚/跳号/重复、链路断裂、Authority pin不匹配、签名错误和head checkpoint不一致。
+- 资源：ASSET-000112历史策略checkpoint登记模板；仅本地占位，不代表已有外部Anchor、WORM或持久化账本。
+- **状态：** 实现与本地合成测试待仓库CI；不得将调用方提供的checkpoint误认为本系统已实现独立可信存储。
