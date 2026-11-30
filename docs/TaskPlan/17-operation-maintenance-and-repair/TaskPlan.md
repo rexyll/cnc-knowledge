@@ -2262,3 +2262,13 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **安全边界：** 不复用Provider Grant Floor Witness migration attestation schema；本地fake非生产、非持久化、非独立故障域；生产服务应独立部署、强一致CAS并验证Authority pin与Checkpoint签名；Authority rotation另行审批。
 - **验收：** ASSET-000114 / TAIWIT-001～TAIWIT-017；CI通过前均PROPOSED_NOT_APPROVED / NOT_RUN。
 - **状态：** IN_PROGRESS。
+
+
+### Round113-TAI-07实施切片一进展（2026-11-30T19:18:00+08:00）
+
+- **实现模块：** scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py；定义PolicyHistoryCheckpointWitness Protocol、PolicyHistoryCheckpointWitnessRecord和InMemoryPolicyHistoryCheckpointWitness。
+- **组合入口：** initialize_policy_history_witness先验证本地完整历史再显式bootstrap；publish_policy_history_checkpoint先验证候选签名checkpoint，再以当前sequence + record digest CAS发布；verify_policy_history_with_witness从Witness读取完整checkpoint并调用Round112 SQLite store执行REV-030验证。
+- **语义：** Witness sequence从0开始且独立于策略revision；完整checkpoint摘要、request ID、previous record digest和record digest被绑定；支持GetRequest式精确结果恢复，ID重用不同checkpoint拒绝；拒绝first_revision变更、策略head回退/跳号及未批准的Authority pin轮换。
+- **测试：** 新增17项本地合成测试，覆盖bootstrap、signature/Authority pin、CAS、精确lost-response恢复、SQLite ahead/old backup、并发CAS等。
+- **状态：** IN_PROGRESS；等待Knowledge Quality CI。TAIWIT-001～TAIWIT-017暂不标记PASS。
+- **边界：** InMemory fake仅单进程易失；无远端service、mTLS/RBAC、服务端签名receipt、跨主机线性一致、WORM或独立生产故障域。

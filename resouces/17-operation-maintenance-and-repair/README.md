@@ -881,3 +881,6 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-independent-checkpoint-witness.md`。
 - 配套实现计划：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py`及其专项测试。
 - 当前仅定义独立Witness API/状态模型；无远端服务、独立故障域、mTLS、服务端签名receipt、WORM或HSM/KMS。
+
+
+**Round113-TAI-07实现进展：** 已新增typed Witness模块和17项专项测试，正在等待Knowledge Quality CI；ASSET-000114矩阵TAIWIT-001～TAIWIT-017仍全部PROPOSED_NOT_APPROVED / NOT_RUN。代码只包含易失InMemory fake与SQLite历史验证/发布组合入口，无远端服务或生产防回滚。

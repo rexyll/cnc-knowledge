@@ -1963,3 +1963,6 @@
 - **交付：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py`、专项测试、专题文档、ASSET-000114矩阵及CH17任务计划/索引/历史更新。
 - **验收：** 覆盖签名/Authority pin、explicit bootstrap、sequence CAS、digest CAS、request idempotency、checkpoint单调性、Authority轮换拒绝、SQLite ahead/rollback、并发CAS；执行全库Knowledge Quality、CH12和strict lint。通过状态只可记为LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **状态：** IN_PROGRESS。
+
+
+**Round113-TAI-07实施切片一（2026-11-30T19:18:00+08:00）：** 新增Time Authority专用PolicyHistoryCheckpointWitness Protocol与InMemory本地fake，保存完整签名checkpoint、独立Witness sequence、previous record digest和request idempotency；新增SQLite历史store初始化/发布/恢复组合入口与17项专项测试。当前状态IN_PROGRESS、等待CI；ASSET-000114仍全部PROPOSED_NOT_APPROVED / NOT_RUN。没有远端Witness、mTLS、服务端receipt签名、WORM或生产故障域。

@@ -238,3 +238,12 @@
 - **计划交付：** Protocol + in-memory fake、SQLite store验证/发布组合函数、17项专项测试、专题文档、ASSET-000114及CH17计划/索引更新。
 - **状态：** IN_PROGRESS；本次先提交计划、协议设计和场景矩阵，随后补实现与CI。尚无测试通过证据，所有TAIWIT场景均NOT_RUN。
 - **生产限制：** 不部署远端服务、WORM/透明日志、mTLS/RBAC、服务端receipt签名或独立故障域；Authority rotation另行设计。
+
+
+## Round113-TAI-07实现切片一（2026-11-30T19:18:00+08:00）
+
+- **计划提交：** 2c4bd90b4f8865f427edcb68acd5a6900d0db5a4（协议设计、任务计划、ASSET-000114矩阵与索引）。
+- **实现：** 新增scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py与对应17项专项测试；提供Protocol、易失InMemory fake及与Round112 SQLite store的bootstrap/publish/verify组合入口。
+- **安全语义：** 保存完整签名checkpoint；Witness sequence独立于policy revision；CAS同时比较expected_sequence和expected_record_digest；request ID绑定完整checkpoint digest并支持GetRequest式恢复；Authority pin轮换要求独立trust transition。
+- **验收：** 等待Knowledge Quality CI；17项矩阵仍全部PROPOSED_NOT_APPROVED / NOT_RUN。当前没有远端Witness服务、mTLS、服务端signed receipt、WORM、独立故障域或生产验证。
+- **提交SHA：** 实现提交后补录。

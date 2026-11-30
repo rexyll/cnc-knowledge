@@ -2,7 +2,7 @@
 
 **任务：** Round113-TAI-07  
 **日期：** 2026-11-30  
-**状态：** DESIGN_BASELINE / IN_PROGRESS  
+**状态：** IN_PROGRESS（typed Protocol与本地fake已实现，等待CI）  
 **关联知识实体：** KNOW-000063  
 **关联资源：** ASSET-000114  
 **前置实现：** Round111-TAI-05 / REV-030；Round112-TAI-06 / ASSET-000113
@@ -108,3 +108,12 @@ Fake只在单进程内存中保存最新record和request idempotency结果，不
 必须演练响应丢失、服务重启、双客户端CAS竞争、分区/quorum丢失、旧副本读、备份恢复、请求ID重用、Authority轮换/撤销、Witness整体回滚、SQLite整体回滚和SQLite领先Witness的未知结果窗口。没有完成的故障域审计和恢复演练不得宣称零RPO、生产防回滚或可信耐久性。
 
 **明确非目标：** 不实现远端Witness服务、网络客户端、云数据库、WORM/透明日志、HSM/KMS、Authority key rotation、真实TSA/PKI或生产隔离队列；不改变Round111的ADR/R111审批状态。
+
+
+## 9. 实现切片一进展（2026-11-30T19:18:00+08:00）
+
+实现模块：scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py。公开类型为PolicyHistoryCheckpointWitness、PolicyHistoryCheckpointWitnessRecord、InMemoryPolicyHistoryCheckpointWitness；组合入口为initialize_policy_history_witness()、publish_policy_history_checkpoint()和verify_policy_history_with_witness()。
+
+新增17项专项测试，覆盖完整checkpoint bootstrap、签名/Authority pin错误、sequence和record digest双字段CAS、head revision连续推进、first_revision与Authority pin漂移拒绝、精确GetRequest式lost-response恢复、request ID payload冲突、SQLite领先Witness和旧数据库备份回滚、并发CAS单赢家。当前仍为IN_PROGRESS，等待Knowledge Quality CI；TAIWIT矩阵所有行保持PROPOSED_NOT_APPROVED / NOT_RUN。
+
+**本地fake的实现限制：** 只在单进程内存保留latest record与request result；不提供服务端签名receipt、跨进程耐久性、远端传输、mTLS/RBAC、独立备份/恢复或独立物理故障域。生产Witness仍需单独部署与审计，不能用本地fake替代。

@@ -1061,3 +1061,6 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - 新模块：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py`；专项测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py`。
 - 既有Provider Grant Floor External Witness继续独立保护原migration intent/phase；本Round不把其attestation claims强行映射成policy revision。
 - **边界：** 当前计划中的InMemory Witness只用于协议测试；无远端service、mTLS、服务端receipt签名、WORM或独立生产故障域。
+
+
+**Round113-TAI-07实现切片一：** 新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py`（PolicyHistoryCheckpointWitness Protocol + InMemory fake）和`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py`（17项）。该参考实现将完整签名checkpoint置于typed Witness record中，以独立sequence/previous digest和expected sequence+record digest CAS推进；SQLite组合入口在bootstrap/publish前先调用原有REV-030 verifier。当前等待CI，矩阵TAIWIT-001～TAIWIT-017全部NOT_RUN。Fake不具备生产独立故障域。
