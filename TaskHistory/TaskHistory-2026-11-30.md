@@ -291,3 +291,14 @@
 - **初始状态：** IN_PROGRESS；本次新增18项专项测试与资源规格，尚未运行仓库Knowledge Quality CI；所有矩阵行保持PROPOSED_NOT_APPROVED / NOT_RUN。
 - **安全边界：** SQLite为单机参考存储；触发器不是WORM，文件/备份整体回滚仍不可由本地数据库自身检测；无remote service、mTLS/RBAC、linearizable multi-host CAS、KMS/HSM或独立故障域。
 - **时间：** 登记时间2026-11-30T20:01:12+08:00（Asia/Shanghai）。
+
+
+## Round115-TAI-09最终本地合成验收（2026-11-30T20:03:23+08:00）
+
+- **提交：** 5ecafbc416772ce753c5a10647c203e0da85ba97，仅main；Knowledge Quality Run [46414720041](https://github.com/rexyll/cnc-knowledge/actions/runs/46414720041)对应head SHA一致，两个必需Job均success。
+- **专项测试：** TAIWSQL-001～TAIWSQL-018共18/18通过；覆盖重启、精确重试、request-id冲突、双字段CAS、两个SQLite实例并发单赢家、签名GetRequest重启恢复、checkpoint/record/request journal篡改和链缺口fail-closed。
+- **全库验证：** 1260 tests / 40 skipped；CH12数值资源测试143通过；strict knowledge lint 0 errors（220 Markdown、721 links、262 entities、240 relationships、428 sources、837 chapter source citations）；结构/数据质量0 errors、5 warnings。
+- **CH17离线场景：** 30/30 simulated，failed=0，business_test_status=NOT_RUN，external_connections=NO，writes=NO。
+- **资源：** ASSET-000116 / TAIWSQL-001～TAIWSQL-018全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；实体KNOW-000063、CH17 README、资源README和ASSET-INDEX已同步。
+- **安全边界：** SQLite只用于单机参考持久化，UPDATE/DELETE触发器不是WORM；文件/备份整体回滚不能由该存储自身识别。没有remote service、mTLS/RBAC、跨主机线性一致、独立故障域、KMS/HSM或生产Witness anti-rollback。
+- **结论：** Round115完成本地合成验收；生产服务与独立反回滚门禁保持未完成。

@@ -42,7 +42,7 @@
 | spare-parts-synthetic-fixture-reset-profiles-v1.csv | CSV场景重置配置 / ASSET-000044 | 项目原创 | 2026-11-25 | 原创，可在项目内使用 | CH17-T004 / spare-parts-synthetic-fixture-baseline-v1.md / KNOW-000032 | 30行/15列，逐用例登记直接夹具、依赖闭包、reset group、父先子后装载、反向本地包清理、幂等键和NOT_RUN状态；FILESYSTEM_STAGING_ONLY |
 | README.md | 资源目录说明 | 项目原创 | 2026-11-25 | 原创 | CH17资源归档规则 | 目录用途、归档和来源登记要求 |
 
-| provider-grant-floor-witness-time-authority-policy-history-witness-sqlite-v1.csv | Time Authority策略历史Witness SQLite持久化测试矩阵 / ASSET-000116 | 项目原创本地合成测试场景 | 2026-11-30 | 初始测试规格；本机SQLite参考实现，非生产Witness证明 | CH17 / Round115-TAI-09 / KNOW-000063 | TAIWSQL-001～TAIWSQL-018覆盖bootstrap/advance重启恢复、request-id幂等和GetRequest、双字段CAS、并发单赢家、链/Journal篡改检测、严格checkpoint解析和追加触发器；CI前全部PROPOSED_NOT_APPROVED / NOT_RUN。SQLite非WORM或独立防回滚域。 |
+| provider-grant-floor-witness-time-authority-policy-history-witness-sqlite-v1.csv | Time Authority策略历史Witness SQLite持久化测试矩阵 / ASSET-000116 | 项目原创本地合成测试场景 | 2026-11-30 | 本地SQLite参考实现，非生产Witness证明 | CH17 / Round115-TAI-09 / KNOW-000063 | TAIWSQL-001～TAIWSQL-018共18/18由Knowledge Quality Run 46414720041验收，标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；head 5ecafbc416772ce753c5a10647c203e0da85ba97。SQLite触发器不是WORM，不提供独立防回滚。 |
 
 ## 外部来源（只登记元数据与官方链接）
 

@@ -1084,3 +1084,14 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 ## Round115-TAI-09 — Policy History Witness SQLite持久化
 
 新增 [Witness SQLite持久化适配器专题](provider-grant-floor-witness-time-authority-policy-history-witness-sqlite-store.md) 与 [TAIWSQL-001～TAIWSQL-018测试矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-witness-sqlite-v1.csv)。本轮在Round113 Protocol、Round114 Ed25519 receipt封装下实现单机SQLite Witness状态和request journal原子持久化，目标是支持进程重启后的单调head读取及原request ID恢复。仅属本地参考实现，不提供WORM、独立备份域或生产anti-rollback。
+
+
+## Round115-TAI-09最终本地合成验收（2026-11-30）
+
+- 实现提交：5ecafbc416772ce753c5a10647c203e0da85ba97；新增SQLitePolicyHistoryCheckpointWitness单机持久化适配器，实现既有PolicyHistoryCheckpointWitness Protocol。
+- 专项测试：TAIWSQL-001～TAIWSQL-018，18/18通过；覆盖bootstrap/advance重启恢复、request-id幂等和GetRequest、双字段CAS、两个adapter实例并发单赢家、错误Witness ID、内存数据库路径拒绝、触发器、record/checkpoint/request journal篡改与链缺口拒绝。
+- CI：[Knowledge Quality Run 46414720041](https://github.com/rexyll/cnc-knowledge/actions/runs/46414720041)，head SHA与实现提交一致；两个必需Job均success。
+- 全库结果：1260 tests / 40 skipped；CH12数值资源测试143通过；strict knowledge lint 0 errors（220 Markdown、721内部链接、262 entities、240 relationships、428 sources、837章节来源引用）；结构/数据质量0 errors、5 warnings。
+- CH17离线模拟：30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- ASSET-000116 / TAIWSQL-001～TAIWSQL-018全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- 安全边界：本地单机SQLite与追加触发器不是WORM；数据库文件/备份整体回滚不可由数据库自身检测。无远端服务、mTLS/RBAC、跨主机线性一致、KMS/HSM、独立故障域或Witness自身anti-rollback。

@@ -891,3 +891,11 @@ python scripts/spare_parts_fixture_validator.py --root . \
 **Round114-TAI-08计划登记：** Witness专用签名回执与客户端验签。服务Ed25519 key独立于PolicyHistoryAuthority key；客户端固定域外Witness ID、key ID、公钥指纹、service epoch与trust revision，并使用每调用新nonce防原样跨请求重放。回执不证明服务端状态最新或防服务整体回滚。ASSET-000115 / TAIWR-001～016全部PROPOSED_NOT_APPROVED / NOT_RUN；没有remote service、mTLS/RBAC、WORM或独立生产故障域。
 
 **ASSET-000115最终验收：** [Knowledge Quality Run 46411915983](https://github.com/rexyll/cnc-knowledge/actions/runs/46411915983)对应head `470a5ac6f586586ad11aedaac533e23ab6a44613`；TAIWR-001～TAIWR-016的16个场景由18/18专项测试验收。全库1242 tests / 40 skipped，CH12 143 tests，strict lint 0 errors，结构检查0 errors/5 warnings，CH17离线模拟30/30。所有矩阵行已标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。此结果不代表远端Witness或生产防回滚服务。
+
+
+## Round115-TAI-09 — Time Authority Policy History Witness SQLite持久化（ASSET-000116）
+
+- [TAIWSQL-001～TAIWSQL-018测试矩阵](./provider-grant-floor-witness-time-authority-policy-history-witness-sqlite-v1.csv)：18/18通过。
+- 配套模块：scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness_sqlite.py；专项测试：tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness_sqlite.py。
+- Knowledge Quality Run [46414720041](https://github.com/rexyll/cnc-knowledge/actions/runs/46414720041)对应main提交5ecafbc416772ce753c5a10647c203e0da85ba97，两个必需Job成功；全库1260 tests / 40 skipped，CH12 143，strict lint 0 errors，结构/数据检查0 errors、5 warnings；CH17离线模拟30/30、failed=0、无外部连接和业务写入。
+- 全部矩阵场景标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。仅为本机SQLite持久化参考实现；不构成WORM、独立Witness故障域、跨主机线性一致或生产anti-rollback。

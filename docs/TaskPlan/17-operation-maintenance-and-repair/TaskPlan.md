@@ -2312,4 +2312,14 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **恢复/校验：** read/GetRequest在一致只读事务内解析checkpoint、重算record digest、核对完整sequence链、checkpoint单调性、request payload digest和record映射；非法或缺失状态fail-closed。
 - **测试矩阵：** ASSET-000116 / TAIWSQL-001～TAIWSQL-018；覆盖重启、幂等、CAS、并发单赢家、篡改/断链、request journal完整性、SQL触发器、错误Witness身份及Round114签名GetRequest恢复。
 - **限制：** 仅本机SQLite参考实现，不是WORM或独立回滚域；不实现远端服务、跨主机线性一致、mTLS/RBAC、KMS/HSM或生产灾备。
-- **状态：** IN_PROGRESS；待CI，不得提前标记通过。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+## Round115-TAI-09最终本地合成验收（2026-11-30）
+
+- 实现提交：5ecafbc416772ce753c5a10647c203e0da85ba97；新增SQLitePolicyHistoryCheckpointWitness单机持久化适配器，实现既有PolicyHistoryCheckpointWitness Protocol。
+- 专项测试：TAIWSQL-001～TAIWSQL-018，18/18通过；覆盖bootstrap/advance重启恢复、request-id幂等和GetRequest、双字段CAS、两个adapter实例并发单赢家、错误Witness ID、内存数据库路径拒绝、触发器、record/checkpoint/request journal篡改与链缺口拒绝。
+- CI：[Knowledge Quality Run 46414720041](https://github.com/rexyll/cnc-knowledge/actions/runs/46414720041)，head SHA与实现提交一致；两个必需Job均success。
+- 全库结果：1260 tests / 40 skipped；CH12数值资源测试143通过；strict knowledge lint 0 errors（220 Markdown、721内部链接、262 entities、240 relationships、428 sources、837章节来源引用）；结构/数据质量0 errors、5 warnings。
+- CH17离线模拟：30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- ASSET-000116 / TAIWSQL-001～TAIWSQL-018全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- 安全边界：本地单机SQLite与追加触发器不是WORM；数据库文件/备份整体回滚不可由数据库自身检测。无远端服务、mTLS/RBAC、跨主机线性一致、KMS/HSM、独立故障域或Witness自身anti-rollback。
