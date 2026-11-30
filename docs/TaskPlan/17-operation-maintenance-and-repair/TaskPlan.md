@@ -2407,3 +2407,13 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **测试矩阵：** ASSET-000122 / TAISC-001～TAISC-012；覆盖签名与离线验签、导出导入、篡改、错误pin/epoch、密钥撤销、单调CAS/链、检查点旧版本回滚、审计回滚/重写、Root回滚、本地领先状态。
 - **关键边界：** 本地store为同进程内存fake；签名私钥与trust pin在测试中由同一运行环境构造。没有独立管理员/备份域、WORM、远程线性一致服务、HSM/KMS、mTLS/RBAC或外部可信时间。签名证明被pin私钥签署了某个快照，不证明该快照是全局最新，也不能阻止私钥持有者为回滚状态重新签名。
 - **状态：** 实现与专项测试已登记，等待Knowledge Quality CI；NOT_PRODUCTION_VALIDATION。
+
+
+## Round119-TAI-14 — CI验收结果
+
+- **实现提交：** `9d3347f4a114c769adf7914adc0a77faf20a922c`（main；修复撤销key的验签时机）。
+- **CI：** [Knowledge Quality Run 46437079901](https://github.com/rexyll/cnc-knowledge/actions/runs/46437079901)，head SHA与修复提交一致；Knowledge structure and data quality、CH12 numerical resource tests两个Job均completed/success。
+- **专项测试：** TAISC-001～TAISC-012共12项通过；覆盖签名/离线验签、导出导入、签名篡改、错误signer/key/epoch pin、key撤销、检查点单调CAS/链、旧检查点回滚、audit回滚/重写、Root回滚及本地领先状态。
+- **全库测试：** 1316 tests / 40 skipped；CH12数值资源测试143 tests通过。
+- **质量检查：** Knowledge structure/data quality PASS（0 errors、5 warnings）；strict knowledge lint PASS（0 errors）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **安全边界：** 结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。Ed25519签名验证了被pin私钥对特定快照的签署，不证明快照最新；InMemory checkpoint store仍是同进程fake。无独立管理/备份域、WORM、远端线性一致存储、HSM/KMS或生产签名服务。
