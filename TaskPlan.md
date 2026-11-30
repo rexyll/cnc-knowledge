@@ -1884,3 +1884,6 @@
 
 
 **Round111-TAI-03 Adapter实施切片（2026-11-30）：** 新增Provider-neutral Adapter契约模块，显式固定provider service/namespace/tenant/epoch/operation ID/request digest/profile revision；原始request bytes摘要校验；定义ProviderAdapter Protocol与Lookup状态归一；普通404/NOT_FOUND/cache miss/超时不等于NOT_ACCEPTED；C2的NOT_ACCEPTED须由同key、LINEARIZABLE proof和独立verifier验证；C1/C2/C3恢复动作分别处理。新增ASSET-000107 / ADP-001～ADP-020共20项测试场景。**状态：IN_PROGRESS（契约代码与测试建立，待CI及ReferenceService注入）；** 当前fixture仅进程内合成模拟，未连真实Provider、未实现RFC 3161密码学、未替换现有TimeAuthorityReferenceService直接依赖。
+
+
+**Round111-TAI-03 Provider Adapter契约本地验收（2026-11-30）：** 新增ProviderOperationKey、ProviderSubmission、ProviderAdapter Protocol、Lookup proof验证和C1/C2/C3 fail-closed恢复动作；ASSET-000107包含ADP-001～ADP-022共22项本地测试。修复后的[Knowledge Quality Run 46345651389](https://github.com/rexyll/cnc-knowledge/actions/runs/46345651389)两个必需Job成功：全库1030测试/40环境skip，Adapter 22项通过，CH12 143项，strict lint 0 errors（210 Markdown / 690 links），CH17模拟30/0失败且无外部连接/写入。**状态：IN_PROGRESS（本地Adapter契约切片完成；仍待注入ReferenceService与真实供应商PoC）；** 首轮失败Run 46345491028保留为FAIL。Protocol/测试fixture不证明真实Provider、远端持久性、RFC 3161 DER/CMS、签名/UTC或生产能力。
