@@ -1969,3 +1969,15 @@
 
 
 **Round113-TAI-07最终本地合成验收（2026-11-30T19:22:00+08:00）：** Policy History Checkpoint Witness专项17/17通过；[Knowledge Quality Run 46407034744](https://github.com/rexyll/cnc-knowledge/actions/runs/46407034744)对应head `1d7c1a63a543fe81d68927605ca97fc61e99f1a3`，两个必需Job均completed/success。全库1224 tests / 40 skipped，CH12数值资源143 tests通过，strict knowledge lint 0 errors（218 Markdown、717内部链接、837章节来源引用）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。ASSET-000114的TAIWIT-001～TAIWIT-017全部标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。本次只验收typed Protocol + 单进程易失InMemory fake及SQLite组合入口；不代表远端Witness、mTLS、服务端签名receipt、WORM、独立故障域或生产anti-rollback已实现。
+
+## Round114-TAI-08 — Time Authority Policy History Witness签名服务回执与客户端验证
+
+- **目标：** 为Round113策略历史Witness定义独立Ed25519服务回执；客户端从域外固定service key/epoch，验签并校验operation、policy/request身份、request digest、challenge nonce和响应record摘要。
+- **基线：** 仅在main操作，不创建分支。
+- **设计：** 独立于PolicyHistoryAuthority策略签名密钥；使用专用receipt claims及domain separator，不复用Provider Grant Floor migration-attestation schema。
+- **实现：** 严格canonical JSON Ed25519 envelope、域外service trust pin、CSPRNG fresh challenge nonce、客户端验签器和仅用于合成测试的in-process服务封装；16项专项测试。
+- **边界：** 签名只证明被pin密钥签署特定响应，不证明状态最新，也不防止持钥服务在整体回滚后签发旧record的新nonce响应。远端服务、mTLS、AuthN/RBAC、耐久request journal、线性一致存储、WORM/透明日志、独立故障域与Witness自身rollback protection均非本轮交付。
+- **资源：** ASSET-000115 / TAIWR-001～TAIWR-016，初始全部PROPOSED_NOT_APPROVED / NOT_RUN。
+- **交付：** 回执模块、专项测试、协议文档、CSV矩阵及CH17计划/README、资源索引和历史同步。
+- **验收：** 16项专项测试 + 全库Knowledge Quality、CH12、strict lint；通过结果仅记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **状态：** IN_PROGRESS（协议/矩阵登记后再实现）；不改变R111-11和生产PKI审批。
