@@ -274,3 +274,6 @@
 
 
 | provider-grant-floor-witness-time-authority-policy-history-remote-witness-protocol-v1.csv | Remote Witness API与客户端协议一致性矩阵 / ASSET-000124 | 项目原创本地合成测试场景 | 2026-12-01 | Transport-neutral协议模型与单进程Fake；非远端服务或生产一致性证明 | CH17 / Round121-TAI-16 / KNOW-000063 | TAIRPC-001～TAIRPC-015覆盖强一致读、CAS、幂等、unknown outcome、Root/Continuity双确认、mTLS身份边界和receipt验签；CI前PROPOSED_NOT_APPROVED / NOT_RUN。 |
+
+
+| provider-grant-floor-witness-time-authority-policy-history-remote-witness-protocol-v1.csv | Remote Witness API与客户端协议一致性矩阵 / ASSET-000124 | 项目原创本地合成测试场景 | 2026-12-01 | Transport-neutral协议模型与单进程Fake；非远端服务或生产一致性证明 | CH17 / Round121-TAI-16 / KNOW-000063 | TAIRPC-001～TAIRPC-015共15项通过Knowledge Quality Run 46467261223 / commit 5dad0a3ea89a5ba91736feca7fac01367cf1c7fa；全库1342 tests/40 skipped，CH12 143，CH17离线30/30，结构/数据质量0 errors/5 warnings，strict lint 0 errors。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；未部署远端服务或生产mTLS/RBAC。

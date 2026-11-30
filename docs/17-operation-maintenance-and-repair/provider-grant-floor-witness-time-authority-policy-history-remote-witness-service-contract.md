@@ -76,7 +76,7 @@ receipt必须逐字段绑定service/witness/namespace/generation/epoch/trust rev
 
 模块：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_protocol.py`。测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_protocol.py`。
 
-当前模块提供typed transport Protocol、请求/receipt binding、Ed25519验签客户端和single-process fake。Fake使用线程锁测试同进程串行化，不证明跨主机线性一致或高可用；fake中的principal字符串不是mTLS身份认证。TAIRPC-001～015为本地协议场景，必须等待CI验收。
+当前模块提供typed transport Protocol、请求/receipt binding、Ed25519验签客户端和single-process fake。Fake使用线程锁测试同进程串行化，不证明跨主机线性一致或高可用；fake中的principal字符串不是mTLS身份认证。TAIRPC-001～015已通过Knowledge Quality Run 46467261223；专项结果与其余全库结果仅为本地合成验收。
 
 ## 8. 生产验收门槛
 
@@ -90,3 +90,11 @@ receipt必须逐字段绑定service/witness/namespace/generation/epoch/trust rev
 8. 完成威胁建模、渗透测试、运维演练、监控告警和production approval。
 
 **状态：** API与本地协议参考切片；未部署、未选供应商、未通过生产安全审查；NOT_PRODUCTION_VALIDATION。
+
+
+## CI验收结果
+
+- 最终测试提交：`5dad0a3ea89a5ba91736feca7fac01367cf1c7fa`；Knowledge Quality Run [46467261223](https://github.com/rexyll/cnc-knowledge/actions/runs/46467261223)两个必需Job均completed/success。
+- TAIRPC-001～TAIRPC-015共15项专项测试通过；全库1342 tests / 40 skipped；CH12数值资源测试143/143。
+- Knowledge structure/data quality PASS（0 errors、5 warnings）；strict knowledge lint PASS（0 errors）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- 本轮结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。没有部署远端服务或生产故障域；本地fake线程锁不证明跨主机linearizability，fake principal不是mTLS认证。

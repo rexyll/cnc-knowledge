@@ -2132,4 +2132,6 @@
 - **协议实现：** 新增transport-neutral RemoteWitnessTransport Protocol、receipt验签客户端与单进程conformance fake；fake不得被称为远端服务或生产线性一致实现。
 - **测试：** ASSET-000124 / TAIRPC-001～TAIRPC-015，覆盖CAS/幂等/并发、丢响应按原request ID恢复、Continuity未确认提交、service/namespace/epoch pin、receipt签名/nonce和授权错误。
 - **安全限制：** 不部署网络服务、mTLS/RBAC、quorum、独立Continuity/WORM/HSM/KMS、跨故障域备份/灾备；生产门槛未通过前不可标记为production ready。
-- **验收：** 专项测试、全库测试、严格知识检查及CH12/CH17必需CI通过后，标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **验收：** Knowledge Quality Run [46467261223](https://github.com/rexyll/cnc-knowledge/actions/runs/46467261223) 对应最终测试提交 `5dad0a3ea89a5ba91736feca7fac01367cf1c7fa`，两个必需Job均completed/success。新增15项专项测试全部通过；全库1342 tests / 40 skipped；CH12 143/143；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO；知识结构/数据质量0 errors、5 warnings；严格知识校验0 errors（22 chapters、228 Markdown、739 internal links、262 entities、240 relationships、428 sources、837 chapter source citations）。
+- **完成结论：** LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。结果只证明本地协议模型和客户端校验路径；不证明远端quorum、跨主机linearizability、真实mTLS/RBAC、Root/Continuity独立故障域、WORM、HSM/KMS或生产Anti-Rollback。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

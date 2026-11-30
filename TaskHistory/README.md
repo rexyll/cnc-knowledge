@@ -18,4 +18,4 @@
 - [2026-11-30](TaskHistory-2026-11-30.md)：Round 119 外部审计签名检查点及CI验收。
 - [2026-12-01](TaskHistory-2026-12-01.md)：Round 120 外部审计检查点SQLite持久化适配器及CI验收。
 
-- [2026-12-01](TaskHistory-2026-12-01.md)：Round 121 Remote Witness API契约与客户端协议参考切片（进行中）。
+- [2026-12-01](TaskHistory-2026-12-01.md)：Round 121 Remote Witness API契约与客户端协议参考切片及CI验收。

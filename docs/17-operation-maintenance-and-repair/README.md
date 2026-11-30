@@ -1164,3 +1164,6 @@ Round119外部审计签名检查点本地参考切片已通过Run 46437079901：
 ### Round121-TAI-16 — Remote Witness服务API契约与客户端协议参考切片
 
 新增 [Remote Witness API契约](./provider-grant-floor-witness-time-authority-policy-history-remote-witness-service-contract.md) 与 [TAIRPC-001～TAIRPC-015矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-remote-witness-protocol-v1.csv)。实现新增transport-neutral客户端协议和单进程conformance fake，覆盖Ed25519 nonce-bound receipt、LINEARIZABLE读语义标记、CAS、request-id幂等和丢响应恢复。该fake不是跨主机一致性、真实mTLS或生产独立故障域证明。
+
+
+**Round121-TAI-16最终CI验收：** [Knowledge Quality Run 46467261223](https://github.com/rexyll/cnc-knowledge/actions/runs/46467261223)对应最终测试提交 `5dad0a3ea89a5ba91736feca7fac01367cf1c7fa`，两个必需Job通过；TAIRPC-001～015共15项专项测试通过，全库1342 tests / 40 skipped，CH12 143/143，CH17离线模拟30/30、0失败，知识结构/数据质量0 errors/5 warnings，严格校验0 errors。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；本地fake不证明远端服务、跨主机线性一致或生产独立故障域。

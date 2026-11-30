@@ -924,3 +924,6 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-remote-witness-service-contract.md`。
 - 配套模块：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_protocol.py`。
 - 当前状态：PROPOSED_NOT_APPROVED / NOT_RUN；内存fake不构成远端linearizable service、mTLS/RBAC或生产Anti-Rollback证明。
+
+
+**ASSET-000124最终验收：** [Knowledge Quality Run 46467261223](https://github.com/rexyll/cnc-knowledge/actions/runs/46467261223)两个必需Job成功；TAIRPC-001～TAIRPC-015共15项专项测试通过，全库1342 tests / 40 skipped，CH12 143 tests，CH17离线30/30、failed=0，strict lint 0 errors。全部矩阵行标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；本地Fake不提供远端quorum、跨主机linearizability、真实mTLS/RBAC或独立Root/Continuity故障域。

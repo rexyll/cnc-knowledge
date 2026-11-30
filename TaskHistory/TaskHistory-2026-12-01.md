@@ -27,4 +27,12 @@
 - **实现：** 新增transport-neutral RemoteWitnessTransport Protocol、RemoteWitnessProtocolClient和InMemoryRemoteWitnessServiceFake。Fake仅用于协议一致性测试，不实现网络服务、跨主机linearizability或独立故障域。
 - **测试矩阵：** ASSET-000124 / TAIRPC-001～TAIRPC-015，覆盖成功CAS、冲突、幂等、丢响应恢复、Continuity中断、身份/信任pin、签名篡改和并发单赢家。
 - **交付文档：** CH17远端服务契约、资源CSV矩阵、TaskPlan、TaskHistory及README/ASSET-INDEX同步。
-- **边界：** 未部署HTTP/gRPC服务端、真实mTLS/RBAC、Root quorum、独立Continuity、WORM、HSM/KMS或远端灾备；未获得生产审批。状态IN_PROGRESS，专项测试与CI待验收。
+- **实现提交：** `da26bd98ca98f0d22215ea5128661b8f78c6c600`；标识符正则修复 `7842eaa47599e7bbad45d13b0e163c9bc2a0477d`；最终负向测试提交 `5dad0a3ea89a5ba91736feca7fac01367cf1c7fa`，均在main。
+- **修复记录：** 首次CI暴露ID正则结束锚点被双重转义的问题，15项测试初始化失败；修复后专项测试通过，并补充正确签名但consistency=STALE的独立负向测试。
+- **CI：** [Knowledge Quality Run 46467261223](https://github.com/rexyll/cnc-knowledge/actions/runs/46467261223)，最终head SHA与最终测试提交一致；两个必需Job均completed/success。
+- **专项测试：** TAIRPC-001～TAIRPC-015全部覆盖并通过，包括强一致读语义、CAS、幂等、request ID重用拒绝、丢响应恢复、Root已提交但Continuity不可用、namespace/epoch及service trust pin、签名篡改、nonce replay、并发单赢家、未授权principal和stale follower拒绝。
+- **全库测试：** 1342 tests / 40 skipped；CH12数值资源测试143/143通过。
+- **质量检查：** Knowledge structure/data quality PASS（0 errors、5 warnings）；strict knowledge lint PASS（0 errors：22 chapters、228 Markdown、739 internal links、262 entities、240 relationships、428 sources、837 chapter source citations）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **矩阵：** ASSET-000124 / TAIRPC-001～TAIRPC-015全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，证据为Run 46467261223和最终测试提交。
+- **边界：** 未部署HTTP/gRPC服务端、真实mTLS/RBAC、Root quorum、独立Continuity、WORM、HSM/KMS或远端灾备；没有生产审批。Fake仅为单进程volatile模型，不证明跨主机linearizability。
+- **完成结论：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
