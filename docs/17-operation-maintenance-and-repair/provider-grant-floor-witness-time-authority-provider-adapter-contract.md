@@ -134,7 +134,7 @@ Local Adapter为覆盖C2代码分支生成带`LOCAL-SYNTHETIC-PROOF-NOT-CRYPTOGR
 
 ## 7. Time Evidence Verifier隔离
 
-Time Authority coordinator现通过`TimeEvidenceVerifier`验证Provider返回的原始Token bytes，不再直接绑定`_verify_synthetic_token()`。Verifier接口接收完整的本地请求记录和未修改Token字节；仅当Verifier显式返回布尔值`True`才允许内容寻址归档和read-back；返回`False`、`None`或抛出异常均为验证失败。验证异常或无效字节会将请求隔离为`QUARANTINED`，不得写入Token归档或标记`TOKEN_DURABLE`。
+Time Authority coordinator现通过`TimeEvidenceVerifier`验证Provider返回的原始Token bytes，不再直接绑定`_verify_synthetic_token()`。Verifier接口接收完整的本地请求记录和未修改Token字节；签发归档前验证、证据读取时复验均调用同一注入Verifier。仅当Verifier显式返回布尔值`True`才允许内容寻址归档和read-back；返回`False`、`None`或抛出异常均为验证失败。验证异常或无效字节会将请求隔离为`QUARANTINED`，不得写入Token归档或标记`TOKEN_DURABLE`。
 
 默认`SyntheticTimeEvidenceVerifier`仅为离线回归兼容，显式声明`local_only=True`，只识别项目本地合成JSON Token；它不是RFC 3161验证器，不解析ASN.1/CMS，不验证签名、证书链、撤销状态、可信UTC或Accuracy。
 
@@ -142,3 +142,5 @@ Time Authority coordinator现通过`TimeEvidenceVerifier`验证Provider返回的
 
 
 本地结构测试夹具也必须显式声明`local_only=True`。验证器返回值采用严格正向确认：只有布尔单例`True`通过，`False`或`None`均拒绝，避免“未给出否定”被误解为验证成功。
+
+读取端的`get_time_evidence()`同样使用注入的Verifier复验归档原始字节，并且在验证成功前不向调用方返回证据；这避免服务写入路径和证据读取路径采用不同Token格式假设。

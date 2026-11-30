@@ -68,3 +68,10 @@
 - **根因：** 将`ProviderAdapter`协议扩展为必须声明`local_only`后，旧的`InMemoryC1Adapter`结构测试夹具未声明该字段，`test_protocol_is_structural_and_test_adapter_conforms`因结构不完整而失败。这是测试夹具迁移遗漏，不是隐藏/忽略的验证失败。
 - **修复：** 测试Adapter显式标记`local_only=True`并增加断言；同时将`TimeEvidenceVerifier.verify()`收紧为必须返回布尔单例`True`，False/None/异常统一fail-closed；新增ADP-032覆盖False返回隔离和不归档。
 - **状态：** 修复已提交，等待新main-head CI；保留Run 46347963094失败记录，不将其覆盖为成功。
+
+
+### 切片三读取端Verifier一致性补强（2026-11-30）
+
+- **追加审查：** 在注入Verifier已用于`_persist_token()`后，继续发现`get_time_evidence()`归档读取路径仍直接调用`_verify_synthetic_token()`。
+- **修复：** 读取端现在也通过同一注入Verifier对归档原始字节复验；只有显式返回True才向调用方返回证据，异常或False/None均fail-closed。更新注入Verifier测试，要求归档前和读取时两次接收完全相同Token bytes。
+- **状态：** 已提交，等待main-head Knowledge Quality CI。此处不修改既有journal schema，也不重新序列化Token bytes。

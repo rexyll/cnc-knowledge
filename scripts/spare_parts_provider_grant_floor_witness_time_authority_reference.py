@@ -1211,7 +1211,18 @@ class TimeAuthorityReferenceService:
         token_bytes = self.archive.read(record.archive_ref)
         if hashlib.sha256(token_bytes).hexdigest() != record.token_digest:
             raise TimeAuthorityIntegrityError("archived token digest differs from journal")
-        _verify_synthetic_token(record, token_bytes)
+        try:
+            verified = self.token_verifier.verify(record, token_bytes)
+            if verified is not True:
+                raise TimeAuthorityIntegrityError(
+                    "TimeEvidenceVerifier did not explicitly affirm archived token validity"
+                )
+        except Exception as exc:
+            if isinstance(exc, TimeAuthorityIntegrityError):
+                raise
+            raise TimeAuthorityIntegrityError(
+                f"archived time evidence verifier failed: {type(exc).__name__}"
+            ) from exc
         return token_bytes
 
 

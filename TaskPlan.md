@@ -1898,3 +1898,6 @@
 
 
 **Round111-TAI-03 Adapter实施切片三首轮CI修复（2026-11-30）：** [Knowledge Quality Run 46347963094](https://github.com/rexyll/cnc-knowledge/actions/runs/46347963094)发现既有`InMemoryC1Adapter`测试夹具未声明新增Protocol字段`local_only`，1038项测试中仅该结构一致性测试失败（40 skipped）；CH12资源Job未见失败。已为fixture补充`local_only=True`，并强化`TimeEvidenceVerifier.verify()`必须显式返回True（False/None/异常均fail-closed），新增ADP-032验证False结果隔离且不归档。**状态：IN_PROGRESS，等待修复提交的CI。** 首轮失败完整保留；无生产Provider或RFC 3161密码学接入。
+
+
+**Round111-TAI-03 Adapter实施切片三读取端补强（2026-11-30）：** 已清除`get_time_evidence()`对`_verify_synthetic_token()`的直接依赖；归档读取和返回前复验均通过注入的`TimeEvidenceVerifier`，仅接受显式True。新增断言确保归档前与读取时Verifier接收相同原始Token bytes。**状态：IN_PROGRESS，等待最新main-head CI。**

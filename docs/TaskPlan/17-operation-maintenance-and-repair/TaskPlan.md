@@ -2100,6 +2100,7 @@
 - **验收标准：**
   - 默认Synthetic verifier完整保留既有C1/C2/C3回归语义；
   - Verifier必须显式返回布尔单例True才算验证通过；False、None和异常均不得归档。
+  - `get_time_evidence()`必须通过同一注入Verifier复验原始归档字节后才向调用方返回。
   - 非本地Adapter + local-only verifier在任何状态变更/Provider调用前被拒绝，原请求保持RESERVED；
   - 验证失败时请求进入QUARANTINED，不产生Token归档文件、不进入TOKEN_DURABLE；
   - Verifier接收的Token bytes与最终归档/read-back字节完全一致，不得被重新序列化；

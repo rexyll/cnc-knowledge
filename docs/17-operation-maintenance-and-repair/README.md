@@ -975,5 +975,5 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 
 - Time Authority coordinator通过可注入`TimeEvidenceVerifier`校验Provider返回的原始Token bytes；默认`SyntheticTimeEvidenceVerifier`仅供离线模型使用。
 - `ProviderAdapter.local_only`与`TimeEvidenceVerifier.local_only`形成边界门禁；local-only verifier拒绝非本地Adapter，且在advance/recover进行Provider I/O或改变提交状态前生效。
-- verifier异常会将请求置为`QUARANTINED`，不得归档或进入`TOKEN_DURABLE`；验证通过后仍执行原始Token bytes精确归档/read-back。
+- verifier异常会将请求置为`QUARANTINED`，不得归档或进入`TOKEN_DURABLE`；验证通过后仍执行原始Token bytes精确归档/read-back；`get_time_evidence()`读取时也通过同一注入Verifier复验。
 - ADP-028～ADP-032新增5项本地测试，包含Verifier必须显式返回True、否则隔离且不归档；等待最新Knowledge Quality CI。该切片未实现真实RFC 3161密码学验证，也未接入供应商。

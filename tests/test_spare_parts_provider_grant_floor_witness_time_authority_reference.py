@@ -287,9 +287,11 @@ class TimeAuthorityReferenceTests(unittest.TestCase):
         archived = service.get_time_evidence(record.request_id)
 
         self.assertEqual(durable.state, "TOKEN_DURABLE")
-        self.assertEqual(len(verifier.seen), 1)
+        self.assertEqual(len(verifier.seen), 2)
         self.assertEqual(verifier.seen[0][0], record.request_id)
         self.assertEqual(verifier.seen[0][1], archived)
+        self.assertEqual(verifier.seen[1][0], record.request_id)
+        self.assertEqual(verifier.seen[1][1], archived)
         self.assertEqual(self.archive.read(durable.archive_ref), archived)
 
     def test_local_only_verifier_rejects_nonlocal_adapter_before_submission(self):
