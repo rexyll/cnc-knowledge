@@ -2207,4 +2207,8 @@
 - **模型：** 事件使用`[suspected_compromise_from, confirmed_compromise_by]`有界不确定窗口；Token完整genTime±Accuracy上界严格早于疑似时间才NO_CHANGE；区间接触/跨越窗口为POSSIBLY_AFFECTED并隔离；Token区间下界严格晚于确认时间为DEFINITELY_AFFECTED并隔离。
 - **测试：** 新增`tests/test_spare_parts_provider_grant_floor_witness_time_authority_root_compromise_replay.py`共17项；覆盖独立签名、源证据篡改、authority revision/有效期、时间窗反转、禁止同Root自证、Token早于/相交/晚于失陷窗、无关Root、Bundle未read-back/摘要或策略错配、prior quarantine保留。
 - **资源：** 新增ASSET-000111 CSV重评登记模板；模板为空，不代表有真实事故或实际重评记录。
-- **边界：** 当前只生成单Token本地重评建议；不连接真实Incident Authority/HSM/SIEM，不存储事故/重评账本，不批量扫描历史Bundle，不持久化QUARANTINE或人工审批，不覆盖多级CA链。仓库CI待执行，REV-018正式状态待验收。
+- **边界：** 当前只生成单Token本地重评建议；不连接真实Incident Authority/HSM/SIEM，不存储事故/重评账本，不批量扫描历史Bundle，不持久化QUARANTINE或人工审批，不覆盖多级CA链。**最终CI验收：** [Knowledge Quality Run 46367410069](https://github.com/rexyll/cnc-knowledge/actions/runs/46367410069)，对应fixture修复提交`235375eb1711ddd6be42f3cb56ba570558d25c62`（实现提交`9a0345c68340e66b900a4feba5a7a801029bbeb3`）；两个必需Job success，REV-018专项17/17通过，全库1169 tests / 40 skipped，CH12 143 tests，strict knowledge lint 0 errors（22章、215 Markdown、706 links、262 entities、240 relationships、428 sources、837 citations）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。只代表本地合成验证，不是生产验证。
+
+### REV-018最终状态
+
+REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001～REV-029累计29/30类本地合成场景通过，唯一未执行项为REV-030。**最终CI验收：** [Knowledge Quality Run 46367410069](https://github.com/rexyll/cnc-knowledge/actions/runs/46367410069)，对应fixture修复提交`235375eb1711ddd6be42f3cb56ba570558d25c62`（实现提交`9a0345c68340e66b900a4feba5a7a801029bbeb3`）；两个必需Job success，REV-018专项17/17通过，全库1169 tests / 40 skipped，CH12 143 tests，strict knowledge lint 0 errors（22章、215 Markdown、706 links、262 entities、240 relationships、428 sources、837 citations）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。只代表本地合成验证，不是生产验证。

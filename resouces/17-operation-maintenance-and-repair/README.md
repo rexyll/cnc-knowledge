@@ -850,3 +850,9 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 - `provider-grant-floor-witness-time-authority-root-compromise-replay-ledger-template.csv` — 一行记录一个“失陷事件 × 历史Token Bundle”重评组合；记录Root SPKI、疑似/确认时间边界、独立事件授权快照、签名/来源证据digest、Token区间、Bundle digest、prior decision、impact、decision reason和隔离/审批引用。
 - 仅空白模板；不得填入真实密钥材料或私钥。模板不构成已部署事件账本、持久化审计链或隔离队列。
+ 
+## ASSET-000111 — Root CA密钥失陷历史重评登记模板（REV-018）
+
+- Root compromise历史重评模型通过[Knowledge Quality Run 46367410069](https://github.com/rexyll/cnc-knowledge/actions/runs/46367410069)：独立Incident Authority事件验签与历史Token重评专项17/17通过，全库1169 tests / 40 skipped，CH12 143，strict knowledge lint 0 errors。
+- 该模板只记录独立事件授权、Root SPKI、疑似/确认失陷时间、原始事故证据摘要、历史Token区间与Bundle/策略摘要；当前为空白模板，不代表真实事件、批量重评或持久化QUARANTINE已部署。
+- REV-018标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；REV-001～REV-029共29/30类本地合成场景通过，唯一未执行项为REV-030。

@@ -176,3 +176,12 @@
 - **测试：** 新增`tests/test_spare_parts_provider_grant_floor_witness_time_authority_root_compromise_replay.py`共17项；覆盖独立签名、源证据篡改、authority revision/有效期、时间窗反转、禁止同Root自证、Token早于/相交/晚于失陷窗、无关Root、Bundle未read-back/摘要或策略错配、prior quarantine保留。
 - **资源：** 新增ASSET-000111 CSV重评登记模板；模板为空，不代表有真实事故或实际重评记录。
 - **边界：** 当前只生成单Token本地重评建议；不连接真实Incident Authority/HSM/SIEM，不存储事故/重评账本，不批量扫描历史Bundle，不持久化QUARANTINE或人工审批，不覆盖多级CA链。仓库CI待执行，REV-018正式状态待验收。
+ 
+## Round111-TAI-05实施切片六 — Root CA密钥失陷事件与历史Token重评验收（2026-11-30）
+
+- **实现提交：** `9a0345c68340e66b900a4feba5a7a801029bbeb3`；OCSP fixture修复提交：`235375eb1711ddd6be42f3cb56ba570558d25c62`。
+- **专项测试：** 17/17通过。覆盖独立Incident Authority签名、事件/调查证据篡改、authority revision/时间覆盖、事件上下界校验、禁止同Root自证、Token区间早于/跨越/晚于失陷窗口、无关Root、Bundle/TrustPolicySnapshot绑定、prior quarantine保持。
+- **最终CI：** [Knowledge Quality Run 46367410069](https://github.com/rexyll/cnc-knowledge/actions/runs/46367410069)，对应修复提交head SHA，两个必需Job均completed/success；全库1169 tests / OK (skipped=40)，CH12数值资源143通过，strict knowledge lint 0 errors（22章、215 Markdown、706内部链接、262实体、240关系、428来源、837章节来源引用）；CH17离线模拟30项、0失败、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **失败透明：** 首次代码提交Run 46367289506的9个ERROR均由本地OCSP fixture调用`OCSPResponseBuilder.add_response()`未给GOOD状态显式传入`revocation_time=None`和`revocation_reason=None`导致；8项事件独立签名/时间边界测试通过。修复仅补齐fixture参数，保留失败运行；修复提交为`235375eb1711ddd6be42f3cb56ba570558d25c62`，最终Run 46367410069通过。
+- **矩阵：** REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001～REV-029共29/30类场景已有本地合成验收，REV-030仍`PROPOSED_NOT_APPROVED / NOT_RUN`。
+- **边界：** 不连接真实Incident Authority/HSM/SIEM，不持久化事故/重评账本，不批量扫描历史Bundle，不持久化QUARANTINE/人工审批；direct pinned issuer窄profile，非生产验证。TAI-05整体继续IN_PROGRESS，R111-11仍BLOCKING。

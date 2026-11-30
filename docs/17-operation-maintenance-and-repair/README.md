@@ -1029,4 +1029,4 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - 独立Incident Authority对失陷事件签名，事件包含原始事故证据摘要和疑似/确认时间边界；不允许使用受影响Root key签署事件。
 - Token完整genTime±Accuracy区间严格早于疑似失陷时间才保留原结论；相交/触边或落在确认失陷后都要求QUARANTINE_REQUIRED。
 - 新增ASSET-000111重评登记模板；空模板，不是实际事件或持久化审计账本。
-- **状态：** IN_PROGRESS，代码和本地合成测试已准备，待Knowledge Quality CI。
+- **状态：** LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；Root compromise专项17/17、全库1169 tests / 40 skipped、CH12 143 tests、strict lint 0 errors；[Knowledge Quality Run 46367410069](https://github.com/rexyll/cnc-knowledge/actions/runs/46367410069)两个必需Job success。

@@ -2,7 +2,7 @@
 
 **任务：** Round111-TAI-05 / REV-018  
 **日期：** 2026-11-30  
-**状态：** 实现与本地合成测试待仓库CI  
+**状态：** LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION  
 **关联知识实体：** KNOW-000063  
 **关联矩阵：** ASSET-000109 / REV-018
 
@@ -124,4 +124,10 @@ Root CA私钥被发现失陷后，既有RFC 3161 Token、TSA signer证书、历�
 6. 没有自动决定历史签名密钥在失陷窗口之前的可信度，也不证明实际攻击开始时间；
 7. REV-030仍需独立实现TrustPolicySnapshot修改、丢失、回滚与单调revision/外部Anchor检测。
 
-**当前结论：** REV-018本地事件模型和逐条历史Token重评切片已实现；仓库CI尚待执行。若CI通过，REV-018只能标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。TAI-05整体仍IN_PROGRESS，R111-11继续BLOCKING。
+**当前结论：** REV-018已完成本地合成验收，但不能视为生产事故治理能力。TAI-05整体仍IN_PROGRESS，REV-030未执行，R111-11继续BLOCKING。
+
+## 8. REV-018最终验收记录
+
+**最终CI验收：** [Knowledge Quality Run 46367410069](https://github.com/rexyll/cnc-knowledge/actions/runs/46367410069)，对应fixture修复提交`235375eb1711ddd6be42f3cb56ba570558d25c62`（实现提交`9a0345c68340e66b900a4feba5a7a801029bbeb3`）；两个必需Job success，REV-018专项17/17通过，全库1169 tests / 40 skipped，CH12 143 tests，strict knowledge lint 0 errors（22章、215 Markdown、706 links、262 entities、240 relationships、428 sources、837 citations）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。只代表本地合成验证，不是生产验证。
+
+**失败透明：** 初始Run 46367289506的9个ERROR均由GOOD状态OCSP fixture遗漏`revocation_time=None`与`revocation_reason=None`参数引起；8项独立事件/时间边界测试通过。仅修复夹具后，Run 46367410069全部通过；失败运行保留。
