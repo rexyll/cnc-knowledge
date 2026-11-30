@@ -99,7 +99,7 @@ class TrustPolicyHistoryTests(unittest.TestCase):
             effective_until=NOW + timedelta(days=60),
             trust_anchor_certificates_der=(self.root_der,),
             allowed_signature_hashes=("sha256", "sha384", "sha512"),
-            max_crl_bytes=4 * 1024 * 1024 + (revision - 7) * 1024,
+            max_crl_bytes=4 * 1024 * 1024,
         )
 
     def _record(self, policy, previous_digest=None, recorded_at=None, *, authority=None, signing_key=None, raw_snapshot=None):
