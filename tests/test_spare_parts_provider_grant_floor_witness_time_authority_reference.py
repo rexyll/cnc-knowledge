@@ -22,6 +22,7 @@ from scripts.spare_parts_provider_grant_floor_witness_time_authority_reference i
     TimeAuthorityIntegrityError,
     TimeAuthorityReferenceService,
     TimeAuthorityUnknown,
+    SyntheticTimeEvidenceVerifier,
     TimeRequestContext,
 )
 from scripts.spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_contract import (
@@ -101,6 +102,49 @@ class InvalidNonceProvider(SyntheticTimeStampProvider):
         value = json.loads(token.decode("utf-8"))
         value["nonce"] = "nonce-deliberately-wrong"
         return rfc8785.dumps(value)
+
+
+class RecordingTimeEvidenceVerifier(SyntheticTimeEvidenceVerifier):
+    def __init__(self):
+        self.seen: list[tuple[str, bytes]] = []
+
+    def verify(self, record, token_bytes: bytes) -> None:
+        self.seen.append((record.request_id, token_bytes))
+        super().verify(record, token_bytes)
+
+
+class FailingTimeEvidenceVerifier:
+    local_only = True
+
+    def verify(self, record, token_bytes: bytes) -> None:
+        raise RuntimeError("synthetic verifier unavailable")
+
+
+class NonLocalAdapter:
+    local_only = False
+
+    def __init__(self, adapter):
+        self.adapter = adapter
+        self.submit_calls = 0
+        self.lookup_calls = 0
+
+    @property
+    def capability(self):
+        return self.adapter.capability
+
+    def operation_key_for(self, record):
+        return self.adapter.operation_key_for(record)
+
+    def submit(self, submission):
+        self.submit_calls += 1
+        return self.adapter.submit(submission)
+
+    def lookup(self, key):
+        self.lookup_calls += 1
+        return self.adapter.lookup(key)
+
+    def verify_not_accepted(self, proof):
+        return self.adapter.verify_not_accepted(proof)
 
 
 class TimeAuthorityReferenceTests(unittest.TestCase):
@@ -222,6 +266,82 @@ class TimeAuthorityReferenceTests(unittest.TestCase):
         with self.assertRaises(ProviderAdapterGenerationMismatch):
             adapter.lookup(wrong_tenant_key)
         self.assertEqual(provider.issue_count, 0)
+
+    def test_injected_verifier_receives_exact_token_bytes_before_archive(self):
+        record = self._reserve("injected-verifier-exact-bytes")
+        provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        adapter = SyntheticSQLiteProviderAdapter(provider, self.journal)
+        verifier = RecordingTimeEvidenceVerifier()
+        service = TimeAuthorityReferenceService(
+            self.journal, self.archive, token_verifier=verifier
+        )
+
+        durable = service.advance(record.request_id, adapter)
+        archived = service.get_time_evidence(record.request_id)
+
+        self.assertEqual(durable.state, "TOKEN_DURABLE")
+        self.assertEqual(len(verifier.seen), 1)
+        self.assertEqual(verifier.seen[0][0], record.request_id)
+        self.assertEqual(verifier.seen[0][1], archived)
+        self.assertEqual(self.archive.read(durable.archive_ref), archived)
+
+    def test_local_only_verifier_rejects_nonlocal_adapter_before_submission(self):
+        record = self._reserve("nonlocal-adapter-submit-gate")
+        provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        local_adapter = SyntheticSQLiteProviderAdapter(provider, self.journal)
+        adapter = NonLocalAdapter(local_adapter)
+
+        with self.assertRaisesRegex(
+            TimeAuthorityGenerationMismatch, "local-only TimeEvidenceVerifier"
+        ):
+            self.service.advance(record.request_id, adapter)
+
+        self.assertEqual(self.journal.get_request(record.request_id).state, "RESERVED")
+        self.assertEqual(adapter.submit_calls, 0)
+        self.assertEqual(adapter.lookup_calls, 0)
+        self.assertEqual(provider.issue_count, 0)
+
+    def test_local_only_verifier_rejects_nonlocal_adapter_before_recovery_lookup(self):
+        record = self._reserve("nonlocal-adapter-recovery-gate")
+        provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        local_adapter = SyntheticSQLiteProviderAdapter(provider, self.journal)
+        with self.assertRaises(SimulatedTimeAuthorityCrash):
+            self.service.advance(
+                record.request_id, local_adapter, crash_at="after_begin_before_send"
+            )
+        adapter = NonLocalAdapter(local_adapter)
+
+        with self.assertRaisesRegex(
+            TimeAuthorityGenerationMismatch, "local-only TimeEvidenceVerifier"
+        ):
+            self.service.recover(record.request_id, adapter)
+
+        self.assertEqual(
+            self.journal.get_request(record.request_id).state, "SUBMISSION_UNKNOWN"
+        )
+        self.assertEqual(adapter.lookup_calls, 0)
+        self.assertEqual(adapter.submit_calls, 0)
+        self.assertEqual(provider.issue_count, 0)
+
+    def test_verifier_exception_quarantines_without_archiving_or_marking_durable(self):
+        record = self._reserve("verifier-exception-quarantine")
+        provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        adapter = SyntheticSQLiteProviderAdapter(provider, self.journal)
+        service = TimeAuthorityReferenceService(
+            self.journal, self.archive, token_verifier=FailingTimeEvidenceVerifier()
+        )
+
+        with self.assertRaisesRegex(
+            TimeAuthorityIntegrityError, "time evidence verifier failed"
+        ):
+            service.advance(record.request_id, adapter)
+
+        self.assertEqual(
+            self.journal.get_request(record.request_id).state, "QUARANTINED"
+        )
+        self.assertEqual(list(self.archive.directory.glob("*.token")), [])
+        self.assertEqual(self.journal.get_request(record.request_id).token_digest, "")
+        self.assertEqual(provider.issue_count, 1)
 
     def test_reserve_same_id_and_exact_bytes_is_idempotent(self):
         first = self._reserve()

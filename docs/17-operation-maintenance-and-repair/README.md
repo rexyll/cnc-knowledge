@@ -969,3 +969,11 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - [Provider Adapter契约与本地桥接说明](./provider-grant-floor-witness-time-authority-provider-adapter-contract.md) — ReferenceService现通过ProviderAdapter Protocol执行提交/查询/恢复；原SQLite fake由SyntheticSQLiteProviderAdapter桥接。
 - [本地桥接实现](../../scripts/spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_local.py) — journal client_request_id与原始请求字节绑定，拒绝service/namespace/tenant/epoch/key漂移；NotAccepted proof使用非密码学本地标记。
 - ASSET-000107扩展为27项本地契约/集成场景，见资源矩阵。Run 46346792653两个必需Job均通过；27项全部为本地合成验证，不构成供应商或生产验收。
+
+
+### Round111-TAI-03 — Time Evidence Verifier接口与隔离切片
+
+- Time Authority coordinator通过可注入`TimeEvidenceVerifier`校验Provider返回的原始Token bytes；默认`SyntheticTimeEvidenceVerifier`仅供离线模型使用。
+- `ProviderAdapter.local_only`与`TimeEvidenceVerifier.local_only`形成边界门禁；local-only verifier拒绝非本地Adapter，且在advance/recover进行Provider I/O或改变提交状态前生效。
+- verifier异常会将请求置为`QUARANTINED`，不得归档或进入`TOKEN_DURABLE`；验证通过后仍执行原始Token bytes精确归档/read-back。
+- ADP-028～ADP-031新增4项本地测试；等待最新Knowledge Quality CI。该切片未实现真实RFC 3161密码学验证，也未接入供应商。

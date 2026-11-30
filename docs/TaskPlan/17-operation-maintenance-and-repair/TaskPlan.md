@@ -2106,4 +2106,4 @@
   - Knowledge Quality两个必需Job通过，严格知识库lint无新增error。
 - **依赖：** Round111-TAI-01本地Time Authority参考模型；Round111-TAI-03 Adapter Protocol及ReferenceService Protocol注入切片。
 - **限制：** 本任务只建立抽象接口与本地测试隔离，不实现真实RFC 3161 DER/CMS解析、签名/证书/撤销验证、可信UTC/Accuracy判断，不连接TSA/Provider，不证明任何供应商C1/C2能力，不解除R111-11。
-- **状态：** PLANNED。
+- **状态：** IN_PROGRESS（接口实现与专项测试已提交，待Knowledge Quality CI验收）。

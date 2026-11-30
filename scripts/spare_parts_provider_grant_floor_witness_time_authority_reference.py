@@ -20,7 +20,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Any, Iterator, Mapping
+from typing import Any, Iterator, Mapping, Protocol, runtime_checkable
 
 import rfc8785
 
@@ -164,6 +164,30 @@ class TimeAuthorityRequestRecord:
     provider_operation_ref: str
     token_digest: str
     archive_ref: str
+
+
+@runtime_checkable
+class TimeEvidenceVerifier(Protocol):
+    """Verifier contract for exact provider-returned evidence bytes."""
+
+    local_only: bool
+
+    def verify(
+        self, record: TimeAuthorityRequestRecord, token_bytes: bytes
+    ) -> None:
+        """Raise TimeAuthorityIntegrityError when evidence is invalid."""
+        ...
+
+
+class SyntheticTimeEvidenceVerifier:
+    """Local-only verifier for the synthetic JSON token used by offline tests."""
+
+    local_only = True
+
+    def verify(
+        self, record: TimeAuthorityRequestRecord, token_bytes: bytes
+    ) -> None:
+        _verify_synthetic_token(record, token_bytes)
 
 
 def _canonical(value: Any) -> bytes:
@@ -921,11 +945,44 @@ class SyntheticTimeStampProvider:
 
 
 class TimeAuthorityReferenceService:
-    """Local state-machine coordinator using the provider-neutral Adapter protocol."""
+    """Local state-machine coordinator using provider and evidence-verifier protocols."""
 
-    def __init__(self, journal: SQLiteTimeAuthorityJournal, archive: FileTimeEvidenceArchive) -> None:
+    def __init__(
+        self,
+        journal: SQLiteTimeAuthorityJournal,
+        archive: FileTimeEvidenceArchive,
+        *,
+        token_verifier: TimeEvidenceVerifier | None = None,
+    ) -> None:
         self.journal = journal
         self.archive = archive
+        self.token_verifier = (
+            token_verifier if token_verifier is not None
+            else SyntheticTimeEvidenceVerifier()
+        )
+        verifier_local_only = getattr(self.token_verifier, "local_only", None)
+        if not isinstance(verifier_local_only, bool) or not callable(
+            getattr(self.token_verifier, "verify", None)
+        ):
+            raise TimeAuthorityError(
+                "token_verifier must expose verify() and an explicit boolean local_only"
+            )
+
+    def _ensure_verifier_compatible(self, adapter: Any) -> None:
+        adapter_local_only = getattr(adapter, "local_only", None)
+        verifier_local_only = getattr(self.token_verifier, "local_only", None)
+        if not isinstance(adapter_local_only, bool):
+            raise TimeAuthorityError(
+                "ProviderAdapter must explicitly declare boolean local_only"
+            )
+        if not isinstance(verifier_local_only, bool):
+            raise TimeAuthorityError(
+                "TimeEvidenceVerifier must explicitly declare boolean local_only"
+            )
+        if verifier_local_only and not adapter_local_only:
+            raise TimeAuthorityGenerationMismatch(
+                "non-local ProviderAdapter cannot run with a local-only TimeEvidenceVerifier"
+            )
 
     def reserve(self, context: TimeRequestContext, request_der: bytes) -> TimeAuthorityRequestRecord:
         return self.journal.reserve(context, request_der)
@@ -954,6 +1011,7 @@ class TimeAuthorityReferenceService:
         lose_response_after_issue: bool = False,
     ) -> TimeAuthorityRequestRecord:
         adapter = self._as_adapter(provider)
+        self._ensure_verifier_compatible(adapter)
         record = self.journal.get_request(request_id)
         if record.state == "TOKEN_DURABLE":
             return record
@@ -988,6 +1046,7 @@ class TimeAuthorityReferenceService:
             ProviderSubmission,
         )
         adapter = self._as_adapter(provider)
+        self._ensure_verifier_compatible(adapter)
         key = adapter.operation_key_for(record)
         submission = ProviderSubmission.build(key, record.request_der)
         try:
@@ -1024,6 +1083,7 @@ class TimeAuthorityReferenceService:
             recovery_action,
         )
         adapter = self._as_adapter(provider)
+        self._ensure_verifier_compatible(adapter)
         record = self.journal.get_request(request_id)
         if record.state == "TOKEN_DURABLE":
             return record
@@ -1110,10 +1170,20 @@ class TimeAuthorityReferenceService:
         self, record: TimeAuthorityRequestRecord, token_bytes: bytes
     ) -> TimeAuthorityRequestRecord:
         try:
-            _verify_synthetic_token(record, token_bytes)
-        except TimeAuthorityIntegrityError as exc:
-            self.journal.quarantine(record.request_id, str(exc))
-            raise
+            if not isinstance(token_bytes, bytes) or not token_bytes:
+                raise TimeAuthorityIntegrityError(
+                    "provider returned empty or non-byte time evidence"
+                )
+            self.token_verifier.verify(record, token_bytes)
+        except Exception as exc:
+            reason = (
+                str(exc) if isinstance(exc, TimeAuthorityIntegrityError)
+                else f"time evidence verifier failed: {type(exc).__name__}"
+            )
+            self.journal.quarantine(record.request_id, reason)
+            if isinstance(exc, TimeAuthorityIntegrityError):
+                raise
+            raise TimeAuthorityIntegrityError(reason) from exc
         try:
             archive_ref = self.archive.put(token_bytes)
             read_back = self.archive.read(archive_ref)
@@ -1171,5 +1241,6 @@ __all__ = [
     "TimeAuthorityConflict", "TimeAuthorityError",
     "TimeAuthorityGenerationMismatch", "TimeAuthorityIntegrityError",
     "TimeAuthorityReferenceService", "TimeAuthorityRequestRecord",
-    "TimeAuthorityUnknown", "TimeRequestContext",
+    "TimeAuthorityUnknown", "TimeEvidenceVerifier", "SyntheticTimeEvidenceVerifier",
+    "TimeRequestContext",
 ]

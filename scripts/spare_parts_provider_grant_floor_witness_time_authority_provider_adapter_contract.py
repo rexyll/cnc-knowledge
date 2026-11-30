@@ -162,6 +162,8 @@ ProofVerifier = Callable[[ProviderNotAcceptedProof], bool]
 class ProviderAdapter(Protocol):
     """Structural interface required of a future provider-specific adapter."""
 
+    local_only: bool
+
     @property
     def capability(self) -> ProviderCapability:
         ...

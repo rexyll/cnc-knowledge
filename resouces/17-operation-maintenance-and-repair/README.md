@@ -802,3 +802,10 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 
 **ASSET-000107 Adapter + ReferenceService集成验收（2026-11-30）：** [Knowledge Quality Run 46346792653](https://github.com/rexyll/cnc-knowledge/actions/runs/46346792653)两个必需Job均成功；全库1034测试/40环境skip，CH12 143项，lint 0 errors（210 Markdown/690 links），CH17离线30项/0失败且无外部连接/业务写入。ADP-001～ADP-027均标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。Local NotAccepted proof是非密码学fixture；不证明真实Provider或生产服务。
+
+
+## Round111-TAI-03 — Time Evidence Verifier本地隔离切片
+
+- ASSET-000107扩展ADP-028～ADP-031，覆盖可注入Verifier、Token原始字节保真、非本地Adapter提交/恢复前置拒绝，以及Verifier异常隔离。
+- 状态暂为`PENDING_CI / NOT_PRODUCTION_VALIDATION`；CI完成后按实际结果更新。
+- SyntheticTimeEvidenceVerifier仅验证本地合成JSON Token，不是RFC 3161密码学验证器；未调用真实TSA/Provider。

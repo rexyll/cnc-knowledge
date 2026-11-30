@@ -49,3 +49,14 @@
 - **测试：** 新增4项ReferenceService集成和fencing测试；现有C1/C2/C3恢复、并发、崩溃、归档测试均经Adapter桥接运行。ASSET-000107从22项扩展到ADP-001～ADP-027共27项。
 - **CI：** [Knowledge Quality Run 46346792653](https://github.com/rexyll/cnc-knowledge/actions/runs/46346792653)completed/success，两个必需Job均成功；全库1034 tests/40 skipped，CH12 143项，严格知识库lint 0 errors，210 Markdown/690 internal links，CH17离线模拟30项/0失败，无外部连接/业务写入。
 - **状态边界：** 仅完成本地Protocol桥接与合成恢复路径；未实现真实Provider网络适配器、RFC 3161 DER/CMS或签名/UTC/PKI验证，未执行供应商POC。R111-11继续BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。
+
+
+## Round111-TAI-03 Adapter实施切片三 — Token Evidence Verifier抽象与local-only隔离
+
+- **开始基线：** main HEAD为`a07d6d14e596b028608467c94783258140226dff`（已含本切片任务节点）；只在main操作，不创建分支。
+- **审查发现：** 虽然TimeAuthorityReferenceService已通过ProviderAdapter Protocol执行提交/查询/恢复，但`_persist_token()`仍直接调用`_verify_synthetic_token()`，协调器因此绑定本地合成JSON Token格式。
+- **实现：** 新增`TimeEvidenceVerifier` Protocol和`SyntheticTimeEvidenceVerifier`；服务构造时支持Verifier注入。Verifier必须明确声明布尔值`local_only`；ProviderAdapter Protocol也要求显式声明该属性。local-only verifier拒绝非本地Adapter，并在advance/recover改变请求状态或触达Provider前执行门禁。
+- **失败处理：** Token验证前不写归档；Verifier异常被收敛为完整性错误并将请求置为`QUARANTINED`；验证成功后仍以原始Token bytes进行内容寻址存储和精确read-back。
+- **测试：** 新增ADP-028～ADP-031四项专项测试，覆盖注入Verifier、Token原始字节一致、非本地Adapter在首次提交与恢复路径均被提前拒绝，以及Verifier异常不归档/不进入TOKEN_DURABLE。
+- **文档/资源：** 更新CH17 Adapter契约说明、ADP-001～ADP-031矩阵、ASSET-000107索引、CH17正文/资源README和根/章节任务计划。
+- **当前状态：** 实施已提交，Knowledge Quality两个必需Job待执行；新增矩阵行暂记`PENDING_CI / NOT_PRODUCTION_VALIDATION`，不提前宣称通过。无真实Provider、RFC 3161密码学/证书/UTC验证、供应商POC或生产接入；R111-11继续BLOCKING。
