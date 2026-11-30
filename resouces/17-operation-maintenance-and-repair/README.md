@@ -817,3 +817,9 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - `requirements-ch17-security.txt`固定asn1crypto 1.5.1；OpenSSL为CI系统依赖，测试私钥只在临时目录生成。
 - ASSET-000108 / TST-001～TST-015共15项由Knowledge Quality Run 46350378435通过；全部标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 - 不连接真实TSA；不验证CRL/OCSP、长期撤销、可信UTC、Provider C1/C2、HSM或生产Root/Anchor。
+
+## Round111-TAI-05 — TSA撤销证据与历史信任（ASSET-000109）
+
+- `provider-grant-floor-witness-time-authority-revocation-evidence-v1.csv`：REV-001～REV-030共30项离线CRL/OCSP及历史信任场景，初始均PROPOSED_NOT_APPROVED / NOT_RUN。
+- 相关设计方案：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-validation-and-historical-trust.md`；知识实体KNOW-000063；标准来源SRC-000429/RFC 5280、SRC-000430/RFC 6960。
+- 该资源仅为方案与待执行测试矩阵，不是已实现的撤销验证器；不连接真实TSA、CDP/AIA/OCSP或生产PKI。

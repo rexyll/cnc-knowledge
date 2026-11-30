@@ -144,3 +144,5 @@
 - ASSET-000092 — Coordinator etcd3gw 驱动与三节点集成正式验证矩阵v1（CH17）。
 
 - KNOW-000062 — Time Authority生产部署架构、Provider准入与信任域治理（CH17）。
+
+- KNOW-000063 — Time Authority TSA证书撤销证据与历史信任验证（CH17，Round111-TAI-05；计划/待实施）。
