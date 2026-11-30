@@ -1,0 +1,18 @@
+{
+  "source_id": "SRC-000428",
+  "source_type": "other",
+  "title": "EU/EEA Trusted List Browser",
+  "publisher": "European Commission",
+  "author": null,
+  "url": "https://eidas.ec.europa.eu/efda/trust-services/browse/eidas/tls?ssrid=ssr",
+  "version": "Online browser accessed 2026-11-29",
+  "published_on": null,
+  "accessed_on": "2026-11-29",
+  "locator": "Browse service type and member-state Trusted List entries for qualified time-stamp services",
+  "language": "en",
+  "rights_status": "link_only",
+  "license_or_permission": null,
+  "notes": "Browser is a discovery tool. For authoritative qualification checks, retrieve and validate the official signed/sealed Trusted List and its service history as published by the relevant member state.",
+  "authority_tier": "A",
+  "evidence_kind": "official_documentation"
+}

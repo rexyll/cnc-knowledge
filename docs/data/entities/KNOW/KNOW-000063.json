@@ -1,0 +1,65 @@
+{
+  "entity_id": "KNOW-000063",
+  "entity_type": "knowledge_article",
+  "canonical_name": "Time Authority TSA证书撤销证据与历史信任验证",
+  "english_name": "Time Authority TSA certificate revocation evidence and historical trust validation",
+  "aliases": [
+    "Round111-TAI-05",
+    "Historical TSA certificate status validation"
+  ],
+  "description": "定义RFC 3161 TSA signer证书在genTime±Accuracy区间的CRL/OCSP撤销状态验证、历史信任策略快照、密钥失陷回溯和证据原始字节绑定；当前已通过本地Direct Complete CRL及严格离线OCSP测试，仍非生产PKI验证。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH15",
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "Root可信时间证明",
+    "Time Authority",
+    "证书撤销与历史信任"
+  ],
+  "tags": [
+    "CH17",
+    "Round111",
+    "Time Authority",
+    "RFC3161",
+    "RFC5280",
+    "RFC6960",
+    "CRL",
+    "OCSP",
+    "PKI",
+    "historical validation"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-11-30T12:37:00+08:00",
+  "updated_at": "2026-11-30T18:10:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [
+    "SRC-000429",
+    "SRC-000430",
+    "SRC-000431"
+  ],
+  "attributes": {
+    "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-validation-and-historical-trust.md",
+    "article_version": "1.1",
+    "reviewed_on": "2026-11-30",
+    "content_scope": "Direct-issuer CRL and strict nonce-bound OCSP offline verification, in-memory raw evidence Bundle/read-back, CRL/OCSP conflict adjudication, independently signed Root compromise event replay, and signed TrustPolicySnapshot history anti-rollback model; all REV-001..REV-030 local synthetic tests pass, but external WORM/anchor, HSM/KMS, durable quarantine and production TSA/PKI/provider integration remain pending",
+    "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-evidence-v1.csv",
+    "asset_id": "ASSET-000109",
+    "evidence_bundle_document": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-evidence-bundle.md",
+    "evidence_bundle_manifest_template": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-evidence-bundle-manifest-template.csv",
+    "conflict_adjudication_document": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-crl-ocsp-conflict-adjudication.md",
+    "conflict_adjudicator_module": "scripts/spare_parts_provider_grant_floor_witness_time_authority_conflict_adjudicator.py",
+    "root_compromise_replay_document": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-root-compromise-historical-replay.md",
+    "root_compromise_replay_module": "scripts/spare_parts_provider_grant_floor_witness_time_authority_root_compromise_replay.py",
+    "root_compromise_replay_ledger_template": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-root-compromise-replay-ledger-template.csv",
+    "policy_history_document": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-snapshot-history-and-anti-rollback.md",
+    "policy_history_module": "scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history.py",
+    "policy_history_anchor_register_template": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-anchor-register-template.csv"
+  },
+  "notes": "REV-001..REV-030 all have local synthetic test pass records (30/30). REV-030 signed TrustPolicySnapshot history verifier passed 20 dedicated tests in Knowledge Quality Run 46395950546 (1189 tests, 40 skipped; CH12 143; lint 0 errors). It verifies canonical raw snapshot bytes, per-revision PolicyHistoryAuthority signatures, contiguous hash links, exact readback, and separately signed first/head checkpoint. The authority pin and latest checkpoint must be held outside the rollbackable history store; if both history and checkpoint are rolled back together, this local verifier cannot detect coordinated rollback. No external WORM/transparency log/HSM/KMS/monotonic hardware counter, durable quarantine, real TSA/PKI or provider integration is implemented. All results are NOT_PRODUCTION_VALIDATION."
+}

@@ -1,0 +1,101 @@
+name: CH17 etcd live integration
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/ch17-etcd-live-integration.yml"
+      - "scripts/spare_parts_provider_etcd3gw_driver.py"
+      - "scripts/spare_parts_provider_authority_store.py"
+      - "scripts/etcd-integration/**"
+      - "tests/test_*etcd_integration.py"
+      - "requirements-ch17-etcd-integration.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  etcd-live-integration:
+    name: Disposable three-member etcd v3.7.0 integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check Docker Compose
+        run: |
+          docker --version
+          docker compose version
+
+      - name: Run live etcd integration tests
+        id: integration
+        env:
+          ETCD_KEEP_CLUSTER: "1"
+        run: bash scripts/etcd-integration/run.sh
+
+      - name: Run mutual TLS etcd integration tests
+        id: mtls_integration
+        env:
+          ETCD_KEEP_CLUSTER: "0"
+        run: bash scripts/etcd-integration/run-mtls.sh
+
+      - name: Run short-TTL etcd token lifecycle integration tests
+        id: token_lifecycle_integration
+        env:
+          ETCD_KEEP_CLUSTER: "0"
+          ETCD_AUTH_TOKEN_TTL: "10"
+          ETCD_TOKEN_LIFECYCLE: "1"
+          ETCD_MTLS_TEST_PATTERN: "test_spare_parts_provider_authority_store_token_lifecycle_etcd_integration.py"
+        run: bash scripts/etcd-integration/run-mtls.sh
+
+      - name: Run etcd auth and quorum isolation integration tests
+        id: auth_quorum_isolation
+        env:
+          ETCD_KEEP_CLUSTER: "0"
+          ETCD_AUTH_QUORUM_ISOLATION: "1"
+          ETCD_MTLS_TEST_PATTERN: "test_spare_parts_provider_authority_store_auth_quorum_isolation_etcd_integration.py"
+        run: bash scripts/etcd-integration/run-mtls.sh
+
+      - name: Run mTLS RBAC member-outage and token-propagation integration tests
+        id: member_outage_auth
+        env:
+          ETCD_KEEP_CLUSTER: "0"
+          ETCD_MTLS_MEMBER_OUTAGE: "1"
+          ETCD_MTLS_TEST_PATTERN: "test_spare_parts_provider_authority_store_member_outage_auth_etcd_integration.py"
+        run: bash scripts/etcd-integration/run-mtls.sh
+
+      - name: Capture etcd diagnostics
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/ch17-etcd-live-integration"
+          docker compose --project-name cnc-knowledge-etcd-itest \
+            -f scripts/etcd-integration/compose.yaml ps --all \
+            > "$RUNNER_TEMP/ch17-etcd-live-integration/compose-ps.txt" 2>&1 || true
+          docker compose --project-name cnc-knowledge-etcd-itest \
+            -f scripts/etcd-integration/compose.yaml logs --no-color \
+            > "$RUNNER_TEMP/ch17-etcd-live-integration/etcd-cluster.log" 2>&1 || true
+
+      - name: Remove disposable etcd cluster and volumes
+        if: always()
+        run: |
+          docker compose --project-name cnc-knowledge-etcd-itest \
+            -f scripts/etcd-integration/compose.yaml down -v --remove-orphans || true
+
+      - name: Upload etcd integration diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ch17-etcd-live-integration-diagnostics-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/ch17-etcd-live-integration/
+            ${{ runner.temp }}/ch17-etcd-mtls-runner/
+          if-no-files-found: warn
+          retention-days: 14

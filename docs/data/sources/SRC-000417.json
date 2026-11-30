@@ -1,0 +1,18 @@
+{
+  "source_id": "SRC-000417",
+  "source_type": "regulation",
+  "title": "Regulation (EU) No 910/2014 (eIDAS), consolidated legal text",
+  "publisher": "European Parliament and Council of the European Union / EUR-Lex",
+  "author": null,
+  "url": "https://eur-lex.europa.eu/eli/reg/2014/910",
+  "version": "eIDAS Regulation, consolidated EUR-Lex text accessed 2026-11-29",
+  "published_on": null,
+  "accessed_on": "2026-11-29",
+  "locator": "Articles 41 and 42: legal effect and requirements for qualified electronic time stamps",
+  "language": "en",
+  "rights_status": "link_only",
+  "license_or_permission": null,
+  "notes": "Legal requirements must be checked against the version and amendments applicable to the target jurisdiction and service date. Not a substitute for legal advice or an assessment of the project's own use case.",
+  "authority_tier": "A",
+  "evidence_kind": "normative_requirement"
+}

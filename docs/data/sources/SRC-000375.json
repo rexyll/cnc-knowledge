@@ -1,0 +1,18 @@
+{
+  "source_id": "SRC-000375",
+  "source_type": "academic_paper",
+  "title": "Kinematically Constrained Jerk–Continuous S-Curve Trajectory Planning in Joint Space for Industrial Robots",
+  "publisher": "Electronics, 2023, 12(5), 1135",
+  "author": "Guanglei Wu; Ning Zhang",
+  "url": "https://doi.org/10.3390/electronics12051135",
+  "version": "2023; DOI: 10.3390/electronics12051135",
+  "published_on": "2023-02-26",
+  "accessed_on": "2026-11-25",
+  "locator": "Section 2.1 distinguishes the standard third-order seven-segment S-curve with piecewise-constant jerk from the fourth-order fifteen-segment model designed for jerk continuity; see abstract and conclusions.",
+  "language": "en",
+  "rights_status": "link_only",
+  "license_or_permission": "Publisher page marks the article as open access; consult the publisher CC BY 4.0 licence notice for reuse conditions.",
+  "notes": "Used only to distinguish bounded, piecewise-constant third-order jerk from fourth-order jerk-continuous trajectory construction. The paper concerns industrial robots and does not establish the repository's synthetic CNC fixture values or machine acceptance criteria.",
+  "authority_tier": "B",
+  "evidence_kind": "academic_research"
+}

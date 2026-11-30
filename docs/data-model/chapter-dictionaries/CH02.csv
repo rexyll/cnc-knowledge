@@ -1,0 +1,25 @@
+chapter_id,entity_type,field_name,label_zh,description,data_type,unit,required_level,allowed_values,validation_rule,applicability,source_required,example_value,notes
+CH02,machine_type,process_family,工艺主类,主要加工过程类别,enum,,required,metal_cutting|metal_forming|non_traditional|cross_cutting,必须来自受控分类词表,所有机床类型,yes,,分类主轴；结构和自动化另作为横向维度
+CH02,machine_type,typical_variants,典型子类,同类机床的典型细分类型,array,,recommended,,仅允许本分类树已定义的子类,按机床类型,yes,,不得把目录标签直接解释为强制标准分类
+CH02,machine_type,classification_basis,分类依据,引用的统计/协会分类或项目工程规则,array,,recommended,,填写SRC-ID及版本/条目,按类型,yes,,区分统计分类和工程导航分类
+CH02,machine_model,manufacturer_id,制造商实体,对应VENDOR实体ID,entity_ref,,required,,必须引用VENDOR实体记录,每个整机型号,yes,,不得将经销商误登记为制造商
+CH02,machine_model,model_code,官方型号/系列代码,厂商正式型号或系列名称,string,,required,,保留官方大小写、空格和符号,具体产品型号,yes,,不要把猜测的内部项目代号写入
+CH02,machine_model,machine_type_id,机床类型实体,对应MTYPE实体ID,entity_ref,,required,,必须引用MTYPE记录,具体产品型号,yes,,复合工艺可用主要类型并在attributes注明次要工艺
+CH02,machine_model,axis_configuration,轴配置,受控轴、同时联动轴、旋转轴布置,object,,conditional,,分别描述可控轴总数和同时联动能力,有多轴配置的型号,yes,,不以5-axis字样推断5轴同时联动
+CH02,machine_model,machine_layout,结构布局,卧式/立式/龙门/桥式/摆头/转台等,enum,,recommended,horizontal|vertical|gantry|bridge|bed|other,,适用型号,yes,,按具体型号规格书填写
+CH02,machine_model,process_capabilities,工艺能力,切削、磨削、齿轮、激光等工艺组合,array,,recommended,,能力必须有官方或测试来源,具体型号与选件,yes,,将标准配置、选配和定制项分开
+CH02,machine_model,configuration_options,配置选项,主轴、刀库、转台、控制器、工件交换等选项,array,,recommended,,必须标注选件/标准/地区限制,具体型号,yes,,无依据时不填写
+CH02,machine_model,published_specs,公开规格,官方规格字段与数值，不含推算的未知值,object,,conditional,,每个数值必须附单位、版本和SRC定位,具体型号/配置,yes,,额定/最大/典型/实测需区分
+CH02,machine_type,working_principle,工作原理,主要切削或成形机理及主运动/进给运动,string,,recommended,,必须与机床加工过程类别一致,所有机床类型,yes,,类型级原理不填入具体型号参数
+CH02,machine_type,typical_structure,典型结构,主要承载结构/主轴/工作台/刀具或工件夹持部件,array,,recommended,,按结构职责描述并注明变体,所有机床类型,yes,,不同型号结构可能存在差异
+CH02,machine_type,typical_axis_configuration,典型轴系,常见直线轴/旋转轴及其运动对象,object,,recommended,,区分可控轴和同时联动轴且不推定型号能力,数控机床类型,yes,,具体轴数和联动能力须回到型号规格
+CH02,machine_type,typical_workpieces,典型工件与工序,代表性工件几何/加工特征,array,,recommended,,只记录一般适用场景不作性能保证,所有机床类型,yes,,工艺参数由CH13维护
+CH02,machine_type,selection_constraints,选型约束,类型层面的关键适用边界和风险,array,,recommended,,应说明约束来源或标注为工程评估项,所有机床类型,yes,,不替代具体设备风险评估
+CH02,machine_model,official_product_url,官方产品页,制造商产品型号或系列的官方页面URL,string,,recommended,,必须对应制造商域名并记录访问日期,整机型号,yes,,经销商页面只能作为补充来源
+CH02,machine_model,specification_revision,规格版本/核验日期,公开规格的页面版本或文档编号及核验日期,string,,recommended,,需能追溯到source_ids,有公开规格的型号,yes,,网页无发布日期时记录online page与accessed_on
+CH02,machine_model,specification_scope,规格适用范围,参数适用的具体子型号地区配置或控制器版本,string,,recommended,,不得将系列最高值套用于所有子型号,有参数记录的型号,yes,,标准配置/选配/定制必须分开
+CH02,machine_selection,selection_gate,选型硬门槛,候选设备进入加权比较前必须满足的尺寸承载工艺轴系质量安全现场与服务条件,array,,recommended,,每项记录判定结果和证据来源,项目选型,yes,,不满足项不得通过加权总分抵消
+CH02,machine_selection,score_weight,评价权重,选型比较维度权重且合计100%,number,%,recommended,,项目级权重需说明依据并合计100,项目选型,yes,,不是行业标准权重
+CH02,machine_selection,score_value,评价分值,候选设备对单项需求的匹配分值1至5或N/V,enum,,recommended,1|2|3|4|5|N/V,分值需有证据和评分说明,候选设备,yes,,N/V不得默认赋值或静默归一化
+CH02,machine_selection,evidence_level,证据层级,评分依据的证据类型与验证状态,enum,,recommended,manufacturer_declaration|independent_test|engineering_measurement|engineering_experience|pending,必须区分厂商声明第三方测试现场测量与工程判断,项目选型,yes,,证据层级不是设备质量等级
+CH02,machine_selection,selection_assumption,选型假设,评分和TCO/产能估算采用的项目假设及适用范围,array,,recommended,,需记录来源责任人日期和待验证状态,项目选型,yes,,不得把估算值记为实测值

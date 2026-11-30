@@ -1,0 +1,18 @@
+{
+  "source_id": "SRC-000429",
+  "source_type": "standard_catalog",
+  "title": "RFC 5280 — Internet X.509 Public Key Infrastructure Certificate and Certificate Revocation List (CRL) Profile",
+  "publisher": "Internet Engineering Task Force (IETF)",
+  "author": "D. Cooper, S. Santesson, S. Farrell, S. Boeyen, R. Housley, W. Polk",
+  "url": "https://www.rfc-editor.org/rfc/rfc5280.html",
+  "version": "RFC 5280 (May 2008; consult current updates and errata)",
+  "published_on": "2008-05-01",
+  "accessed_on": "2026-11-30",
+  "locator": "Certificate validity; CRL fields including thisUpdate/nextUpdate and revokedCertificates; CRL and CRL-entry extensions including CRL number, AKI, reasonCode, invalidityDate, delta and indirect CRL; CRL processing",
+  "language": "en",
+  "rights_status": "link_only",
+  "license_or_permission": null,
+  "notes": "Normative PKIX CRL profile. Metadata/link only; no standard text copied into the repository. Implementation must re-check current updates and errata.",
+  "authority_tier": "A",
+  "evidence_kind": "normative_requirement"
+}

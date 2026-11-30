@@ -1,0 +1,74 @@
+{
+  "entity_id": "KNOW-000020",
+  "entity_type": "knowledge_article",
+  "canonical_name": "龙门移动负载时变动力学与MIMO多回路disk margin",
+  "english_name": "Time-varying moving-payload dynamics and MIMO multiloop disk margin for a gantry",
+  "aliases": [
+    "龙门移动质量时变模型",
+    "移动负载拉格朗日模型与多回路裕度"
+  ],
+  "description": "建立规定轨迹移动负载的时变广义质量矩阵、移动点输运项与模型比较，并解析推导将路径坐标提升为自由度后的横梁—移动轴双向耦合质量矩阵、轴向方程、驱动接口和能量平衡；同时定义双驱MIMO多回路disk-margin端口和软件计算边界。",
+  "primary_chapter": "CH12",
+  "related_chapters": [
+    "CH08",
+    "CH14"
+  ],
+  "classification_path": [
+    "数控机床运动控制",
+    "多轴与同步控制",
+    "龙门移动负载时变动力学与鲁棒性"
+  ],
+  "tags": [
+    "CH12",
+    "CH08",
+    "双驱龙门",
+    "移动质量",
+    "时变系统",
+    "Lagrange",
+    "MIMO",
+    "multiloop disk margin"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-11-22T23:00:00+08:00",
+  "updated_at": "2026-11-23T11:45:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [
+    "SRC-000359",
+    "SRC-000361",
+    "SRC-000362",
+    "SRC-000363",
+    "SRC-000364",
+    "SRC-000365",
+    "SRC-000366",
+    "SRC-000367",
+    "SRC-000368",
+    "SRC-000369",
+    "SRC-000370",
+    "SRC-000371"
+  ],
+  "attributes": {
+    "document_path": "docs/12-control-and-machining-algorithms/gantry-continuous-moving-load-and-multiloop-disk-margin.md",
+    "article_version": "0.3",
+    "reviewed_on": "2026-11-23",
+    "content_scope": "规定轨迹移动负载的时变质量矩阵、速度/加速度链式项和18组数值比较；自由路径坐标q/s双向耦合质量矩阵与拉格朗日方程的解析推导、移动轴驱动接口和能量平衡；PC/CP端口的MIMO multiloop disk-margin软件接口；旋转伺服—滚珠丝杠的轴向力/等效惯量折算及直线电机推力常数/反电势口径边界；电流受控执行器最低阶电气状态模型、PI/限幅/反windup接口与执行器相对位移虚功投影",
+    "article_status": "synthetic_method_study",
+    "model_data_status": "synthetic_only",
+    "moving_load_model": "prescribed_trajectory_numerical_model_plus_free_path_analytical_extension_not_numerically_implemented",
+    "multiloop_disk_margin_software_interface_implemented": true,
+    "multiloop_disk_margin_numeric_result_computed": false,
+    "hardware_validation": false,
+    "resource_script_verified": false,
+    "csv_origin": "reference_calculation_export",
+    "free_path_coordinate_equations_derived": true,
+    "free_path_coordinate_numerically_implemented": false,
+    "actuator_electrical_dynamics_included": false,
+    "bidirectional_motion_structure_validation": false,
+    "drive_conversion_equations_derived": true,
+    "drive_conversion_numeric_parameters": false,
+    "actuator_electrical_dynamics_analytically_defined": true
+  },
+  "notes": "现有18组数值仿真仍使用预设s(t)，不含负载执行轴自由度；第7节只完成q/s联立方程的解析推导，未实现数值积分、驱动器电气动态或双向耦合验证。disk-margin接口尚未生成数值裕度。合成数据不代表机床性能、精度或安全证据。新增了滚珠丝杠正/反向效率、旋转惯量折算和直线电机常数口径的解析换算；未录入任何具体机型参数或实测常数。 本轮补充通用电气状态/PI限幅和执行器虚功投影解析接口，但未数值实现或验证电流环联合积分。"
+}

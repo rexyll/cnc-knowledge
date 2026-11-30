@@ -1,0 +1,18 @@
+{
+  "source_id": "SRC-000422",
+  "source_type": "standard_catalog",
+  "title": "NIST SP 800-57 Part 1 Revision 5 — Recommendation for Key Management: Part 1, General",
+  "publisher": "National Institute of Standards and Technology (NIST)",
+  "author": "Elaine Barker",
+  "url": "https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final",
+  "version": "NIST SP 800-57 Part 1 Rev. 5 (2020-05)",
+  "published_on": "2020-05-04",
+  "accessed_on": "2026-11-29",
+  "locator": "General key-management guidance, protection, lifecycle, compromise, backup and key inventory topics",
+  "language": "en",
+  "rights_status": "link_only",
+  "license_or_permission": null,
+  "notes": "General key-management reference. It does not impose a particular legal compliance regime on this project.",
+  "authority_tier": "A",
+  "evidence_kind": "normative_requirement"
+}

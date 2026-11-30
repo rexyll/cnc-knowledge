@@ -1,0 +1,124 @@
+chapter_id,entity_type,field_name,label_zh,description,data_type,unit,required_level,allowed_values,validation_rule,applicability,source_required,example_value,notes
+CH04,part,part_number,零件编号,由编号所有者发布的零件物料号或零件号,string,,conditional,,必须同时记录number_owner和number_scheme；不得仅凭编号字符串判定身份,有正式物料号的PART,yes,,"与本库PART ID分开"
+CH04,part,number_owner,编号所有者,发布该零件编号的OEM/制造商/组织ID或名称,string,,conditional,,引用已登记组织或记录可追溯组织名称,存在外部编号时,yes,,"供应商代码与OEM编号不得混用"
+CH04,part,number_scheme,编号体系,编号所属体系或类型,string,,required,"OEM_PART_NUMBER;DRAWING_NUMBER;STANDARD_PART;SUPPLIER_ORDER_CODE;SERVICE_PART_NUMBER;INTERNAL_MATERIAL_NUMBER",采用受控枚举并与编号所有者对应,所有PART,yes,,"可同时存在多个编号记录"
+CH04,part,drawing_number,图号,定义零件几何/技术要求的图纸编号,string,,conditional,,必须关联图纸所有者和revision；没有图纸不臆造,有工程图的PART,yes,,"图纸副本权利状态单独管理"
+CH04,part,revision,修订版,零件/图纸/规格的修订标识,string,,conditional,,记录发布方原始版本标识及有效日期,有版本控制文件,yes,,"不得自行推断版本顺序"
+CH04,part,part_family,部件族,零件在项目分类树中的末级部件族,string,,required,,必须引用受控分类树；分类变更记录版本,所有PART,yes,,"项目级分类非行业强制标准"
+CH04,part,part_role,零件角色,在整机或子系统中的功能角色,string,,required,,描述职责和边界；不以安装位置替代功能,所有PART,yes,,""
+CH04,part,classification_path,分类路径,功能域到部件族的受控分类路径,array,,required,,路径必须存在于分类树并且仅设一个主路径,所有PART,yes,,"交叉用途用标签或关系"
+CH04,part,machine_model_id,适用整机型号ID,经文件确认适用的MACHINE实体ID,array,,conditional,,引用MACHINE记录并附型号/配置限定,型号级零件,yes,,"不得从产品目录推断适用机型"
+CH04,part,configuration_id,配置标识,适用机床配置/选件/轴配置的可追溯标识,string,,conditional,,引用配置快照或BOM版本,配置相关零件,yes,,"未知保持null/unknown"
+CH04,part,parent_part_id,父级装配件ID,该零件在装配层级中的父PART ID,string,,conditional,,引用已登记PART；BOM多版本结构优先由CH20管理,有装配层级时,yes,,"不得循环引用"
+CH04,part,subsystem_id,所属子系统ID,零件所属SUBSYS实体,string,,conditional,,引用已登记SUBSYS并注明适用配置,有子系统归属证据时,yes,,"通用典型组成不能证明实际归属"
+CH04,part,installation_location,安装位置,图纸/BOM/手册定义的装配位置,string,,conditional,,使用可追溯部位/位号/坐标基准,具体机型PART,yes,,"不由示意图推断"
+CH04,part,quantity,数量,某一BOM上下文中的用量,number,件,conditional,,必须关联BOM ID/版本/配置/位号,仅BOM行项目,yes,,"不得作为全局PART固有属性"
+CH04,part,quantity_unit,数量单位,计数或计量单位,string,,conditional,"件;套;组;米;千克",采用SI或明确计数单位,所有数量字段,yes,,""
+CH04,part,material_id,材料实体ID,该PART指定材料MAT记录,string,,conditional,,引用MAT实体并记录牌号/标准/状态/部位,有材料规范证据时,yes,,"不得从外观推断"
+CH04,part,key_dimensions,关键尺寸,影响接口/装配/性能的尺寸及公差引用,object,,conditional,,记录名义值/公差/单位/基准/图纸版本/测量条件,图纸或检验要求定义的零件,yes,,"数值不脱离图纸版本"
+CH04,part,interfaces,接口定义,机械定位/连接/传动/介质等接口描述,array,,conditional,,关联INTERFACE或图纸特征并记录方向/基准/条件,存在接口的PART,yes,,"不能仅凭相似尺寸判定互换"
+CH04,part,tolerance_refs,公差引用,尺寸/形位/配合公差的标准或图纸引用,array,,conditional,,引用适用标准/图纸条目和版本,有公差要求时,yes,,"不得填通用猜测值"
+CH04,part,heat_treatment,热处理状态,材料或零件的热处理规范/状态,string,,conditional,,记录工艺规范编号/版本/适用部位,经文件定义的热处理件,yes,,"不推断硬度或工艺窗口"
+CH04,part,surface_treatment,表面处理,涂层/镀层/氧化/表面强化等规范,string,,conditional,,记录规范版本/部位/厚度或验收引用,经文件定义的表面处理件,yes,,""
+CH04,part,manufacturer_id,制造商ID,制造该PART的组织实体,string,,conditional,,必须由原厂文件/铭牌/可追溯记录支持,已识别制造商的PART,yes,,"经销商不是制造商"
+CH04,part,supplier_ids,供应商ID,实际供货组织实体,array,,conditional,,注明地区/时间/渠道角色和采购证据,有采购/供货记录时,yes,,"不能从品牌或网页推断地区供货"
+CH04,part,supplier_order_code,供应商订货代码,供方目录订货代码,string,,conditional,,记录供应商/产品版本/地区和有效日期,采购件,yes,,"与OEM图号分开"
+CH04,part,make_or_buy,制造/采购属性,自制/外购/委外加工属性,string,,conditional,"make;buy;outsourced;unknown",依据企业工艺/采购文件记录,有制造策略文件时,yes,,"未知保持unknown"
+CH04,part,inspection_characteristics,检验特性,需要检验的尺寸/性能/外观/材料项目,array,,conditional,,逐项关联检验规范和适用版本,有检验要求时,yes,,""
+CH04,part,inspection_method,检验方法,检验设备/方法/标准/抽样方案引用,object,,conditional,,记录方法版本/量程/不确定度/环境和样本,有检验记录时,yes,,"具体测量记录归CH14"
+CH04,part,acceptance_reference,验收依据,图纸/标准/检验规范及条款引用,array,,conditional,,记录文件编号/修订版/页码或条款,存在验收要求时,yes,,"标准全文不得未经授权归档"
+CH04,part,traceability_lot,批次追溯号,材料炉批/制造批/序列号等,string,,conditional,,敏感生产数据遵循保密要求,需批次追溯时,yes,,""
+CH04,part,evidence_level,证据等级,本项目内部的PART身份/属性证据层级,string,,required,"E0;E1;E2;E3;E4",按正文证据表逐项说明，不是标准认证等级,所有PART,yes,,"字段级证据状态优先于整条记录状态"
+CH04,part,validity,有效性范围,型号配置/时间/地区/文件版本适用范围,object,,required,,记录valid_from/valid_to和适用配置,所有PART,yes,,""
+CH04,part,source_locator,来源定位,来源文件页码/章节/图号/表号/现场记录定位,string,,required,,定位信息必须能回到来源SRC/DOC/MEAS,所有PART,yes,,""
+
+CH04,material,material_family,材料族,材料族分类标签不代表具体牌号,string,,required,"ferrous_metal;nonferrous_metal;polymer;composite;ceramic;cermet;functional_material",使用受控分类且允许扩展,所有MAT,yes,,"仅分类"
+CH04,material,standard_organization,标准发布机构,材料牌号所属标准体系发布机构,string,,required,,必须对应标准元数据来源,所有MAT,yes,,"ISO/EN/ASTM/GB/JIS等"
+CH04,material,standard_number,标准编号,材料牌号或材料规范所依据的完整标准编号,string,,required,,保留编号和分册,所有MAT,yes,,""
+CH04,material,standard_edition,标准版次,标准年份版次修订及勘误,string,,required,,与发布机构目录和实际使用文本一致,所有MAT,yes,,""
+CH04,material,standard_status,标准状态,标准现行/修订/废止/草案状态,string,,required,"published_current;published_under_revision;withdrawn;replaced;draft;unknown",记录核验日期和替代关系,所有MAT,yes,,""
+CH04,material,designation_original,原始牌号,标准原文中的材料牌号/代号,string,,required,,保留大小写连字符后缀和状态符号,所有MAT,yes,,""
+CH04,material,product_form,产品形态,板材棒材型材铸件锻件粉末或成型料等,string,,conditional,,必须与标准适用范围一致,适用时,yes,,""
+CH04,material,delivery_condition,交货状态,标准/质保书定义的交货状态,string,,conditional,,记录原始符号和定义来源,适用时,yes,,""
+CH04,material,heat_treatment_condition,热处理状态,热处理/时效/回火等状态,string,,conditional,,仅按标准或制造商文件记录,适用时,yes,,""
+CH04,material,thickness_or_section_range,厚度或截面范围,性能要求适用的产品厚度/截面范围,string,,conditional,,记录上下限及单位并引用表格,适用时,yes,,""
+CH04,material,chemistry_specification,化学成分规范,化学成分范围和分析类型引用,object,,conditional,,元素/上下限/单位/炉次或成品分析/条款,标准或产品规范给出成分时,yes,,""
+CH04,material,property_specification_refs,性能规范引用,机械物理热学疲劳耐磨等规范引用,array,,conditional,,每项关联标准版次表格和条件,有性能要求时,yes,,""
+CH04,material,manufacturer_or_mill,材料制造商或钢厂,材料生产组织,string,,conditional,,原厂质保书或可追溯文件支持,具体产品记录,yes,,""
+CH04,material,certificate_or_batch_ref,质保书或批次引用,炉批/批次/检验文件编号,string,,conditional,,遵守商业保密并避免公开敏感标识,批次记录,yes,,""
+CH04,material,mapping_status,跨标准映射状态,跨体系牌号关系的证据状态,string,,required,"exact_same_standard;formally_equivalent;conditional_comparison;approximate_reference;not_equivalent;unknown",映射需逐项列出适用范围和差异,存在映射时,yes,,"近似对照不等于等同"
+CH04,material,record_completeness,记录完整度,材料身份与属性录入程度,string,,required,"identity_only;standard_scoped;properties_partial;properties_complete;batch_verified",按字段证据评估不得自动升级,所有MAT,yes,,""
+CH04,material_property,property_code,性能指标代码,单项化学/力学/物理/热学/疲劳/耐磨指标代码,string,,required,,使用稳定代码并定义量纲,每项性能观测,yes,,"如Rm Rp02 A HBW HV KV"
+CH04,material_property,value,性能数值,单值/测量值,string_or_number,,conditional,,必须同时记录单位和data_kind,有具体结果时,yes,,""
+CH04,material_property,minimum,性能下限,规范下限或观测区间下限,number,,conditional,,不得与实测最小值混淆并注明data_kind,有下限时,yes,,""
+CH04,material_property,maximum,性能上限,规范上限或观测区间上限,number,,conditional,,不得与实测最大值混淆并注明data_kind,有上限时,yes,,""
+CH04,material_property,unit,单位,SI单位或明确硬度标尺,string,,required,,禁止无单位数值和不明硬度标尺,每项性能观测,yes,,""
+CH04,material_property,data_kind,数据性质,规范保证值厂商声明批次实测或独立测试,string,,required,"normative_minimum;normative_range;manufacturer_declared;batch_test_result;independent_test_result;engineering_estimate;unknown",不得混合统计,每项性能观测,yes,,""
+CH04,material_property,test_method,测试方法,测试标准版本及条款,string,,required,,方法必须与指标匹配,每项性能观测,yes,,""
+CH04,material_property,specimen_type,试样类型,独立铸样附铸试样切取试样或标准试样,string,,conditional,,记录制样方式和标准类型,适用时,yes,,""
+CH04,material_property,specimen_dimensions,试样尺寸,试样几何尺寸与标距,string,,conditional,,含单位和图样/标准定位,适用时,yes,,""
+CH04,material_property,sampling_location,取样位置,产品或铸件中的取样部位,string,,conditional,,表面/心部/厚度方向/铸件部位等,适用时,yes,,""
+CH04,material_property,orientation,试样方向,纵向横向短横向或纤维方向,string,,conditional,,各向异性材料必须记录,适用时,yes,,""
+CH04,material_property,test_temperature,测试温度,试验温度,number,°C,conditional,,记录温度及公差/测量条件,每项性能观测,yes,,""
+CH04,material_property,sample_count,样本数量,参与统计的试样数量,integer,件,conditional,,明确单值/均值/中位数/最小值等,批次或试验数据,yes,,""
+CH04,material_property,source_locator,来源定位,标准表号条款/报告页码/证书编号,string,,required,,定位必须回到来源SRC,每项性能观测,yes,,""
+
+CH04,material_property,casting_main_wall_thickness,铸件主要壁厚,用于铸铁性能分类/取样条件的铸件代表性壁厚,number,mm,conditional,,必须定位标准表号/条款并说明测量/约定定义,铸铁铸件性能记录,yes,,"不得以试棒直径替代铸件主要壁厚"
+CH04,material_property,casting_specimen_category,铸件试样类别,单铸试样/并排试样/附铸试样/铸件本体试样等,string,,conditional,"separately_cast;side_by_side;cast_on;casting_body;other;unknown",按适用产品标准原文记录；不得跨标准自行映射,铸铁铸件性能记录,yes,,"试样类别影响性能适用性"
+CH04,material_property,casting_specimen_geometry,铸造试样几何,铸造试棒/试块的直径形状尺寸及加工后试样规格,object,,conditional,,保存标准图号/表号/尺寸单位和加工后试样信息,铸铁铸件性能记录,yes,,"与拉伸试样尺寸分开记录"
+CH04,material_property,casting_sampling_agreement,铸件取样约定,供需双方约定的铸件本体取样位置/验收项目/代表壁厚等,string,,conditional,,需有订单/技术协议或正式标准条款定位,铸件本体取样/特殊验收,yes,,"不得把协议约定误作通用默认值"
+CH04,material_property,acceptance_criterion,验收指标,该材料批次/订单实际采用的验收指标与判定依据,string,,conditional,,关联订单技术协议/标准条款/检验记录,铸件验收记录,yes,,"抗拉强度/硬度/冲击等指标须明确"
+CH04,material_property,casting_batch_traceability,铸件批次追溯,铸件炉次/浇注批次/热处理批次/检验批次标识,string,,conditional,,与质保书和检验报告建立受控关联,铸件批次记录,yes,,"敏感编号按保密要求处理"
+
+CH04,part,fluid_medium,工作介质,该零件/组件接触或输送的介质类别,string,,conditional,"hydraulic_oil;pneumatic_air;lubricating_oil;grease;water_based_coolant;oil_based_coolant;other;unknown",记录介质名称/型号并关联原厂兼容性文件,液压气动润滑冷却回路部件,yes,,"不能由安装位置推断介质"
+CH04,part,wetted_materials,介质接触材料,与介质接触的基材/涂层/密封材料和部位,array,,conditional,,记录材料牌号/供应商规格/接触部位和兼容依据,泵阀缸过滤器软管和接头,yes,,"不能仅以外观推断密封或基材"
+CH04,part,pressure_design_reference,压力设计依据,压力等级/压力边界引用的图纸或原厂规格,string,,conditional,,引用具体型号/图纸/版本/适用温度,承压元件和流体回路,yes,,"不填通用压力值"
+CH04,part,internal_cleanliness_specification,内部清洁度要求,零件内腔/管路/总成清洁度技术要求,string,,conditional,,引用产品规范/合同/图纸并注明介质和方法,液压阀块/软管/泵/冷却管路,yes,,"ISO 4406编码不自动规定目标"
+CH04,part,cleanliness_test_record,清洁度检测记录,流体或元件内部颗粒污染检测结果与取样条件,object,,conditional,,记录取样位置/介质/方法版本/仪器/取样前循环/结果定位,有清洁度验收要求的零件/总成,yes,,"区分编码/重量法/滤膜显微计数"
+CH04,part,pressure_leak_test_record,压力与泄漏试验记录,耐压/压力保持/外漏/内泄漏测试信息,object,,conditional,,记录受试边界/介质/温度/压力程序/持续时间/传感器校准/判定依据,液压和气动承压件,yes,,"所有限值来自具体规范或合同"
+CH04,part,flow_function_test_record,流量与功能试验记录,泵阀缸执行器/输送回路的流量和动作试验信息,object,,conditional,,记录工况/介质/温度/压力/流量/转速/动作状态/试验仪器和规范版本,泵阀缸和流体回路总成,yes,,"泵试验方法与介质适用范围必须核验"
+CH04,part,hose_assembly_traceability,软管总成追溯,软管接头压接设备模具和清洁封堵批次记录,object,,conditional,,记录软管/接头型号/压接设备模具/设定记录/长度/批次/清洁/封帽/测试报告,液压/气动软管总成,yes,,"不能跨品牌推断软管接头和压接模具兼容"
+CH04,part,lubrication_metering_configuration,润滑计量配置,泵计量器出口管路润滑点和监测映射,object,,conditional,,记录拓扑/计量器型号/出口编号/管路编号/润滑点/介质/循环监测,集中润滑系统部件/总成,yes,,"出口数量不代表各出口计量量相同"
+CH04,part,coolant_filtration_configuration,冷却过滤配置,冷却液过滤器分离装置和回流拓扑及测试条件,object,,conditional,,记录介质/切屑材料形态/过滤原理/回流路径/压差流量/试验方法/配置版本,冷却液过滤和排屑一体化系统,yes,,"液压滤芯多次通过方法不直接等同于冷却液系统过滤验收"
+CH04,part,chip_conveyor_configuration,排屑输送配置,输送形式驱动结构和保护配置,string,,conditional,"auger;hinge_belt;drag_chain;scraper;filter_conveyor;combined;other;unknown",按机型图纸/供应商配置文件记录，不依据外观推断,排屑装置,yes,,"具体能力/张紧/保护值均需型号文件"
+CH04,part,pneumatic_air_quality_requirement,压缩空气品质要求,指定污染物类别/等级代码/采用标准版次及测量位置,object,,conditional,,记录颗粒/水/油及适用附加污染物的等级、指定点位和合同依据,气动系统/阀岛/气缸/敏感用气支路,yes,,不能以空压站出口或过滤器标称精度替代机床用气点品质要求
+CH04,part,pneumatic_air_quality_test_record,压缩空气品质检测记录,颗粒/湿度/油气溶胶/油蒸气测量结果和采样条件,object,,conditional,,记录采样点/压力/温度/方法版本/仪器/校准/不确定度/原始报告,压缩空气品质验收,yes,,ISO 8573各部分测量对象不同，油气溶胶与油蒸气不可混记
+CH04,part,pneumatic_valve_terminal_configuration,气动阀岛配置,阀站/阀型/先导形式/供气与排气分区/端板/密封/端口配置,object,,conditional,,关联完整订货代码、阀站顺序、隔离片/堵头、公共通道和配置版本,阀岛/歧管总成,yes,,电气I/O地址与现场总线配置由CH06～CH10主维护
+CH04,part,pneumatic_cylinder_configuration,气动缸配置,气缸系列/安装形式/缸径/行程/杆端/缓冲/传感器与密封配置,object,,conditional,,记录产品系列、订货代码、图纸版本、安装接口和附件,气动缸/执行器,yes,,尺寸标准不代表推力/速度/泄漏/寿命等性能等同
+CH04,part,pneumatic_tube_fitting_traceability,气动管材与接头追溯,热塑性管材/快插接头配套身份、批次和装配验证,object,,conditional,,记录管材材料/系列/外径、接头系列、密封材料、连接批次、插入/保持/泄漏验证,气动管路与快插接头,yes,,不跨品牌推断管材、接头和工作条件兼容
+CH04,part,pneumatic_port_thread_standard,气动端口螺纹体系,气动端口/螺柱端的螺纹体系和密封结构,string,,conditional,ISO_16030_G;ISO_1179;ISO_7_1;NPT;other;unknown,按图纸标注标准、螺纹类型、尺寸和密封形式；禁止仅按外观推断,阀体/气缸/歧管/接头,yes,,不同螺纹系统不得仅凭名义尺寸互换
+CH04,part,pneumatic_flow_characteristic_record,气动流量特性记录,适用气动元件的流量系数/有效导通能力等试验结果,object,,conditional,,记录测试标准和修订/流量参数定义/供气和下游条件/仪器/不确定度,阀和适用气动流道元件,yes,,ISO 6358-1不适用于调压器和气缸等其范围排除对象
+CH04,part,precision_coupling_configuration,精密联轴器配置,联轴器结构类型、两端轴接口、柔性元件、紧固与配置版本,object,,conditional,,记录完整订货代码、两端连接对象、轮毂孔/键/夹紧/胀套接口、柔性元件类型、紧固件与图纸版本,伺服—丝杠/齿轮箱/回转轴/主轴传动连接,yes,,不同构型不能仅凭外形或标称转矩推断互换性
+CH04,part,coupling_runout_alignment_record,联轴器跳动与对中记录,联轴器安装后轴线偏差、轮毂跳动和端面测量记录,object,,conditional,,注明平行偏移/角向偏差/轴向间距、测点/基准、仪器、温度、支承和测量不确定度,联轴器总成装配和轴系验收,yes,,允许偏差来自对应产品文件和机床图纸，不设置通用限值
+CH04,part,coupling_torsional_characteristic_record,联轴器扭转特性记录,扭矩—角位移、扭转刚度、回差/迟滞及相关试验条件,object,,conditional,,记录正反方向、扭矩区间、加载速率、温度、夹具柔度、传感器和曲线文件,需要扭转特性或回差验证的联轴器,yes,,弹性迟滞与齿轮传动背隙不可不加区分地等同
+CH04,part,brake_configuration,制动器配置,制动原理、安装位置、摩擦副、弹簧/线圈、释放接口和型号身份,object,,conditional,,记录制动器类型、订货代码、施加/释放原理、安装端、摩擦材料/弹簧/线圈批次、释放间隙和图纸版本,电机内置制动器/独立制动器/垂直轴制动模块,yes,,不从“抱闸”名称推断失电安全、动态制动或安全认证属性
+CH04,part,brake_static_holding_test_record,制动器静态保持试验记录,指定安装和工况下制动器静态保持能力的原始试验信息,object,,conditional,,记录载荷/转矩方法、方向、力臂/夹具、温度、电源状态、保持时间、位移、仪器校准和判据,保持制动器及垂直轴保持模块,yes,,静态保持合格不代表允许动态制动或整机安全功能通过
+CH04,part,brake_dynamic_and_release_test_record,制动器动态与释放试验记录,线圈释放、拖曳、动作时间、循环温升及获准的动态制动试验记录,object,,conditional,,区分释放/拖曳/电气试验与动态制动，记录转速、惯量、能量、频次、温度和原厂批准程序,有对应型号动态制动许可或释放性能要求的制动器,yes,,动态制动试验必须由具体型号文件、设施防护和批准程序授权
+CH04,part,rotary_table_drive_architecture,回转工作台驱动架构,回转工作台电机、减速/传动机构、输出支承和反馈位置组成的架构身份,object,,conditional,,记录完整产品代码、驱动原理、减速器/齿轮副、输出轴承、反馈元件位置和配置版本,回转工作台/分度轴/摆动转台,yes,,蜗杆驱动、滚动体传动、直接驱动及其他结构不得混用同一工艺/验收假设
+CH04,part,worm_gear_pair_configuration,蜗杆副配置,蜗杆/蜗轮型面、几何参数、材料配对和制造版本,object,,conditional,,记录ISO 10828型面类别（如适用）、齿数、旋向、导程/齿形依据、中心距、材料/热处理和配对编号,采用蜗杆—蜗轮传动的转台/减速机构,yes,,不得默认蜗轮材料、热处理路线或蜗杆型面
+CH04,part,worm_gear_pair_inspection_record,蜗杆副检验记录,蜗杆/蜗轮单件几何、啮合接触、侧隙和配对试验结果,object,,conditional,,分开记录齿形/导程/齿厚/跳动、接触斑、侧隙角度分布、转矩波动、润滑和温度,蜗杆副制造与总成装配,yes,,齿面检验、双面综合测量和系统输出回差不可混记
+CH04,part,rotary_axis_backlash_record,回转轴回差与失动记录,转台传动链机械游隙/回差及系统失动测试,object,,conditional,,区分蜗杆轴端游隙、齿轮副侧隙、减速器输出、联轴器/支承弹性与系统控制死区，记录施力/力臂/方向,回转工作台/分度轴传动链,yes,,单一系统回差读数不能直接定位到蜗杆副
+CH04,part,rotary_axis_indexing_accuracy_record,回转轴分度精度记录,指定角度序列和测量口径下的分度误差/重复性原始数据,object,,conditional,,记录CW/CCW、起始角、分度序列、测量装置/基准、误差曲线和统计定义,回转工作台/分度轴,yes,,厂商indexing accuracy定义需与ISO 230-2参数口径分开保存
+CH04,part,rotary_axis_positioning_test_record,回转轴位置精度试验记录,数控旋转轴角位置精度和重复定位试验,object,,conditional,,关联ISO 230-2版本、单/双向循环、位置点、暖机、补偿状态、测量装置和不确定度,NC旋转轴整机/转台验收,yes,,不代替传动副单件齿轮精度或回转轴线误差运动
+CH04,part,rotary_axis_error_motion_test_record,回转轴线误差运动记录,回转轴线几何误差运动、速度诱发位移等测试信息,object,,conditional,,关联ISO 230-7版本、速度/角度、径向/轴向/倾斜方向、测量装置、安装和环境状态,回转工作台/摆动轴/回转头,yes,,与角位置精度和台面静态跳动分开验收
+CH04,part,rotary_table_geometric_accuracy_record,回转台几何精度记录,台面、中心孔、基准面和输出支承相关几何检验,object,,conditional,,记录台面端面/径向跳动、中心孔同轴度、台面与基准平行/垂直、测量半径和基准,回转台本体和输出接口,yes,,公差须来自具体型号图纸/原厂检验标准，不使用其他型号目录数值
+CH04,part,rotary_table_clamping_configuration,回转台夹紧/锁止配置,液压/气动/机械制动或端面齿式锁紧结构及接口身份,object,,conditional,,记录夹紧原理、执行器、额定介质/压力依据、摩擦副/齿圈配置、失压/失电状态和图纸修订,回转工作台/摆动轴/分度轴,yes,,夹紧能力、传动自锁贡献和动态制动能力分开建档
+CH04,part,rotary_table_clamping_test_record,回转台夹紧保持试验记录,夹紧机构保持、松夹、压力衰减和锁紧后位移试验,object,,conditional,,记录夹紧状态、介质/压力、加载方向/力臂/转矩、输出滑移、锁紧后轴向位移、释放拖曳和循环,具有夹紧/锁止功能的转台,yes,,不从厂商夹紧转矩定义推断其他型号自锁或动态制动能力
+CH04,part,rotary_axis_thermal_test_record,回转轴热误差试验记录,回转台连续运行和热稳态过程中的几何/角位置变化,object,,conditional,,记录ISO 230-3方法、运行周期/方向/速度/负载、环境/油温/壳温、测点、角度/轴线变化和冷却配置,回转工作台/摆动轴/转台总成,yes,,不设置跨型号的暖机时间和热漂移通用限值
+CH04,part,direct_drive_motor_configuration,直接驱动电机配置,直接驱动力矩电机类型、完整产品身份、定子/转子和支承/反馈配置,object,,conditional,,记录完整订货代码、完整式/内置式/无框结构、定子/转子序列号、支承轴承归属、反馈位置、冷却形式和图纸修订,回转工作台/分度轴/直驱主轴/摆动轴,yes,,完整式电机和内置式定子/转子组件的结构不能混为一类
+CH04,part,direct_drive_motor_installation_record,直驱电机安装记录,定子/转子同轴定位、气隙、紧固和安装工装的过程证据,object,,conditional,,记录基准、同轴度/气隙周向分布、径向/端面跳动、安装工装、螺钉批次/紧固顺序、转子自由旋转和擦碰检查,内置式/无框/分体式力矩电机集成,yes,,气隙、偏心及紧固限值依准确型号图纸，不设通用参数
+CH04,part,direct_drive_motor_cooling_record,直驱电机冷却记录,电机自然/液冷/其他冷却架构、回路身份和运行记录,object,,conditional,,记录冷却介质/型号/批次、回路拓扑、进出口温度、流量/压力/压降、泄漏/清洁、并联均流和传感器位置,具有电机冷却回路的直驱轴,yes,,冷却方式和流量/压力限值必须来自目标电机和冷却系统文件
+CH04,part,direct_drive_commutation_alignment_record,直驱电机换相对齐记录,机械安装角、编码器零位、电气相位/EMF相位及方向对应关系,object,,conditional,,记录相序、极对数/电角度定义、编码器零位、转子磁极基准、驱动参数版本和原厂校准程序,永磁同步力矩电机及其驱动集成,yes,,相位偏差限值和对齐方法按电机/驱动型号，不跨品牌移植
+CH04,part,direct_drive_dynamic_characteristic_record,直驱电机动态特性记录,指定速度/负载/温度下的电流、转矩波动、速度纹波和运行平顺性,object,,conditional,,记录转速、负载/惯量、方向、驱动参数、带宽/采样率、电流/速度波形、转矩波动定义和测量不确定度,直驱回转轴电机及总成,yes,,齿槽转矩、总转矩波动、速度纹波和系统回差须分别定义
+CH04,part,rotary_output_encoder_configuration,回转输出端编码器配置,测量对象/安装位置、角度编码器与刻度环/读数头配置,object,,conditional,,记录电机端/输出端位置、编码器完整型号、刻度环直径/材料/分段、读数头数量和角度布置、协议及图纸版本,直接驱动或其他NC回转轴,yes,,分辨率、系统精度和安装后精度不可混用
+CH04,part,rotary_encoder_installation_record,回转角度编码器安装记录,刻度环偏心/端面摆差/变形、读数头安装与零位建立记录,object,,conditional,,记录安装基准、环形刻度径向偏心、swash/端面摆差、紧固件/扭矩依据、读数头间隙/方向、参考标记和全周扫描,输出端环形角度编码器/圆光栅,yes,,具体间隙与公差必须按准确型号安装指南
+CH04,part,rotary_encoder_signal_quality_record,回转编码器信号质量记录,读数头信号幅值/质量、数据稳定性、误码和诊断状态,object,,conditional,,记录接口/协议、诊断工具/软件版本、全周信号质量、异常计数/丢帧、采样时间戳、电缆/接地/屏蔽状态,角度编码器及反馈系统制造验收,yes,,信号质量要求由编码器与驱动接口规格定义，不用位数替代
+CH04,part,direct_drive_motor_thermal_state_record,直驱电机热状态记录,绕组/定子/壳体/轴承/冷却介质等多个测点的热状态和工况,object,,conditional,,记录传感器位置/型号/校准、采样周期、环境/绕组/壳体/轴承/冷却进出口温度、速度/转矩/运行时长,直驱电机和回转轴热试验,yes,,单个“电机温度”字段不能替代空间测点和热路径追溯
+CH04,part,motor_torque_ripple_test_record,电机转矩波动试验记录,在指定转角、时间窗、速度和负载下的电机/轴端转矩波动测量,object,,conditional,,记录测量位置、传感器量程/带宽/校准、加载方式、平均/峰峰值/RMS、角度/时间窗口、滤波与测量不确定度,直驱力矩电机/回转轴,yes,,轴端测量值不自动等于气隙电磁转矩
+CH04,part,cogging_torque_position_map_record,齿槽转矩位置图记录,无电流或指定电流状态下随机械角变化的定位相关转矩数据,object,,conditional,,记录电机拓扑、槽极/磁极配置、机械零位、角度分辨率、CW/CCW、转矩传感器、加载结构和全周数据路径,适用永磁电机及直驱回转轴,yes,,齿槽转矩与电流相关总转矩波动分开测量
+CH04,part,servo_low_speed_motion_test_record,伺服低速运动试验记录,指定极低速、负载和方向下的速度纹波/爬行/起动迟滞测试,object,,conditional,,记录目标速度、实际速度、方向、角度区间、负载/惯量、夹紧释放状态、速度估计来源、采样周期和波形路径,NC直驱回转轴/力矩电机,yes,,平均速度接近零时不以百分比速度纹波替代绝对量
+CH04,part,servo_following_error_capture_record,伺服跟随误差联合采集记录,位置/速度/电流指令与反馈的同步时序记录,object,,conditional,,记录CNC/驱动器控制周期、时间戳同步、指令/反馈/跟随误差、速度估计、转矩电流、限幅/报警和参数版本,伺服轴与直接驱动轴,yes,,不同控制周期通道须通过时间戳/触发同步，不能按数组行号直接对齐
+CH04,part,rotary_axis_order_tracking_record,回转轴阶次跟踪与频谱记录,基于机械角、电角度和时间的周期扰动/振动阶次分析,object,,conditional,,记录转速扫描、机械角/电角度、时间采样率、角度重采样、窗函数、频率分辨率、阶次幅值/相位和测量位置,直驱回转轴/电机/输出台面,yes,,固定Hz峰和旋转阶次峰需结合转速扫描判断，不凭单峰推断根因
+CH04,part,current_feedback_integrity_record,电流反馈链完整性记录,电流传感器、采样同步、偏置/增益和驱动诊断数据,object,,conditional,,记录电流传感器型号/量程/校准、偏置/增益、采样触发/PWM相位、通道延迟、滤波/ADC配置和原始波形,电机驱动器制造/调试和诊断,yes,,电流反馈异常可导致转矩脉动，但须排除电机/负载其他原因
+CH04,part,torque_ripple_compensation_record,转矩波动/齿槽补偿记录,设计或驱动器补偿功能的建表、配置、启用状态及回归验证,object,,conditional,,记录补偿类型、目标扰动、机械/电气角坐标、方向表、学习工况、生成软件/固件、参数版本、启停对照和多工况回归数据,具有位置相关转矩补偿的直驱轴,yes,,补偿收益不代表装配缺陷/反馈误差已消失
+CH04,part,rotary_axis_vibration_test_record,回转轴振动试验记录,电机/支承/整机指定测点的振动与运行状态测试,object,,conditional,,记录测点/方向、加速度/速度/位移量、传感器与校准、采样率/滤波、转速/负载、安装状态、频谱和所用标准版本,直驱电机本体、转台总成或装机轴系,yes,,IEC 60034-14、ISO 20816系列和机床轴测试对象范围不同，不互换
