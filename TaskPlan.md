@@ -2118,4 +2118,6 @@
 - **测试：** 新增TAICPS-001～TAICPS-010，覆盖持久化/重启、CAS/多实例、链缺口、trust pin变化、存储篡改、旧检查点导入、:memory:拒绝及共同快照回滚边界。
 - **交付文档：** CH17专题、资源CSV、ASSET-000123、README与TaskHistory同步。
 - **限制：** SQLite及其WAL/备份仍处于同一主机/管理/恢复域；无法检测所有数据库副本被共同回滚到内部一致的旧快照。无远端linearizable witness、WORM、独立备份域、HSM/KMS、mTLS/RBAC或生产部署。
-- **验收门槛：** TAICPS专项测试与Knowledge Quality CI通过后才标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；当前IN_PROGRESS。
+- **验收：** Knowledge Quality Run [46459207885](https://github.com/rexyll/cnc-knowledge/actions/runs/46459207885) 对应实现提交 `d59746ffc2594ad651e784db62a18d14e39c580e`；两个必需Job均completed/success。全库1326 tests / 40 skipped；CH12数值资源测试143/143通过；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO；知识结构/数据质量0 errors、5 warnings；严格知识校验0 errors（22 chapters、227 Markdown、735 internal links、262 entities、240 relationships、428 sources、837 chapter source citations）。
+- **结论：** TAICPS-001～TAICPS-010对应10项专项测试随全库单测通过；仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。SQLite/WAL/备份共同快照回滚边界仍然存在；不属于生产anti-rollback。

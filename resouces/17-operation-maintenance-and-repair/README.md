@@ -913,3 +913,6 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - [TAICPS-001～TAICPS-010](./provider-grant-floor-witness-time-authority-policy-history-external-audit-checkpoint-sqlite-v1.csv)：覆盖精确envelope持久化/重启、事务CAS、多adapter冲突、trust pin、持久化篡改、旧checkpoint导入、内存路径拒绝和共同快照回滚限制。
 - 配套正文：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-external-audit-checkpoint-sqlite-store.md`。
 - 状态：PROPOSED_NOT_APPROVED / NOT_RUN（等待CI）；本地SQLite参考实现，不构成独立故障域、WORM或生产防回滚。
+
+
+**ASSET-000123最终验收：** [Knowledge Quality Run 46459207885](https://github.com/rexyll/cnc-knowledge/actions/runs/46459207885)两个必需Job成功；TAICPS-001～TAICPS-010共10项专项测试通过，全库1326 tests / 40 skipped，CH12 143 tests，CH17离线模拟30/30、failed=0，strict lint 0 errors。矩阵已标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。专项测试同时证明共同恢复内部一致旧快照时，SQLite本地Store无法自行发现回滚。

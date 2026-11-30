@@ -268,3 +268,6 @@
 
 
 | provider-grant-floor-witness-time-authority-policy-history-external-audit-checkpoint-sqlite-v1.csv | 外部审计签名检查点SQLite持久化测试矩阵 / ASSET-000123 | 项目原创本地合成测试场景 | 2026-12-01 | 单机SQLite检查点链与trust pin持久化参考适配器；非独立故障域/WORM | CH17 / Round120-TAI-15 / KNOW-000063 | TAICPS-001～TAICPS-010覆盖重启恢复、CAS、trust pin、存储篡改和共同快照回滚边界；CI前PROPOSED_NOT_APPROVED / NOT_RUN。 |
+
+
+| provider-grant-floor-witness-time-authority-policy-history-external-audit-checkpoint-sqlite-v1.csv | 外部审计签名检查点SQLite持久化测试矩阵 / ASSET-000123 | 项目原创本地合成测试场景 | 2026-12-01 | 单机SQLite检查点链与trust pin持久化参考适配器；非独立故障域/WORM | CH17 / Round120-TAI-15 / KNOW-000063 | TAICPS-001～TAICPS-010共10项测试通过Knowledge Quality Run 46459207885 / commit d59746ffc2594ad651e784db62a18d14e39c580e；全库1326 tests/40 skipped，CH12通过，结构/数据质量0 errors/5 warnings，strict lint 0 errors。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；共同SQLite快照回滚仍不可检测。 |

@@ -1156,3 +1156,6 @@ Round119外部审计签名检查点本地参考切片已通过Run 46437079901：
 ### Round120-TAI-15 — 外部审计检查点 SQLite 持久化参考适配器
 
 新增 [SQLite持久化适配器专题](./provider-grant-floor-witness-time-authority-policy-history-external-audit-checkpoint-sqlite-store.md) 与 [TAICPS-001～TAICPS-010矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-external-audit-checkpoint-sqlite-v1.csv)。新增实现 `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_external_anchor_audit_checkpoint_sqlite.py`，保存精确签名envelope、持久化head和trust pin，并在读取时重验完整链。当前为CI前实现切片；SQLite文件及其备份仍可被共同回滚，不是独立单调锚、WORM或生产anti-rollback。
+
+
+**Round120-TAI-15 CI验收：** [Knowledge Quality Run 46459207885](https://github.com/rexyll/cnc-knowledge/actions/runs/46459207885)对应实现提交 `d59746ffc2594ad651e784db62a18d14e39c580e`，两个必需Job成功；TAICPS-001～010的10项专项测试随全库1326 tests / 40 skipped通过，CH12 143/143，CH17离线30/30、0失败，知识结构/数据质量0 errors/5 warnings，严格校验0 errors。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；共同SQLite快照回滚无法由本地Store检测。
