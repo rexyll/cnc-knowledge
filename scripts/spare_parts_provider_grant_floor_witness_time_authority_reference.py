@@ -465,13 +465,28 @@ class SQLiteTimeAuthorityJournal:
         if expected_authority_epoch is not None and expected_authority_epoch != self.authority_epoch:
             raise TimeAuthorityGenerationMismatch("unexpected Time Authority epoch")
         with self._lock:
-            row = self._db.execute(
-                "SELECT * FROM ta_requests WHERE request_id=?", (request_id,)
-            ).fetchone()
-            if row is None:
-                raise TimeAuthorityError("time request not found")
-            self._verify_integrity_locked(request_id)
-            return self._row_to_record(row)
+            # A request row and its append-only event chain must be read from
+            # one SQLite snapshot. Separate SELECT statements without a read
+            # transaction can straddle a concurrent writer's commit and
+            # compare a pre-commit row with a post-commit audit-chain head.
+            owns_snapshot = not self._db.in_transaction
+            if owns_snapshot:
+                self._db.execute("BEGIN")
+            try:
+                row = self._db.execute(
+                    "SELECT * FROM ta_requests WHERE request_id=?", (request_id,)
+                ).fetchone()
+                if row is None:
+                    raise TimeAuthorityError("time request not found")
+                self._verify_integrity_locked(request_id)
+                record = self._row_to_record(row)
+            except Exception:
+                if owns_snapshot:
+                    self._db.rollback()
+                raise
+            if owns_snapshot:
+                self._db.commit()
+            return record
 
     def begin_submission(
         self, request_id: str, expected_digest: str, *, expected_authority_epoch: int

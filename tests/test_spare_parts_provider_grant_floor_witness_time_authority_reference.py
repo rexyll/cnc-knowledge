@@ -560,6 +560,25 @@ class TimeAuthorityReferenceTests(unittest.TestCase):
         finally:
             second_journal.close()
 
+    def test_get_request_verifies_row_and_audit_chain_in_one_snapshot(self):
+        record = self._reserve("read-snapshot")
+        original = self.journal._verify_integrity_locked
+        observed = []
+
+        def inspect_snapshot(request_id=None):
+            observed.append(self.journal._db.in_transaction)
+            return original(request_id)
+
+        self.journal._verify_integrity_locked = inspect_snapshot
+        try:
+            loaded = self.journal.get_request(record.request_id)
+        finally:
+            self.journal._verify_integrity_locked = original
+
+        self.assertEqual(loaded.request_id, record.request_id)
+        self.assertTrue(observed)
+        self.assertTrue(all(observed))
+
     def test_two_concurrent_c2_workers_converge_through_stable_lookup(self):
         record = self._reserve("parallel-c2", capability=ProviderCapability.C2_DURABLE_LOOKUP)
         second_journal = SQLiteTimeAuthorityJournal(
