@@ -1932,3 +1932,15 @@
 
 
 **Round111-TAI-05最终阶段状态更新（2026-11-30）：** REV-030历史TrustPolicySnapshot防篡改/防回滚模型已通过本地合成CI，20项专项测试通过；累计REV-001～REV-030共30/30场景通过。TAI-05所有30类本地场景状态为LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。外部WORM、独立透明日志/Anchor、HSM/KMS、硬件单调计数器、持久化QUARANTINE及真实TSA/PKI仍未部署；因此R111-11依然BLOCKING，ADR-111-002/003/004仍PROPOSED / NOT APPROVED。[Knowledge Quality Run 46395950546](https://github.com/rexyll/cnc-knowledge/actions/runs/46395950546)：head SHA `fbbb9e3d19654551033e3ba5a386edd5aaff85a3`，REV-030专项20/20，全库1189 tests / 40 skipped，CH12 143 tests，strict knowledge lint 0 errors（22章、216 Markdown、709 links、262 entities、240 relations、428 sources、837 citations）；CH17离线模拟30/30、0失败、无外部连接/业务写入。仅本地合成验证，不是生产验证。
+
+
+## Round112-TAI-06 — Time Authority TrustPolicySnapshot历史SQLite持久化适配器
+
+- **目标：** 为Round111-TAI-05已通过本地合成验证的签名策略历史链建立专用SQLite持久化适配器，支持精确字节保存、顺序追加、进程重启后恢复与外部checkpoint核验。
+- **开始基线：** main HEAD `9306f34efae63ecd2769ee267de74e07767be2ec`；仅在main分支工作，不创建分支。
+- **实现范围：** 新增独立存储模块和专项单测；每条记录保存原始canonical snapshot bytes、签名字段和record digest；使用SQLite事务串行化追加；拒绝更新/删除、revision回退/跳号/重复、previous digest断裂和同revision异内容；重启后逐条读取并调用现有`verify_trust_policy_snapshot_history()`复核。
+- **信任边界：** `trusted_checkpoint`与`PolicyHistoryAuthoritySnapshot`必须由调用方从数据库之外的独立可信位置注入；本适配器不存储checkpoint作为可信根、不保存任何私钥、不提供独立故障域。若攻击者能回滚SQLite文件且调用方也同步回滚域外checkpoint，本地方案不能检测协同回滚。
+- **非目标：** 不接WORM、透明日志、外部Witness、HSM/KMS、云对象存储、真实TSA/PKI或生产Provider；不改变R111-11及ADR审批状态；不声称生产防回滚或断电认证。
+- **交付物：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_sqlite.py`、专项测试、CH17专题文档、ASSET-000113测试矩阵及章节索引/历史记录更新。
+- **验收：** 覆盖重启恢复、精确重复幂等、revision/链完整性、并发追加、行篡改、SQL更新/删除阻断、旧备份相对域外checkpoint的回滚检测；执行专项测试、全库Knowledge Quality、CH12和strict lint。状态只可记为`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+- **状态：** IN_PROGRESS。
