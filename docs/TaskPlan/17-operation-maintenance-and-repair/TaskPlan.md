@@ -2219,4 +2219,5 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **防回滚边界：** PolicyHistoryAuthority与TrustPolicySnapshot中的CA trust anchors必须分离；checkpoint固定history first_revision和head revision/record/snapshot摘要。若攻击者能同步回滚历史库与checkpoint且调用方未从独立域固定checkpoint，本地验证无法识别；生产需外部WORM/透明日志/硬件单调计数器/独立恢复域。
 - **测试：** 新增`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history.py`共20项，覆盖正常连续历史、read-back缺失/篡改/额外记录、canonical JSON与内部digest篡改、记录/checkpoint签名篡改、尾部回滚、前缀截断、空历史、revision跳号/重复、链断裂、head mismatch、Authority revision错配/Root key复用和时间顺序。
 - **资源：** 新增ASSET-000112历史策略checkpoint登记模板；当前仅空模板，外部Anchor/WORM未配置。
-- **验收标准：** 只有完整revision链、精确read-back、有效独立签名和当前first/head checkpoint全部一致才ACCEPT/VERIFIED；任一异常QUARANTINE_REQUIRED。仓库CI待执行。
+- **验收标准：** 只有完整revision链、精确read-back、有效独立签名和当前first/head checkpoint全部一致才ACCEPT/VERIFIED；任一异常QUARANTINE_REQUIRED。
+- **最终验收：** REV-030 20/20专项通过；[Knowledge Quality Run 46395950546](https://github.com/rexyll/cnc-knowledge/actions/runs/46395950546)：head SHA `fbbb9e3d19654551033e3ba5a386edd5aaff85a3`，REV-030专项20/20，全库1189 tests / 40 skipped，CH12 143 tests，strict knowledge lint 0 errors（22章、216 Markdown、709 links、262 entities、240 relations、428 sources、837 citations）；CH17离线模拟30/30、0失败、无外部连接/业务写入。仅本地合成验证，不是生产验证。

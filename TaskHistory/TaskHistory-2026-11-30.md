@@ -194,3 +194,13 @@
 - **测试：** 新增`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history.py`共20项；构造独立临时PolicyHistoryAuthority和CA信任锚、三代canonical快照、签名记录与checkpoint。
 - **资源：** 新增ASSET-000112历史checkpoint登记模板；模板无外部锚定配置。
 - **边界：** checkpoint与authority pin必须由调用方独立保存；若与历史库一起同步回滚，本地验证无法识别。未接WORM/透明日志/HSM/KMS或生产业务QUARANTINE。REV-030本地模型已准备，仓库CI待执行；REV-001～REV-029已通过29/30场景，REV-030尚不计入通过。
+
+
+## Round111-TAI-05实施切片七 — TrustPolicySnapshot历史链与防回滚验收（REV-030）
+
+- **实现提交：** `069157c84fa150780cebf4de21729d8d4aafff90`；fixture修复提交：`c859ad07ef9a4f45780a61f09b071df13fcf2c34`；SPKI helper修复提交：`fbbb9e3d19654551033e3ba5a386edd5aaff85a3`。
+- **专项测试：** 20/20通过；覆盖连续三代快照、canonical JSON/DER与内部digest、逐revision读回、丢失/篡改/多余数据、revision回滚/前缀截断/跳号/重复、previous digest断裂、记录和checkpoint签名、Authority key隔离及时间排序。
+- **最终CI：** [Knowledge Quality Run 46395950546](https://github.com/rexyll/cnc-knowledge/actions/runs/46395950546)：head SHA `fbbb9e3d19654551033e3ba5a386edd5aaff85a3`，REV-030专项20/20，全库1189 tests / 40 skipped，CH12 143 tests，strict knowledge lint 0 errors（22章、216 Markdown、709 links、262 entities、240 relations、428 sources、837 citations）；CH17离线模拟30/30、0失败、无外部连接/业务写入。仅本地合成验证，不是生产验证。
+- **失败透明：** Run 46395541646的18项失败均由fixture把max_crl_bytes设到本地profile上限之外；修复后Run 46395726108有14项因SPKI helper漏定义而失败，6项通过。补齐fixture上限和helper后Run 46395950546最终通过；失败记录均保留。
+- **矩阵：** REV-030标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001～REV-030累计30/30类本地合成场景已通过。所有30项均不是生产验证。
+- **边界：** PolicyHistoryAuthority pin和最新first/head checkpoint需由调用方独立保护；若攻击者能同步回滚历史库和checkpoint，本地模型不能识别协同回滚。无外部WORM/透明日志/HSM/KMS/单调硬件计数器或生产QUARANTINE。TAI-05仍IN_PROGRESS，R111-11仍BLOCKING。

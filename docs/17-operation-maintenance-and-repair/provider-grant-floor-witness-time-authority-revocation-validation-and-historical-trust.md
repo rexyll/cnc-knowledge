@@ -201,4 +201,8 @@ OCSP GOOD只是在指定CertID、签名响应者、状态窗口和历史policy�
 - 核验执行schema/DER/fingerprint/snapshot digest、每条签名、逐revision read-back字节、revision集合、时间顺序和first/head checkpoint比对；缺失、篡改、截断、回滚、跳号、重复、链断裂、Authority pin漂移或checkpoint不符一律QUARANTINE_REQUIRED。
 - 新增20项本地合成测试。模块要求调用方从独立位置提供PolicyHistoryAuthoritySnapshot和当前可信checkpoint；不接外部WORM/Anchor、透明日志、HSM/KMS或对象存储。若历史数据与checkpoint同处一个可回滚域，本地校验无法发现同步回滚。
 - 新增ASSET-000112历史checkpoint登记模板，空白模板不代表真实外部锚定配置。
-- **状态：** REV-030实现与本地合成测试待仓库CI。
+- **状态：** REV-030已通过本地合成验收，详见[专题说明](./provider-grant-floor-witness-time-authority-policy-snapshot-history-and-anti-rollback.md)。
+
+### 15. REV-030最终验收
+
+**最终CI验收：** [Knowledge Quality Run 46395950546](https://github.com/rexyll/cnc-knowledge/actions/runs/46395950546)，head SHA `fbbb9e3d19654551033e3ba5a386edd5aaff85a3`；REV-030专项20/20通过，全库1189 tests / 40 skipped，CH12 143 tests，strict knowledge lint 0 errors（22章、216 Markdown、709内部链接、262实体、240关系、428来源、837章节来源引用）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。仅本地合成验证，NOT_PRODUCTION_VALIDATION。

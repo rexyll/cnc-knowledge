@@ -2,7 +2,7 @@
 
 **任务：** Round111-TAI-05 / REV-030  
 **日期：** 2026-11-30  
-**状态：** 本地模型与合成测试待仓库CI  
+**状态：** LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION  
 **关联实体：** KNOW-000063  
 **关联矩阵：** ASSET-000109 / REV-030
 
@@ -128,3 +128,10 @@ TrustPolicyHistoryAnchorCheckpoint由同一个独立PolicyHistoryAuthority签名
 6. 执行真实多级PKI、Root轮换和故障恢复HIL/生产验收。
 
 **结论：** REV-030本地模型提供独立Authority签名、哈希链、first/head checkpoint、revision单调性和精确read-back验证；实际防回滚强度最终取决于调用方是否独立保护最新checkpoint和Authority pin。
+
+## 9. REV-030最终验收
+
+**最终CI验收：** [Knowledge Quality Run 46395950546](https://github.com/rexyll/cnc-knowledge/actions/runs/46395950546)，head SHA `fbbb9e3d19654551033e3ba5a386edd5aaff85a3`；REV-030专项20/20通过，全库1189 tests / 40 skipped，CH12 143 tests，strict knowledge lint 0 errors（22章、216 Markdown、709内部链接、262实体、240关系、428来源、837章节来源引用）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。仅本地合成验证，NOT_PRODUCTION_VALIDATION。
+
+**失败透明：** 初始Run 46395541646的18项测试失败，原因为测试fixture对revision 8/9将max_crl_bytes设置超出profile上限；修复后Run 46395726108仍有14项测试因遗漏SPKI helper定义而失败，另外6项通过。随后补充fixture上限和helper，最终Run 46395950546通过。两个失败运行保留。
+

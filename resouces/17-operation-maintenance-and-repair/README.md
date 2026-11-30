@@ -861,4 +861,4 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 - `provider-grant-floor-witness-time-authority-policy-history-anchor-register-template.csv` — 一行对应一个policy历史链的first/head revision和独立签名checkpoint；记录record/snapshot digest、PolicyHistoryAuthority pin及外部anchor位置。
 - 当前为TO_BE_FILLED/NOT_CONFIGURED占位；未接入WORM、独立透明日志、HSM/KMS、硬件单调计数器或checkpoint灾备。
-- REV-030本地模块新增20项合成测试，当前仓库CI待执行。
+- REV-030本地模块新增20项合成测试，已通过[Knowledge Quality Run 46395950546](https://github.com/rexyll/cnc-knowledge/actions/runs/46395950546)，仅本地合成验证，不代表外部Anchor/WORM已部署。

@@ -1038,4 +1038,5 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - 独立PolicyHistoryAuthority签名每一代canonical TrustPolicySnapshot原始字节；历史记录按revision严格+1并previous digest连续链接；独立签名checkpoint固定first_revision和head revision/record/snapshot摘要。
 - read-back必须完整且逐字节一致；检测缺失/篡改、前缀/尾部截断、版本回滚/跳号/重复、链路断裂、Authority pin不匹配、签名错误和head checkpoint不一致。
 - 资源：ASSET-000112历史策略checkpoint登记模板；仅本地占位，不代表已有外部Anchor、WORM或持久化账本。
-- **状态：** 实现与本地合成测试待仓库CI；不得将调用方提供的checkpoint误认为本系统已实现独立可信存储。
+- **状态：** LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；不得将调用方提供的checkpoint误认为本系统已实现独立可信存储。
+- **最终验收：** [Knowledge Quality Run 46395950546](https://github.com/rexyll/cnc-knowledge/actions/runs/46395950546)，REV-030专项20/20，全库1189 tests / 40 skipped，CH12 143 tests，strict knowledge lint 0 errors（22章、216 Markdown、709 links、262 entities、240 relations、428 sources、837 citations）；CH17离线模拟30/30、0失败、无外部连接/写入。仅本地合成验证。
