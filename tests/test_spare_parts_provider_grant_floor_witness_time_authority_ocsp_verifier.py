@@ -38,9 +38,9 @@ def _naive(value):
     return value.astimezone(UTC).replace(tzinfo=None)
 
 
-def _key_usage(*, ca=False):
+def _key_usage(*, ca=False, digital_signature=True):
     return x509.KeyUsage(
-        digital_signature=not ca, content_commitment=False, key_encipherment=False,
+        digital_signature=digital_signature, content_commitment=False, key_encipherment=False,
         data_encipherment=False, key_agreement=False, key_cert_sign=ca,
         crl_sign=ca, encipher_only=False, decipher_only=False,
     )
@@ -81,10 +81,13 @@ class OCSPHistoricalTrustTests(unittest.TestCase):
         )
 
     @classmethod
-    def _build_leaf(cls, key, common_name, eku, *, critical_eku, not_before=None, not_after=None, issuer_key=None, issuer_cert=None):
+    def _build_leaf(
+        cls, key, common_name, eku, *, critical_eku, not_before=None, not_after=None,
+        issuer_key=None, issuer_cert=None, include_ocsp_nocheck=True,
+    ):
         issuer_key = issuer_key or cls.ca_key
         issuer_cert = issuer_cert or cls.ca_cert
-        return (
+        builder = (
             x509.CertificateBuilder()
             .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, common_name)]))
             .issuer_name(issuer_cert.subject).public_key(key.public_key())
@@ -96,8 +99,10 @@ class OCSPHistoricalTrustTests(unittest.TestCase):
             .add_extension(x509.ExtendedKeyUsage(list(eku)), critical_eku)
             .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), False)
             .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(issuer_key.public_key()), False)
-            .sign(issuer_key, hashes.SHA256())
         )
+        if ExtendedKeyUsageOID.OCSP_SIGNING in eku and include_ocsp_nocheck:
+            builder = builder.add_extension(x509.OCSPNoCheck(), critical=False)
+        return builder.sign(issuer_key, hashes.SHA256())
 
     @classmethod
     def _request(cls, *, nonce=NONCE, certificate=None, hash_algorithm=None):
@@ -335,6 +340,19 @@ class OCSPHistoricalTrustTests(unittest.TestCase):
             responder_signing_key=key,
         )
         with self.assertRaisesRegex(TimeAuthorityIntegrityError, "validity does not cover producedAt"):
+            self._verify(self._request(), response)
+
+    def test_delegated_responder_requires_ocsp_nocheck_without_separate_status_evidence(self):
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        no_check = self._build_leaf(
+            key, "Responder without no-check", (ExtendedKeyUsageOID.OCSP_SIGNING,),
+            critical_eku=False, include_ocsp_nocheck=False,
+        )
+        response = self._response(
+            responder_certificate=no_check,
+            responder_signing_key=key,
+        )
+        with self.assertRaisesRegex(TimeAuthorityIntegrityError, "must carry non-critical id-pkix-ocsp-nocheck"):
             self._verify(self._request(), response)
 
     def test_delegated_responder_certificate_must_be_embedded(self):

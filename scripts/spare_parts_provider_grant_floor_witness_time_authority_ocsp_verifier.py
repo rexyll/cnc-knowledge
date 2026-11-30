@@ -240,6 +240,12 @@ def _validate_responder_certificate(
     if responder_kind == "issuer":
         if signer.fingerprint(hashes.SHA256()) != issuer.fingerprint(hashes.SHA256()):
             _reject("OCSP issuer responder identity mismatch")
+        try:
+            issuer_key_usage = issuer.extensions.get_extension_for_class(x509.KeyUsage).value
+        except x509.ExtensionNotFound as exc:
+            raise TimeAuthorityIntegrityError("OCSP issuer responder certificate lacks KeyUsage") from exc
+        if not issuer_key_usage.digital_signature:
+            _reject("issuer-signed OCSP responder certificate KeyUsage lacks digitalSignature")
         return
     if signer.issuer != issuer.subject:
         _reject("delegated OCSP responder must be directly issued by the certificate issuer")
@@ -263,6 +269,15 @@ def _validate_responder_certificate(
         _reject("delegated OCSP responder lacks id-kp-OCSPSigning EKU")
     if not key_usage.digital_signature:
         _reject("delegated OCSP responder KeyUsage lacks digitalSignature")
+    try:
+        no_check = signer.extensions.get_extension_for_class(x509.OCSPNoCheck)
+    except x509.ExtensionNotFound as exc:
+        raise TimeAuthorityIntegrityError(
+            "delegated OCSP responder must carry non-critical id-pkix-ocsp-nocheck "
+            "because no separate responder revocation evidence is supplied"
+        ) from exc
+    if no_check.critical:
+        _reject("delegated OCSP responder id-pkix-ocsp-nocheck must be non-critical")
     if aki.key_identifier is None or aki.key_identifier != issuer_ski:
         _reject("delegated OCSP responder AKI does not match issuer SKI")
     _check_unknown_critical_extensions(signer.extensions, _CERT_ALLOWED_CRITICAL_EXTENSIONS, "OCSP responder")
