@@ -984,3 +984,10 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - [TST-001～TST-015测试矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-rfc3161-verifier-v1.csv) — 15项真实DER/CMS格式的本地测试向量，覆盖有效Token、错误CA/签名/imprint/nonce/policy/算法/contentType、多SignerInfo、缺ESS标识、Accuracy越界、尾随DER、OpenSSL不可用和字节保真。
 - **最终CI：** [Knowledge Quality Run 46350378435](https://github.com/rexyll/cnc-knowledge/actions/runs/46350378435)两个必需Job成功：全库1054 tests/40 skipped，CH12 143 tests，strict lint 0 errors/5 warnings，CH17离线30/0失败且无外部连接/业务写入。
 - **边界：** 只证明本地临时CA/TSA测试证书下的结构、请求绑定、签名和显式信任根验证原型；不证明真实TSA、可信UTC、CRL/OCSP/长期撤销证据、C1/C2或生产PKI。
+
+## Round111-TAI-05 — TSA证书撤销证据与历史信任策略（KNOW-000063 / ASSET-000109）
+
+- [TSA证书撤销证据与历史信任验证方案](./provider-grant-floor-witness-time-authority-revocation-validation-and-historical-trust.md) — 定义genTime±Accuracy历史时间区间、RFC 5280 CRL完整profile、RFC 6960 OCSP request/response绑定、历史信任快照、key compromise回溯及原始证据归档；当前为计划，未实现。
+- [CRL/OCSP与历史信任故障矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-evidence-v1.csv) — REV-001～REV-030共30项待执行场景，全部PROPOSED_NOT_APPROVED / NOT_RUN。
+- **标准依据：** RFC 5280（SRC-000429）及RFC 6960（SRC-000430）；实现前复核适用更新、勘误和密码库当前API。
+- **限制：** 不访问CDP/AIA/OCSP网络端点、不连接真实TSA/PKI，不允许默认系统根；不证明生产PKI、法律效力或qualified timestamp服务。R111-11继续BLOCKING。

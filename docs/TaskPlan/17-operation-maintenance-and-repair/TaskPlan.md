@@ -2144,3 +2144,17 @@
 - **状态：** DONE（仅本地真实DER/CMS测试向量、TimeStampReq/TSTInfo绑定、OpenSSL签名/显式CA路径验证及15项离线测试；Knowledge Quality Run 46350378435两个必需Job通过）。
 
 **验收边界：** 本子任务DONE不代表真实TSA、可信UTC、历史CRL/OCSP、serial全局唯一、Provider C1/C2或生产PKI/Root/Anchor通过。验证器保持`local_only=True`，R111-11继续BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。
+
+## Round111-TAI-05 — TSA证书撤销证据与历史信任策略
+
+- **目标：** 对TAI-04已验证的RFC 3161 Token signer证书，建立可重现的签发时历史撤销状态和历史信任判断；结果绑定原始Token、请求、证书、CRL/OCSP原始DER及版本化信任快照。
+- **依赖：** Round111-TAI-04；KNOW-000062；SRC-000429（RFC 5280）；SRC-000430（RFC 6960）。
+- **任务拆分：**
+  1. 定义genTime±Accuracy区间、证书notBefore/notAfter、CRL thisUpdate/nextUpdate/revocationDate/invalidityDate与OCSP thisUpdate/nextUpdate/producedAt/revocationTime的时间判定。
+  2. 实现本地完整CRL profile：签名、issuer/AKI、cRLSign、历史路径、CRL时间覆盖、serial/reason/invalidityDate；拒绝delta/indirect/部分scope和未知critical扩展。
+  3. 实现本地OCSP profile：原始request/response、CertID、nonce、签名、ResponderID、直接issuer或直接委派OCSPSigning EKU、producedAt路径和完整时间覆盖。
+  4. 定义不可变TrustPolicySnapshot及根轮换/撤销/算法策略的历史适用范围；后续key compromise按effective time重评，不静默覆盖既有验证结论。
+  5. 定义证据bundle摘要、原始字节归档/read-back与冲突隔离；所有验证器保持local_only。
+- **交付物：** 专题说明；CRL/OCSP本地验证器和临时测试PKI fixture；30项测试矩阵ASSET-000109；KNOW-000063、SRC-000429/430；章节/资源README、索引和TaskHistory同步。
+- **验收标准：** 不使用系统默认信任根；时间覆盖必须覆盖整个genTime±Accuracy区间；UNKNOWN、冲突、缺失/不可信历史快照一律fail-closed；原始DER字节保持不变；真实网络/外部TSA/Provider不可被测试触达；Knowledge Quality两个必需Job全部通过。
+- **状态：** IN_PROGRESS（计划已登记，代码/CI待执行）；30项场景全部PROPOSED_NOT_APPROVED / NOT_RUN。
