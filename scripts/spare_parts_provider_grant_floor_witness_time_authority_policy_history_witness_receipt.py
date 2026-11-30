@@ -199,7 +199,6 @@ def policy_history_witness_service_request_digest(
         "expected_sequence": expected_sequence,
         "expected_record_digest": expected_record_digest,
         "expected_absent": expected_absent,
-        "challenge_nonce": nonce,
     }
     return hashlib.sha256(_REQUEST_DOMAIN + _canonical(payload)).hexdigest()
 
