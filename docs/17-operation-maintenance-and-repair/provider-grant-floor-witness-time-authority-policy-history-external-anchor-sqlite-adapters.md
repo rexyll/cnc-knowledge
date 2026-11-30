@@ -1,6 +1,6 @@
 # Round117-TAI-11 — Durable Root / Continuity / Client Journal Reference Adapters
 
-**Status:** LOCAL IMPLEMENTATION / CI PENDING FOR ROUND117-TAI-12 / NOT PRODUCTION VALIDATION  
+**Status:** LOCAL IMPLEMENTATION / ROUND117-TAI-12 CI PASSED (Run 46424610717) / NOT PRODUCTION VALIDATION  
 **Scope:** Single-host SQLite persistence and process-restart recovery semantics.
 
 ## Components
@@ -32,3 +32,8 @@ The three adapters use local SQLite files. Separate files, WAL mode, FULL synchr
 The recovery coordinator reads the complete ordered Root log and Continuity proof log before mutating state. It validates sequence/root-position continuity and the previous-record digest chain, and requires the Continuity log to be an exact prefix of Root. If Root is ahead, missing proofs are appended one by one and verified before the client journal can reach ACKNOWLEDGED. A PREPARED request absent from Root remains retryable; a request already ACKNOWLEDGED whose Root or Continuity evidence has disappeared is rejected. Forks, ahead-of-Root proofs, malformed chains and journal-position conflicts fail closed.
 
 The coordinator cannot detect coordinated rollback of Root, Continuity and Client Journal to a mutually consistent old snapshot. This remains a single-host synthetic recovery model, NOT_PRODUCTION_VALIDATION.
+
+
+## CI result — Round117-TAI-12
+
+Run 46424610717 completed successfully on commit a8576e5c1d295784e40e4d87d71e67a8d4c6819a. The recovery suite passed 12/12; repository suite 1294 tests / 40 skipped; structure/data checks reported 0 errors and 5 warnings; strict validation reported 0 errors; CH12 numerical resource tests passed. This is local synthetic validation only.

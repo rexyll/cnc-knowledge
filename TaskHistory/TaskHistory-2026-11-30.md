@@ -364,3 +364,13 @@
 - 新增TAIRC-001～TAIRC-012，覆盖未提交重试、Root已提交未知结果、Continuity补写、幂等、超前/分叉、Root链损坏、已ACK后回滚、身份epoch pin及重启恢复。
 - **限制：** 这仍是同一主机SQLite参考实现。协调器只能检测可观察到的单侧丢失/不一致；Root、Continuity与Journal若被共同回滚到相互一致的旧快照，仍无法识别。无远端quorum、WORM、独立管理员/备份域或生产服务。
 - **状态：** 本地实现切片，等待CI；NOT_PRODUCTION_VALIDATION。TAIEA-001～TAIEA-020仍为PROPOSED_NOT_APPROVED / NOT_RUN。
+
+
+## Round117-TAI-12恢复协调器 — CI验收结果
+
+- **实现提交：** `eb8a1c3bbe4e6338cd715437ae86c8f93b2771fa`；随后修复ACK后Root缺失的错误分类顺序，最终验收提交 `a8576e5c1d295784e40e4d87d71e67a8d4c6819a`。
+- **CI：** [Knowledge Quality Run 46424610717](https://github.com/rexyll/cnc-knowledge/actions/runs/46424610717)，head SHA与修复提交一致，两个必需Job均completed/success。
+- **专项测试：** TAIRC-001～TAIRC-012全部通过；全库1294 tests / 40 skipped。
+- **质量检查：** Knowledge structure/data quality PASS（0 errors、5 warnings）；strict knowledge validation PASS（0 errors）；CH17离线模拟30/30、failed=0、external_connections=NO、writes=NO；CH12 numerical resource Job success。
+- **矩阵：** ASSET-000120 / TAIRC-001～TAIRC-012标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **边界：** 本地SQLite恢复协调和单侧回滚检测；不能识别Root、Continuity与Client Journal被共同回滚到相互一致的旧快照。无独立故障域、远端quorum、WORM、独立备份管理员或生产服务；TAIEA-001～TAIEA-020仍PROPOSED_NOT_APPROVED / NOT_RUN。

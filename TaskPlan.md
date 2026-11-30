@@ -2074,4 +2074,4 @@
 - 对Continuity超前、proof fork、Root链损坏、Journal位置冲突、ACK后Root/Continuity缺失等情况fail closed；已ACK的请求只允许核验原始证据，不重新签发成功。
 - 新增TAIRC-001～TAIRC-012，覆盖未提交重试、Root已提交未知结果、Continuity补写、幂等、超前/分叉、Root链损坏、已ACK后回滚、身份epoch pin及重启恢复。
 - **限制：** 这仍是同一主机SQLite参考实现。协调器只能检测可观察到的单侧丢失/不一致；Root、Continuity与Journal若被共同回滚到相互一致的旧快照，仍无法识别。无远端quorum、WORM、独立管理员/备份域或生产服务。
-- **状态：** 本地实现切片，等待CI；NOT_PRODUCTION_VALIDATION。TAIEA-001～TAIEA-020仍为PROPOSED_NOT_APPROVED / NOT_RUN。
+- **状态：** 本地实现切片，TAIRC-001～012经Run 46424610717验收通过；NOT_PRODUCTION_VALIDATION。TAIEA-001～TAIEA-020仍为PROPOSED_NOT_APPROVED / NOT_RUN。
