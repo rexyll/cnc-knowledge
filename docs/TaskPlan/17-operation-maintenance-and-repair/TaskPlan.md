@@ -2076,3 +2076,13 @@
 - **测试：** 全库1030项测试运行、40项环境skip；新增Provider Adapter 22项测试全部通过；CH12数值资源143项通过；strict knowledge lint 0 errors；210 Markdown文件、690内部链接。CH17离线模拟30项、0失败、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - **矩阵：** ASSET-000107扩展为ADP-001～ADP-022共22项，全部标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 - **边界：** 测试只验证本地Provider Adapter Protocol、封套绑定、状态归一、独立proof-verifier调用边界和恢复动作；fixture为进程内fake，没有真实网络、持久远端账本、RFC 3161 DER/CMS、真实签名/UTC或供应商服务。Protocol仍未注入现有TimeAuthorityReferenceService。R111-11继续BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。
+
+
+### Round111-TAI-03 Adapter实施切片二 — ReferenceService Protocol注入验收（2026-11-30）
+
+- **实现：** 新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_local.py`，以`SyntheticSQLiteProviderAdapter`桥接原SQLite合成Provider；ReferenceService的advance/_send/recover现通过ProviderAdapter Protocol执行。旧SyntheticTimeStampProvider入口由服务自动包装，journal格式不变。
+- **关键语义：** C1 ISSUED回取原Token，UNKNOWN只重放同key/原字节；C2无完整、可验证NotAccepted proof时保持SUBMISSION_UNKNOWN；C3不执行lookup、不自动重发。ProviderOperationKey新增本地client_request_id用于定位并核验journal请求。
+- **本地proof限制：** NotAccepted proof携带固定`LOCAL-SYNTHETIC-PROOF-NOT-CRYPTOGRAPHIC`标记，仅用于覆盖代码分支；不是签名/远端强一致或生产可信证据。
+- **测试：** 新增4项ReferenceService Adapter边界/恢复测试；既有状态机恢复/并发/重启测试也经Adapter桥接；ASSET-000107扩展ADP-001～ADP-027共27项。
+- **CI：** [Knowledge Quality Run 46346792653](https://github.com/rexyll/cnc-knowledge/actions/runs/46346792653)两个必需Job completed/success：全库1034测试/40环境skip，CH12 143，通过；strict lint 0 errors，210 Markdown/690 links；CH17离线模拟30/0失败，无外部连接/写入。
+- **状态：** IN_PROGRESS（本地Protocol接入通过CI；真实Provider Adapter、供应商故障注入和生产验收尚未开始）。R111-11继续BLOCKING。

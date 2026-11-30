@@ -791,7 +791,7 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 ## Round111-TAI-03 — Provider Adapter契约本地测试（ASSET-000107）
 
-- [provider-grant-floor-witness-time-authority-provider-adapter-contract-v1.csv](./provider-grant-floor-witness-time-authority-provider-adapter-contract-v1.csv) — ADP-001～ADP-022共22项，覆盖ProviderOperationKey、请求字节摘要、C1/C2/C3状态归一、NotAccepted proof、tenant/epoch fencing与恢复决策；22项本地合成测试已由Knowledge Quality Run 46345651389通过。
+- [provider-grant-floor-witness-time-authority-provider-adapter-contract-v1.csv](./provider-grant-floor-witness-time-authority-provider-adapter-contract-v1.csv) — ADP-001～ADP-027共27项，覆盖ProviderOperationKey、请求字节摘要、C1/C2/C3状态归一、NotAccepted proof、tenant/epoch fencing与恢复决策；22项本地合成测试已由Knowledge Quality Run 46345651389通过。
 - 配套代码：`scripts/spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_contract.py`；专项测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_contract.py`。
 - 配套正文：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-provider-adapter-contract.md`。
 
@@ -799,3 +799,6 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 
 **ASSET-000107本地合成测试结果（2026-11-30）：** Knowledge Quality Run 46345651389通过，新增Adapter契约测试22/22通过；全库1030测试/40环境skip，CH12 143项，strict lint 0 errors，CH17离线模拟30/0失败且无外部连接/业务写入。所有矩阵行仅标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，不代表真实TSA或供应商能力。
+
+
+**ASSET-000107 Adapter + ReferenceService集成验收（2026-11-30）：** [Knowledge Quality Run 46346792653](https://github.com/rexyll/cnc-knowledge/actions/runs/46346792653)两个必需Job均成功；全库1034测试/40环境skip，CH12 143项，lint 0 errors（210 Markdown/690 links），CH17离线30项/0失败且无外部连接/业务写入。ADP-001～ADP-027均标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。Local NotAccepted proof是非密码学fixture；不证明真实Provider或生产服务。

@@ -38,3 +38,14 @@
 - **矩阵更新：** ASSET-000107扩展至ADP-001～ADP-022共22项，并全部标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。这些测试只验证本地类型/封套/状态映射和恢复动作，不是外部服务或生产验收。
 - **失败透明记录：** 首轮Run 46345491028保留为FAIL（1030 tests / 40 skipped / 15 errors）。根因是Python正则结束锚点双重转义导致合法身份字段无法构造，以及3项参数校验测试错误期待ValueError。修复代码后第二轮Run 46345651389完整通过。
 - **持续限制：** 新ProviderAdapter Protocol尚未注入TimeAuthorityReferenceService；fixture仍是进程内fake，无真实网络/供应商SDK/远端操作账本/DER-CMS/X.509/签名/UTC。未联系供应商、未执行真实PoC或采购。R111-11继续BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。
+
+
+## Round111-TAI-03 Adapter → ReferenceService Protocol注入最终验收（2026-11-30）
+
+- **实现提交：** `d1d5c8b8611d0d3ff590f0fbede28b8fcade925d`；针对本地请求字节/tenant key篡改再加测试提交`e1316df7c5b0eab8d56c7a568d024a9e6af55935`，仅在main工作。
+- **实现：** 新增`SyntheticSQLiteProviderAdapter`本地桥接模块；ReferenceService的advance/_send/recover均通过ProviderAdapter Protocol的operation_key_for/submit/lookup/verify_not_accepted执行。旧SyntheticTimeStampProvider入参在服务边界自动包装；journal schema保持不变。
+- **身份和恢复约束：** ProviderOperationKey增加client_request_id，绑定service/namespace/tenant/epoch/operation ID/request digest/profile；Local Adapter将请求字节与journal原字节逐字节比较。C1 UNKNOWN仅相同key/原始bytes重放；C2无完整proof保持SUBMISSION_UNKNOWN；C3未知结果不lookup/不自动重发。
+- **证明限制：** Local NotAccepted proof以`LOCAL-SYNTHETIC-PROOF-NOT-CRYPTOGRAPHIC`固定marker表示，验证逻辑仅适用于本地fixture，不能视作签名或远端强一致证据。
+- **测试：** 新增4项ReferenceService集成和fencing测试；现有C1/C2/C3恢复、并发、崩溃、归档测试均经Adapter桥接运行。ASSET-000107从22项扩展到ADP-001～ADP-027共27项。
+- **CI：** [Knowledge Quality Run 46346792653](https://github.com/rexyll/cnc-knowledge/actions/runs/46346792653)completed/success，两个必需Job均成功；全库1034 tests/40 skipped，CH12 143项，严格知识库lint 0 errors，210 Markdown/690 internal links，CH17离线模拟30项/0失败，无外部连接/业务写入。
+- **状态边界：** 仅完成本地Protocol桥接与合成恢复路径；未实现真实Provider网络适配器、RFC 3161 DER/CMS或签名/UTC/PKI验证，未执行供应商POC。R111-11继续BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。

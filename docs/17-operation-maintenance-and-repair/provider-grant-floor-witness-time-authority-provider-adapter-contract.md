@@ -103,14 +103,30 @@ C1相同ID/相同请求的重放安全性本身就是C1供应商合同和故障�
 - ISSUED必须携带非空token bytes，非终态携带token时降级；
 - C1/C2/C3恢复动作矩阵和strict-profile能力门禁。
 
-对应ASSET-000107 / ADP-001～ADP-022为本地适配器契约测试场景。所有22项已通过Knowledge Quality Run 46345651389的本地合成单元测试，标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；不能用于供应商准入或strict-profile生产批准。
+对应ASSET-000107 / ADP-001～ADP-027为本地适配器契约测试场景。所有27项已通过Knowledge Quality Run 46345651389的本地合成单元测试，标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；不能用于供应商准入或strict-profile生产批准。
 
-## 6. 连接现有Time Authority参考模型的后续工作
+## 6. ReferenceService Protocol注入与本地合成桥接
 
-当前`TimeAuthorityReferenceService`仍直接调用现有`SyntheticTimeStampProvider`，因此本轮新Protocol尚未替换服务内部依赖。下一实施切片应：
-1. 将当前合成Provider用一个明确的local adapter包裹；
-2. 在不改变既有journal格式和恢复语义的前提下，将ReferenceService依赖提升为Protocol；
-3. 为C1/C2/C3 adapter mapping增加contract test runner；
-4. 为真实adapter设置独立启动配置、allowlist、secret provider和网络出站审批；未批准前保持完全离线。
+新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_local.py`，实现`SyntheticSQLiteProviderAdapter`。`TimeAuthorityReferenceService`的`advance/_send/recover`现在通过`ProviderAdapter`结构协议执行`operation_key_for()`、`submit(ProviderSubmission)`、`lookup(ProviderOperationKey)`与`verify_not_accepted()`；旧的SyntheticTimeStampProvider入参在服务边界自动包装，从而保持既有调用入口和journal schema兼容。
 
-不得因为Protocol定义完成就将现有fake升级为ProviderIntegrationReady。生产集成需要独立供应商、法务、安全和运维审批，以及ASSET-000106真实PoC证据。
+### 6.1 操作身份绑定
+
+ProviderOperationKey增加`client_request_id`作为TA本地相关键。Local Adapter从SQLite journal解析原记录，并验证service ID、namespace、tenant、provider epoch、operation ID、request digest、profile revision与原始request bytes。键或字节不一致时在触达底层Provider前拒绝。
+
+### 6.2 C1/C2/C3状态机集成
+
+- C1：ISSUED时回取原Token；UNKNOWN允许仅对相同operation key和原始请求字节执行幂等重放；不改变ID、namespace、epoch或profile。
+- C2：只有完整key绑定且由`verify_not_accepted()`验证通过的NOT_ACCEPTED proof才允许相同ID/字节重新提交；缺失/无效proof归一为UNKNOWN并保持SUBMISSION_UNKNOWN。
+- C3：恢复不执行lookup、不自动重发；丢失响应后保持OUTCOME_UNKNOWN，继续禁止第二次POST。
+
+### 6.3 本地NotAccepted proof的边界
+
+Local Adapter为覆盖C2代码分支生成带`LOCAL-SYNTHETIC-PROOF-NOT-CRYPTOGRAPHIC`固定标记的fixture proof；verifier只比较完整key、payload、revision和fixture marker。它不是签名、不是密码学可信证明、不是外部Provider的一致性证据，也不证明独立故障域。生产Adapter必须实现供应商/协议专属、经独立审查的proof验证，不能复用该marker。
+
+### 6.4 集成测试与验收
+
+新增ReferenceService集成用例：Protocol实例端到端C1响应丢失恢复、C2缺少NOT_ACCEPTED proof时零提交、C1 UNKNOWN时同key重放、journal request bytes与tenant key漂移拦截；现有C1/C2/C3状态机、并发、重启和归档测试也统一经Adapter桥接执行。ASSET-000107扩展至ADP-001～ADP-027共27项。
+
+[Knowledge Quality Run 46346792653](https://github.com/rexyll/cnc-knowledge/actions/runs/46346792653)两个必需Job均success：全库1034测试/40环境skip，Adapter集成测试包含于全库测试，CH12 143项通过，strict lint 0 errors（210 Markdown / 690 links）；CH17离线模拟30项/0失败，无外部连接/业务写入。
+
+**边界：** 这些结果只证明本地合成Adapter桥接和TA状态机回归。无真实Provider、网络、RFC 3161 DER/CMS、签名/证书/撤销/UTC校验或供应商故障域验证；R111-11仍BLOCKING，ADR-111-002/003/004仍PROPOSED / NOT APPROVED。

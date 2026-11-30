@@ -962,3 +962,10 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 
 
 **ASSET-000107本地CI验收（2026-11-30）：** [Knowledge Quality run 46345651389](https://github.com/rexyll/cnc-knowledge/actions/runs/46345651389)两个必需Job均success；全库1030项测试运行/40项环境skip，新增Adapter专项22项全部通过，CH12 143项通过，strict lint 0 errors（210 Markdown / 690 internal links）；CH17离线模拟30/0失败，无外部连接和业务写入。ADP-001～ADP-022已标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；无真实Provider/供应商测试。
+
+
+### Round111-TAI-03 — ReferenceService接入ProviderAdapter Protocol
+
+- [Provider Adapter契约与本地桥接说明](./provider-grant-floor-witness-time-authority-provider-adapter-contract.md) — ReferenceService现通过ProviderAdapter Protocol执行提交/查询/恢复；原SQLite fake由SyntheticSQLiteProviderAdapter桥接。
+- [本地桥接实现](../../scripts/spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_local.py) — journal client_request_id与原始请求字节绑定，拒绝service/namespace/tenant/epoch/key漂移；NotAccepted proof使用非密码学本地标记。
+- ASSET-000107扩展为27项本地契约/集成场景，见资源矩阵。Run 46346792653两个必需Job均通过；27项全部为本地合成验证，不构成供应商或生产验收。
