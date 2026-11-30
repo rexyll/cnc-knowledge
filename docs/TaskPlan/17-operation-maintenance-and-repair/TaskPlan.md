@@ -2158,3 +2158,12 @@
 - **交付物：** 专题说明；CRL/OCSP本地验证器和临时测试PKI fixture；30项测试矩阵ASSET-000109；KNOW-000063、SRC-000429/430；章节/资源README、索引和TaskHistory同步。
 - **验收标准：** 不使用系统默认信任根；时间覆盖必须覆盖整个genTime±Accuracy区间；UNKNOWN、冲突、缺失/不可信历史快照一律fail-closed；原始DER字节保持不变；真实网络/外部TSA/Provider不可被测试触达；Knowledge Quality两个必需Job全部通过。
 - **状态：** IN_PROGRESS（计划已登记，代码/CI待执行）；30项场景全部PROPOSED_NOT_APPROVED / NOT_RUN。
+
+
+### Round111-TAI-05实施切片一 — Direct Complete CRL与历史TrustPolicySnapshot（2026-11-30）
+
+- 新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_revocation.py`和专项测试`tests/test_spare_parts_provider_grant_floor_witness_time_authority_revocation.py`。使用cryptography离线解析DER证书/CRL；信任快照显式固定CA证书DER和SHA-256指纹、policy revision、生效区间、允许摘要算法及CRL尺寸上限。
+- 首轮只实现direct issuer窄profile：TSA signer leaf与CRL均由同一个、直接固定的CA签发；检查TSA签名、critical独占timestamping EKU、KeyUsage、AKI/SKI、issuer/CRL签名、CRL Number、cRLSign、thisUpdate/nextUpdate全区间覆盖、delta/indirect/partial scope拒绝、未知critical扩展和serial/revocationDate/invalidityDate处理。该模块不是多级X.509路径构建器。
+- 通过[Knowledge Quality Run 46360481223](https://github.com/rexyll/cnc-knowledge/actions/runs/46360481223)：全库1088 tests/40 skipped；CRL专项33项通过；CH12数值资源143项通过；strict knowledge lint 0 errors；CH17离线模拟30/0失败、无外部连接和业务写入。REV-001～REV-017标记本地合成通过，REV-018～REV-030保持PROPOSED_NOT_APPROVED / NOT_RUN。
+- **CI失败与修复记录：** 前一提交Run 46360217310只有既有C2并发恢复测试失败，原因是SQLite `get_request()`用多条独立SELECT读取request row及append-only audit chain，查询间的并发提交可能导致混合快照。修复提交`9ed4cc18d95c1da8617a6c74911ee8ce5f38aecc`在同一只读事务快照执行完整读取，并增加回归测试；最终Run 46360481223通过。失败运行保留，不覆盖。
+- **边界：** 目前不包含OCSP、Root key compromise事件重评、多级CA链、历史撤销事件治理、Token/request/CRL原始证据bundle归档、冲突裁决和Provider Adapter接入。CRL GOOD只是给定直接CA、CRL scope与时间窗口下的局部结论；不代表生产PKI或真实TSA验证。TAI-05整体继续IN_PROGRESS。

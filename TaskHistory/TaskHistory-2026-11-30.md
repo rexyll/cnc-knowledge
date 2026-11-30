@@ -116,3 +116,12 @@
 - **历史治理：** 新增不可变TrustPolicySnapshot规划，按签发时间和证据时间选择信任根/算法/撤销policy版本；正常过期/轮换与key compromise回溯分开处理，invalidityDate/compromise effective time可触发历史重评。
 - **交付：** 新增TAI-05方案文档、KNOW-000063、SRC-000429/430、ASSET-000109（30项故障矩阵），同步CH17与Root TaskPlan、README、资源索引和实体登记。
 - **状态：** 本组提交只完成计划与资源登记；没有撤销验证器代码或测试执行，REV-001～REV-030全部PROPOSED_NOT_APPROVED / NOT_RUN。无外部网络、无真实TSA/PKI。R111-11仍BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。
+
+
+## Round111-TAI-05实施切片一 — Direct Complete CRL与历史TrustPolicySnapshot（2026-11-30T12:37:00+08:00）
+
+- **实现提交：** `4bbb8a97cd5f934c0a9d7e4a67ae5873bf445a30`新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_revocation.py`及33项专项测试`tests/test_spare_parts_provider_grant_floor_witness_time_authority_revocation.py`。模块使用固定cryptography 50.0.2依赖中的x509 API；只处理本地DER，不发网络请求。
+- **实现范围：** 形成闭区间`genTime ± Accuracy`；冻结TrustPolicySnapshot保存policy ID/revision、生效区间、直接固定CA DER/指纹、允许摘要算法及CRL大小上限；只接受TSA leaf与完整CRL均由一个直接固定CA签发的窄profile。检查TSA证书签名、critical且独占timeStamping EKU、KeyUsage、AKI/SKI、证书有效期；检查CRL DER/issuer/签名/AKI/CRL Number/cRLSign/thisUpdate/nextUpdate，拒绝delta/indirect/partial scope和未知critical扩展；按serial、reason、revocationDate和invalidityDate输出GOOD/REVOKED/INDETERMINATE局部状态。
+- **测试结果：** CRL专项33/33通过；REV-001～REV-017映射的17个矩阵场景通过。CI最终在修复提交`9ed4cc18d95c1da8617a6c74911ee8ce5f38aecc`验收：[Knowledge Quality Run 46360481223](https://github.com/rexyll/cnc-knowledge/actions/runs/46360481223)，head SHA一致，两个必需Job completed/success；全库1088 tests / OK (skipped=40)，CH12数值资源143项通过，strict knowledge lint 0 errors（22章、212 Markdown、697 links、262 entities、240 relationships、427 sources、833 chapter source citations），CH17离线模拟30项/0失败/无外部连接/无业务写入。
+- **失败透明记录：** 首轮实现提交`4bbb8a97cd5f934c0a9d7e4a67ae5873bf445a30`的Run 46360217310全库1087 tests / 40 skipped，仅既有`test_two_concurrent_c2_workers_converge_through_stable_lookup`失败；CRL专项33项在该次Run中均通过。根因是旧SQLite journal `get_request()`分多次SELECT读取request row与audit chain，在另一个连接提交状态变更时可能混合两个数据库快照，报`request state differs from audit-chain head`。修复提交`9ed4cc18d95c1da8617a6c74911ee8ce5f38aecc`将读取和完整性校验放入同一只读事务，并增加snapshot回归断言；最终Run 46360481223通过。初次失败被保留，不覆盖。
+- **矩阵与边界：** REV-001～REV-017标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-018～REV-030保持`PROPOSED_NOT_APPROVED / NOT_RUN`。当前为直接信任CA窄profile，不是多级X.509路径构建器；无OCSP、根密钥失陷事件评估、证据bundle原始Token/request归档、冲突裁决或Provider Adapter接入。CRL GOOD只是指定issuer/scope/时间窗口下的局部结论，不证明真实TSA、可信UTC、生产PKI或qualified timestamp合规。TAI-05整体继续IN_PROGRESS。

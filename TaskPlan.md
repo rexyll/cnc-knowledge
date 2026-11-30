@@ -1910,3 +1910,6 @@
 ## Round111-TAI-05 — TSA证书撤销证据与历史信任策略（2026-11-30）
 
 **Round111-TAI-05任务已登记：** 在TAI-04本地RFC 3161 DER/CMS verifier基础上，规划CRL/OCSP离线验证、genTime±Accuracy全区间覆盖、历史TrustPolicySnapshot、key compromise/invalidityDate回溯和原始证据字节绑定。新增KNOW-000063、ASSET-000109与SRC-000429/430。首轮严格profile拒绝delta/indirect/部分scope CRL、未知状态、缺失OCSP nextUpdate和未授权Responder；不访问外部PKI/CDP/AIA/OCSP，不连接真实TSA。**状态：IN_PROGRESS（计划已登记，代码与测试待实施）；** 所有场景PROPOSED_NOT_APPROVED / NOT_RUN，R111-11继续BLOCKING，ADR-111-002/003/004仍PROPOSED / NOT APPROVED。
+
+
+**Round111-TAI-05实施切片一（2026-11-30）：** 已新增本地Direct Complete CRL校验和不可变`TrustPolicySnapshot`最小模型；限制为TSA signer及CRL均由一个直接固定的CA签发，覆盖genTime±Accuracy、证书EKU/KeyUsage/AKI/SKI、CRL签名/Number/issuer/cRLSign、thisUpdate/nextUpdate、revocationDate/invalidityDate及delta/indirect/partial scope拒绝。33项专项测试通过[Knowledge Quality Run 46360481223](https://github.com/rexyll/cnc-knowledge/actions/runs/46360481223)：全库1088 tests/40 skipped、CH12 143、lint 0 errors、CH17离线30/0失败无外部连接/业务写入。REV-001～REV-017本地合成通过；REV-018～030未运行。前一Run 46360217310的既有C2并发读取快照问题已由同一SQLite只读事务修复（commit `9ed4cc18d95c1da8617a6c74911ee8ce5f38aecc`）；失败记录保留。**TAI-05仍IN_PROGRESS；** OCSP、Root compromise回溯、证据bundle/冲突处理及多级证书链尚未实现；R111-11继续BLOCKING，ADR-111-002/003/004仍PROPOSED / NOT APPROVED。

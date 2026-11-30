@@ -2,7 +2,7 @@
 
 **任务：** Round111-TAI-05  
 **日期：** 2026-11-30  
-**状态：** PLANNED / IMPLEMENTATION PENDING  
+**状态：** IN_PROGRESS / DIRECT COMPLETE CRL SLICE IMPLEMENTED; OCSP AND LONG-TERM HISTORY PENDING  
 **资源：** ASSET-000109  
 **知识实体：** KNOW-000063  
 **关联：** ADR-111-002、ADR-111-003、ADR-111-004、KNOW-000062、ASSET-000108
@@ -27,8 +27,8 @@
 
 依据RFC 5280，首轮只接收边界明确、可完整验证的direct complete CRL：
 
-1. 对CRL DER/PEM进行有大小限制的解析；issuer必须匹配目标TSA证书的直接签发者；CRL签名必须由该issuer证书公钥验证，issuer证书KeyUsage必须允许 `cRLSign`。
-2. CRL签发者证书路径必须根据历史验证时点和调用方显式提供的信任快照验证；不得使用系统默认根集合，也不得把CRL内携带的证书自动提升为信任锚。
+1. 对CRL DER进行有大小限制的严格解析；issuer必须匹配目标TSA证书的直接签发者；CRL签名必须由该issuer证书公钥验证，issuer证书KeyUsage必须允许 `cRLSign`。
+2. TAI-05首个实现切片采用更窄的direct issuer profile：CRL issuer必须是TrustPolicySnapshot中按DER指纹直接固定的信任锚，TSA signer leaf必须由该CA直接签发。该切片不构建多级中间CA路径；不得使用系统默认根集合，也不得把CRL内携带的证书自动提升为信任锚。
 3. 必须存在 `thisUpdate` 与 `nextUpdate`；其有效声明窗口必须覆盖整个I。检查CRL Number、Authority Key Identifier及目标证书/issuer绑定。
 4. 首轮拒绝delta CRL、indirect CRL、只覆盖部分reason的CRL、无法确认distribution-point scope的CRL和未知critical扩展。未在部分scope CRL中找到serial，不得推导全局GOOD。
 5. 对命中serial的记录读取 `revocationDate`、reasonCode和适用的 `invalidityDate`。撤销生效时间早于I或位于I内，分别判定REVOKED或INDETERMINATE；只有可信时间明确晚于I，才可说明该记录未在I内生效。
@@ -86,4 +86,28 @@ OCSP GOOD只是在指定CertID、签名响应者、状态窗口和历史policy�
 - 同步CH17正文、实体/来源、资源索引、README、根计划/章节计划及TaskHistory。
 - 通过Knowledge Quality两个必需Job、全库单测、CH12资源回归、strict lint和CH17离线门禁后，才可将本地场景标为LOCAL_SYNTHETIC_TEST_PASS。即使全部通过，也不得表述为真实TSA/生产PKI验证。
 
-**当前状态：** 本轮只登记方案、来源和测试矩阵；验证器代码与执行结果待后续任务。R111-11仍BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。
+## 9. 实施切片一：Direct Complete CRL与历史信任快照
+
+### 9.1 实现文件与适用profile
+
+- 实现：`scripts/spare_parts_provider_grant_floor_witness_time_authority_revocation.py`
+- 专项测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_revocation.py`
+- 算法依赖使用仓库已固定的`cryptography==50.0.2`；测试CA/TSA密钥与CRL只在测试临时目录生成。
+- 当前只接受DER输入。TrustPolicySnapshot为冻结数据对象，包含policy ID/revision、生效区间、显式DER根证书、签名摘要算法允许列表和CRL大小上限；摘要按规范化字段和信任锚SHA-256指纹计算。
+- 验证范围被刻意限制为：TSA signer证书由单个已固定CA直接签发，CRL也由同一CA直接签发。代码验证直接签名、issuer、BasicConstraints、KeyUsage中的keyCertSign/cRLSign、SKI/AKI、TSA critical且独占的timeStamping EKU、证书有效期、CRL Number、CRL AKI、CRL签名和完整时间窗口。
+- 拒绝delta/indirect CRL、部分reason/分发点scope、未知critical扩展、重复serial、缺失thisUpdate/nextUpdate、超尺寸或非规范DER。
+- `revocationDate`与`invalidityDate`取更早的有效时间；早于区间下界为REVOKED，落入区间为INDETERMINATE，晚于区间且非失陷类型时才可返回该profile范围内的GOOD。keyCompromise/cACompromise缺少invalidityDate时，不能因较晚revocationDate推断历史安全。
+
+### 9.2 测试与CI证据
+
+- 新增33项CRL/TrustPolicy本地测试，REV-001～REV-017映射的17类场景在本轮CI中通过；30项总矩阵其余场景仍未执行。
+- 最终实现与修复提交：`9ed4cc18d95c1da8617a6c74911ee8ce5f38aecc`；[Knowledge Quality Run 46360481223](https://github.com/rexyll/cnc-knowledge/actions/runs/46360481223)对应HEAD一致，两个必需Job均completed/success。
+- CI结果：全库1088 tests / OK (skipped=40)；CRL专项33/33通过；CH12数值资源143项通过；strict knowledge lint 0 errors（22章、212 Markdown、697 internal links、262 entities、240 relationships、427 sources、833 chapter source citations）；CH17离线模拟30项、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+
+### 9.3 明确限制
+
+- 这是本地离线CRL纯校验函数和最小历史快照对象，不是通用X.509路径构建器或已接入TimeEvidenceVerifier/ProviderAdapter的生产组件；当前不支持中间CA链、OCSP、Root key compromise事件重评、历史policy撤销事件、原始Token/请求/CRL归档bundle、CRL/OCSP冲突裁决或证据read-back。
+- CRL返回GOOD只代表指定直接信任CA、该CRL签名/issuer/scope、完整时间窗口和当前允许算法profile下的局部未撤销判断，不等于整条PKI路径或TSA服务整体可信。
+- 本地测试成功不代表真实TSA、生产PKI、可信UTC、法律效力或qualified timestamp合规。后续仍需OCSP、完整证据bundle和关键失陷事件重评。
+
+**当前状态：** TAI-05整体继续IN_PROGRESS；直接签发CA的完整CRL和基础历史TrustPolicySnapshot切片已通过本地CI。OCSP、Root key compromise回溯、原始证据归档/冲突处理尚未实现。R111-11仍BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。

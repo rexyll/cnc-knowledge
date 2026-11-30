@@ -820,6 +820,7 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 ## Round111-TAI-05 — TSA撤销证据与历史信任（ASSET-000109）
 
-- `provider-grant-floor-witness-time-authority-revocation-evidence-v1.csv`：REV-001～REV-030共30项离线CRL/OCSP及历史信任场景，初始均PROPOSED_NOT_APPROVED / NOT_RUN。
-- 相关设计方案：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-validation-and-historical-trust.md`；知识实体KNOW-000063；标准来源SRC-000429/RFC 5280、SRC-000430/RFC 6960。
-- 该资源仅为方案与待执行测试矩阵，不是已实现的撤销验证器；不连接真实TSA、CDP/AIA/OCSP或生产PKI。
+- `scripts/spare_parts_provider_grant_floor_witness_time_authority_revocation.py`实现Direct Complete CRL离线校验与最小不可变TrustPolicySnapshot；专项33项测试由[Knowledge Quality Run 46360481223](https://github.com/rexyll/cnc-knowledge/actions/runs/46360481223)通过。
+- REV-001～REV-017 / 17类CRL和历史快照场景标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；REV-018～REV-030（Root key compromise、OCSP、证据冲突和归档）仍PROPOSED_NOT_APPROVED / NOT_RUN。
+- 相关方案：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-validation-and-historical-trust.md`；实体KNOW-000063；来源SRC-000429/RFC 5280、SRC-000430/RFC 6960。
+- 实现只接受TSA leaf与CRL均由一个直接固定CA签发的窄profile；没有多级证书链构建、OCSP verifier、Provider接入或生产PKI验证。无外部TSA/CDP/AIA/OCSP网络请求。

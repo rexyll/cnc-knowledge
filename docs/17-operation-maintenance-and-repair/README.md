@@ -987,7 +987,10 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 
 ## Round111-TAI-05 — TSA证书撤销证据与历史信任策略（KNOW-000063 / ASSET-000109）
 
-- [TSA证书撤销证据与历史信任验证方案](./provider-grant-floor-witness-time-authority-revocation-validation-and-historical-trust.md) — 定义genTime±Accuracy历史时间区间、RFC 5280 CRL完整profile、RFC 6960 OCSP request/response绑定、历史信任快照、key compromise回溯及原始证据归档；当前为计划，未实现。
-- [CRL/OCSP与历史信任故障矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-evidence-v1.csv) — REV-001～REV-030共30项待执行场景，全部PROPOSED_NOT_APPROVED / NOT_RUN。
-- **标准依据：** RFC 5280（SRC-000429）及RFC 6960（SRC-000430）；实现前复核适用更新、勘误和密码库当前API。
-- **限制：** 不访问CDP/AIA/OCSP网络端点、不连接真实TSA/PKI，不允许默认系统根；不证明生产PKI、法律效力或qualified timestamp服务。R111-11继续BLOCKING。
+- [TSA证书撤销证据与历史信任验证方案](./provider-grant-floor-witness-time-authority-revocation-validation-and-historical-trust.md) — 定义genTime±Accuracy、历史TrustPolicySnapshot、CRL/OCSP时间语义、密钥失陷回溯和证据绑定。
+- **已实现切片一：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_revocation.py`实现Direct Complete CRL离线校验和最小不可变TrustPolicySnapshot；只接受TSA signer leaf与CRL均由一个直接固定CA签发的窄profile，不是多级X.509路径构建器或Provider Adapter。
+- **测试：** CRL专项33项通过；REV-001～REV-017对应场景标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；REV-018～REV-030继续PROPOSED_NOT_APPROVED / NOT_RUN。
+- [CRL/OCSP与历史信任故障矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-evidence-v1.csv) — REV-001～REV-030；仅CRL/基础TrustPolicySnapshot切片已执行，OCSP、Root key compromise、冲突证据及原始归档场景仍待执行。
+- **最终CI：** [Knowledge Quality Run 46360481223](https://github.com/rexyll/cnc-knowledge/actions/runs/46360481223)两个必需Job成功：全库1088 tests/40 skipped，CH12 143项，strict lint 0 errors，CH17离线30/0失败且无外部连接/业务写入。
+- **标准依据：** RFC 5280（SRC-000429）及RFC 6960（SRC-000430）；实现与后续OCSP阶段需复核适用更新、勘误及密码库API。
+- **限制：** 不访问CDP/AIA/OCSP网络端点，不连接真实TSA/PKI，不使用系统默认根；不证明生产PKI、法律效力或qualified timestamp服务。TAI-05整体IN_PROGRESS，R111-11继续BLOCKING。

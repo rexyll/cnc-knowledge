@@ -44,11 +44,11 @@
   ],
   "attributes": {
     "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-validation-and-historical-trust.md",
-    "article_version": "0.1",
+    "article_version": "0.2",
     "reviewed_on": "2026-11-30",
-    "content_scope": "Planned offline/local-only CRL and OCSP evidence validation plus immutable historical trust snapshots; no external PKI, TSA or production validation",
+    "content_scope": "Local offline direct-issuer complete CRL verifier and minimal immutable TrustPolicySnapshot implemented; OCSP, root key-compromise replay, evidence archive and production validation remain pending",
     "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-evidence-v1.csv",
     "asset_id": "ASSET-000109"
   },
-  "notes": "Plan and normative-source mapping only. All 30 test scenarios remain PROPOSED_NOT_APPROVED / NOT_RUN; the verifier is not implemented."
+  "notes": "REV-001 through REV-017 are local synthetic CRL/trust-snapshot test passes; REV-018 through REV-030 remain not run. Direct-issuer profile only; no multilevel chain builder, real TSA, production PKI or OCSP verifier."
 }
