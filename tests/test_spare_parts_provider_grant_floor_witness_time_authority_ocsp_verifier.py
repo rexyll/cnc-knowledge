@@ -25,6 +25,7 @@ UTC = timezone.utc
 NOW = datetime.now(UTC).replace(microsecond=0)
 GEN_TIME = NOW - timedelta(hours=1)
 NONCE = bytes(range(32))
+_MISSING = object()
 
 
 @dataclass(frozen=True)
@@ -112,13 +113,14 @@ class OCSPHistoricalTrustTests(unittest.TestCase):
     @classmethod
     def _response(
         cls, *, status=ocsp.OCSPCertStatus.GOOD, nonce=NONCE, responder="delegate",
-        certificate=None, this_update=None, next_update=None, revocation_time=None,
+        certificate=None, this_update=None, next_update=_MISSING, revocation_time=None,
         revocation_reason=x509.ReasonFlags.cessation_of_operation, include_nonce=True,
         include_responder_cert=True, extra_extension=None, signature_key=None,
     ):
         certificate = certificate or cls.tsa_cert
         this_update = this_update or (NOW-timedelta(hours=3))
-        next_update = next_update if next_update is not None else (NOW+timedelta(hours=3))
+        if next_update is _MISSING:
+            next_update = NOW+timedelta(hours=3)
         signer_cert = cls.responder_cert if responder == "delegate" else cls.ca_cert
         signer_key = cls.responder_key if responder == "delegate" else cls.ca_key
         builder = (
@@ -301,14 +303,17 @@ class OCSPHistoricalTrustTests(unittest.TestCase):
         with self.assertRaisesRegex(TimeAuthorityIntegrityError, "not exactly one explicitly pinned"):
             self._verify(self._request(), self._response(), issuer_der=other_ca.public_bytes(serialization.Encoding.DER))
 
-    def test_delegated_responder_must_be_directly_issued_and_have_ocsp_signing_eku(self):
+    def test_delegated_responder_requires_ocsp_signing_eku(self):
         wrong_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         no_eku = self._build_leaf(
             wrong_key, "Responder missing EKU", (ExtendedKeyUsageOID.SERVER_AUTH,), critical_eku=False
         )
-        self.responder_cert = no_eku
-        self.responder_key = wrong_key
-        response = self._response()
+        original_cert, original_key = self.responder_cert, self.responder_key
+        self.responder_cert, self.responder_key = no_eku, wrong_key
+        try:
+            response = self._response()
+        finally:
+            self.responder_cert, self.responder_key = original_cert, original_key
         with self.assertRaisesRegex(TimeAuthorityIntegrityError, "lacks id-kp-OCSPSigning EKU"):
             self._verify(self._request(), response)
 

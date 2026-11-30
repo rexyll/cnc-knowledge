@@ -81,9 +81,16 @@ def _extension_nonce(extensions, label: str) -> bytes:
     nonce = extension.value.nonce
     if not isinstance(nonce, bytes) or not 32 <= len(nonce) <= 128:
         _reject(f"{label} OCSP nonce must be 32..128 octets under the RFC 9654 local profile")
-    if len(extensions) != 1:
-        _reject(f"{label} contains unsupported OCSP extensions")
     return nonce
+
+
+def _validate_ocsp_extensions(extensions, label: str) -> None:
+    for extension in extensions:
+        if extension.oid.dotted_string == _OCSP_NONCE_OID:
+            continue
+        if extension.critical:
+            _reject(f"{label} contains unsupported critical OCSP extension: {extension.oid.dotted_string}")
+        _reject(f"{label} contains unsupported OCSP extension: {extension.oid.dotted_string}")
 
 
 def _verify_response_signature(response, signer: x509.Certificate, trust_policy: TrustPolicySnapshot) -> None:
@@ -201,6 +208,9 @@ def _select_responder(response, issuer: x509.Certificate) -> tuple[x509.Certific
         if _responder_matches(response, certificate)
     ]
     if len(matches) != 1:
+        issuer_fp = issuer.fingerprint(hashes.SHA256()).hex()
+        if not embedded and not _responder_matches(response, issuer):
+            _reject("delegated OCSP responder certificate is missing and must be embedded exactly once")
         _reject("OCSP ResponderID does not resolve to exactly one trusted candidate")
     signer = matches[0]
     issuer_fp = issuer.fingerprint(hashes.SHA256()).hex()
@@ -223,6 +233,8 @@ def _validate_responder_certificate(
     trust_policy: TrustPolicySnapshot,
     responder_kind: str,
 ) -> None:
+    if issuer.not_valid_before_utc > produced_at or issuer.not_valid_after_utc < produced_at:
+        _reject("OCSP issuer certificate validity does not cover producedAt")
     if signer.not_valid_before_utc > produced_at or signer.not_valid_after_utc < produced_at:
         _reject("OCSP responder certificate validity does not cover producedAt")
     if responder_kind == "issuer":
@@ -309,6 +321,7 @@ def verify_ocsp_evidence(
         _reject("OCSP request CertID does not exactly identify the TSA signer certificate")
 
     request_nonce = _extension_nonce(request.extensions, "OCSP request")
+    _validate_ocsp_extensions(request.extensions, "OCSP request")
     if response.response_status != ocsp.OCSPResponseStatus.SUCCESSFUL:
         _reject("OCSP responseStatus is not SUCCESSFUL")
     try:
@@ -329,6 +342,7 @@ def verify_ocsp_evidence(
         _reject("OCSP SingleResponse extensions are not supported by the strict local profile")
 
     response_nonce = _extension_nonce(response.extensions, "OCSP response")
+    _validate_ocsp_extensions(response.extensions, "OCSP response")
     if response_nonce != request_nonce:
         _reject("OCSP response nonce does not exactly match the original request nonce")
 
