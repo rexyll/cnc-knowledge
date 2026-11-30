@@ -66,6 +66,7 @@ verify_revocation_evidence_bundle()接收Bundle、调用方从目标存储读回
 - CSV：resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-evidence-bundle-manifest-template.csv。
 - API：build_revocation_evidence_bundle()构建不可变内存Bundle；verify_revocation_evidence_bundle()校验Manifest、策略快照和调用方提供的读回字节。模块没有路径参数、网络客户端、存储驱动或写文件代码。
 - 本地专项测试共21项，覆盖CRL-only、OCSP-only、双证据Bundle、确定性排序与摘要、撤销证据缺失、OCSP请求/响应不成对、空/可变字节、大小限制、policy错配、read-back缺失/额外/改写、内嵌字节篡改、Manifest摘要篡改、重复名称、非规范顺序和策略快照字节漂移。
+- **仓库CI验收：** [Knowledge Quality Run 46364537301](https://github.com/rexyll/cnc-knowledge/actions/runs/46364537301)，对应代码提交`46863bc5a084870bc2e84fa1996fd3734e32ca5f`；两个必需Job成功，21项Bundle测试通过，全库1137 tests / 40 skipped，CH12 143 tests通过，strict knowledge lint 0 errors（22章、213 Markdown、701 links、262 entities、240 relationships、428 sources、837 chapter citations）。CH17离线模拟30/0失败、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 
 这些是本地合成输入上的单元测试，不是持久化存储读回、真实DER解析、真实CA/TSA、真实CRL/OCSP签发、WORM或生产PKI验证。REV-029只在LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION范围内通过。
 

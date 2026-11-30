@@ -161,6 +161,8 @@ OCSP GOOD只是在指定CertID、签名响应者、状态窗口和历史policy�
 - 构建阶段要求至少提供CRL或完整OCSP request/response pair；拒绝空/可变bytes、超尺寸、重复/未知Artifact和不成对OCSP数据。
 - 验证阶段对内嵌原始字节、TrustPolicySnapshot规范化内容、read-back精确Artifact集合、大小、SHA-256和逐字节相等性进行检查；任一差异抛出`TimeAuthorityIntegrityError`，上层必须按`QUARANTINE_REQUIRED`处理。
 - 新增21项本地单测，覆盖CRL-only、OCSP-only、双证据、确定性排序与摘要、策略快照漂移、read-back缺失/多余/改变、内嵌字节篡改、Artifact SHA篡改、Manifest摘要篡改、重复名称和大小限制。当前是内存纯函数，不包含文件系统/对象存储持久化、WORM、独立签名或Root/Anchor写入。
-- 新增资源模板`provider-grant-floor-witness-time-authority-evidence-bundle-manifest-template.csv`，登记为ASSET-000110；REV-029正式矩阵状态将在仓库CI确认后更新。本地隔离测试21/21通过，仓库CI待运行。
+- 新增资源模板`provider-grant-floor-witness-time-authority-evidence-bundle-manifest-template.csv`，登记为ASSET-000110；REV-029由本地合成测试和仓库CI确认通过。
+- **最终CI：** [Knowledge Quality Run 46364537301](https://github.com/rexyll/cnc-knowledge/actions/runs/46364537301)，对应代码提交`46863bc5a084870bc2e84fa1996fd3734e32ca5f`，两个必需Job成功；Bundle专项21项通过，全库1137 tests / 40 skipped，CH12 143 tests通过，strict lint 0 errors（213 Markdown、701 internal links、262 entities、240 relationships、428 sources、837 chapter source citations）。CH17离线模拟30项/0失败、无外部连接/业务写入。
+
 
 **状态边界：** 此切片只覆盖证据封装/摘要/read-back完整性检查，不提供真实性、不可否认性、存储持久性或外部防回滚。REV-018 Root key compromise、REV-028 CRL/OCSP冲突裁决、REV-030 TrustPolicySnapshot外部防回滚仍未完成；TAI-05继续IN_PROGRESS，R111-11继续BLOCKING。

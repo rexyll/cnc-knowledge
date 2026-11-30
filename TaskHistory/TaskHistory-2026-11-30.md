@@ -144,3 +144,11 @@
 - **测试：** 新增`tests/test_spare_parts_provider_grant_floor_witness_time_authority_evidence_bundle.py`共21项，覆盖CRL-only、OCSP-only、双证据、摘要/策略快照篡改、read-back缺失/额外/改写、大小和不可变字节门禁；本地隔离测试21/21通过，仓库CI待确认。
 - **资源：** 新增ASSET-000110 manifest CSV模板；更新KNOW-000063至article_version 0.4并登记配套专题文档。
 - **状态边界：** REV-029正式矩阵状态待Knowledge Quality CI后更新。无持久化/WORM/独立签名或Anchor；REV-018 Root compromise、REV-028 CRL/OCSP冲突、REV-030历史策略防回滚尚未实现。TAI-05继续IN_PROGRESS，R111-11仍BLOCKING。
+
+## Round111-TAI-05实施切片三 — Evidence Bundle本地合成验收（2026-11-30）
+
+- **代码提交：** `46863bc5a084870bc2e84fa1996fd3734e32ca5f`，新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_evidence_bundle.py`、`tests/test_spare_parts_provider_grant_floor_witness_time_authority_evidence_bundle.py`、专题文档及ASSET-000110 manifest模板。
+- **测试：** Evidence Bundle专项21/21通过；覆盖CRL-only、OCSP-only、CRL+OCSP、确定性Manifest、policy snapshot绑定、read-back集合精确匹配/字节比较，以及大小、空字节、可变字节和篡改拒绝。
+- **最终CI：** [Knowledge Quality Run 46364537301](https://github.com/rexyll/cnc-knowledge/actions/runs/46364537301)对应上述代码提交，两个必需Job均completed/success；全库1137 tests / OK (skipped=40)，CH12数值资源143 tests通过，strict knowledge lint 0 errors（22 chapters、213 Markdown、701 internal links、262 entities、240 relationships、428 sources、837 chapter source citations）。
+- **CH17隔离边界：** 30项既有离线场景模拟、0失败；business_test_status=NOT_RUN、external_connections=NO、writes=NO。Evidence Bundle是内存态纯函数，只验证调用方提供的read-back映射，不具备持久化对象存储、WORM、独立签名/Anchor或生产归档能力；摘要不是数字签名。
+- **矩阵更新：** REV-029标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；累计REV-001～REV-017、REV-019～REV-027、REV-029共27/30类本地合成场景通过。REV-018 Root key compromise、REV-028 CRL/OCSP冲突裁决、REV-030 TrustPolicySnapshot变更/丢失检测仍`PROPOSED_NOT_APPROVED / NOT_RUN`。TAI-05保持IN_PROGRESS；R111-11仍BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。

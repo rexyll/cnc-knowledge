@@ -2184,7 +2184,7 @@
 
 - **目标：** 将TAI-04 RFC 3161请求/Token、TSA/issuer证书、TAI-05 TrustPolicySnapshot与撤销证据作为原始字节绑定到同一确定性Bundle；提供Manifest摘要核对和独立read-back逐字节确认。
 - **实现：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_evidence_bundle.py`；**测试：** `tests/test_spare_parts_provider_grant_floor_witness_time_authority_evidence_bundle.py`（21项）；**资源：** ASSET-000110 manifest模板。
-- **本地验收：** 本地隔离测试21/21通过（基于固定接口契约stub验证构建/完整性逻辑）；仓库CI仍待执行。该测试不作为REV-029正式通过证据。
+- **最终CI验收：** [Knowledge Quality Run 46364537301](https://github.com/rexyll/cnc-knowledge/actions/runs/46364537301)，对应代码提交`46863bc5a084870bc2e84fa1996fd3734e32ca5f`；两个必需Job success，Evidence Bundle专项21/21通过，全库1137 tests / 40 skipped，CH12 143 tests通过，strict knowledge lint 0 errors（22章、213 Markdown、701 internal links、262 entities、240 relationships、428 sources、837 chapter source citations）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - **约束：** Artifact名称/媒体类型固定；原始bytes仅接受不可变`bytes`；至少需要CRL或完整OCSP request/response pair；Bundle总量与各Artifact有界；policy snapshot包含实际信任锚DER Base64、指纹和digest；Manifest与每个Artifact的SHA-256均确定性计算。
 - **read-back：** 要求读回Artifact集合完全相同，逐项校验大小、SHA-256、原始字节和TrustPolicySnapshot序列化内容；失败抛出`TimeAuthorityIntegrityError`，上层应隔离。此模块无文件系统或持久化后端，读回映射由调用方提供。
-- **未完成：** 持久化存储/WORM/独立Anchor或签名、真实restore drill、CRL/OCSP冲突裁决、Root key compromise事件回溯、历史policy防回滚均未实现。REV-029待仓库CI后更新状态；TAI-05整体继续IN_PROGRESS。
+- **未完成：** 持久化存储/WORM/独立Anchor或签名、真实restore drill、CRL/OCSP冲突裁决、Root key compromise事件回溯、历史policy防回滚均未实现。REV-029已标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；REV-018、REV-028、REV-030仍未执行，TAI-05整体继续IN_PROGRESS。

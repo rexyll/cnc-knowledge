@@ -837,3 +837,4 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 - [provider-grant-floor-witness-time-authority-evidence-bundle-manifest-template.csv](./provider-grant-floor-witness-time-authority-evidence-bundle-manifest-template.csv) — 8类Artifact清单字段，覆盖Bundle/TrustPolicySnapshot摘要、原始字节SHA-256/size、存储对象版本、保留策略、不可变控制和读回结果。当前均为占位/NOT_ASSESSED，不代表已配置存储。
 - 配套本地模块`scripts/spare_parts_provider_grant_floor_witness_time_authority_evidence_bundle.py`及21项单测只验证内存封装和调用方传入的读回字节；不具备文件/对象存储持久化、WORM或生产证据归档能力。
+- **最终CI：** [Knowledge Quality Run 46364537301](https://github.com/rexyll/cnc-knowledge/actions/runs/46364537301)，对应代码提交`46863bc5a084870bc2e84fa1996fd3734e32ca5f`；两个必需Job成功，Bundle专项21项通过，全库1137 tests / 40 skipped，CH12 143 tests通过，strict lint 0 errors（213 Markdown、701 links、262 entities、240 relationships、428 sources、837 chapter citations）。CH17离线模拟30项/0失败、business_test_status=NOT_RUN、无外部连接/业务写入。

@@ -1009,5 +1009,6 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 
 - [Time Authority证据Bundle专题](./provider-grant-floor-witness-time-authority-evidence-bundle.md) — 规定原始RFC 3161 request/token、TSA/issuer证书、TrustPolicySnapshot、CRL或OCSP原始DER的内存封装、Manifest摘要和逐字节read-back核验。
 - 实现：`scripts/spare_parts_provider_grant_floor_witness_time_authority_evidence_bundle.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_evidence_bundle.py`（21项）；资源模板：`provider-grant-floor-witness-time-authority-evidence-bundle-manifest-template.csv`（ASSET-000110）。
-- 本地21项单测已通过，覆盖CRL-only/OCSP-only/组合证据、确定性摘要、policy绑定、read-back缺失/额外/改写和Manifest/Artifact篡改；仓库CI待确认后再更新REV-029正式矩阵状态。
+- 本地21项单测已通过，覆盖CRL-only/OCSP-only/组合证据、确定性摘要、policy绑定、read-back缺失/额外/改写和Manifest/Artifact篡改；REV-029已更新为LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **最终CI：** [Knowledge Quality Run 46364537301](https://github.com/rexyll/cnc-knowledge/actions/runs/46364537301)，对应代码提交`46863bc5a084870bc2e84fa1996fd3734e32ca5f`；两个必需Job成功，Bundle专项21项通过，全库1137 tests / 40 skipped，CH12 143 tests通过，strict lint 0 errors（213 Markdown、701 links、262 entities、240 relationships、428 sources、837 chapter citations）。CH17离线模拟30项/0失败、business_test_status=NOT_RUN、无外部连接/业务写入。
 - **边界：** 内存纯函数，不实现持久化存储、WORM/独立锚定、签名或业务隔离事务；摘要不是数字签名。REV-018、REV-028、REV-030仍未执行；TAI-05继续IN_PROGRESS。
