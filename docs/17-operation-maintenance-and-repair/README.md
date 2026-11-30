@@ -958,4 +958,7 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 ### Round111-TAI-03 — Provider Adapter契约模块与本地测试（ASSET-000107）
 
 - [Provider Adapter契约说明](./provider-grant-floor-witness-time-authority-provider-adapter-contract.md) — 定义ProviderOperationKey、ProviderSubmission、ProviderAdapter Protocol、Lookup结果校验与C1/C2/C3恢复动作；尚未注入现有ReferenceService。
-- [Provider Adapter契约测试矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-provider-adapter-contract-v1.csv) — ADP-001～ADP-020共20项本地测试场景；待CI执行，非供应商/生产验证。
+- [Provider Adapter契约测试矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-provider-adapter-contract-v1.csv) — ADP-001～ADP-022共22项本地测试场景；待CI执行，非供应商/生产验证。
+
+
+**ASSET-000107本地CI验收（2026-11-30）：** [Knowledge Quality run 46345651389](https://github.com/rexyll/cnc-knowledge/actions/runs/46345651389)两个必需Job均success；全库1030项测试运行/40项环境skip，新增Adapter专项22项全部通过，CH12 143项通过，strict lint 0 errors（210 Markdown / 690 internal links）；CH17离线模拟30/0失败，无外部连接和业务写入。ADP-001～ADP-022已标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；无真实Provider/供应商测试。

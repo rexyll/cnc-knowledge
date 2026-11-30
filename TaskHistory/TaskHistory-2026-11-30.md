@@ -28,3 +28,13 @@
 - **Run：** [Knowledge Quality run 46345491028](https://github.com/rexyll/cnc-knowledge/actions/runs/46345491028)，对应提交 `123a2b07fb408ad6e6317c4da230e8b6e3aeee71`，最终FAIL。
 - **结果：** 全库1030项测试运行、40项环境skip；新Adapter专项测试中15项ERROR。根因一是身份/Digest正则的结束锚点在生成时多转义一层，合法值被拒绝；根因二是参数校验异常类型继承ProviderAdapterError（RuntimeError），而3项测试错误期待ValueError。CH12数值资源Job成功；知识质量Job因上述单元测试失败。
 - **修复：** 将正则结束锚点改为单层转义；将三项参数校验断言改为ProviderAdapterError。保留原失败Run，不将其覆盖为成功；修复提交触发新main-head CI。
+
+
+## Round111-TAI-03 Adapter契约修复与最终CI验收（2026-11-30）
+
+- **修复提交：** `2806040d5fcf61acc6726bb94694148ccdc294ac`，仅推进main。
+- **最终CI：** [Knowledge Quality run 46345651389](https://github.com/rexyll/cnc-knowledge/actions/runs/46345651389) completed/success；Run head_sha与main HEAD精确一致；Knowledge structure and data quality与CH12 numerical resource tests两个必需Job均success。
+- **测试结果：** 全库Ran 1030 tests / OK (skipped=40)；新增Provider Adapter专项22项全部PASS；CH12数值资源143项通过；严格知识库lint RESULT PASS (0 errors)，210 Markdown files、690 internal links；CH17离线模拟30项/0失败，business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **矩阵更新：** ASSET-000107扩展至ADP-001～ADP-022共22项，并全部标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。这些测试只验证本地类型/封套/状态映射和恢复动作，不是外部服务或生产验收。
+- **失败透明记录：** 首轮Run 46345491028保留为FAIL（1030 tests / 40 skipped / 15 errors）。根因是Python正则结束锚点双重转义导致合法身份字段无法构造，以及3项参数校验测试错误期待ValueError。修复代码后第二轮Run 46345651389完整通过。
+- **持续限制：** 新ProviderAdapter Protocol尚未注入TimeAuthorityReferenceService；fixture仍是进程内fake，无真实网络/供应商SDK/远端操作账本/DER-CMS/X.509/签名/UTC。未联系供应商、未执行真实PoC或采购。R111-11继续BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。

@@ -103,7 +103,7 @@ C1相同ID/相同请求的重放安全性本身就是C1供应商合同和故障�
 - ISSUED必须携带非空token bytes，非终态携带token时降级；
 - C1/C2/C3恢复动作矩阵和strict-profile能力门禁。
 
-对应ASSET-000107 / ADP-001～ADP-020为本地适配器契约测试场景。所有场景只标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION（待CI成功后）；不能用于供应商准入或strict-profile生产批准。
+对应ASSET-000107 / ADP-001～ADP-022为本地适配器契约测试场景。所有22项已通过Knowledge Quality Run 46345651389的本地合成单元测试，标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；不能用于供应商准入或strict-profile生产批准。
 
 ## 6. 连接现有Time Authority参考模型的后续工作
 

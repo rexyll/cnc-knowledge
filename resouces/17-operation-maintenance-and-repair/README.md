@@ -791,8 +791,11 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 ## Round111-TAI-03 — Provider Adapter契约本地测试（ASSET-000107）
 
-- [provider-grant-floor-witness-time-authority-provider-adapter-contract-v1.csv](./provider-grant-floor-witness-time-authority-provider-adapter-contract-v1.csv) — ADP-001～ADP-020共20项，覆盖ProviderOperationKey、请求字节摘要、C1/C2/C3状态归一、NotAccepted proof、tenant/epoch fencing与恢复决策；测试结果待CI。
+- [provider-grant-floor-witness-time-authority-provider-adapter-contract-v1.csv](./provider-grant-floor-witness-time-authority-provider-adapter-contract-v1.csv) — ADP-001～ADP-022共22项，覆盖ProviderOperationKey、请求字节摘要、C1/C2/C3状态归一、NotAccepted proof、tenant/epoch fencing与恢复决策；测试结果待CI。
 - 配套代码：`scripts/spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_contract.py`；专项测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_contract.py`。
 - 配套正文：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-provider-adapter-contract.md`。
 
 **边界：** 本地进程内fake，不调用外部服务，不生成真实RFC 3161 Token；Protocol尚未接入ReferenceService，不作为供应商准入或生产准备证明。
+
+
+**ASSET-000107本地合成测试结果（2026-11-30）：** Knowledge Quality Run 46345651389通过，新增Adapter契约测试22/22通过；全库1030测试/40环境skip，CH12 143项，strict lint 0 errors，CH17离线模拟30/0失败且无外部连接/业务写入。所有矩阵行仅标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，不代表真实TSA或供应商能力。

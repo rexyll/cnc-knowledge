@@ -2068,3 +2068,11 @@
 - **实现范围：** ProviderOperationKey固定service/namespace/tenant/epoch/operation ID/digest/profile；ProviderSubmission校验原始请求字节摘要；ProviderAdapter Protocol统一submit/lookup；NotAccepted proof要求同key、LINEARIZABLE和独立verifier；非操作状态码/404默认为UNKNOWN；C1/C2/C3恢复动作显式区分。
 - **限制：** 新Protocol尚未替换TimeAuthorityReferenceService中对SyntheticTimeStampProvider的直接依赖；测试fixture为进程内fake，非SQLite远端账本、非网络适配器；无RFC 3161 DER/CMS、无签名/UTC验证、无真实Provider连接。
 - **状态：** IN_PROGRESS（契约模块与本地测试已建立；待CI验收及后续ReferenceService Protocol注入）。
+
+
+### Round111-TAI-03 Adapter契约模块 — 本地CI验收（2026-11-30）
+
+- **修复提交：** `2806040d5fcf61acc6726bb94694148ccdc294ac`；首轮失败Run `46345491028` 已保留，根因是身份/Digest正则结束锚点双重转义，以及测试错误期待ValueError；修复后Run `46345651389` completed/success，两个必需Job均成功。
+- **测试：** 全库1030项测试运行、40项环境skip；新增Provider Adapter 22项测试全部通过；CH12数值资源143项通过；strict knowledge lint 0 errors；210 Markdown文件、690内部链接。CH17离线模拟30项、0失败、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **矩阵：** ASSET-000107扩展为ADP-001～ADP-022共22项，全部标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+- **边界：** 测试只验证本地Provider Adapter Protocol、封套绑定、状态归一、独立proof-verifier调用边界和恢复动作；fixture为进程内fake，没有真实网络、持久远端账本、RFC 3161 DER/CMS、真实签名/UTC或供应商服务。Protocol仍未注入现有TimeAuthorityReferenceService。R111-11继续BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。
