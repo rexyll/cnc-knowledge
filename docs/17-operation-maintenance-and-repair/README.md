@@ -1057,10 +1057,13 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 ## Round113-TAI-07 — Time Authority Policy History独立单调Checkpoint Witness契约
 
 - [独立Checkpoint Witness契约专题](./provider-grant-floor-witness-time-authority-policy-history-independent-checkpoint-witness.md) — 定义Witness服务API、数据模型、sequence/CAS/idempotency、启动恢复及跨SQLite/Witness失败关闭边界。
-- [TAIWIT-001～TAIWIT-017测试矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-independent-checkpoint-witness-v1.csv) — 17项本地合成设计场景，当前PROPOSED_NOT_APPROVED / NOT_RUN。
+- [TAIWIT-001～TAIWIT-017测试矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-independent-checkpoint-witness-v1.csv) — 17项本地合成场景已由[Knowledge Quality Run 46407034744](https://github.com/rexyll/cnc-knowledge/actions/runs/46407034744)验收17/17，并标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - 新模块：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py`；专项测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py`。
 - 既有Provider Grant Floor External Witness继续独立保护原migration intent/phase；本Round不把其attestation claims强行映射成policy revision。
 - **边界：** 当前计划中的InMemory Witness只用于协议测试；无远端service、mTLS、服务端receipt签名、WORM或独立生产故障域。
 
 
 **Round113-TAI-07实现切片一：** 新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py`（PolicyHistoryCheckpointWitness Protocol + InMemory fake）和`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py`（17项）。该参考实现将完整签名checkpoint置于typed Witness record中，以独立sequence/previous digest和expected sequence+record digest CAS推进；SQLite组合入口在bootstrap/publish前先调用原有REV-030 verifier。当前等待CI，矩阵TAIWIT-001～TAIWIT-017全部NOT_RUN。Fake不具备生产独立故障域。
+
+
+**Round113-TAI-07最终本地合成验收：** [Knowledge Quality Run 46407034744](https://github.com/rexyll/cnc-knowledge/actions/runs/46407034744)对应main提交`1d7c1a63a543fe81d68927605ca97fc61e99f1a3`，两个必需Job通过；Witness专项17/17，全库1224 tests / 40 skipped，CH12 143 tests，strict lint 0 errors（218 Markdown、717 links、837 chapter source citations）。CH17离线30/30、0失败、无外部连接/业务写入。仅验证易失InMemory参考fake与SQLite组合入口，不是远端/生产Witness或独立防回滚服务。

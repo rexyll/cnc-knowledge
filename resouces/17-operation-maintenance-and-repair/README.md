@@ -877,10 +877,13 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 ## Round113-TAI-07 — 独立Checkpoint Witness契约（ASSET-000114）
 
-- [Time Authority Policy History独立单调Checkpoint Witness测试矩阵](./provider-grant-floor-witness-time-authority-policy-history-independent-checkpoint-witness-v1.csv) — TAIWIT-001～TAIWIT-017共17项本地合成场景，均待实现和CI验收。
+- [Time Authority Policy History独立单调Checkpoint Witness测试矩阵](./provider-grant-floor-witness-time-authority-policy-history-independent-checkpoint-witness-v1.csv) — TAIWIT-001～TAIWIT-017共17项本地合成场景，已由[Knowledge Quality Run 46407034744](https://github.com/rexyll/cnc-knowledge/actions/runs/46407034744)验收17/17；全库1224 tests / 40 skipped，CH12 143 tests，strict lint 0 errors。全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-independent-checkpoint-witness.md`。
 - 配套实现计划：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py`及其专项测试。
 - 当前仅定义独立Witness API/状态模型；无远端服务、独立故障域、mTLS、服务端签名receipt、WORM或HSM/KMS。
 
 
 **Round113-TAI-07实现进展：** 已新增typed Witness模块和17项专项测试，正在等待Knowledge Quality CI；ASSET-000114矩阵TAIWIT-001～TAIWIT-017仍全部PROPOSED_NOT_APPROVED / NOT_RUN。代码只包含易失InMemory fake与SQLite历史验证/发布组合入口，无远端服务或生产防回滚。
+
+
+**ASSET-000114最终验收：** [Knowledge Quality Run 46407034744](https://github.com/rexyll/cnc-knowledge/actions/runs/46407034744)对应提交`1d7c1a63a543fe81d68927605ca97fc61e99f1a3`；TAIWIT-001～TAIWIT-017共17/17通过。仅验收单进程易失InMemory Witness fake及本地SQLite组合入口；无远端Witness服务、跨主机线性一致、mTLS/RBAC、WORM或生产独立故障域。

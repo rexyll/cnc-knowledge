@@ -2261,7 +2261,7 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **实现：** 新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py`，Protocol + volatile fake + SQLite store组合验证/发布入口；新增17项专项单测。
 - **安全边界：** 不复用Provider Grant Floor Witness migration attestation schema；本地fake非生产、非持久化、非独立故障域；生产服务应独立部署、强一致CAS并验证Authority pin与Checkpoint签名；Authority rotation另行审批。
 - **验收：** ASSET-000114 / TAIWIT-001～TAIWIT-017；CI通过前均PROPOSED_NOT_APPROVED / NOT_RUN。
-- **状态：** IN_PROGRESS。
+- **状态：** DONE（LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）；远端生产Witness仍为后续工作。
 
 
 ### Round113-TAI-07实施切片一进展（2026-11-30T19:18:00+08:00）
@@ -2272,3 +2272,12 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **测试：** 新增17项本地合成测试，覆盖bootstrap、signature/Authority pin、CAS、精确lost-response恢复、SQLite ahead/old backup、并发CAS等。
 - **状态：** IN_PROGRESS；等待Knowledge Quality CI。TAIWIT-001～TAIWIT-017暂不标记PASS。
 - **边界：** InMemory fake仅单进程易失；无远端service、mTLS/RBAC、服务端签名receipt、跨主机线性一致、WORM或独立生产故障域。
+
+
+### Round113-TAI-07本地合成验收结果
+
+- **实现提交：** `1d7c1a63a543fe81d68927605ca97fc61e99f1a3`，main；Knowledge Quality Run [46407034744](https://github.com/rexyll/cnc-knowledge/actions/runs/46407034744)对应head SHA一致，两个必需Job completed/success。
+- **专项测试：** TAIWIT-001～TAIWIT-017共17/17通过，涵盖显式bootstrap、checkpoint签名与Authority pin、独立Witness sequence、双字段CAS、精确request lost-response恢复、ID payload冲突、旧SQLite备份回滚、Authority rotation拒绝和并发CAS单赢家。
+- **全库验证：** 1224 tests / 40 skipped；CH12 143 tests；strict knowledge lint 0 errors（218 Markdown、717内部链接、837章节来源引用）。CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **矩阵：** ASSET-000114的TAIWIT-001～TAIWIT-017全部标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`，逐行附CI run与实现SHA。
+- **安全边界：** 本地InMemory fake仅单进程易失；没有远端服务、跨主机线性一致、mTLS/RBAC、服务端签名receipt、WORM或独立生产故障域；不构成生产防回滚验收。

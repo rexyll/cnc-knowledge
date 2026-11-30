@@ -247,3 +247,16 @@
 - **安全语义：** 保存完整签名checkpoint；Witness sequence独立于policy revision；CAS同时比较expected_sequence和expected_record_digest；request ID绑定完整checkpoint digest并支持GetRequest式恢复；Authority pin轮换要求独立trust transition。
 - **验收：** 等待Knowledge Quality CI；17项矩阵仍全部PROPOSED_NOT_APPROVED / NOT_RUN。当前没有远端Witness服务、mTLS、服务端signed receipt、WORM、独立故障域或生产验证。
 - **提交SHA：** 实现提交后补录。
+
+
+## Round113-TAI-07最终本地合成CI验收（2026-11-30T19:22:00+08:00）
+
+- **实现提交：** `1d7c1a63a543fe81d68927605ca97fc61e99f1a3`；分支main。
+- **CI：** [Knowledge Quality Run 46407034744](https://github.com/rexyll/cnc-knowledge/actions/runs/46407034744)，head SHA与实现提交一致，两个必需Job completed/success。
+- **专项测试：** TAIWIT-001～TAIWIT-017共17/17通过；日志逐项确认bootstrap、签名/Authority pin、sequence/CAS、GetRequest式lost-response恢复、ID复用冲突、checkpoint回退、SQLite old backup、并发CAS均为ok。
+- **全库结果：** 1224 tests / 40 skipped；CH12数值资源143 tests通过；strict knowledge lint 0 errors（218 Markdown、717内部链接、837章节来源引用）。
+- **CH17隔离边界：** 离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **ASSET-000114：** TAIWIT-001～TAIWIT-017全部更新为`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`，每行保留CI Run和实现提交SHA。
+- **任务状态：** typed PolicyHistoryCheckpointWitness Protocol + volatile InMemory fake + Round112 SQLite组合入口本地实现切片完成（DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
+- **生产限制：** 没有远端Witness、跨主机强一致CAS、mTLS/RBAC、服务端签名receipt、WORM、独立管理/备份域或Witness自身上层回滚保护。不得声称生产防回滚、零RPO或可信耐久性。
+- **失败记录：** 本次Run 46407034744最终成功，新增17项全部通过，无需修复失败测试；40项skip为专用环境集成门禁，不计入通过数。

@@ -1962,7 +1962,10 @@
 - **非目标：** 不实现远端服务/网络客户端、WORM/透明日志、HSM/KMS、生产PKI/TSA、Witness自身的上层防回滚或灾备验收；不修改Provider Grant Floor EWA协议，不改变R111 ADR审批。
 - **交付：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py`、专项测试、专题文档、ASSET-000114矩阵及CH17任务计划/索引/历史更新。
 - **验收：** 覆盖签名/Authority pin、explicit bootstrap、sequence CAS、digest CAS、request idempotency、checkpoint单调性、Authority轮换拒绝、SQLite ahead/rollback、并发CAS；执行全库Knowledge Quality、CH12和strict lint。通过状态只可记为LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
-- **状态：** IN_PROGRESS。
+- **状态：** DONE（LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）；生产远端Witness仍未部署。
 
 
 **Round113-TAI-07实施切片一（2026-11-30T19:18:00+08:00）：** 新增Time Authority专用PolicyHistoryCheckpointWitness Protocol与InMemory本地fake，保存完整签名checkpoint、独立Witness sequence、previous record digest和request idempotency；新增SQLite历史store初始化/发布/恢复组合入口与17项专项测试。当前状态IN_PROGRESS、等待CI；ASSET-000114仍全部PROPOSED_NOT_APPROVED / NOT_RUN。没有远端Witness、mTLS、服务端receipt签名、WORM或生产故障域。
+
+
+**Round113-TAI-07最终本地合成验收（2026-11-30T19:22:00+08:00）：** Policy History Checkpoint Witness专项17/17通过；[Knowledge Quality Run 46407034744](https://github.com/rexyll/cnc-knowledge/actions/runs/46407034744)对应head `1d7c1a63a543fe81d68927605ca97fc61e99f1a3`，两个必需Job均completed/success。全库1224 tests / 40 skipped，CH12数值资源143 tests通过，strict knowledge lint 0 errors（218 Markdown、717内部链接、837章节来源引用）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。ASSET-000114的TAIWIT-001～TAIWIT-017全部标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。本次只验收typed Protocol + 单进程易失InMemory fake及SQLite组合入口；不代表远端Witness、mTLS、服务端签名receipt、WORM、独立故障域或生产anti-rollback已实现。

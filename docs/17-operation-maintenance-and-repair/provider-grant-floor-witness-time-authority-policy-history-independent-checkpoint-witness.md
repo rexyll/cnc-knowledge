@@ -2,7 +2,7 @@
 
 **任务：** Round113-TAI-07  
 **日期：** 2026-11-30  
-**状态：** IN_PROGRESS（typed Protocol与本地fake已实现，等待CI）  
+**状态：** LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION  
 **关联知识实体：** KNOW-000063  
 **关联资源：** ASSET-000114  
 **前置实现：** Round111-TAI-05 / REV-030；Round112-TAI-06 / ASSET-000113
@@ -117,3 +117,16 @@ Fake只在单进程内存中保存最新record和request idempotency结果，不
 新增17项专项测试，覆盖完整checkpoint bootstrap、签名/Authority pin错误、sequence和record digest双字段CAS、head revision连续推进、first_revision与Authority pin漂移拒绝、精确GetRequest式lost-response恢复、request ID payload冲突、SQLite领先Witness和旧数据库备份回滚、并发CAS单赢家。当前仍为IN_PROGRESS，等待Knowledge Quality CI；TAIWIT矩阵所有行保持PROPOSED_NOT_APPROVED / NOT_RUN。
 
 **本地fake的实现限制：** 只在单进程内存保留latest record与request result；不提供服务端签名receipt、跨进程耐久性、远端传输、mTLS/RBAC、独立备份/恢复或独立物理故障域。生产Witness仍需单独部署与审计，不能用本地fake替代。
+
+
+## 9. 最终本地合成验收结果
+
+**CI：** [Knowledge Quality Run 46407034744](https://github.com/rexyll/cnc-knowledge/actions/runs/46407034744)，对应提交head `1d7c1a63a543fe81d68927605ca97fc61e99f1a3`，两个必需Job completed/success。
+
+- Witness专项测试：17/17通过；CI日志逐项显示全部17个测试均为ok。
+- 全库单元测试：1224 tests / 40 skipped；CH12数值资源测试：143 tests通过。
+- Strict knowledge lint：0 errors；统计为218 Markdown、717 internal links、837 chapter source citations。
+- CH17离线模拟：30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- ASSET-000114矩阵：TAIWIT-001～TAIWIT-017全部为`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+
+**验收范围限制：** 仅本地合成的Protocol、InMemory fake、SQLite store组合流程。fake没有持久性、网络、mTLS/RBAC、服务端签名receipt、独立管理/备份/故障域或WORM。生产部署必须由独立服务提供线性一致CAS、可靠幂等请求账本和经审计的回滚保护；本次不宣称生产anti-rollback。
