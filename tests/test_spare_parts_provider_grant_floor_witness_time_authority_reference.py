@@ -26,8 +26,10 @@ from scripts.spare_parts_provider_grant_floor_witness_time_authority_reference i
 )
 from scripts.spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_contract import (
     ProviderAdapter,
+    ProviderAdapterGenerationMismatch,
     ProviderLookupResult,
     ProviderOperationStatus,
+    ProviderSubmission,
 )
 from scripts.spare_parts_provider_grant_floor_witness_time_authority_provider_adapter_local import (
     SyntheticSQLiteProviderAdapter,
@@ -204,6 +206,22 @@ class TimeAuthorityReferenceTests(unittest.TestCase):
         self.assertEqual(durable.state, "TOKEN_DURABLE")
         self.assertEqual(adapter.operation_key_for(record), original_key)
         self.assertEqual(provider.issue_count, 1)
+
+    def test_local_adapter_rejects_changed_request_bytes_and_tenant_key(self):
+        record = self._reserve("adapter-local-binding")
+        provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        adapter = SyntheticSQLiteProviderAdapter(provider, self.journal)
+        key = adapter.operation_key_for(record)
+
+        tampered_submission = ProviderSubmission.build(key, b"different-tsq-bytes")
+        with self.assertRaises(TimeAuthorityIntegrityError):
+            adapter.submit(tampered_submission)
+        self.assertEqual(provider.issue_count, 0)
+
+        wrong_tenant_key = replace(key, tenant_id="local-other-tenant")
+        with self.assertRaises(ProviderAdapterGenerationMismatch):
+            adapter.lookup(wrong_tenant_key)
+        self.assertEqual(provider.issue_count, 0)
 
     def test_reserve_same_id_and_exact_bytes_is_idempotent(self):
         first = self._reserve()
