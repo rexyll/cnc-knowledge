@@ -462,6 +462,8 @@ def verify_policy_history_witness_service_response(
             raise PolicyHistoryWitnessReceiptError("record Witness identity differs from pinned service")
         if expected_operation == "GET_REQUEST" and record.request_id != expected_request_id:
             raise PolicyHistoryWitnessReceiptError("GetRequest returned a different request identity")
+        if expected_operation in {"INITIALIZE", "ADVANCE"} and record.request_id != expected_request_id:
+            raise PolicyHistoryWitnessReceiptError("mutation receipt is not bound to its committed request ID")
         if expected_operation != "GET_REQUEST" and record.policy_id != expected_policy_id:
             raise PolicyHistoryWitnessReceiptError("record policy identity differs from request scope")
     receipt_digest = hashlib.sha256(response.receipt_envelope).hexdigest()
