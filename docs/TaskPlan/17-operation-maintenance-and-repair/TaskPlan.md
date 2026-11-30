@@ -2233,3 +2233,12 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **交付物：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_sqlite.py`、专项测试、CH17专题文档、ASSET-000113测试矩阵及章节索引/历史记录更新。
 - **验收：** 覆盖重启恢复、精确重复幂等、revision/链完整性、并发追加、行篡改、SQL更新/删除阻断、旧备份相对域外checkpoint的回滚检测；执行专项测试、全库Knowledge Quality、CH12和strict lint。状态只可记为`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 - **状态：** IN_PROGRESS。
+
+
+## Round112-TAI-06实施切片一进展（2026-11-30T18:50:49+08:00）
+
+- **基线：** 本轮从已核验的main HEAD `2c96418512bb5b321855b26933b9cc9b52047c06`继续；仅main，不创建分支。
+- **实现：** 新增SQLite专用适配器，将REV-030签名记录字段与原始canonical snapshot bytes以BLOB保存；每次追加使用BEGIN IMMEDIATE；exact duplicate幂等；严格拒绝revision冲突/回退/跳号、previous digest断裂和时间倒退。
+- **防误用：** UPDATE/DELETE触发器拒绝常规DML；读取时重算snapshot SHA-256和record digest并解析canonical snapshot；外部checkpoint与Authority pin由调用方传入，不落库；不支持:memory:以避免跨连接内存库错配。
+- **交付：** SQLite模块、18项专项测试、CH17专题文档、ASSET-000113矩阵、资源索引和章节入口更新。
+- **状态：** IN_PROGRESS；等待Knowledge Quality CI。矩阵场景尚未标记通过，失败或生产边界不得省略。

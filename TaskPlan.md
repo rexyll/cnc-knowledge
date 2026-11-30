@@ -1944,3 +1944,6 @@
 - **交付物：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_sqlite.py`、专项测试、CH17专题文档、ASSET-000113测试矩阵及章节索引/历史记录更新。
 - **验收：** 覆盖重启恢复、精确重复幂等、revision/链完整性、并发追加、行篡改、SQL更新/删除阻断、旧备份相对域外checkpoint的回滚检测；执行专项测试、全库Knowledge Quality、CH12和strict lint。状态只可记为`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 - **状态：** IN_PROGRESS。
+
+
+**Round112-TAI-06实施切片一（2026-11-30T18:50:49+08:00）：** 新增SQLite TrustPolicySnapshot历史持久化适配器实现与18项专项单测。追加通过BEGIN IMMEDIATE串行化，精确重复记录幂等，拒绝同revision异内容、revision回退/跳号、previous digest断裂与记录时间倒退；使用UPDATE/DELETE触发器阻止常规行修改；恢复时重算snapshot SHA-256/record digest并重新解析canonical字节。验证入口始终从调用方接收域外TrustPolicyHistoryAnchorCheckpoint和PolicyHistoryAuthoritySnapshot，SQLite不保存checkpoint、Authority pin或私钥；新增ASSET-000113测试矩阵与CH17专题文档。**状态：IN_PROGRESS，等待仓库CI。** 未完成CI前所有TAISQL场景保持PROPOSED_NOT_APPROVED / NOT_RUN；不声称WORM、独立故障域、生产防回滚或断电认证。

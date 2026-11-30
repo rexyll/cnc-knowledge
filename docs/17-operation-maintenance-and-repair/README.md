@@ -1040,3 +1040,12 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - 资源：ASSET-000112历史策略checkpoint登记模板；仅本地占位，不代表已有外部Anchor、WORM或持久化账本。
 - **状态：** LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；不得将调用方提供的checkpoint误认为本系统已实现独立可信存储。
 - **最终验收：** [Knowledge Quality Run 46395950546](https://github.com/rexyll/cnc-knowledge/actions/runs/46395950546)，REV-030专项20/20，全库1189 tests / 40 skipped，CH12 143 tests，strict knowledge lint 0 errors（22章、216 Markdown、709 links、262 entities、240 relations、428 sources、837 citations）；CH17离线模拟30/30、0失败、无外部连接/写入。仅本地合成验证。
+
+
+## Round112-TAI-06 — TrustPolicySnapshot历史SQLite持久化适配器
+
+- [SQLite适配器专题](./provider-grant-floor-witness-time-authority-policy-history-sqlite-adapter.md) — 记录结构、事务语义、幂等规则、重启恢复和外部checkpoint核验边界。
+- [TAISQL-001～TAISQL-018测试矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-sqlite-v1.csv) — 覆盖本地持久化/恢复和故障注入；仓库CI通过前仍为PROPOSED_NOT_APPROVED / NOT_RUN。
+- 模块：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_sqlite.py`；专项测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_sqlite.py`（18项）。
+- 适配器以BEGIN IMMEDIATE串行化追加，精确重复幂等，拒绝revision/previous digest冲突，并通过触发器拒绝常规UPDATE/DELETE；读取时重算摘要及canonical快照。
+- **信任边界：** 最新checkpoint和PolicyHistoryAuthoritySnapshot仅由调用方从库外注入；本SQLite文件不存储checkpoint、Authority pin或私钥。SQLite触发器不是WORM，旧备份回滚检测依赖checkpoint确实独立保存。当前IN_PROGRESS，等待Knowledge Quality CI，不是生产防回滚或断电认证。

@@ -204,3 +204,14 @@
 - **失败透明：** Run 46395541646的18项失败均由fixture把max_crl_bytes设到本地profile上限之外；修复后Run 46395726108有14项因SPKI helper漏定义而失败，6项通过。补齐fixture上限和helper后Run 46395950546最终通过；失败记录均保留。
 - **矩阵：** REV-030标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001～REV-030累计30/30类本地合成场景已通过。所有30项均不是生产验证。
 - **边界：** PolicyHistoryAuthority pin和最新first/head checkpoint需由调用方独立保护；若攻击者能同步回滚历史库和checkpoint，本地模型不能识别协同回滚。无外部WORM/透明日志/HSM/KMS/单调硬件计数器或生产QUARANTINE。TAI-05仍IN_PROGRESS，R111-11仍BLOCKING。
+
+
+## Round112-TAI-06实施切片一（2026-11-30T18:50:49+08:00）
+
+- **状态：** IN_PROGRESS；已创建实现/测试/文档/矩阵，等待Knowledge Quality CI，当前不作为已验收任务。
+- **所在分支：** main。
+- **交付文件：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_sqlite.py`；`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_sqlite.py`；`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-sqlite-adapter.md`；`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-sqlite-v1.csv`；同步CH17 TaskPlan、README及ASSET-INDEX。
+- **实现摘要：** BEGIN IMMEDIATE追加事务、精确重复幂等、签名与canonical snapshot追加前校验、UPDATE/DELETE触发器、重启读取与外部checkpoint验证；18项专项测试已编写。
+- **验收结果：** 待CI；18个TAISQL场景均保持PROPOSED_NOT_APPROVED / NOT_RUN。未连接外部网络/Provider，未使用生产PKI/WORM/HSM。
+- **提交SHA：** 待提交后补录。
+- **遗留事项：** CI运行、修复可能出现的测试/lint错误、按实际结果更新ASSET-000113，不将本地SQLite描述为独立防回滚域。

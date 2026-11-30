@@ -862,3 +862,11 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - `provider-grant-floor-witness-time-authority-policy-history-anchor-register-template.csv` — 一行对应一个policy历史链的first/head revision和独立签名checkpoint；记录record/snapshot digest、PolicyHistoryAuthority pin及外部anchor位置。
 - 当前为TO_BE_FILLED/NOT_CONFIGURED占位；未接入WORM、独立透明日志、HSM/KMS、硬件单调计数器或checkpoint灾备。
 - REV-030本地模块新增20项合成测试，已通过[Knowledge Quality Run 46395950546](https://github.com/rexyll/cnc-knowledge/actions/runs/46395950546)，仅本地合成验证，不代表外部Anchor/WORM已部署。
+
+
+## Round112-TAI-06 — SQLite历史持久化适配器（ASSET-000113）
+
+- [TrustPolicySnapshot历史SQLite适配器测试矩阵](./provider-grant-floor-witness-time-authority-policy-history-sqlite-v1.csv) — TAISQL-001～TAISQL-018共18项本地合成场景，当前等待仓库CI验收。
+- 配套正文：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-sqlite-adapter.md`。
+- 配套实现：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_sqlite.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_sqlite.py`。
+- 当前只实现单机SQLite追加存储、事务串行化、重启读取和域外checkpoint验证入口；未部署WORM/透明日志/HSM/KMS或生产存储。
