@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import hashlib
 import shutil
 import subprocess
@@ -322,6 +323,92 @@ class RFC3161OpenSSLVerifierTests(unittest.TestCase):
         self.assertTrue(self._verifier().verify(record, token_der))
         self.assertEqual(hashlib.sha256(token_der).hexdigest(), before)
 
+
+
+    def test_sha1_request_profile_is_rejected(self):
+        request_der, token_der = self._create_request_token(
+            "sha1-request", b"CH17 disallowed SHA1 request test\\n"
+        )
+        request = tsp.TimeStampReq.load(request_der, strict=True)
+        request["message_imprint"]["hash_algorithm"]["algorithm"] = "sha1"
+        modified_request = request.dump()
+        record = self._make_record(modified_request)
+
+        with self.assertRaisesRegex(TimeAuthorityIntegrityError, "not approved SHA-256"):
+            parse_rfc3161_token(
+                record, token_der, policy_accuracy_bound_seconds=ACCURACY_BOUND
+            )
+
+    def test_wrong_tstinfo_content_type_is_rejected(self):
+        request_der, token_der = self._create_request_token(
+            "wrong-content-type", b"CH17 wrong content type test\\n"
+        )
+        token = cms.ContentInfo.load(token_der, strict=True)
+        token["content"]["encap_content_info"]["content_type"] = "data"
+        modified_token = token.dump()
+
+        with self.assertRaisesRegex(TimeAuthorityIntegrityError, "eContentType"):
+            parse_rfc3161_token(
+                self._make_record(request_der), modified_token,
+                policy_accuracy_bound_seconds=ACCURACY_BOUND,
+            )
+
+    def test_multiple_signer_infos_are_rejected(self):
+        request_der, token_der = self._create_request_token(
+            "multiple-signers", b"CH17 multi signer test\\n"
+        )
+        token = cms.ContentInfo.load(token_der, strict=True)
+        signed_data = token["content"]
+        signer = copy.deepcopy(signed_data["signer_infos"][0])
+        signed_data["signer_infos"] = cms.SignerInfos([signer, copy.deepcopy(signer)])
+        modified_token = token.dump()
+
+        with self.assertRaisesRegex(TimeAuthorityIntegrityError, "exactly one"):
+            parse_rfc3161_token(
+                self._make_record(request_der), modified_token,
+                policy_accuracy_bound_seconds=ACCURACY_BOUND,
+            )
+
+    def test_missing_ess_signer_certificate_identifier_is_rejected(self):
+        request_der, token_der = self._create_request_token(
+            "missing-ess", b"CH17 missing ESS attribute test\\n"
+        )
+        token = cms.ContentInfo.load(token_der, strict=True)
+        signed_data = token["content"]
+        signer = copy.deepcopy(signed_data["signer_infos"][0])
+        attrs = [
+            copy.deepcopy(attribute)
+            for attribute in signer["signed_attrs"]
+            if attribute["type"].native not in (
+                "signing_certificate", "signing_certificate_v2"
+            )
+        ]
+        signer["signed_attrs"] = cms.CMSAttributes(attrs)
+        signed_data["signer_infos"] = cms.SignerInfos([signer])
+        modified_token = token.dump()
+
+        with self.assertRaisesRegex(TimeAuthorityIntegrityError, "ESSCertID"):
+            parse_rfc3161_token(
+                self._make_record(request_der), modified_token,
+                policy_accuracy_bound_seconds=ACCURACY_BOUND,
+            )
+
+    def test_accuracy_millis_out_of_range_is_rejected(self):
+        request_der, token_der = self._create_request_token(
+            "bad-accuracy", b"CH17 malformed Accuracy test\\n"
+        )
+        token = cms.ContentInfo.load(token_der, strict=True)
+        signed_data = token["content"]
+        tst_info = copy.deepcopy(signed_data["encap_content_info"]["content"].parsed)
+        tst_info["accuracy"]["millis"] = 1000
+        signed_data["encap_content_info"]["content"] = tst_info.dump()
+        modified_token = token.dump()
+
+        with self.assertRaisesRegex(TimeAuthorityIntegrityError, "millis is invalid"):
+            parse_rfc3161_token(
+                self._make_record(request_der), modified_token,
+                policy_accuracy_bound_seconds=ACCURACY_BOUND,
+            )
 
 if __name__ == "__main__":
     unittest.main()
