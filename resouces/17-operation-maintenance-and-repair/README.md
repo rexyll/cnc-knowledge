@@ -906,3 +906,10 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 矩阵：provider-grant-floor-witness-time-authority-policy-history-external-anchor-v1.csv，TAIEA-001～TAIEA-020。
 - 核心设计：独立quorum-linearizable Root、独立Root Continuity Anchor、immutable payload archive；备份不能自我证明是最新状态。
 - 当前状态：DESIGN_IN_PROGRESS；20项均PROPOSED_NOT_APPROVED / NOT_RUN。没有真实服务、WORM、mTLS/RBAC、HSM或生产部署证据。
+
+
+## ASSET-000123 — Time Authority外部审计检查点SQLite持久化矩阵
+
+- [TAICPS-001～TAICPS-010](./provider-grant-floor-witness-time-authority-policy-history-external-audit-checkpoint-sqlite-v1.csv)：覆盖精确envelope持久化/重启、事务CAS、多adapter冲突、trust pin、持久化篡改、旧checkpoint导入、内存路径拒绝和共同快照回滚限制。
+- 配套正文：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-external-audit-checkpoint-sqlite-store.md`。
+- 状态：PROPOSED_NOT_APPROVED / NOT_RUN（等待CI）；本地SQLite参考实现，不构成独立故障域、WORM或生产防回滚。

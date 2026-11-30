@@ -14,3 +14,6 @@
 
 - [2026-11-29](TaskHistory-2026-11-29.md)：Round 98 外部 Provider Grant Floor 检查点与最终CI结项。
 - [2026-11-28](TaskHistory-2026-11-28.md)：Round 98 计划登记与实现初版。
+
+- [2026-11-30](TaskHistory-2026-11-30.md)：Round 119 外部审计签名检查点及CI验收。
+- [2026-12-01](TaskHistory-2026-12-01.md)：Round 120 外部审计检查点SQLite持久化适配器（进行中）。

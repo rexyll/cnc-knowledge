@@ -2108,3 +2108,14 @@
 - **全库测试：** 1316 tests / 40 skipped；CH12数值资源测试143 tests通过。
 - **质量检查：** Knowledge structure/data quality PASS（0 errors、5 warnings）；strict knowledge lint PASS（0 errors）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - **安全边界：** 结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。Ed25519签名验证了被pin私钥对特定快照的签署，不证明快照最新；InMemory checkpoint store仍是同进程fake。无独立管理/备份域、WORM、远端线性一致存储、HSM/KMS或生产签名服务。
+
+
+## Round120-TAI-15 — 外部审计检查点 SQLite 持久化参考适配器（2026-12-01）
+
+- **目标：** 为Round119签名审计检查点的单调存储增加可重启恢复的本地SQLite参考适配器；不改变既有Ed25519/RFC8785 envelope协议。
+- **基线：** main @ bf714235f989b5309c7ad6bcd6286ca79fa374ba；默认只在main进行操作，不创建新分支。
+- **实现：** 新增SQLiteAuditCheckpointStore；固定首次初始化的signer/key/epoch/public-key fingerprint/trust revision/revocation pin；保存精确envelope bytes；使用BEGIN IMMEDIATE执行expected-sequence CAS；每次读取完整重验签名、序列、previous digest、行摘要和meta head。
+- **测试：** 新增TAICPS-001～TAICPS-010，覆盖持久化/重启、CAS/多实例、链缺口、trust pin变化、存储篡改、旧检查点导入、:memory:拒绝及共同快照回滚边界。
+- **交付文档：** CH17专题、资源CSV、ASSET-000123、README与TaskHistory同步。
+- **限制：** SQLite及其WAL/备份仍处于同一主机/管理/恢复域；无法检测所有数据库副本被共同回滚到内部一致的旧快照。无远端linearizable witness、WORM、独立备份域、HSM/KMS、mTLS/RBAC或生产部署。
+- **验收门槛：** TAICPS专项测试与Knowledge Quality CI通过后才标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；当前IN_PROGRESS。

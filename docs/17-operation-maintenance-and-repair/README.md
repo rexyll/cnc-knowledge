@@ -1151,3 +1151,8 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 
 
 Round119外部审计签名检查点本地参考切片已通过Run 46437079901：12项TAISC测试通过，全库1316 tests / 40 skipped，CH12 143 tests，strict lint 0 errors。最终main修复提交的CI另行核验；仍无独立外部存储/WORM/HSM/KMS或生产防回滚。
+
+
+### Round120-TAI-15 — 外部审计检查点 SQLite 持久化参考适配器
+
+新增 [SQLite持久化适配器专题](./provider-grant-floor-witness-time-authority-policy-history-external-audit-checkpoint-sqlite-store.md) 与 [TAICPS-001～TAICPS-010矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-external-audit-checkpoint-sqlite-v1.csv)。新增实现 `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_external_anchor_audit_checkpoint_sqlite.py`，保存精确签名envelope、持久化head和trust pin，并在读取时重验完整链。当前为CI前实现切片；SQLite文件及其备份仍可被共同回滚，不是独立单调锚、WORM或生产anti-rollback。
