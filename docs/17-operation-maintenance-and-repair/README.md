@@ -1067,3 +1067,9 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 
 
 **Round113-TAI-07最终本地合成验收：** [Knowledge Quality Run 46407034744](https://github.com/rexyll/cnc-knowledge/actions/runs/46407034744)对应main提交`1d7c1a63a543fe81d68927605ca97fc61e99f1a3`，两个必需Job通过；Witness专项17/17，全库1224 tests / 40 skipped，CH12 143 tests，strict lint 0 errors（218 Markdown、717 links、837 chapter source citations）。CH17离线30/30、0失败、无外部连接/业务写入。仅验证易失InMemory参考fake与SQLite组合入口，不是远端/生产Witness或独立防回滚服务。
+
+## Round114-TAI-08 — Witness签名服务回执与客户端验签
+
+- [签名回执与客户端验证协议](./provider-grant-floor-witness-time-authority-policy-history-witness-signed-receipt-protocol.md) — 独立service identity、Ed25519 receipt claims、域外trust pin、challenge nonce和新鲜度边界。
+- [TAIWR-001～TAIWR-016矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-witness-signed-receipt-v1.csv) — 当前全部PROPOSED_NOT_APPROVED / NOT_RUN。
+- **边界：** in-process签名封装仅用于本地测试；不能证明状态最新或防持钥服务整体回滚；无remote service、mTLS/RBAC、linearizable read、durable journal、WORM或独立故障域。
