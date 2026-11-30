@@ -957,7 +957,7 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 
 ### Round111-TAI-03 — Provider Adapter契约模块与本地测试（ASSET-000107）
 
-- [Provider Adapter契约说明](./provider-grant-floor-witness-time-authority-provider-adapter-contract.md) — 定义ProviderOperationKey、ProviderSubmission、ProviderAdapter Protocol、Lookup结果校验与C1/C2/C3恢复动作；尚未注入现有ReferenceService。
+- [Provider Adapter契约说明](./provider-grant-floor-witness-time-authority-provider-adapter-contract.md) — 定义ProviderOperationKey、ProviderSubmission、ProviderAdapter Protocol、Lookup结果校验与C1/C2/C3恢复动作；已由SyntheticSQLiteProviderAdapter接入本地TimeAuthorityReferenceService，非真实Provider集成。
 - [Provider Adapter契约测试矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-provider-adapter-contract-v1.csv) — ADP-001～ADP-022共22项本地测试场景；待CI执行，非供应商/生产验证。
 
 
