@@ -49,3 +49,10 @@ Round118将恢复事件写入Client Journal同库哈希链，但整库可被重�
 5. 执行跨故障域、灾备、密钥失陷与全量回滚演练后，才可申请生产批准。
 
 **状态：** 本地协议参考实现；CI待验收；NOT_PRODUCTION_VALIDATION。
+
+
+## CI验收结果
+
+- 实现提交：`9d3347f4a114c769adf7914adc0a77faf20a922c`；Knowledge Quality Run [46437079901](https://github.com/rexyll/cnc-knowledge/actions/runs/46437079901)两个必需Job均completed/success。
+- TAISC-001～TAISC-012共12项通过；全库1316 tests / 40 skipped；CH12 143 tests；结构/数据质量0 errors、5 warnings；strict lint 0 errors；CH17离线模拟30/30、failed=0、无外部连接与写入。
+- 本地参考切片，仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。后续提交`98b48df81d15345cf97691fdcdf4ac12cd546ac9`仅恢复同一已验收实现到最终main树；其对应CI仍在运行中。
