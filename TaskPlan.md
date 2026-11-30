@@ -1890,3 +1890,5 @@
 
 
 **Round111-TAI-03 Adapter → ReferenceService本地集成验收（2026-11-30）：** 新增Local Synthetic SQLite Adapter，将TimeAuthorityReferenceService改为ProviderAdapter Protocol驱动，保留旧调用入口和journal schema；C1相同key/bytes恢复、C2权威proof gate、C3 UNKNOWN no-resubmit统一经Adapter执行。ASSET-000107扩展至ADP-001～ADP-027；[Knowledge Quality Run 46346792653](https://github.com/rexyll/cnc-knowledge/actions/runs/46346792653)两个必需Job通过（1034测试/40环境skip，CH12 143，lint 0 errors，210 Markdown/690 links，CH17离线30/0失败无外部连接/写入）。本地NotAccepted proof为非密码学fixture；未连接真实Provider，R111-11继续BLOCKING。
+
+**Round111-TAI-03 Adapter实施切片三 — Token Evidence Verifier边界与本地验证器隔离（2026-11-30）：** 在ProviderAdapter已接入TimeAuthorityReferenceService后，进一步解除协调器对`_verify_synthetic_token()`的硬编码依赖。计划定义可注入TimeEvidenceVerifier Protocol，将现有Synthetic Token检查封装为local-only verifier，并要求ProviderAdapter显式声明local_only；非本地Adapter不得在local-only verifier下开启提交窗口或发生Provider I/O。验证失败必须隔离请求且不得归档/标记TOKEN_DURABLE；验证通过后的原始Token bytes仍须精确归档和read-back。交付包括接口实现、隔离门禁、故障测试、ADP-028起的资源矩阵更新、CH17正文/索引/历史同步。**状态：PLANNED。** 本任务不实现RFC 3161 ASN.1/CMS/签名/证书/UTC密码学验证、不连接真实Provider，不构成供应商PoC或生产批准；R111-11继续BLOCKING。
