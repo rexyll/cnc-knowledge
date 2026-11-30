@@ -1079,3 +1079,8 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - 实现：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness_receipt.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness_receipt.py`。
 - 18/18专项测试通过，覆盖16项TAIWR场景；[Knowledge Quality Run 46411915983](https://github.com/rexyll/cnc-knowledge/actions/runs/46411915983) head `470a5ac6f586586ad11aedaac533e23ab6a44613`。全库1242 tests / 40 skipped，CH12 143，strict lint 0 errors，结构检查0 errors/5 warnings，CH17离线模拟30/30。
 - **仅本地合成验收：** 无远端Witness、mTLS/RBAC、linearizable storage、durable request journal、WORM或独立故障域。receipt不能证明服务端状态最新，也不能阻止持钥服务整体回滚。
+
+
+## Round115-TAI-09 — Policy History Witness SQLite持久化
+
+新增 [Witness SQLite持久化适配器专题](provider-grant-floor-witness-time-authority-policy-history-witness-sqlite-store.md) 与 [TAIWSQL-001～TAIWSQL-018测试矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-witness-sqlite-v1.csv)。本轮在Round113 Protocol、Round114 Ed25519 receipt封装下实现单机SQLite Witness状态和request journal原子持久化，目标是支持进程重启后的单调head读取及原request ID恢复。仅属本地参考实现，不提供WORM、独立备份域或生产anti-rollback。

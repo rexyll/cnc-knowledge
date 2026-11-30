@@ -2302,3 +2302,14 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - 仅本地合成封装验收；无remote service、mTLS/RBAC、linearizable store、durable journal、WORM、独立故障域或service anti-rollback。签名回执不是状态最新性证明。
 
 **Round114状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；生产服务门禁保持未完成。**
+
+
+## Round115-TAI-09 — Policy History Witness SQLite持久化适配器（2026-11-30）
+
+- **目标：** 在Round113 typed Witness Protocol与Round114签名回执封装之下加入单机SQLite持久化；保持现有接口兼容，使服务重启后可通过原request ID恢复原始record。
+- **数据模型：** metadata固定Witness ID/schema；records表保存完整checkpoint canonical bytes、sequence、request ID、previous/record/checkpoint digest；requests表保存逻辑payload digest与目标record映射；service private key、service trust pin和PolicyHistoryAuthority pin不落库。
+- **事务：** initialize/advance均使用BEGIN IMMEDIATE；初始化显式expected_absent；advance同时比较expected_sequence和expected_record_digest；record与request journal在同一事务写入；精确重复返回既有record。
+- **恢复/校验：** read/GetRequest在一致只读事务内解析checkpoint、重算record digest、核对完整sequence链、checkpoint单调性、request payload digest和record映射；非法或缺失状态fail-closed。
+- **测试矩阵：** ASSET-000116 / TAIWSQL-001～TAIWSQL-018；覆盖重启、幂等、CAS、并发单赢家、篡改/断链、request journal完整性、SQL触发器、错误Witness身份及Round114签名GetRequest恢复。
+- **限制：** 仅本机SQLite参考实现，不是WORM或独立回滚域；不实现远端服务、跨主机线性一致、mTLS/RBAC、KMS/HSM或生产灾备。
+- **状态：** IN_PROGRESS；待CI，不得提前标记通过。

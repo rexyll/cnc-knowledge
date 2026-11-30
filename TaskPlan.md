@@ -1991,3 +1991,15 @@
 - **资产：** ASSET-000115 / TAIWR-001～TAIWR-016全部标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；每行记录CI Run与实现/测试提交。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **生产限制：** 服务只是单进程易失封装；无remote service、mTLS、client AuthN/RBAC、linearizable storage、durable request journal、KMS/HSM、WORM、独立故障域或Witness自身anti-rollback。签名只证明被pin私钥签过本次响应，不证明状态最新；持钥服务整体回滚后仍可能用fresh nonce签发旧record。
+
+
+## Round115-TAI-09 — Time Authority Policy History Witness SQLite持久化（2026-11-30）
+
+- **目标：** 将Round113策略历史Witness协议从单进程InMemory fake推进到单机SQLite持久化参考实现；重启后恢复完整签名checkpoint、单调Witness sequence、previous record digest和request-id幂等结果。
+- **基线：** main，Round114归档提交f99964962ffd49307269573de9daa3423f500b71；本轮只允许在main提交，不创建分支。
+- **实现：** 新增SQLitePolicyHistoryCheckpointWitness，实现既有PolicyHistoryCheckpointWitness Protocol；WAL、synchronous=FULL、BEGIN IMMEDIATE、双字段CAS和原子record/request journal写入；追加保存checkpoint canonical bytes；read/GetRequest重建整条记录链并核验摘要、序号及幂等映射。
+- **安全要求：** checkpoint签名和PolicyHistoryAuthority pin在写入前由调用方校验；service private key、service epoch、域外service trust pin和最新独立高水位不得进入SQLite；同request ID同逻辑payload返回原记录，不同payload冲突；任何链缺口、篡改、request映射不一致均fail-closed。
+- **测试/资源：** ASSET-000116；TAIWSQL-001～TAIWSQL-018；新增Witness SQLite专项模块、18项测试、专题文档和CSV矩阵，更新CH17计划、README、资源索引和TaskHistory。
+- **非目标：** 不实现远端HTTP/gRPC、mTLS、RBAC、跨主机linearizable consensus、WORM、透明日志、HSM/KMS、独立备份域或生产灾备；SQLite触发器不是WORM。
+- **验收：** 专项18项、全库Knowledge Quality、CH12、strict knowledge lint和CH17离线模拟；只有CI实际通过后才可标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **状态：** IN_PROGRESS；等待代码与矩阵提交后的CI执行。

@@ -279,3 +279,15 @@
 - **资产：** ASSET-000115 / TAIWR-001～TAIWR-016全标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **限制：** in-process facade单进程易失；没有远端服务、mTLS/RBAC、linearizable storage、durable request journal、KMS/HSM、WORM、独立故障域或Witness自身anti-rollback。receipt证明被pin key签署特定响应，但不能证明状态最新或抵御合法服务端整体回滚。
+
+
+## Round115-TAI-09任务登记（2026-11-30T20:01:12+08:00）
+
+- **任务：** Time Authority Policy History Witness SQLite持久化适配器。
+- **基线：** main，Round114最新归档提交f99964962ffd49307269573de9daa3423f500b71；无新分支。
+- **交付文件：** scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness_sqlite.py；tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness_sqlite.py；docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-witness-sqlite-store.md；resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-witness-sqlite-v1.csv。
+- **设计：** 独立Witness metadata固定ID与schema；完整checkpoint字节、Witness record链及request-id逻辑payload digest映射分表存储；BEGIN IMMEDIATE将record与request journal原子提交；restart后read/GetRequest验证完整链；复用Round114服务回执层，service key/epoch/trust pin从库外注入。
+- **场景：** ASSET-000116，TAIWSQL-001～TAIWSQL-018；包括重启、幂等、CAS、并发、数据库篡改、链断裂、错误身份、触发器和签名GetRequest恢复。
+- **初始状态：** IN_PROGRESS；本次新增18项专项测试与资源规格，尚未运行仓库Knowledge Quality CI；所有矩阵行保持PROPOSED_NOT_APPROVED / NOT_RUN。
+- **安全边界：** SQLite为单机参考存储；触发器不是WORM，文件/备份整体回滚仍不可由本地数据库自身检测；无remote service、mTLS/RBAC、linearizable multi-host CAS、KMS/HSM或独立故障域。
+- **时间：** 登记时间2026-11-30T20:01:12+08:00（Asia/Shanghai）。
