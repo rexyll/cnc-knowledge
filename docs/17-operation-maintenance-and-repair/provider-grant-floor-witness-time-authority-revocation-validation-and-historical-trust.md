@@ -2,7 +2,7 @@
 
 **任务：** Round111-TAI-05  
 **日期：** 2026-11-30  
-**状态：** IN_PROGRESS / DIRECT COMPLETE CRL SLICE IMPLEMENTED; OCSP AND LONG-TERM HISTORY PENDING  
+**状态：** IN_PROGRESS / DIRECT COMPLETE CRL + STRICT OCSP LOCAL SLICES IMPLEMENTED; LONG-TERM HISTORY PENDING  
 **资源：** ASSET-000109  
 **知识实体：** KNOW-000063  
 **关联：** ADR-111-002、ADR-111-003、ADR-111-004、KNOW-000062、ASSET-000108
@@ -48,6 +48,19 @@ CRL未列出目标serial，只能在issuer、scope、reason覆盖、签名、时
 6. 首轮要求 `nextUpdate` 存在，且OCSP状态声明窗口 `[thisUpdate, nextUpdate)` 覆盖整个I。UNKNOWN、REVOKED、非SUCCESSFUL、超出窗口、缺失nextUpdate或无法验证响应签名者均不能返回GOOD。
 
 OCSP GOOD只是在指定CertID、签名响应者、状态窗口和历史policy下的证书状态声明；不证明Responder的UTC准确，也不自动证明CA未发生尚未反映到该响应的私钥失陷。
+
+### 4.1 已实现的严格本地profile
+
+- 原始request/response必须为规范DER，大小分别受64 KiB/4 MiB限制；请求只允许一个Request，不接受requestorName或请求签名；响应只允许一个SingleResponse。
+- CertID固定SHA-256，并逐字段绑定issuerNameHash、issuerKeyHash和TSA serial；SingleResponse的CertID必须与原始request及目标TSA证书完全一致。
+- nonce必须存在、非关键、长度32..128 octets，响应必须精确回显请求值；不允许额外OCSP request/response扩展，SingleResponse扩展首轮也不支持。该规则采用RFC 9654的请求端至少32字节和最大128字节边界，同时把精确回显作为项目严格profile要求；RFC 9654允许部分较长nonce响应不回显，因此本profile不宣称兼容所有合规Responder。〔SRC-000431〕
+- 必须为SUCCESSFUL；thisUpdate/nextUpdate必须存在且`[thisUpdate,nextUpdate)`覆盖完整Token时间区间；producedAt必须在该状态新鲜度窗口内；TrustPolicySnapshot必须同时覆盖Token时间区间和producedAt。
+- 支持ResponderID byName/byKeyHash。签名者必须唯一定位为issuer或唯一嵌入的delegated responder；拒绝多证书、无签名者证书、错误ResponderID及未知/额外扩展。
+- 直接issuer签名需有digitalSignature KeyUsage。Delegated responder须由同一issuer直接签发、在producedAt有效，具有id-kp-OCSPSigning EKU、digitalSignature KeyUsage、匹配AKI/SKI，并在Response中嵌入一次。
+- 由于当前接口不接收delegated responder独立CRL/OCSP状态证据，严格profile要求其证书具有CA签发的**非关键OCSPNoCheck**扩展；缺失或标记为critical时拒绝。这意味着该策略信任响应者证书有效期内不再单独检查撤销状态，响应者私钥失陷风险必须按独立CA风险治理；不得把OCSPNoCheck误写为“已验证 responder 未撤销”。〔SRC-000430〕
+- 签名算法仅接受本地profile明确允许的RSA PKCS#1 v1.5或ECDSA + SHA-256/384/512组合；RSA-PSS及其他算法不在本切片范围。证书路径依旧只接受显式固定的直接CA，不构建多级X.509链。
+
+
 
 ## 5. 不可变历史信任快照
 
@@ -111,3 +124,32 @@ OCSP GOOD只是在指定CertID、签名响应者、状态窗口和历史policy�
 - 本地测试成功不代表真实TSA、生产PKI、可信UTC、法律效力或qualified timestamp合规。后续仍需OCSP、完整证据bundle和关键失陷事件重评。
 
 **当前状态：** TAI-05整体继续IN_PROGRESS；直接签发CA的完整CRL和基础历史TrustPolicySnapshot切片已通过本地CI。OCSP、Root key compromise回溯、原始证据归档/冲突处理尚未实现。R111-11仍BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。
+
+## 10. 实施切片二：严格离线OCSP验证
+
+### 10.1 实现文件与profile
+
+- 实现：`scripts/spare_parts_provider_grant_floor_witness_time_authority_ocsp_verifier.py`
+- 专项测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_ocsp_verifier.py`
+- 运行于仓库固定的`cryptography==50.0.2`环境，并使用asn1crypto对OCSP request结构做额外严格检查；所有request/response均为本地临时CA/TSA/Responder合成DER。
+- 只接受单一SHA-256 CertID、一个SingleResponse、nonce绑定、SUCCESSFUL响应及完整时间窗口；不存在网络获取路径。
+- 支持直接issuer响应或一个由同issuer直接签发的delegated responder。issuer响应检查digitalSignature；委派Responder检查证书签名、producedAt有效期、EKU、KeyUsage、AKI/SKI、ResponderID和嵌入证书。
+- 当前不提供delegated responder独立撤销证据输入，因此只有CA签发的非关键OCSPNoCheck可以通过；这是明确的local policy选择，不是撤销查询结果。
+- nonce采用32..128字节、精确回显、只含nonce扩展的严格profile。RFC 9654规定实现该更新的请求者使用至少32字节，最大128字节；但部分大于32字节的响应可不回显，本项目选择拒绝该类结果以维持确定性绑定。〔SRC-000431〕
+
+### 10.2 测试与CI证据
+
+- 新增OCSP专项28项单元测试，覆盖GOOD直签/委派Responder、ResponderID Name、CertID、nonce缺失/错配/长度、SHA-1拒绝、响应状态、UNKNOWN、revocationTime在区间前/内/后、keyCompromise不确定、thisUpdate/nextUpdate/producedAt、历史policy覆盖、未固定issuer、委派EKU/NoCheck/证书有效期/嵌入、扩展和签名篡改。
+- ASSET-000109矩阵REV-019～REV-027共9类OCSP场景对应测试通过；REV-018及REV-028～REV-030仍未运行。加上CRL REV-001～REV-017，当前30类矩阵26类本地合成通过、4类未执行；专项单元测试合计61项（CRL 33 + OCSP 28），这两个计数口径不同。
+- 最终实现提交：`2701fef58d5d1b355acacbde21d1e36abe00a741`；[Knowledge Quality Run 46361927789](https://github.com/rexyll/cnc-knowledge/actions/runs/46361927789) head SHA一致，两个必需Job completed/success。
+- CI结果：全库1116 tests / OK (skipped=40)；CH12数值资源Job通过（143项）；strict knowledge lint 0 errors（22章、212 Markdown、697 internal links、262 entities、240 relationships、427 sources、833 chapter source citations）；CH17离线模拟30项、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- 初始OCSP CI失败保持透明：Run 46361262539的5项失败来自nextUpdate helper没有真实生成缺失字段、共享Responder fixture泄漏和扩展错误路径分类；Run 46361457730的2项失败来自classmethod测试构造器仍读取类级Responder fixture。已改为显式Responder证书/密钥fixture、区分缺失值哨兵、精确分类critical扩展并强化producedAt检查；Run 46361588985通过第一轮夹具修复，进一步增加KeyUsage/OCSPNoCheck门禁后由Run 46361927789最终通过。失败运行未覆盖或删除。
+
+### 10.3 明确限制
+
+- CRL/OCSP都只支持单个直接固定CA的窄信任域，不是通用多级X.509路径构建器，也未连接TimeEvidenceVerifier/ProviderAdapter。
+- 不实现根密钥失陷事件的可信时间登记、历史批量重评、CRL/OCSP冲突裁决、不可变原始证据bundle归档/read-back、快照篡改检测和外部审计链。
+- OCSPNoCheck意味着本profile不独立检查委派Responder证书撤销；这项限制必须进入后续生产policy审批，不允许默认为任意Responder可用。
+- 本地合成证书和状态响应不代表真实TSA、生产PKI、可信UTC、法律效力或qualified timestamp合规。
+
+**当前状态：** TAI-05的Direct Complete CRL与严格离线OCSP两个子切片已通过本地CI；REV-001～REV-017及REV-019～REV-027共26类矩阵场景通过。REV-018 Root key compromise、REV-028 CRL/OCSP conflict、REV-029 raw evidence binding、REV-030 policy snapshot mutation仍未执行。TAI-05整体IN_PROGRESS；R111-11继续BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。

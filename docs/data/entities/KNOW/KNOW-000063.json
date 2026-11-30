@@ -7,7 +7,7 @@
     "Round111-TAI-05",
     "Historical TSA certificate status validation"
   ],
-  "description": "定义RFC 3161 TSA signer证书在genTime±Accuracy区间的CRL/OCSP撤销状态验证、历史信任策略快照、密钥失陷回溯、证据原始字节绑定和离线验证边界；当前仅为任务方案，尚未实现或生产验收。",
+  "description": "定义RFC 3161 TSA signer证书在genTime±Accuracy区间的CRL/OCSP撤销状态验证、历史信任策略快照、密钥失陷回溯和证据原始字节绑定；当前已通过本地Direct Complete CRL及严格离线OCSP测试，仍非生产PKI验证。",
   "primary_chapter": "CH17",
   "related_chapters": [
     "CH15",
@@ -40,15 +40,16 @@
   "valid_to": null,
   "source_ids": [
     "SRC-000429",
-    "SRC-000430"
+    "SRC-000430",
+    "SRC-000431"
   ],
   "attributes": {
     "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-validation-and-historical-trust.md",
-    "article_version": "0.2",
+    "article_version": "0.3",
     "reviewed_on": "2026-11-30",
-    "content_scope": "Local offline direct-issuer complete CRL verifier and minimal immutable TrustPolicySnapshot implemented; OCSP, root key-compromise replay, evidence archive and production validation remain pending",
+    "content_scope": "Local offline direct-issuer complete CRL verifier and strict nonce-bound OCSP verifier implemented with a minimal immutable TrustPolicySnapshot; long-term history, root key-compromise replay, evidence archive and production validation remain pending",
     "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-evidence-v1.csv",
     "asset_id": "ASSET-000109"
   },
-  "notes": "REV-001 through REV-017 are local synthetic CRL/trust-snapshot test passes; REV-018 through REV-030 remain not run. Direct-issuer profile only; no multilevel chain builder, real TSA, production PKI or OCSP verifier."
+  "notes": "REV-001..REV-017 and REV-019..REV-027 are local synthetic test passes (26/30 scenario rows total). REV-018 and REV-028..REV-030 remain not run. Direct pinned issuer only; delegated OCSP responder requires CA-issued non-critical OCSPNoCheck because no separate responder revocation evidence is supplied. No multi-level path builder, real TSA or production PKI validation."
 }

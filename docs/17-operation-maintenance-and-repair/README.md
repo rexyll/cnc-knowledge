@@ -994,3 +994,13 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - **最终CI：** [Knowledge Quality Run 46360481223](https://github.com/rexyll/cnc-knowledge/actions/runs/46360481223)两个必需Job成功：全库1088 tests/40 skipped，CH12 143项，strict lint 0 errors，CH17离线30/0失败且无外部连接/业务写入。
 - **标准依据：** RFC 5280（SRC-000429）及RFC 6960（SRC-000430）；实现与后续OCSP阶段需复核适用更新、勘误及密码库API。
 - **限制：** 不访问CDP/AIA/OCSP网络端点，不连接真实TSA/PKI，不使用系统默认根；不证明生产PKI、法律效力或qualified timestamp服务。TAI-05整体IN_PROGRESS，R111-11继续BLOCKING。
+
+
+## Round111-TAI-05 — OCSP实现切片更新（KNOW-000063 / ASSET-000109）
+
+- **OCSP实现：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_ocsp_verifier.py`，本地只读DER验证；严格绑定单一SHA-256 CertID、request/response nonce、单SingleResponse、thisUpdate/nextUpdate、producedAt、ResponderID、签名、证书用途及TrustPolicySnapshot。
+- **Responder限制：** 直接CA签名要求digitalSignature KeyUsage；delegated responder需issuer直接签发、OCSPSigning EKU、digitalSignature、AKI/SKI一致、证书在producedAt有效且嵌入一次。因为未提供独立Responder撤销证据，委派证书必须含CA签发的非关键OCSPNoCheck；缺失时fail-closed。
+- **Nonce标准：** RFC 9654登记为SRC-000431。本地profile为32..128 octets且精确回显，是比通用互操作更严格的选择，不代表所有合规Responder都回显更长nonce。
+- **测试与矩阵：** OCSP专项28/28、CRL专项33/33，合计61项单测通过；REV-019～REV-027本地合成通过。累计REV-001～REV-017及REV-019～REV-027共26/30类矩阵场景通过，REV-018及REV-028～REV-030仍未执行。
+- **最终CI：** [Knowledge Quality Run 46361927789](https://github.com/rexyll/cnc-knowledge/actions/runs/46361927789)两个必需Job成功：全库1116 tests/40 skipped，CH12 143 tests，strict lint 0 errors，CH17离线模拟30/0失败且无外部连接/业务写入。
+- **边界：** 仅本地合成CA/Responder；direct pinned issuer profile，不是通用证书链构建器；不访问OCSP/CDP/AIA网络，不连接真实TSA/Provider。NoCheck并不等于已经独立查询Responder撤销状态。Root compromise历史重评、证据冲突、原始证据归档/read-back及Provider集成仍待完成。

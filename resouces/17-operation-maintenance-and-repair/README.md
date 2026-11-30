@@ -824,3 +824,11 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - REV-001～REV-017 / 17类CRL和历史快照场景标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；REV-018～REV-030（Root key compromise、OCSP、证据冲突和归档）仍PROPOSED_NOT_APPROVED / NOT_RUN。
 - 相关方案：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-revocation-validation-and-historical-trust.md`；实体KNOW-000063；来源SRC-000429/RFC 5280、SRC-000430/RFC 6960。
 - 实现只接受TSA leaf与CRL均由一个直接固定CA签发的窄profile；没有多级证书链构建、OCSP verifier、Provider接入或生产PKI验证。无外部TSA/CDP/AIA/OCSP网络请求。
+
+
+## Round111-TAI-05 — OCSP离线验证切片更新（ASSET-000109）
+
+- 新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_ocsp_verifier.py`及28项OCSP专项测试；与既有33项CRL专项测试合计61项通过[Knowledge Quality Run 46361927789](https://github.com/rexyll/cnc-knowledge/actions/runs/46361927789)。
+- REV-019～REV-027九类OCSP场景已标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；与REV-001～REV-017合计26/30类场景通过。REV-018及REV-028～REV-030仍PROPOSED_NOT_APPROVED / NOT_RUN。
+- nonce本地策略依据RFC 9654来源SRC-000431：32..128字节、精确回显；比通用互操作更严格。delegated responder要求CA签发的非关键OCSPNoCheck，因为当前接口不接收独立Responder撤销证据。
+- 仅本地合成DER和固定直接CA；没有网络OCSP、CDP/AIA、真实TSA/PKI、多级证书链或生产验证。

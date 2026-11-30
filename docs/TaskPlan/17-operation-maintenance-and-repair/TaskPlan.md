@@ -2167,3 +2167,15 @@
 - 通过[Knowledge Quality Run 46360481223](https://github.com/rexyll/cnc-knowledge/actions/runs/46360481223)：全库1088 tests/40 skipped；CRL专项33项通过；CH12数值资源143项通过；strict knowledge lint 0 errors；CH17离线模拟30/0失败、无外部连接和业务写入。REV-001～REV-017标记本地合成通过，REV-018～REV-030保持PROPOSED_NOT_APPROVED / NOT_RUN。
 - **CI失败与修复记录：** 前一提交Run 46360217310只有既有C2并发恢复测试失败，原因是SQLite `get_request()`用多条独立SELECT读取request row及append-only audit chain，查询间的并发提交可能导致混合快照。修复提交`9ed4cc18d95c1da8617a6c74911ee8ce5f38aecc`在同一只读事务快照执行完整读取，并增加回归测试；最终Run 46360481223通过。失败运行保留，不覆盖。
 - **边界：** 目前不包含OCSP、Root key compromise事件重评、多级CA链、历史撤销事件治理、Token/request/CRL原始证据bundle归档、冲突裁决和Provider Adapter接入。CRL GOOD只是给定直接CA、CRL scope与时间窗口下的局部结论；不代表生产PKI或真实TSA验证。TAI-05整体继续IN_PROGRESS。
+
+
+### Round111-TAI-05实施切片二 — Strict Offline OCSP verifier（2026-11-30）
+
+- 新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_ocsp_verifier.py`与28项专项测试`tests/test_spare_parts_provider_grant_floor_witness_time_authority_ocsp_verifier.py`；本地生成issuer/TSA/delegated responder证书、OCSP request/response DER，不使用网络。
+- profile固定单SHA-256 CertID、单Request/SingleResponse、nonce 32..128字节并精确回显、SUCCESSFUL状态、`[thisUpdate,nextUpdate)`覆盖完整genTime±Accuracy，producedAt在状态窗口与历史TrustPolicySnapshot覆盖范围内；直接CA签名需要digitalSignature KeyUsage。
+- delegated responder只接受issuer直接签发且嵌入一次、producedAt时有效、OCSPSigning EKU/digitalSignature/AKI-SKI匹配，并强制非关键OCSPNoCheck。当前不输入Responder独立撤销证据；OCSPNoCheck是CA的“不单独检查Responder撤销”声明，不等于本系统完成了撤销查询。
+- RFC 9654 nonce要求与本地profile边界已记录于SRC-000431：本地profile采用32..128字节和精确回显；部分长nonce响应可不回显，因此该profile intentionally stricter，不承诺兼容所有合规Responder。
+- **CI验收：** [Knowledge Quality Run 46361927789](https://github.com/rexyll/cnc-knowledge/actions/runs/46361927789)，对应提交`2701fef58d5d1b355acacbde21d1e36abe00a741`，两个必需Job均success；全库1116 tests / 40 skipped；CRL/OCSP专项61 tests（33+28）均通过；CH12数值资源143项通过；strict lint 0 errors；CH17离线模拟30/0失败，无外部连接、无业务写入。
+- **矩阵状态：** REV-019～REV-027共9类OCSP场景通过；结合REV-001～REV-017，ASSET-000109的30类验收场景累计26类本地合成通过。REV-018及REV-028～REV-030继续PROPOSED_NOT_APPROVED / NOT_RUN。
+- **失败透明：** Run 46361262539的5项失败来自nextUpdate fixture默认值、共享Responder fixture状态污染和扩展错误分类；Run 46361457730的2项失败是classmethod构造器未使用实例属性。已修复fixture哨兵和显式Responder cert/key传参；Run 46361588985通过第一轮修复。之后加入issuer digitalSignature和delegated OCSPNoCheck门禁，由Run 46361927789最终通过；失败运行保留。
+- **边界：** 仍为直接固定CA窄profile，不是多级X.509路径构建器；无Responder独立撤销查询、Root key compromise历史重评、CRL/OCSP冲突处理、原始证据bundle/read-back和Provider Adapter接入。TAI-05整体继续IN_PROGRESS。
