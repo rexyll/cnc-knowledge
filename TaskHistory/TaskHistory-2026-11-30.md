@@ -105,3 +105,14 @@
 - **CI最终验收：** [Knowledge Quality Run 46350378435](https://github.com/rexyll/cnc-knowledge/actions/runs/46350378435)对应最终实现提交`e8cb36f8fbb892ba5a8e5346e1a35563dc722908`，两个必需Job均success。全库1054 tests / OK (skipped=40)；新增RFC 3161 15项全部PASS；CH12 143 tests通过；strict knowledge lint 0 errors / 5 warnings；CH17离线模拟30项、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - **失败透明记录：** 首轮扩大负向测试时Run 46350179109因asn1crypto动态TSTInfo OctetString字段错误使用字节赋值而ERROR；改为通过ParsableOctetString的ASN.1对象赋值后，Run 46350291384仍因旧解析对象缓存而未真正改变Accuracy，测试未触发拒绝分支；最终将重新编码后的TSTInfo ASN.1对象直接赋回encapsulated content，Run 46350378435通过。两次失败均保留，不覆盖。
 - **状态边界：** 子任务DONE只代表本地真实DER/CMS结构与OpenSSL签名/显式信任根验证原型。未验证CRL/OCSP/历史撤销、可信UTC溯源/holdover、全局serial唯一、真实Provider C1/C2、HSM、分布式证据归档或生产Root/Anchor。R111-11继续BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。
+
+
+## Round111-TAI-05 — TSA证书撤销证据与历史信任策略任务规划（2026-11-30T12:37:00+08:00）
+
+- **基线：** 仅在main分支继续；开始HEAD为`51ef7135877daff997dc33399552a112a5ff5de7`，仓库当时仅有main分支。
+- **前置审查：** 审核TAI-04的DER/CMS解析、OpenSSL签名和显式CA路径边界；确认其明确未实现CRL/OCSP与历史撤销证据。
+- **标准依据：** RFC 5280（SRC-000429）定义CRL字段、issuer、thisUpdate/nextUpdate、revocationDate和CRL处理；RFC 6960（SRC-000430）区分OCSP thisUpdate、nextUpdate、producedAt、revocationTime及Responder授权。实现时需复核适用更新、勘误和密码库当前API。
+- **方案决策：** 时间判断使用Token的genTime±Accuracy区间；首轮仅接受完整direct CRL、带request nonce且CertID精确匹配的OCSP响应；delta/indirect/部分scope CRL、Unknown、过期/缺失历史快照、冲突证据及未授权Responder均fail-closed。
+- **历史治理：** 新增不可变TrustPolicySnapshot规划，按签发时间和证据时间选择信任根/算法/撤销policy版本；正常过期/轮换与key compromise回溯分开处理，invalidityDate/compromise effective time可触发历史重评。
+- **交付：** 新增TAI-05方案文档、KNOW-000063、SRC-000429/430、ASSET-000109（30项故障矩阵），同步CH17与Root TaskPlan、README、资源索引和实体登记。
+- **状态：** 本组提交只完成计划与资源登记；没有撤销验证器代码或测试执行，REV-001～REV-030全部PROPOSED_NOT_APPROVED / NOT_RUN。无外部网络、无真实TSA/PKI。R111-11仍BLOCKING；ADR-111-002/003/004仍PROPOSED / NOT APPROVED。
