@@ -48,7 +48,9 @@ def _initialize_database(path: str, timeout: float, schema: str, version: int) -
         current = int(db.execute("PRAGMA user_version").fetchone()[0])
         if current not in (0, version):
             raise AnchorError("UNSUPPORTED_SCHEMA_VERSION")
-        db.executescript(schema)
+        for statement in schema.split(';'):
+            if statement.strip():
+                db.execute(statement)
         if current == 0:
             db.execute(f"PRAGMA user_version={version}")
         db.execute("COMMIT")
