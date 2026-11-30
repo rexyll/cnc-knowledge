@@ -401,7 +401,7 @@ class RFC3161OpenSSLVerifierTests(unittest.TestCase):
         signed_data = token["content"]
         tst_info = copy.deepcopy(signed_data["encap_content_info"]["content"].parsed)
         tst_info["accuracy"]["millis"] = 1000
-        signed_data["encap_content_info"]["content"] = tst_info.dump()
+        signed_data["encap_content_info"]["content"].set(tst_info.dump())
         modified_token = token.dump()
 
         with self.assertRaisesRegex(TimeAuthorityIntegrityError, "millis is invalid"):
