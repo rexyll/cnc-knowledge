@@ -335,13 +335,29 @@ class PolicyHistoryWitnessSignedReceiptTests(unittest.TestCase):
         self._bootstrap()
         nonce = "a" * 64
         response = self.service.read(POLICY_ID, challenge_nonce=nonce)
-        noncanonical = replace(response, receipt_envelope=response.receipt_envelope + b" ")
         digest = policy_history_witness_service_request_digest("READ", challenge_nonce=nonce, policy_id=POLICY_ID)
-        with self.assertRaises(PolicyHistoryWitnessReceiptError):
-            verify_policy_history_witness_service_response(
-                noncanonical, trust=self.trust, expected_operation="READ", expected_request_digest=digest,
-                expected_challenge_nonce=nonce, expected_policy_id=POLICY_ID, expected_request_id=None,
-            )
+        env = json.loads(response.receipt_envelope)
+        invalid_b64 = dict(env)
+        invalid_b64["signature"] = dict(env["signature"])
+        invalid_b64["signature"]["value_base64"] = "not-base64!"
+        extra_field = dict(env)
+        extra_field["unexpected"] = True
+        malformed = [
+            response.receipt_envelope + b" ",
+            b'{"format":"one","format":"two","claims":{},"signature":{}}',
+            rfc8785.dumps(invalid_b64),
+            rfc8785.dumps(extra_field),
+            b"{",
+            b"x" * (16 * 1024 + 1),
+        ]
+        for raw in malformed:
+            with self.subTest(raw_prefix=raw[:24]):
+                tampered = replace(response, receipt_envelope=raw)
+                with self.assertRaises(PolicyHistoryWitnessReceiptError):
+                    verify_policy_history_witness_service_response(
+                        tampered, trust=self.trust, expected_operation="READ", expected_request_digest=digest,
+                        expected_challenge_nonce=nonce, expected_policy_id=POLICY_ID, expected_request_id=None,
+                    )
 
     def test_get_request_recovers_lost_response_with_a_new_nonce(self):
         _, _, bootstrapped = self._bootstrap(request_id="tai08-original-mutation-001")
