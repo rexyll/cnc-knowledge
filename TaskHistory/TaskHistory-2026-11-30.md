@@ -228,3 +228,13 @@
 - **任务状态：** SQLite本地适配器实现切片完成（DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。这不关闭Round111遗留生产门禁，也不把Round112后续外部Anchor/WORM/HSM/PKI工作认定完成。
 - **安全限制：** SQL触发器不是WORM；SQLite不持有checkpoint/Authority pin/private key；旧备份回滚检测依赖调用方提供真实独立保存的当前checkpoint。无WORM、透明日志、外部Witness、HSM/KMS、真实TSA/PKI、持久化QUARANTINE、断电或灾备认证。
 - **失败记录：** 本次Run 46404138116最终成功；该轮未出现需要代码修复的失败测试。CI中的40项skip属于专用环境集成测试门禁，不计入通过数。
+
+
+## Round113-TAI-07任务登记（2026-11-30）
+
+- **任务：** Time Authority Policy History独立单调Checkpoint Witness契约。
+- **基线：** main `d67f4e418b631a1b9966358a0bda962a2bb82f9b`；无新分支。
+- **设计决定：** 现有Provider Grant Floor External Witness保护的是migration phase/root序列，不直接复用其attestation claims。为Time Authority签名checkpoint定义独立typed witness协议，保存完整checkpoint、单调序号、previous record digest和request idempotency。
+- **计划交付：** Protocol + in-memory fake、SQLite store验证/发布组合函数、17项专项测试、专题文档、ASSET-000114及CH17计划/索引更新。
+- **状态：** IN_PROGRESS；本次先提交计划、协议设计和场景矩阵，随后补实现与CI。尚无测试通过证据，所有TAIWIT场景均NOT_RUN。
+- **生产限制：** 不部署远端服务、WORM/透明日志、mTLS/RBAC、服务端receipt签名或独立故障域；Authority rotation另行设计。

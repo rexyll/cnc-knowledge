@@ -873,3 +873,11 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 
 **ASSET-000113最终验收：** [Knowledge Quality Run 46404138116](https://github.com/rexyll/cnc-knowledge/actions/runs/46404138116)对应提交`94cc475d321ebbc839f0bd6d30f57b8bea6c7835`；TAISQL-001～TAISQL-018共18/18通过。CH17离线模拟30/30、failed=0、external_connections=NO、writes=NO。仅验证本地SQLite参考适配器，不代表WORM、生产防回滚、外部可信Anchor或断电认证。
+
+
+## Round113-TAI-07 — 独立Checkpoint Witness契约（ASSET-000114）
+
+- [Time Authority Policy History独立单调Checkpoint Witness测试矩阵](./provider-grant-floor-witness-time-authority-policy-history-independent-checkpoint-witness-v1.csv) — TAIWIT-001～TAIWIT-017共17项本地合成场景，均待实现和CI验收。
+- 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-independent-checkpoint-witness.md`。
+- 配套实现计划：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py`及其专项测试。
+- 当前仅定义独立Witness API/状态模型；无远端服务、独立故障域、mTLS、服务端签名receipt、WORM或HSM/KMS。

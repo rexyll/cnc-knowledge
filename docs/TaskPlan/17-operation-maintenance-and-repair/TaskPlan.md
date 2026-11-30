@@ -2251,3 +2251,14 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **全库验证：** 1207 tests / 40 skipped；CH12 143 tests；strict knowledge lint 0 errors（217 Markdown、713内部链接、837章节来源引用）。CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - **矩阵：** ASSET-000113的TAISQL-001～TAISQL-018全部标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 - **限制：** 本地SQLite adapter，不是WORM或独立故障域；域外checkpoint和Authority pin必须由调用方独立持有。无外部Anchor、HSM/KMS、真实TSA/PKI、生产隔离账本、断电认证或灾备证明。
+
+
+## Round113-TAI-07 — Time Authority Policy History独立单调Checkpoint Witness契约
+
+- **目标：** 为SQLite历史适配器新增域外单调checkpoint见证接口，防止调用方与SQLite共同回滚旧checkpoint；每个policy记录完整checkpoint签名、独立Witness sequence与前序record digest。
+- **基线：** main `d67f4e418b631a1b9966358a0bda962a2bb82f9b`；仅main，不创建分支。
+- **协议：** explicit Initialize(expected_absent)、linearizable GetHead、AdvanceCAS(expected_sequence, expected_record_digest)、GetRequest(request_id)和审计导出；精确request重放幂等、不同payload重用ID拒绝。
+- **实现：** 新增`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py`，Protocol + volatile fake + SQLite store组合验证/发布入口；新增17项专项单测。
+- **安全边界：** 不复用Provider Grant Floor Witness migration attestation schema；本地fake非生产、非持久化、非独立故障域；生产服务应独立部署、强一致CAS并验证Authority pin与Checkpoint签名；Authority rotation另行审批。
+- **验收：** ASSET-000114 / TAIWIT-001～TAIWIT-017；CI通过前均PROPOSED_NOT_APPROVED / NOT_RUN。
+- **状态：** IN_PROGRESS。

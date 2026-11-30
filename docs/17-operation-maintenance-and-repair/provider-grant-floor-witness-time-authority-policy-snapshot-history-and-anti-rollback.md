@@ -135,3 +135,8 @@ TrustPolicyHistoryAnchorCheckpoint由同一个独立PolicyHistoryAuthority签名
 
 **失败透明：** 初始Run 46395541646的18项测试失败，原因为测试fixture对revision 8/9将max_crl_bytes设置超出profile上限；修复后Run 46395726108仍有14项测试因遗漏SPKI helper定义而失败，另外6项通过。随后补充fixture上限和helper，最终Run 46395950546通过。两个失败运行保留。
 
+
+
+## 10. 后续域外单调Witness
+
+REV-030的checkpoint必须由调用方从历史SQLite回滚域之外固定。Round113-TAI-07为此定义专用[Time Authority Policy History独立单调Checkpoint Witness契约](./provider-grant-floor-witness-time-authority-policy-history-independent-checkpoint-witness.md)。该契约保存完整签名checkpoint，并为其配置独立于policy revision的monotonic sequence、前序record digest、双字段CAS和request idempotency。它不复用Provider Grant Floor migration attestation schema，也不把另一份本地SQLite伪装成独立Witness。当前只计划本地volatile reference fake和测试；远端强一致服务、独立管理/备份域和生产防回滚仍未部署。

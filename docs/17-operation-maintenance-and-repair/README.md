@@ -1052,3 +1052,12 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 
 
 **Round112-TAI-06最终CI验收：** [Knowledge Quality Run 46404138116](https://github.com/rexyll/cnc-knowledge/actions/runs/46404138116)对应main提交`94cc475d321ebbc839f0bd6d30f57b8bea6c7835`，两个必需Job通过；SQLite适配器18/18专项测试通过，全库1207 tests / 40 skipped，CH12 143 tests，strict lint 0 errors（217 Markdown、713 links、837 chapter source citations）；CH17离线模拟30/30、0失败、无外部连接/业务写入。仅本地合成验证；无WORM/外部Anchor/HSM/KMS/真实TSA/PKI或断电认证。
+
+
+## Round113-TAI-07 — Time Authority Policy History独立单调Checkpoint Witness契约
+
+- [独立Checkpoint Witness契约专题](./provider-grant-floor-witness-time-authority-policy-history-independent-checkpoint-witness.md) — 定义Witness服务API、数据模型、sequence/CAS/idempotency、启动恢复及跨SQLite/Witness失败关闭边界。
+- [TAIWIT-001～TAIWIT-017测试矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-independent-checkpoint-witness-v1.csv) — 17项本地合成设计场景，当前PROPOSED_NOT_APPROVED / NOT_RUN。
+- 新模块：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py`；专项测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py`。
+- 既有Provider Grant Floor External Witness继续独立保护原migration intent/phase；本Round不把其attestation claims强行映射成policy revision。
+- **边界：** 当前计划中的InMemory Witness只用于协议测试；无远端service、mTLS、服务端receipt签名、WORM或独立生产故障域。

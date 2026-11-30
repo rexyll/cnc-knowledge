@@ -1950,3 +1950,16 @@
 
 
 **Round112-TAI-06最终本地合成验收（2026-11-30T18:54:10+08:00）：** SQLite适配器18/18专项测试通过；[Knowledge Quality Run 46404138116](https://github.com/rexyll/cnc-knowledge/actions/runs/46404138116)与提交head `94cc475d321ebbc839f0bd6d30f57b8bea6c7835`一致，两个必需Job completed/success。全库1207 tests / 40 skipped，CH12数值资源143 tests通过，strict knowledge lint 0 errors（217 Markdown、713内部链接、837章节来源引用）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。ASSET-000113的TAISQL-001～TAISQL-018均标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。该结果只证明本地合成存储/恢复行为；SQLite触发器不是WORM，checkpoint与Authority pin仍须由调用方独立保存；未完成生产防回滚、HSM/KMS、真实TSA/PKI、断电和灾备验收。
+
+
+## Round113-TAI-07 — Time Authority Policy History独立单调Checkpoint Witness契约
+
+- **目标：** 为Round112-TAI-06 SQLite签名历史链建立类型独立的域外单调Checkpoint Witness契约；持久化完整签名TrustPolicyHistoryAnchorCheckpoint、独立Witness sequence和previous record digest，支持Bootstrap、线性一致CAS、幂等结果查证及旧SQLite备份回滚检测。
+- **开始基线：** main HEAD `d67f4e418b631a1b9966358a0bda962a2bb82f9b`；只在main工作，不创建分支。
+- **架构决策：** 不把现有Provider Grant Floor External Witness Anchor的PREPARED/COMMITTED/FINALIZED attestation claims映射成Time Authority策略revision；新增专用PolicyHistoryCheckpointWitness Protocol，避免跨域复用业务语义。Witness sequence与policy revision分离。
+- **实现范围：** 新增独立Witness Protocol、InMemory本地fake和SQLite store组合入口；checkpoint必须先由本地完整历史验证；新checkpoint通过expected sequence + expected record digest CAS后才可标记已锚定；read/restore始终以Witness返回的完整签名checkpoint驱动REV-030验证。
+- **信任边界：** 生产Witness必须在与策略SQLite独立的管理/备份/故障域，具备强一致CAS、服务端认证和持久request receipt。当前fake仅进程内内存，不是生产Witness；两份SQLite或同主机两进程不是独立防回滚证明。PolicyHistoryAuthority轮换需单独协议，本轮拒绝自动切换。
+- **非目标：** 不实现远端服务/网络客户端、WORM/透明日志、HSM/KMS、生产PKI/TSA、Witness自身的上层防回滚或灾备验收；不修改Provider Grant Floor EWA协议，不改变R111 ADR审批。
+- **交付：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_witness.py`、专项测试、专题文档、ASSET-000114矩阵及CH17任务计划/索引/历史更新。
+- **验收：** 覆盖签名/Authority pin、explicit bootstrap、sequence CAS、digest CAS、request idempotency、checkpoint单调性、Authority轮换拒绝、SQLite ahead/rollback、并发CAS；执行全库Knowledge Quality、CH12和strict lint。通过状态只可记为LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **状态：** IN_PROGRESS。
