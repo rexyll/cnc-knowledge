@@ -2121,3 +2121,15 @@
 - **验收：** Knowledge Quality Run [46459207885](https://github.com/rexyll/cnc-knowledge/actions/runs/46459207885) 对应实现提交 `d59746ffc2594ad651e784db62a18d14e39c580e`；两个必需Job均completed/success。全库1326 tests / 40 skipped；CH12数值资源测试143/143通过；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO；知识结构/数据质量0 errors、5 warnings；严格知识校验0 errors（22 chapters、227 Markdown、735 internal links、262 entities、240 relationships、428 sources、837 chapter source citations）。
 - **结论：** TAICPS-001～TAICPS-010对应10项专项测试随全库单测通过；仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。SQLite/WAL/备份共同快照回滚边界仍然存在；不属于生产anti-rollback。
+
+
+## Round121-TAI-16 — Remote Witness服务API契约与客户端协议参考切片（2026-12-01）
+
+- **目标：** 定义独立远端Witness服务API与客户端安全调用契约，验证线性一致读、Root CAS、durable request idempotency、Continuity双确认和unknown outcome恢复。
+- **基线：** main @ 10c8842f4df5851a85c1fbefdbf9ba978476aa88；严格main-only，不创建新分支。
+- **API：** GetHead、Initialize、AdvanceCAS、GetRequest、GetAudit、GetTrustStatus；所有安全读取要求LINEARIZABLE。
+- **信任边界：** API Gateway从mTLS peer certificate确定principal；deny-by-default RBAC/ABAC；Root quorum、独立Root Continuity Anchor、immutable archive、HSM/KMS Receipt Signer和域外Trust Registry各自职责分离。
+- **协议实现：** 新增transport-neutral RemoteWitnessTransport Protocol、receipt验签客户端与单进程conformance fake；fake不得被称为远端服务或生产线性一致实现。
+- **测试：** ASSET-000124 / TAIRPC-001～TAIRPC-015，覆盖CAS/幂等/并发、丢响应按原request ID恢复、Continuity未确认提交、service/namespace/epoch pin、receipt签名/nonce和授权错误。
+- **安全限制：** 不部署网络服务、mTLS/RBAC、quorum、独立Continuity/WORM/HSM/KMS、跨故障域备份/灾备；生产门槛未通过前不可标记为production ready。
+- **验收：** 专项测试、全库测试、严格知识检查及CH12/CH17必需CI通过后，标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

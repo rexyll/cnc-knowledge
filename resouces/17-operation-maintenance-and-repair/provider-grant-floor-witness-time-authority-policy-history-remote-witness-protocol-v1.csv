@@ -1,0 +1,16 @@
+scenario_id,threat_or_behavior,stimulus,expected_result,status,evidence,notes
+TAIRPC-001,Linearizable empty head,Read a namespace before bootstrap,Authenticated LINEARIZABLE EMPTY response with nonce-bound receipt,PROPOSED_NOT_APPROVED / NOT_RUN,,In-process fake only
+TAIRPC-002,Advance CAS successor,Submit sequence N+1 with exact prior digest,One committed successor and matching Root/Continuity receipt,PROPOSED_NOT_APPROVED / NOT_RUN,,Does not prove distributed consensus
+TAIRPC-003,Stale CAS,Submit outdated expected sequence or prior digest,CAS_CONFLICT with no second commit,PROPOSED_NOT_APPROVED / NOT_RUN,,Single-process concurrency fixture
+TAIRPC-004,Exact idempotent replay,Repeat same request ID/digest/envelope,Original committed outcome returned without new position,PROPOSED_NOT_APPROVED / NOT_RUN,,No request ID rotation
+TAIRPC-005,Request ID reuse,Repeat request ID with a different digest/envelope,IDEMPOTENCY_KEY_REUSE and no mutation,PROPOSED_NOT_APPROVED / NOT_RUN,,Durable tombstone is a production requirement
+TAIRPC-006,Lost AdvanceCAS response,Drop response after Root and Continuity commit,GetRequest with original ID resolves original terminal result,PROPOSED_NOT_APPROVED / NOT_RUN,,No speculative success
+TAIRPC-007,Root commit without Continuity,Disable Continuity after Root commit,COMMIT_UNACKNOWLEDGED; never return COMMITTED,PROPOSED_NOT_APPROVED / NOT_RUN,,Resume only after exact proof is available
+TAIRPC-008,Wrong namespace or epoch,Call service using another namespace/generation/epoch,NAMESPACE_OR_EPOCH_MISMATCH,PROPOSED_NOT_APPROVED / NOT_RUN,,Namespace generation is immutable
+TAIRPC-009,Wrong service trust pin,Verify response with another service key/identity,Receipt verification fails closed,PROPOSED_NOT_APPROVED / NOT_RUN,,Pin is provisioned out of band
+TAIRPC-010,Receipt tampering,Modify signed claims or signature,Receipt verification fails closed,PROPOSED_NOT_APPROVED / NOT_RUN,,Canonical JSON and Ed25519
+TAIRPC-011,Nonce replay,Replay a receipt from a prior client call,Fresh challenge nonce mismatch,PROPOSED_NOT_APPROVED / NOT_RUN,,Client-generated 256-bit nonce
+TAIRPC-012,Concurrent CAS,Two clients advance the same prior head simultaneously,Exactly one succeeds and the loser receives CAS_CONFLICT,PROPOSED_NOT_APPROVED / NOT_RUN,,Local mutex is not cross-host proof
+TAIRPC-013,Unauthorized principal,Call API without permitted principal mapping,PERMISSION_DENIED without mutation,PROPOSED_NOT_APPROVED / NOT_RUN,,Fake principal is not mTLS authentication
+TAIRPC-014,Continuity outage recovery,Restore Continuity and query original request,Original Root commit is proven and acknowledged exactly once,PROPOSED_NOT_APPROVED / NOT_RUN,,No cached success receipt
+TAIRPC-015,Stale follower read,Serve a stale GetHead response for a security decision,Client rejects any response not marked LINEARIZABLE,PROPOSED_NOT_APPROVED / NOT_RUN,,Fake marks all valid reads linearizable

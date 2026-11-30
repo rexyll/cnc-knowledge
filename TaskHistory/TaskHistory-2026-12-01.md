@@ -16,3 +16,15 @@
 - **矩阵：** ASSET-000123 / TAICPS-001～TAICPS-010已标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，证据为Run 46459207885和实现提交。
 - **安全边界：** 测试明确证明共同恢复内部一致的旧SQLite快照会回退当前head且本地适配器无法识别；没有外部单调Witness、远端quorum、WORM、独立备份域、HSM/KMS或生产部署。
 - **完成结论：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round121-TAI-16 — Remote Witness服务API契约与客户端协议参考切片
+
+- **登记时间：** 2026-12-01T17:20:00+08:00（Asia/Shanghai）。
+- **分支基线：** main @ 10c8842f4df5851a85c1fbefdbf9ba978476aa88；不创建分支。
+- **目标：** 将Round116外部单调Root/Continuity设计转化为最小远端服务API契约，并验证客户端receipt、线性读标记、CAS、request ID幂等及unknown outcome恢复规则。
+- **范围：** GetHead、Initialize、AdvanceCAS、GetRequest、GetAudit、GetTrustStatus API契约；mTLS peer identity/RBAC边界；Root提交+Continuity proof双确认；nonce绑定Ed25519 receipt；错误语义和生产门槛。
+- **实现：** 新增transport-neutral RemoteWitnessTransport Protocol、RemoteWitnessProtocolClient和InMemoryRemoteWitnessServiceFake。Fake仅用于协议一致性测试，不实现网络服务、跨主机linearizability或独立故障域。
+- **测试矩阵：** ASSET-000124 / TAIRPC-001～TAIRPC-015，覆盖成功CAS、冲突、幂等、丢响应恢复、Continuity中断、身份/信任pin、签名篡改和并发单赢家。
+- **交付文档：** CH17远端服务契约、资源CSV矩阵、TaskPlan、TaskHistory及README/ASSET-INDEX同步。
+- **边界：** 未部署HTTP/gRPC服务端、真实mTLS/RBAC、Root quorum、独立Continuity、WORM、HSM/KMS或远端灾备；未获得生产审批。状态IN_PROGRESS，专项测试与CI待验收。
