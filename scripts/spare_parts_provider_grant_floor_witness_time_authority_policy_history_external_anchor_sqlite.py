@@ -301,6 +301,11 @@ class SQLiteClientRequestJournal:
         request_bytes BLOB NOT NULL, state TEXT NOT NULL,
         root_position INTEGER, continuity_position INTEGER
     );
+    CREATE TABLE IF NOT EXISTS anchor_client_recovery_audit(
+        audit_position INTEGER PRIMARY KEY,
+        request_id TEXT NOT NULL, event TEXT NOT NULL, details_json TEXT NOT NULL,
+        previous_digest TEXT NOT NULL, event_digest TEXT NOT NULL UNIQUE
+    );
     """
 
     def __init__(self, database: str | Path, timeout: float = 15.0) -> None:
@@ -376,6 +381,73 @@ class SQLiteClientRequestJournal:
             raise
         finally:
             db.close()
+
+    def append_recovery_audit(self, request_id: str, event: str,
+                               details: Optional[dict] = None) -> dict:
+        """Persist one hash-chained local recovery event (not WORM)."""
+        if not request_id or not event:
+            raise AnchorError("INVALID_RECOVERY_AUDIT_EVENT")
+        details = details or {}
+        details_json = canonical_bytes(details).decode("utf-8")
+        db = _connect(self.database, self.timeout)
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            last = db.execute(
+                "SELECT audit_position,event_digest FROM anchor_client_recovery_audit "
+                "ORDER BY audit_position DESC LIMIT 1").fetchone()
+            position = int(last["audit_position"]) + 1 if last else 1
+            previous = str(last["event_digest"]) if last else _ZERO
+            payload = {"audit_position": position, "request_id": request_id,
+                       "event": event, "details_json": details_json,
+                       "previous_digest": previous}
+            event_digest = digest("TAI-RECOVERY-AUDIT-v1", canonical_bytes(payload))
+            db.execute("""INSERT INTO anchor_client_recovery_audit
+                VALUES(?,?,?,?,?,?)""",
+                (position, request_id, event, details_json, previous, event_digest))
+            db.execute("COMMIT")
+            return {**payload, "event_digest": event_digest,
+                    "details": json.loads(details_json)}
+        except Exception:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise
+        finally:
+            db.close()
+
+    def get_recovery_audit(self, request_id: Optional[str] = None) -> list[dict]:
+        db = _connect(self.database, self.timeout)
+        try:
+            if request_id is None:
+                rows = db.execute(
+                    "SELECT * FROM anchor_client_recovery_audit ORDER BY audit_position").fetchall()
+            else:
+                rows = db.execute(
+                    "SELECT * FROM anchor_client_recovery_audit WHERE request_id=? "
+                    "ORDER BY audit_position", (request_id,)).fetchall()
+            return [{"audit_position": int(row["audit_position"]),
+                     "request_id": str(row["request_id"]), "event": str(row["event"]),
+                     "details": json.loads(row["details_json"]),
+                     "details_json": str(row["details_json"]),
+                     "previous_digest": str(row["previous_digest"]),
+                     "event_digest": str(row["event_digest"])} for row in rows]
+        finally:
+            db.close()
+
+    def verify_recovery_audit(self) -> dict:
+        """Verify the complete local audit hash chain and contiguous positions."""
+        entries = self.get_recovery_audit()
+        previous = _ZERO
+        for position, entry in enumerate(entries, 1):
+            payload = {"audit_position": position, "request_id": entry["request_id"],
+                       "event": entry["event"], "details_json": entry["details_json"],
+                       "previous_digest": previous}
+            expected = digest("TAI-RECOVERY-AUDIT-v1", canonical_bytes(payload))
+            if (entry["audit_position"] != position or
+                    entry["previous_digest"] != previous or
+                    entry["event_digest"] != expected):
+                raise AnchorError("RECOVERY_AUDIT_CHAIN_INVALID")
+            previous = entry["event_digest"]
+        return {"valid": True, "entries": len(entries), "head_digest": previous}
 
     def get(self, request_id: str) -> Optional[dict]:
         db = _connect(self.database, self.timeout)

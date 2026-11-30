@@ -128,5 +128,161 @@ class ExternalAnchorRecoveryTests(unittest.TestCase):
         self.assertEqual(self.coordinator.recover("req-1")["status"],"RECOVERED_ACKNOWLEDGED")
 
 
+    def _append_sequential_request(self, request_id, sequence, previous_digest):
+        rd = self.journal.prepare(request_id, {"action": "advance", "id": request_id})
+        record_digest = f"{sequence:064x}"
+        envelope_digest = digest("TAI-EXTERNAL-ENVELOPE-v1", f"env-{request_id}".encode())
+        commit = Commit(1, sequence, request_id, rd, record_digest,
+                        envelope_digest, previous_digest, sequence)
+        self.root.append_cas(commit, expected_sequence=sequence - 1,
+                             expected_record_digest=previous_digest, expected_epoch=1)
+        return commit
+
+    def _reopen_coordinator(self, failpoint=None):
+        self.root = SQLiteExternalMonotonicRoot(self.root_path, "root-A")
+        self.cont = SQLiteRootContinuityAnchor(self.cont_path, "continuity-A")
+        self.journal = SQLiteClientRequestJournal(self.journal_path)
+        self.coordinator = ExternalAnchorRecoveryCoordinator(
+            self.root, self.cont, self.journal, failpoint=failpoint)
+
+    def test_multi_request_recovery_backfills_all_preceding_proofs(self):
+        c1 = self._append_sequential_request("req-1", 1, self.zero)
+        c2 = self._append_sequential_request("req-2", 2, c1.record_digest)
+        c3 = self._append_sequential_request("req-3", 3, c2.record_digest)
+        result = self.coordinator.recover("req-3")
+        self.assertEqual(result["root_position"], 3)
+        self.assertEqual([p.root_position for p in self.cont.get_proofs()], [1, 2, 3])
+        for request_id in ("req-1", "req-2"):
+            self.assertEqual(self.coordinator.recover(request_id)["status"],
+                             "RECOVERED_ACKNOWLEDGED")
+
+    def test_failpoint_after_root_commit_found_is_restart_safe(self):
+        self.prepare_commit()
+        def fail(name):
+            if name == "after_root_commit_found":
+                raise RuntimeError("simulated process crash")
+        self.coordinator.failpoint = fail
+        with self.assertRaisesRegex(RuntimeError, "simulated process crash"):
+            self.coordinator.recover("req-1")
+        self.assertEqual(self.journal.get("req-1")["state"], "PREPARED")
+        self._reopen_coordinator()
+        self.assertEqual(self.coordinator.recover("req-1")["status"],
+                         "RECOVERED_ACKNOWLEDGED")
+
+    def test_failpoint_after_journal_root_committed_is_restart_safe(self):
+        self.prepare_commit()
+        def fail(name):
+            if name == "after_journal_root_committed":
+                raise RuntimeError("simulated process crash")
+        self.coordinator.failpoint = fail
+        with self.assertRaises(RuntimeError):
+            self.coordinator.recover("req-1")
+        self.assertEqual(self.journal.get("req-1")["state"], "ROOT_COMMITTED")
+        self._reopen_coordinator()
+        self.assertEqual(self.coordinator.recover("req-1")["status"],
+                         "RECOVERED_ACKNOWLEDGED")
+
+    def test_failpoint_after_continuity_append_is_restart_safe(self):
+        self.prepare_commit()
+        def fail(name):
+            if name == "after_continuity_append:1":
+                raise RuntimeError("simulated process crash")
+        self.coordinator.failpoint = fail
+        with self.assertRaises(RuntimeError):
+            self.coordinator.recover("req-1")
+        self.assertEqual(len(self.cont.get_proofs()), 1)
+        self._reopen_coordinator()
+        self.assertEqual(self.coordinator.recover("req-1")["status"],
+                         "RECOVERED_ACKNOWLEDGED")
+
+    def test_failpoint_before_acknowledgement_is_restart_safe(self):
+        self.prepare_commit()
+        def fail(name):
+            if name == "before_journal_acknowledged":
+                raise RuntimeError("simulated process crash")
+        self.coordinator.failpoint = fail
+        with self.assertRaises(RuntimeError):
+            self.coordinator.recover("req-1")
+        self.assertEqual(self.journal.get("req-1")["state"], "ROOT_COMMITTED")
+        self._reopen_coordinator()
+        self.assertEqual(self.coordinator.recover("req-1")["status"],
+                         "RECOVERED_ACKNOWLEDGED")
+
+    def test_failpoint_after_acknowledgement_is_idempotent(self):
+        self.prepare_commit()
+        def fail(name):
+            if name == "after_journal_acknowledged":
+                raise RuntimeError("simulated process crash")
+        self.coordinator.failpoint = fail
+        with self.assertRaises(RuntimeError):
+            self.coordinator.recover("req-1")
+        self.assertEqual(self.journal.get("req-1")["state"], "ACKNOWLEDGED")
+        self._reopen_coordinator()
+        self.assertEqual(self.coordinator.recover("req-1")["status"],
+                         "ALREADY_ACKNOWLEDGED")
+
+    def test_recovery_audit_is_persistent_and_hash_chained(self):
+        self.prepare_commit()
+        self.coordinator.recover("req-1")
+        audit = self.journal.verify_recovery_audit()
+        self.assertTrue(audit["valid"])
+        self.assertGreaterEqual(audit["entries"], 5)
+        self._reopen_coordinator()
+        self.assertTrue(self.journal.verify_recovery_audit()["valid"])
+        events = [x["event"] for x in self.journal.get_recovery_audit("req-1")]
+        self.assertIn("ROOT_COMMIT_FOUND", events)
+        self.assertIn("CONTINUITY_PROOF_APPENDED", events)
+        self.assertIn("JOURNAL_ACKNOWLEDGED", events)
+
+    def test_recovery_audit_tampering_is_detected(self):
+        self.prepare_commit()
+        self.coordinator.recover("req-1")
+        import sqlite3
+        con = sqlite3.connect(self.journal_path)
+        con.execute("UPDATE anchor_client_recovery_audit SET event='ALTERED' "
+                    "WHERE audit_position=1")
+        con.commit()
+        con.close()
+        with self.assertRaisesRegex(AnchorError, "RECOVERY_AUDIT_CHAIN_INVALID"):
+            self.journal.verify_recovery_audit()
+
+    def test_coordinated_database_snapshot_rollback_is_not_detectable(self):
+        import shutil
+        import sqlite3
+        snapshot = self.tmp.name + "/snapshot"
+        Path(snapshot).mkdir()
+        self.prepare_commit("req-1", {"id": "req-1"})
+        self.coordinator.recover("req-1")
+        for db_path in (self.root_path, self.cont_path, self.journal_path):
+            con = sqlite3.connect(db_path)
+            con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            con.close()
+            shutil.copy2(db_path, Path(snapshot) / db_path.name)
+
+        c1 = self.root.get_commits()[0]
+        rd2 = self.journal.prepare("req-2", {"id": "req-2"})
+        c2 = Commit(1, 2, "req-2", rd2, "b"*64, "d"*64,
+                    c1.record_digest, 2)
+        self.root.append_cas(c2, expected_sequence=1,
+                             expected_record_digest=c1.record_digest, expected_epoch=1)
+        self.coordinator.recover("req-2")
+
+        # Close/checkpoint every current database and remove WAL sidecars
+        # before restoring the deliberately older coordinated snapshot.
+        for db_path in (self.root_path, self.cont_path, self.journal_path):
+            con = sqlite3.connect(db_path)
+            con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            con.close()
+            Path(str(db_path) + "-wal").unlink(missing_ok=True)
+            Path(str(db_path) + "-shm").unlink(missing_ok=True)
+            shutil.copy2(Path(snapshot) / db_path.name, db_path)
+        self._reopen_coordinator()
+        self.assertEqual(self.coordinator.recover("req-1")["status"],
+                         "ALREADY_ACKNOWLEDGED")
+        self.assertIsNone(self.journal.get("req-2"))
+        self.assertTrue(self.journal.verify_recovery_audit()["valid"])
+
+
+
 if __name__ == "__main__":
     unittest.main()

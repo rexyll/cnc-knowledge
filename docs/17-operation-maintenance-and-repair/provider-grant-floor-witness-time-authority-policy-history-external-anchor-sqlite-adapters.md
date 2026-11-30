@@ -37,3 +37,12 @@ The coordinator cannot detect coordinated rollback of Root, Continuity and Clien
 ## CI result — Round117-TAI-12
 
 Run 46424610717 completed successfully on commit a8576e5c1d295784e40e4d87d71e67a8d4c6819a. The recovery suite passed 12/12; repository suite 1294 tests / 40 skipped; structure/data checks reported 0 errors and 5 warnings; strict validation reported 0 errors; CH12 numerical resource tests passed. This is local synthetic validation only.
+
+
+## Recovery fault injection and local audit (Round118-TAI-13)
+
+The client journal now stores a monotonically positioned recovery audit log. Each event commits to its position, request ID, event name, canonical details, and previous event digest under the TAI-RECOVERY-AUDIT-v1 domain. The verifier checks contiguous positions and the complete digest chain. The coordinator emits durable milestones for recovery start, Root outcome discovery, client journal transitions, each continuity proof append, pre-ACK, ACK, retryable outcomes, and selected fail-closed rejections.
+
+Deterministic failpoints exercise crashes after Root outcome discovery, after the client ROOT_COMMITTED transition, after each continuity append, immediately before ACK, and immediately after ACK. Restart tests prove that these local states can be resumed idempotently. Multi-request tests verify ordered proof backfill across a contiguous Root prefix.
+
+A dedicated coordinated-snapshot test restores Root, Continuity, and Client Journal together to a mutually consistent earlier snapshot. The old request remains internally consistent and the newer request disappears without detection. This is an explicit limitation, not a test pass for rollback resistance. The audit table is stored in the same Client Journal SQLite file and can itself be rewritten or rolled back with that file; without an independently retained signed checkpoint or external WORM/monotonic service, the hash chain is not immutable or independently trustworthy. All results remain local synthetic validation only.

@@ -1133,3 +1133,15 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 - 新增TAIRC-001～TAIRC-012，覆盖未提交重试、Root已提交未知结果、Continuity补写、幂等、超前/分叉、Root链损坏、已ACK后回滚、身份epoch pin及重启恢复。
 - **限制：** 这仍是同一主机SQLite参考实现。协调器只能检测可观察到的单侧丢失/不一致；Root、Continuity与Journal若被共同回滚到相互一致的旧快照，仍无法识别。无远端quorum、WORM、独立管理员/备份域或生产服务。
 - **状态：** 本地实现切片，TAIRC-001～012经Run 46424610717验收通过；NOT_PRODUCTION_VALIDATION。TAIEA-001～TAIEA-020仍为PROPOSED_NOT_APPROVED / NOT_RUN。
+
+
+### Round118-TAI-13 — Recovery fault injection and hash-chained audit
+
+- 扩展 SQLiteClientRequestJournal：新增本地恢复审计表，按单调审计位置、前序摘要和事件摘要构建哈希链；提供完整读取与链完整性校验接口。
+- 扩展恢复协调器：记录恢复开始、Root提交发现、客户端状态推进、Continuity证明补写、ACK前后及拒绝/可重试事件；审计记录随客户端Journal持久化。
+- 新增可注入故障检查点：Root结果读取后、Journal推进后、每条Continuity证明写入后、ACK之前和ACK之后。故障注入仅供测试，生产默认不配置。
+- 新增重启恢复测试：覆盖多个连续请求的顺序补证、各关键持久化边界中断后重启重入、ACK后崩溃幂等，以及审计日志重启读取与摘要链篡改检测。
+- 新增共同快照回滚边界测试：同时恢复Root、Continuity、Journal旧快照后，系统仍能将旧请求判定为一致状态，却看不到快照之后的新请求；这明确证明本地三库无法独立检测协同回滚。
+- 新增TAIRF-001～TAIRF-012故障注入/审计矩阵，关联ASSET-000121。
+- **安全边界：** 审计链与业务数据库位于同一Journal文件、同一主机和备份域。无外部签名检查点/WORM/独立管理域时，具备局部篡改检测能力，但攻击者可重写或共同回滚整条审计链；不得称为不可篡改审计或生产防回滚。
+- **状态：** 等待本轮CI；NOT_PRODUCTION_VALIDATION。TAIEA-001～TAIEA-020仍为PROPOSED_NOT_APPROVED / NOT_RUN。
