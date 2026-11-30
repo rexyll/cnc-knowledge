@@ -331,3 +331,15 @@
 - **全库：** 1270 tests；CH12数值资源Job success；strict knowledge lint PASS（22 chapters、222 Markdown、728 internal links、262 entities、240 relationships、428 sources、837 chapter source citations，0 errors）。
 - **矩阵：** ASSET-000118 / TAIEM-001～TAIEM-010标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，并关联CI run与commit。
 - **边界：** 所有组件仍是同进程fakes；没有远端quorum、独立Root/Continuity管理与备份域、WORM、mTLS/RBAC、HSM/KMS或真实灾备。TAIEA-001～TAIEA-020仍PROPOSED_NOT_APPROVED / NOT_RUN。仅协议逻辑本地合成验收，不是生产防回滚证明。
+
+
+## Round117-TAI-11 — Durable Root / Continuity / Client Request Journal Reference Adapters
+
+- **目标：** 在Round116内存参考模型基础上实现跨进程重启可恢复的本地持久化协议切片，分离Root高水位、Continuity证明和客户端精确请求日志。
+- **实现：** `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_external_anchor_sqlite.py`；包含SQLiteExternalMonotonicRoot、SQLiteRootContinuityAnchor、SQLiteClientRequestJournal。
+- **Root：** 固定root_id/generation/epoch；BEGIN IMMEDIATE事务执行sequence + previous digest CAS；commit与request outcome同事务写入；原request ID精确恢复，payload重用冲突拒绝。
+- **Continuity：** 独立SQLite文件保存连续Root position及commit digest；幂等补写、重启后verify、缺口与分叉拒绝。
+- **客户端日志：** 先保存canonical request bytes及digest，再推进PREPARED → ROOT_COMMITTED → ACKNOWLEDGED；重启后按request ID查询Root并恢复Continuity确认。
+- **测试：** ASSET-000119 / TAIDB-001～TAIDB-010；覆盖重启、identity/epoch pin、CAS、幂等、冲突、continuity gap/fork、journal状态顺序及持久化路径。
+- **限制：** Root、Continuity、Client Journal虽然使用不同SQLite文件，但仍在同一主机/管理/备份域；不构成独立故障域、WORM或生产anti-rollback。远端quorum、mTLS/RBAC、HSM/KMS、双人审批、独立备份和灾备未实现。
+- **状态：** 实现已提交；CI待验收。仅本地持久化参考模型，NOT_PRODUCTION_VALIDATION。

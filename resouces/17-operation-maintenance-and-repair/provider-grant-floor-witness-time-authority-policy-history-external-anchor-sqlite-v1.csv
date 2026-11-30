@@ -1,0 +1,11 @@
+scenario_id,threat_or_behavior,stimulus,expected_result,status,evidence,notes
+TAIDB-001,Root process restart,commit and reconstruct adapter,head and exact GetRequest outcome survive restart,PENDING_CI,LOCAL_SQLITE_SYNTHETIC,Single-host only
+TAIDB-002,Root identity rollback,open database with different root_id or epoch,ROOT_IDENTITY_OR_EPOCH_MISMATCH,PENDING_CI,LOCAL_SQLITE_SYNTHETIC,Does not protect DB file rollback
+TAIDB-003,Root CAS stale writer,advance with stale expected sequence/digest,CAS_CONFLICT,PENDING_CI,LOCAL_SQLITE_SYNTHETIC,SQLite writer serialization only
+TAIDB-004,Root idempotent retry,replay exact request after reopen,return original commit,PENDING_CI,LOCAL_SQLITE_SYNTHETIC,Request mapping committed atomically
+TAIDB-005,request ID payload collision,reuse request ID with another digest,IDEMPOTENCY_KEY_REUSE,PENDING_CI,LOCAL_SQLITE_SYNTHETIC,No overwrite
+TAIDB-006,Continuity restart,append proof and reconstruct adapter,proof verifies after restart,PENDING_CI,LOCAL_SQLITE_SYNTHETIC,Separate local DB file
+TAIDB-007,Continuity gap,append Root position with missing predecessor,CONTINUITY_PROOF_INCOMPLETE,PENDING_CI,LOCAL_SQLITE_SYNTHETIC,Fail closed
+TAIDB-008,Continuity fork,reuse Root position with different commit digest,TRUST_DOMAIN_CONFLICT,PENDING_CI,LOCAL_SQLITE_SYNTHETIC,Fail closed
+TAIDB-009,client journal recovery,prepare exact request and reconstruct journal,request bytes and state survive restart,PENDING_CI,LOCAL_SQLITE_SYNTHETIC,No remote client integration
+TAIDB-010,acknowledgement ordering,attempt conflicting or out-of-order state transition,JOURNAL_TRANSITION_CONFLICT,PENDING_CI,LOCAL_SQLITE_SYNTHETIC,Client state machine only

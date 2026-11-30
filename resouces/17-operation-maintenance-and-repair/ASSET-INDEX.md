@@ -255,3 +255,5 @@
 
 
 | provider-grant-floor-witness-time-authority-policy-history-external-anchor-reference-v1.csv | 外部单调锚定本地参考模型测试矩阵 / ASSET-000118 | 项目原创本地合成测试场景 | 2026-11-30 | 本地协议参考模型；非生产服务或独立故障域证明 | CH17 / Round116-TAI-10 / KNOW-000063 | TAIEM-001～TAIEM-010共10/10通过Knowledge Quality Run 46419016168（提交cef69166f4403645fe1a75eb3605e55202877a40）；1270 tests、CH12通过、strict lint 0 errors。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；TAIEA-001～020仍未执行。 |
+
+| provider-grant-floor-witness-time-authority-policy-history-external-anchor-sqlite-v1.csv | 外部单调锚定Root/Continuity/客户端日志SQLite持久化矩阵 / ASSET-000119 | 项目原创本地合成测试场景 | 2026-11-30 | 单机SQLite参考实现，不是独立故障域或WORM | CH17 / Round117-TAI-11 / KNOW-000063 | TAIDB-001～TAIDB-010覆盖重启、Root CAS/幂等、identity/epoch pin、Continuity gap/fork及客户端请求日志恢复；等待CI。 |

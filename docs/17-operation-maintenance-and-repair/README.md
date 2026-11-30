@@ -1110,3 +1110,12 @@ ADR-111-003接口契约与27项恢复矩阵已通过仓库[Knowledge Quality run
 
 
 **Round116 implementation slice 1 CI result:** [Run 46419016168](https://github.com/rexyll/cnc-knowledge/actions/runs/46419016168), commit `cef69166f4403645fe1a75eb3605e55202877a40`; both required jobs passed. The new local model tests passed 10/10; repository unit suite 1270 tests; CH12 resource job passed; strict knowledge lint passed with 0 errors (222 Markdown, 728 internal links, 262 entities, 240 relationships, 428 sources, 837 chapter citations). ASSET-000118 is LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION. This does not validate remote quorum, independent failure domains, WORM or production anti-rollback; TAIEA-001..020 remain unapproved/not run.
+
+
+## Round117-TAI-11 — durable local reference adapters
+
+- Module: `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_external_anchor_sqlite.py`.
+- Tests: `tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_external_anchor_sqlite.py`.
+- Design note: [Durable Root / Continuity / Client Journal adapters](./provider-grant-floor-witness-time-authority-policy-history-external-anchor-sqlite-adapters.md).
+- Separate SQLite files model durable Root CAS/request outcomes, continuity proof positions, and exact client request bytes/state across process restarts. They remain one local administrative/backup failure domain and are not WORM or production anti-rollback.
+- ASSET-000119 / TAIDB-001..010 is pending CI; all production external-anchor scenarios TAIEA-001..020 remain unapproved/not run.
