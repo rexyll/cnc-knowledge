@@ -200,7 +200,7 @@ class ExternalAnchorReferenceModel:
         request_digest = digest("TAI-REQUEST-v1", canonical_bytes(request))
         existing = self.root.get_request(request_id, request_digest)
         if existing:
-            return existing, self.continuity.verify(existing)
+            return existing, self.continuity.append(existing)
         envelope = {
             "generation": self.root.generation,
             "sequence": expected_sequence + 1,
@@ -252,4 +252,4 @@ class ExternalAnchorReferenceModel:
         commit = self.root.get_request(request_id, request_digest)
         if commit is None:
             return None
-        return commit, self.continuity.verify(commit)
+        return commit, self.continuity.append(commit)
