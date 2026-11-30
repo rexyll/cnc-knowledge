@@ -101,8 +101,8 @@ class AuditCheckpointTrust:
             Ed25519PublicKey.from_public_bytes(self.public_key)
         except ValueError as exc:
             raise AuditCheckpointError("invalid Ed25519 public key") from exc
-        if self.key_id in self.revoked_key_ids:
-            raise AuditCheckpointError("SIGNING_KEY_REVOKED")
+        for revoked in self.revoked_key_ids:
+            _id(revoked, "revoked_key_id", _KEY)
 
 
 @dataclass(frozen=True)
