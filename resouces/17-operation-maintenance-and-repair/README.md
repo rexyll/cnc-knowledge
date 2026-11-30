@@ -887,3 +887,5 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 
 **ASSET-000114最终验收：** [Knowledge Quality Run 46407034744](https://github.com/rexyll/cnc-knowledge/actions/runs/46407034744)对应提交`1d7c1a63a543fe81d68927605ca97fc61e99f1a3`；TAIWIT-001～TAIWIT-017共17/17通过。仅验收单进程易失InMemory Witness fake及本地SQLite组合入口；无远端Witness服务、跨主机线性一致、mTLS/RBAC、WORM或生产独立故障域。
+
+**Round114-TAI-08计划登记：** Witness专用签名回执与客户端验签。服务Ed25519 key独立于PolicyHistoryAuthority key；客户端固定域外Witness ID、key ID、公钥指纹、service epoch与trust revision，并使用每调用新nonce防原样跨请求重放。回执不证明服务端状态最新或防服务整体回滚。ASSET-000115 / TAIWR-001～016全部PROPOSED_NOT_APPROVED / NOT_RUN；没有remote service、mTLS/RBAC、WORM或独立生产故障域。
