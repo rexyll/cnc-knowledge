@@ -160,13 +160,18 @@ class LocalContinuityAnchor:
     def append(self, commit: Commit) -> ContinuityProof:
         if not self.available:
             raise AnchorError("CONTINUITY_UNAVAILABLE")
+        commit_digest = digest("TAI-ROOT-COMMIT-v1", canonical_bytes(commit.__dict__))
+        if self._proofs and commit.root_position <= self._proofs[-1].root_position:
+            existing = next((p for p in self._proofs
+                             if p.root_position == commit.root_position), None)
+            if existing is None or existing.commit_digest != commit_digest:
+                raise AnchorError("TRUST_DOMAIN_CONFLICT")
+            return existing
         if self._proofs and commit.root_position != self._proofs[-1].root_position + 1:
             raise AnchorError("CONTINUITY_PROOF_INCOMPLETE")
         if not self._proofs and commit.root_position != 1:
             raise AnchorError("CONTINUITY_PROOF_INCOMPLETE")
-        proof = ContinuityProof(commit.root_position,
-                                digest("TAI-ROOT-COMMIT-v1", canonical_bytes(commit.__dict__)),
-                                len(self._proofs) + 1)
+        proof = ContinuityProof(commit.root_position, commit_digest, len(self._proofs) + 1)
         self._proofs.append(proof)
         return proof
 
