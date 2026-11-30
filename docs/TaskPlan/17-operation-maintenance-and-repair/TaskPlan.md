@@ -2281,3 +2281,14 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **全库验证：** 1224 tests / 40 skipped；CH12 143 tests；strict knowledge lint 0 errors（218 Markdown、717内部链接、837章节来源引用）。CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - **矩阵：** ASSET-000114的TAIWIT-001～TAIWIT-017全部标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`，逐行附CI run与实现SHA。
 - **安全边界：** 本地InMemory fake仅单进程易失；没有远端服务、跨主机线性一致、mTLS/RBAC、服务端签名receipt、WORM或独立生产故障域；不构成生产防回滚验收。
+
+## Round114-TAI-08 — Policy History Witness签名服务回执与客户端验签
+
+- **目标：** 为INITIALIZE/ADVANCE/READ/GET_REQUEST响应签发Witness服务Ed25519 receipt，固定service ID/key/epoch，以fresh nonce验证响应身份和请求上下文。
+- **范围：** 独立签名Envelope、canonical claims、strict parser、in-process合成签发封装、客户端验签、16项专项测试。
+- **回执绑定：** Witness ID、service epoch、key ID、operation、policy/request ID、canonical request digest、256-bit challenge nonce、结果与record sequence/checkpoint/previous/record digest。
+- **信任：** 服务trust pin由库外配置固定witness ID、key ID、公钥指纹、service epoch与trust revision；不得从待验签响应自动更新。服务key与PolicyHistoryAuthority key分离。
+- **限制：** 无remote service、mTLS、client AuthN/RBAC、linearizable storage、durable request journal、KMS/HSM、WORM、独立故障域或服务自身anti-rollback。持钥服务回滚后仍能签发旧状态的新nonce回执。
+- **交付/资产：** 专题文档、receipt模块、16项测试、ASSET-000115矩阵。
+- **验收：** 签名、pin/epoch、请求摘要、nonce和record绑定，篡改/重放拒绝，GetRequest恢复；仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **状态：** IN_PROGRESS；协议与场景矩阵登记，代码待实现。
