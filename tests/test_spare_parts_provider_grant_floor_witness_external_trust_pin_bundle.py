@@ -816,5 +816,20 @@ class OfflineTrustPinBundleTests(unittest.TestCase):
         self.assertEqual(self.registry.get_state()["event_sequence"], 0)
 
 
+    def test_missing_bootstrap_config_with_persisted_history_fails_closed(self):
+        self._install(self.registry, self._first_bundle())
+        db = sqlite3.connect(self.database)
+        try:
+            db.execute("DROP TRIGGER otr_config_no_delete")
+            db.execute("DELETE FROM otr_registry_config WHERE singleton=1")
+            db.commit()
+        finally:
+            db.close()
+        with self.assertRaisesRegex(
+            TrustPinBundleIntegrityError, "BOOTSTRAP_CONFIG_MISSING_WITH_HISTORY"
+        ):
+            self._new_registry()
+
+
 if __name__ == "__main__":
     unittest.main()
