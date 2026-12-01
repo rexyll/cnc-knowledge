@@ -158,5 +158,5 @@
 - KNOW-000070 — Root-of-Roots独立外部高水位托管协议与客户端协调器（CH17，Round131-TAI-26；local-only SQLite参考实现、双trust pin/receipt验证、GetRecord逐条catch-up；LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
 - ASSET-000134 — Root-of-Roots External Floor Authority协议验收矩阵v1（CH17；ETFA-001～ETFA-022共22项本地合成场景，有逐项自动化测试映射并通过Knowledge Quality Run 46674403460（1559 tests / 41 skipped；Authority专项27项）；非生产独立故障域证明）。
 
-- KNOW-000071 — Offline Trust Root与双服务TrustPinBundle引导、轮换及撤销协议（CH17，Round132-TAI-27；协议设计阶段，OTR verifier与registry实现尚未开始）。
-- ASSET-000135 — Offline Trust Root与双服务TrustPinBundle验收矩阵v1（CH17；ETTB-001～ETTB-022共22项计划场景，当前NOT_RUN）。
+- KNOW-000071 — Offline Trust Root与双服务TrustPinBundle引导、轮换及撤销协议（CH17，Round132-TAI-27；OTR阈值签名、双service pin bundle、normal/emergency rotation、root-set双阈值、可信UTC、local-only SQLite registry；LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，39项专项测试通过Run 46680930690）。
+- ASSET-000135 — Offline Trust Root与双服务TrustPinBundle验收矩阵v1（CH17；ETTB-001～ETTB-022共22项本地合成场景，39项专项测试有逐项覆盖并通过Knowledge Quality Run 46680930690；非生产PKI/独立故障域证明）。
