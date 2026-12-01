@@ -151,3 +151,6 @@
 - KNOW-000066 — Root Continuity 3-of-5 Quorum Certificate与域外高水位验证（CH17，Round127-TAI-22；本地成员投票/签名证书参考模型；LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
 - KNOW-000067 — Root-of-Roots外部单调高水位服务接口与签名回执（CH17，Round128-TAI-23；Root quorum checkpoint的外层单调序列、nonce-bound签名回执和域外floor本地conformance fake；LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
 - KNOW-000068 — Root-of-Roots mTLS HTTPS Transport Adapter（CH17，Round129-TAI-24；HTTP/1.1 over TLS四操作服务端/client transport、本地SQLite客户端证书授权与route/resource scope绑定；LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
+
+- KNOW-000069 — Root-of-Roots SQLite持久化服务参考适配器（CH17，Round130-TAI-25；单机文件型SQLite、事务性CAS、持久化签名receipt、完整链验证和mTLS Gateway集成；LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
+- ASSET-000133 — Root-of-Roots SQLite持久化服务专项验收矩阵v1（CH17；ETROS-001～ETROS-018共18项本地合成场景；非生产远端共识或独立防回滚证明）。
