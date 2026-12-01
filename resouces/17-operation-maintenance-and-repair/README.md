@@ -1023,7 +1023,7 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 ## ASSET-000135 — Offline Trust Root / TrustPinBundle协议验收矩阵（2026-12-01）
 
-- `provider-grant-floor-witness-external-trust-pin-bundle-v1.csv`：项目原创22项ETTB计划场景，覆盖OTR bootstrap阈值、签名成员唯一性、canonical digest、bundle sequence/fork、双服务scope、trusted UTC、服务key/epoch轮换、紧急撤销、OTR root-set双阈值轮换和SQLite回滚边界。
-- 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-pin-bundle.md`；计划见CH17 TaskPlan 6.18。
-- **状态：** PROPOSED_NOT_APPROVED / NOT_RUN；本轮只完成协议设计与验收规划，未实现OTR verifier或registry。
-- **边界：** 本地SQLite与软件密钥不构成独立管理员/硬件故障域；OTR root quorum及唯一bootstrap pin共同回滚仍需更高层out-of-band recovery root。
+- `provider-grant-floor-witness-external-trust-pin-bundle-v1.csv`：项目原创22项ETTB场景，全部有自动化测试方法映射并通过本地合成CI。
+- 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-pin-bundle.md`；实现：`scripts/spare_parts_provider_grant_floor_witness_external_trust_pin_bundle.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_external_trust_pin_bundle.py`（39项专项用例）。
+- **最终验收：** [Knowledge Quality Run 46680930690](https://github.com/rexyll/cnc-knowledge/actions/runs/46680930690)，head `6bf8f5b6deeea1b01b3d9adfc25ea4c54ae960f3`；全库1598 tests / 41 skipped；CH12成功；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+- **边界：** OTR私钥没有存于仓库/registry，客户端bootstrap root set由out-of-band预置；local-only SQLite和签名fixture不构成独立管理员/硬件故障域。OTR quorum与唯一bootstrap root set共同回滚仍需要更高层独立恢复根。
