@@ -1015,7 +1015,7 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 ## ASSET-000134 — Root-of-Roots External Floor Authority协议验收矩阵（2026-12-01）
 
-- `provider-grant-floor-witness-external-floor-authority-v1.csv`：项目原创21项协议设计与计划验收场景，覆盖bootstrap、Root service/Authority双receipt验签、四字段CAS、request幂等、unknown outcome恢复、GetRecord序号取证、floor catch-up、并发和共同回滚边界。
-- 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority.md`；计划见CH17 TaskPlan 6.17。
-- **状态：** PROPOSED_NOT_APPROVED / NOT_RUN；未实现Authority代码，未进行生产或独立故障域验证。
-- **边界：** 两个本地SQLite文件、两个进程或软件密钥不构成独立故障域；真正防回滚需独立管理/存储/备份域及out-of-band trust pin。
+- `provider-grant-floor-witness-external-floor-authority-v1.csv`：项目原创22项协议验收场景，全部具有自动化测试映射并通过本地合成CI。
+- 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority.md`；实现：`scripts/spare_parts_provider_grant_floor_witness_external_floor_authority.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_external_floor_authority.py`（26项专项用例）。
+- **最终验收：** [Knowledge Quality Run 46673635867](https://github.com/rexyll/cnc-knowledge/actions/runs/46673635867)，head `52d6e7da1aba9b4fe1d3ac217f00e6e37898b7fc`；全库1558 tests / 41 skipped；CH12数值Job成功；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+- **边界：** External Floor Authority是local-only SQLite参考服务，不代表独立管理、存储、备份故障域或生产防回滚认证；Authority和其唯一trust pin共同回滚仍需要更高层out-of-band可信根。
