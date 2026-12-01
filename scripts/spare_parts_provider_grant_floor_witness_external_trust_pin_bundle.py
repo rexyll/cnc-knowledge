@@ -824,6 +824,45 @@ class SQLiteTrustPinBundleRegistry:
         finally:
             db.close()
 
+    def _find_existing_event(
+        self,
+        event_type: str,
+        value: Mapping[str, Any],
+    ) -> dict[str, Any] | None:
+        digest = _event_digest(event_type, value)
+        db = self._connect()
+        try:
+            db.execute("BEGIN")
+            state = self._replay(db)
+            row = db.execute(
+                "SELECT event_sequence,event_type,event_digest FROM otr_registry_events WHERE event_digest=?",
+                (digest,),
+            ).fetchone()
+            if row is None:
+                db.execute("COMMIT")
+                return None
+            if str(row["event_type"]) != event_type:
+                raise TrustPinBundleIntegrityError("TRUST_PIN_EVENT_TYPE_COLLISION")
+            db.execute("COMMIT")
+            return {
+                "outcome": "REPLAYED",
+                "event_sequence": int(row["event_sequence"]),
+                "event_digest": digest,
+                "bundle_sequence": state["bundle_sequence"],
+                "bundle_digest": state["bundle_digest"],
+                "root_set_revision": state["root_set_revision"],
+            }
+        except sqlite3.Error as exc:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise TrustPinBundleUnavailable("TRUST_PIN_SQLITE_UNAVAILABLE") from exc
+        except Exception:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise
+        finally:
+            db.close()
+
     def _append_event(
         self,
         event_type: str,
@@ -897,10 +936,15 @@ class SQLiteTrustPinBundleRegistry:
         expected_event_sequence: int,
         expected_event_digest: str,
     ) -> dict[str, Any]:
-        # Validate using current root set inside the transaction as well as during replay.
+        body, signatures = _normalize_bundle(value)
+        normalized_value = {**body, "signatures": signatures}
+        replay = self._find_existing_event("BUNDLE", normalized_value)
+        if replay is not None:
+            return replay
+
         state = self.get_state()
         verified = verify_trust_pin_bundle(
-            value,
+            normalized_value,
             state["root_set"],
             trusted_now_utc=trusted_now_utc,
             expected_scope=self.expected_scope,
@@ -928,9 +972,19 @@ class SQLiteTrustPinBundleRegistry:
         expected_event_sequence: int,
         expected_event_digest: str,
     ) -> dict[str, Any]:
+        body, signatures_old, signatures_new = _normalize_root_set_transition(value)
+        normalized_value = {
+            **body,
+            "signatures_old": signatures_old,
+            "signatures_new": signatures_new,
+        }
+        replay = self._find_existing_event("ROOT_SET_TRANSITION", normalized_value)
+        if replay is not None:
+            return replay
+
         state = self.get_state()
         verified = verify_root_set_transition(
-            value, state["root_set"], trusted_now_utc=trusted_now_utc, enforce_time=True
+            normalized_value, state["root_set"], trusted_now_utc=trusted_now_utc, enforce_time=True
         )
         if verified.transition_sequence != state["transition_sequence"] + 1:
             raise TrustPinBundleRollback("RootSetTransition sequence must advance exactly one")
