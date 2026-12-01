@@ -2457,4 +2457,15 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **验收标准：** registry重开后完整恢复；审计链和state digest每次读取/写入均验证；snapshot只能由独立pin的发布者公钥验签；导入只能推进revision且历史必须为本地可信前缀；同revision必须精确同digest；Anchor仅在显式CAS同步后更新trust revision/key；全部专项、全库Knowledge Quality、CH12 143项和strict lint通过。
 - **生产与隔离边界：** 这是单机SQLite + 文件/字节snapshot的持久化/复制参考模型。多个本地数据库文件不构成独立管理域、物理故障域、quorum或跨主机linearizability；publisher签名私钥由测试/部署调用方外置传入，本轮不实现HSM/KMS/发布者认证、mTLS snapshot transport、双人身份验证、在线多副本共识或灾备演练。externally pinned minimum trust revision必须来自独立控制面；与snapshot/数据库共同回滚时不可检测。
 - **依赖：** Round105 InMemoryExternalTrustRegistry/ExternalWitnessAnchor；Round106 SQLite Anchor persistence；Round116 External Monotonic Anchor Contract；Round124 Client Certificate Trust Registry职责边界。
-- **状态：** IN_PROGRESS；先新增持久化/快照同步参考适配器，再做跨数据库Anchor trust revision同步测试。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；本地snapshot同步不等于生产跨故障域复制。
+
+
+### Round126-TAI-21 — 最终验收
+
+- **实现：** 新增 `SQLiteExternalTrustRegistry` 持久化Round105 Witness signer public-key trust state；支持完整审计链、状态摘要校验、双签轮换、单向撤销和多实例SQLite revision CAS。私钥未落库。
+- **快照同步：** 新增Ed25519 publisher-signed RFC8785 snapshot；导入端要求外部publisher key pin及minimum trust revision，并拒绝回滚、同revision分叉、非前缀历史和审计/状态摘要不一致。复制后仍须按namespace调用Anchor trust synchronization，快照安装本身不激活新key。
+- **版本语义修复：** 区分Registry全局trust revision与单个signer key enrollment revision；撤销RETIRING key推进全局revision但不使仍ACTIVE signer错误过期，Anchor必须先同步新全局高水位。
+- **专项测试：** 18/18个新测试方法通过，覆盖ETTR-001～ETTR-014共14项矩阵场景。
+- **CI：** [Knowledge Quality Run 46646825304](https://github.com/rexyll/cnc-knowledge/actions/runs/46646825304)，head `ef7328f4e1eb32d8b2943c46f4a7fce270936d87`，两个必需Job均completed/success；全库1418 tests / 40 skipped；CH12 143/143；结构/数据质量0 errors、5 warnings；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
+- **资源：** ASSET-000129 / ETTR-001～014全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；专题、CSV、CH17/资源README、ASSET-INDEX、ENTITY-REGISTRY与TaskHistory完成归档。
+- **安全边界：** SQLite和本地snapshot副本不构成独立故障域、独立管理员、WORM或quorum；没有真实mTLS snapshot transport、HSM/KMS、生产publisher认证或跨主机linearizability。minimum trust revision必须由独立保护控制面提供。

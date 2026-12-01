@@ -125,3 +125,16 @@
 - **最终CI：** [Knowledge Quality Run 46623958320](https://github.com/rexyll/cnc-knowledge/actions/runs/46623958320)，两个必需Job completed/success；全库1400 tests / 40 skipped，Gateway专项18个测试方法通过；CH12 143/143；结构/数据质量0 errors/5 warnings；strict lint 0 errors；CH17离线30/30，failed=0，external_connections=NO，writes=NO。
 - **矩阵结论：** ASSET-000128 / TAIMHG-001～TAIMHG-012共12项场景均标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **最终状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。没有真实CRL/OCSP responder、生产Root/Continuity quorum、跨管理域Registry、WORM、HSM/KMS或生产服务部署；SQLite与备份仍在相同管理/恢复域。
+
+
+## Round126-TAI-21 — Durable External Trust Registry 与签名快照同步（2026-12-01）
+
+- **基线：** main @ `797be90216b5cd3323dac220b3c5b8a924e31696`，Round125 Gateway已完成本地真实TLS验收。
+- **计划：** 新增CH17 TaskPlan 6.12 Round126，区分Round124 mTLS client-certificate Registry与Round105 Witness Ed25519 signer Trust Registry。
+- **实现提交：** 持久化/快照模块 `a83eb5f2ecbf3aac4de887d2cad843ad9f98666e`；signer enrollment revision与全局trust revision语义修复 `39c1e9bbf58c8b1483311eb64f49893e4c334aec`；持久化生命周期字段校验 `911b79c60e3f979ba3bc6898f797fa19d7e6a0de`；专项测试及修正 `8a13be23fa402b6f3bf01c7bc0544178415bb550`、`ef7328f4e1eb32d8b2943c46f4a7fce270936d87`。
+- **设计/资源：** 新增 [External Trust Registry持久化与签名快照专题](../17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-registry-snapshot.md) 与ASSET-000129 / ETTR-001～014矩阵；完成资源索引、知识实体和任务计划同步。
+- **关键行为：** Public signer keys、key lifecycle、global trust revision和hash-linked audit由SQLite持久化；完整快照由独立publisher Ed25519 key签名，导入校验publisher pin、minimum revision、全链digest、state digest、audit prefix和same-revision fork。安装后必须通过每个namespace的Anchor CAS同步才可接受新key。
+- **版本修复：** Registry global trust revision记录全部管理状态变化；Signer key enrollment revision在key本身生命周期内稳定。撤销RETIRING key推进全局revision，不把仍ACTIVE的new signer误判为stale；Anchor未同步全局revision之前仍拒绝新的phase。
+- **最终CI：** [Knowledge Quality Run 46646825304](https://github.com/rexyll/cnc-knowledge/actions/runs/46646825304)，head `ef7328f4e1eb32d8b2943c46f4a7fce270936d87`，两个必需Job success；18/18新测试通过；全库1418 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30、failed=0、external_connections=NO、writes=NO。
+- **边界：** 仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。SQLite数据库和snapshot文件仍属于调用方管理/备份域；无独立quorum、mTLS snapshot transport、WORM、HSM/KMS、生产publisher auth或跨主机一致性。审批字符串不是已认证的人类审批身份。
+- **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

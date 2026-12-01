@@ -1194,3 +1194,10 @@ Round119外部审计签名检查点本地参考切片已通过Run 46437079901：
 新增 [Remote Witness mTLS HTTP Gateway专题](./provider-grant-floor-witness-time-authority-policy-history-remote-witness-mtls-http-gateway.md) 与 [TAIMHG-001～TAIMHG-012矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-remote-witness-mtls-http-gateway-v1.csv)。实现将Round122 HTTP v1、Round123 peer identity和Round124 SQLite Durable Trust Registry接合，Gateway每个请求从真实TLS socket读取peer leaf DER并执行最新持久化授权，再调用Witness service；仅开放head、request lookup和advance-cas三条路由，不提供管理接口或明文模式。
 
 **最终验收：** [Knowledge Quality Run 46623958320](https://github.com/rexyll/cnc-knowledge/actions/runs/46623958320)两个必需Job成功；TAIMHG-001～012共12项矩阵场景通过，Gateway专项测试18/18；全库1400 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线模拟30/30、failed=0。结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；测试使用临时CA和本地SQLite，不代表生产PKI、生产CRL/OCSP服务、WORM、Root quorum或独立故障域。
+
+
+### Round126-TAI-21 — Durable External Trust Registry 与签名snapshot同步
+
+新增 [External Witness Trust Registry专题](./provider-grant-floor-witness-external-trust-registry-snapshot.md) 和 [ETTR-001～ETTR-014矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-registry-snapshot-v1.csv)。`SQLiteExternalTrustRegistry`持久化Round105的Witness Ed25519 signer public-key、生命周期、全局revision和audit链；使用外部publisher key签名完整snapshot，导入端进行publisher pin、minimum revision、prefix和fork检测。导入后需逐namespace执行Anchor trust CAS同步。
+
+**最终验收：** [Knowledge Quality Run 46646825304](https://github.com/rexyll/cnc-knowledge/actions/runs/46646825304)两个必需Job成功；18/18专项测试通过、ETTR-001～014共14项矩阵场景覆盖；全库1418 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；未证明独立管理/备份故障域、quorum或跨主机linearizability。

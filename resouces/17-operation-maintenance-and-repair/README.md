@@ -965,3 +965,12 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套模块：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_mtls_http_gateway.py`。
 - 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-remote-witness-mtls-http-gateway.md`。
 - 最终验收：Knowledge Quality Run 46623958320两个必需Job均成功；TAIMHG-001～012共12项矩阵场景通过，由18项专项测试方法覆盖。全库1400 tests / 40 skipped，CH12 143/143，知识结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。所有行标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。仅限本地临时CA与SQLite参考环境，不构成生产PKI、远端quorum或生产Gateway验证。
+
+
+## ASSET-000129 — External Witness Trust Registry持久化与签名snapshot同步
+
+- [ETTR-001～ETTR-014](./provider-grant-floor-witness-external-trust-registry-snapshot-v1.csv)：持久化注册/轮换/撤销、双实例CAS、audit/state完整性、publisher-signed snapshot、minimum revision、rollback/fork/non-prefix拒绝及Anchor trust revision同步。
+- 配套模块：`scripts/spare_parts_provider_grant_floor_witness_external_trust_registry_sqlite.py`。
+- 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-registry-snapshot.md`。
+- 最终验收：Knowledge Quality Run 46646825304两个必需Job均成功；18/18专项测试方法通过，ETTR矩阵14项通过，全库1418 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- 边界：SQLite和本地文件snapshot不是独立Root/Trust Registry故障域；没有在线多副本quorum、生产publisher auth、mTLS传输、WORM或HSM/KMS。
