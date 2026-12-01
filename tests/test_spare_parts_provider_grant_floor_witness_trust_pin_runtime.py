@@ -267,5 +267,89 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
         self.assertTrue(set(observations).issubset({old_pair, new_pair}))
 
 
+    def test_runtime_consumer_rejects_duplicate_service_identity_or_public_key(self):
+        self._installed_bootstrap()
+        inner = self.registry
+
+        class MutatedRegistry:
+            def __init__(self, mutation):
+                self.mutation = mutation
+
+            def get_active_service_pin_snapshot(self, *, trusted_now_utc):
+                result = inner.get_active_service_pin_snapshot(
+                    trusted_now_utc=trusted_now_utc
+                )
+                root = result["service_pins"]["ROOT_OF_ROOTS"]
+                authority = result["service_pins"]["EXTERNAL_FLOOR_AUTHORITY"]
+                if self.mutation == "service_id":
+                    authority["service_id"] = root["service_id"]
+                else:
+                    authority["public_key_base64"] = root["public_key_base64"]
+                    authority["public_key_sha256"] = root["public_key_sha256"]
+                return result
+
+        for mutation, expected in (
+            ("service_id", "service IDs must be distinct"),
+            ("public_key", "public-key fingerprints must be distinct"),
+        ):
+            with self.subTest(mutation=mutation):
+                consumer = TrustPinBundleRuntimeConsumer(
+                    MutatedRegistry(mutation),
+                    expected_scope=SCOPE,
+                )
+                with self.assertRaisesRegex(TrustPinBundleIntegrityError, expected):
+                    consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+
+    def test_runtime_consumer_requires_exactly_one_pin_for_each_service_role(self):
+        self._installed_bootstrap()
+        inner = self.registry
+
+        class MissingAuthorityRegistry:
+            def get_active_service_pin_snapshot(self, *, trusted_now_utc):
+                result = inner.get_active_service_pin_snapshot(
+                    trusted_now_utc=trusted_now_utc
+                )
+                result["service_pins"].pop("EXTERNAL_FLOOR_AUTHORITY")
+                return result
+
+        consumer = TrustPinBundleRuntimeConsumer(
+            MissingAuthorityRegistry(),
+            expected_scope=SCOPE,
+        )
+        with self.assertRaisesRegex(TrustPinBundleIntegrityError, "both distinct service roles"):
+            consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+
+    def test_runtime_snapshot_reconstructs_same_typed_pair_after_registry_restart(self):
+        self._installed_bootstrap()
+        first = self.consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+        reopened = self.fixture._new_registry()
+        consumer = TrustPinBundleRuntimeConsumer(reopened, expected_scope=SCOPE)
+        after_restart = consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+        self.assertEqual(first.bundle_sequence, after_restart.bundle_sequence)
+        self.assertEqual(first.bundle_digest, after_restart.bundle_digest)
+        self.assertEqual(first.snapshot_digest, after_restart.snapshot_digest)
+        self.assertEqual(first.root_of_roots_pin, after_restart.root_of_roots_pin)
+        self.assertEqual(
+            first.external_floor_authority_pin,
+            after_restart.external_floor_authority_pin,
+        )
+
+    def test_runtime_snapshot_digest_binds_bundle_metadata_and_both_service_pins(self):
+        first_bundle = self._installed_bootstrap()
+        first = self.consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+        self._rotate_both_service_pins(first_bundle)
+        second = self.consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+        self.assertNotEqual(first.snapshot_digest, second.snapshot_digest)
+        self.assertNotEqual(first.bundle_digest, second.bundle_digest)
+        self.assertNotEqual(
+            first.root_of_roots_pin.public_key,
+            second.root_of_roots_pin.public_key,
+        )
+        self.assertNotEqual(
+            first.external_floor_authority_pin.public_key,
+            second.external_floor_authority_pin.public_key,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
