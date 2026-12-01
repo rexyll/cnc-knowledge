@@ -606,4 +606,34 @@ class SQLiteRootOfRootsService(InMemoryRootOfRootsService):
                 db.close()
 
 
+    def get_record(
+        self, witness_id: str, namespace_id: str, external_sequence: int, nonce: str
+    ) -> dict[str, Any]:
+        witness_id = _identity(witness_id, "witness_id")
+        namespace_id = _namespace(namespace_id)
+        external_sequence = _integer(external_sequence, "external_sequence", 1)
+        nonce = _nonce(nonce)
+        with self._lock:
+            db = self._connect()
+            try:
+                db.execute("BEGIN")
+                self._assert_configuration(db)
+                self._refresh_namespace(db, (witness_id, namespace_id))
+                receipt = super().get_record(
+                    witness_id, namespace_id, external_sequence, nonce
+                )
+                db.execute("COMMIT")
+                return receipt
+            except sqlite3.Error as exc:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise RootOfRootsUnavailable("ROOT_OF_ROOTS_SQLITE_UNAVAILABLE") from exc
+            except Exception:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise
+            finally:
+                db.close()
+
+
 __all__ = ["SQLiteRootOfRootsService"]
