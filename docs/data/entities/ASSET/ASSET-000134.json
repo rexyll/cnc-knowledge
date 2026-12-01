@@ -8,7 +8,7 @@
     "External Floor Authority test matrix",
     "ASSET-000134"
   ],
-  "description": "22项External Floor Authority本地合成验收场景，全部有自动化测试映射并通过Knowledge Quality CI；覆盖bootstrap、双trust pin、双层receipt签名、四字段CAS、幂等/unknown outcome、GetRecord逐条catch-up、并发、篡改与共同回滚盲区。",
+  "description": "22项项目原创本地合成验收场景，覆盖External Floor Authority bootstrap、双trust pin、签名receipt、四字段CAS、幂等与unknown outcome、按sequence历史record取证及逐条floor catch-up、namespace/generation隔离、并发、篡改和共同回滚限制；全部具有逐项测试映射并通过本地CI。",
   "primary_chapter": "CH17",
   "related_chapters": [
     "CH17"
@@ -31,7 +31,7 @@
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-12-01T22:31:00+08:00",
-  "updated_at": "2026-12-01T23:10:00+08:00",
+  "updated_at": "2026-12-01T23:18:00+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -54,16 +54,18 @@
     "production_validation": false,
     "sha256": null,
     "file_size": null,
-    "ci_run_id": 46673635867,
-    "ci_head_sha": "52d6e7da1aba9b4fe1d3ac217f00e6e37898b7fc",
-    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46673635867",
+    "ci_run_id": 46674403460,
+    "ci_head_sha": "6a8b197f3a8570b2e01451f2378b2e7e45c058d3",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46674403460",
     "ci_status": "completed/success",
-    "repository_test_count": 1558,
+    "repository_test_count": 1559,
     "repository_test_skipped": 41,
     "ch17_offline_simulated": 30,
     "ch17_offline_failed": 0,
     "strict_knowledge_lint": "PASS_0_ERRORS",
-    "knowledge_quality": "PASS_0_ERRORS_5_WARNINGS"
+    "knowledge_quality": "PASS_0_ERRORS_5_WARNINGS",
+    "authority_test_count": 27,
+    "ch12_resource_job": "completed/success"
   },
-  "notes": "22项场景具有自动化测试映射并通过本地合成CI；这不是企业正式批准、独立故障域证明或生产anti-rollback认证。共同回滚Root服务和Authority及其普通备份仍需由更高层独立out-of-band root拒绝。"
+  "notes": "项目原创22项ETFA验收矩阵，均有逐项自动化测试映射并通过Knowledge Quality Run 46674403460。本状态仅表示本地SQLite参考实现的合成测试通过，不是企业正式验收或生产远端共识/独立防回滚认证。两个本地数据库和软件密钥不构成独立故障域。"
 }
