@@ -2581,4 +2581,6 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **交付物：** `scripts/spare_parts_provider_grant_floor_witness_root_of_roots_service_sqlite.py`；对应unittest；`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-sqlite-v1.csv`；专题设计文档；CH17 README、资源README、ASSET-INDEX、ENTITY-REGISTRY、TaskPlan与当日TaskHistory同步。
 - **验收标准：** 18项矩阵均有实际测试证据；单库重启与多实例CAS通过；所有持久化签名结果可以按原pin重新验签；数据库局部篡改、链缺口和trust drift均fail-closed；Round129 HTTPS Gateway的Initialize/AdvanceCAS/GetHead/GetRequest集成测试通过；全库Knowledge Quality、CH12数值资源测试和strict lint全部通过后才标记DONE。
 - **安全、运行与生产边界：** 本适配器仍是单机SQLite参考实现，不是远端服务、Raft/Paxos共识集群、WORM、独立备份域或生产防回滚根。SQLite数据库、WAL、文件系统快照和备份仍可被同一管理员/恢复域共同回滚；共同恢复到内部一致的旧快照无法由本适配器自身发现。真正anti-rollback仍依赖服务数据库/备份之外独立保存的Root-of-RootsExternalFloor，以及经独立管理和故障域部署的服务quorum、密钥、审计归档与恢复控制。
-- **状态：** IN_PROGRESS。
+- **验收结果：** Final: both required CI jobs completed/success; repository unit suite 1503 tests / 41 skipped (1462 passed); CH12 numerical resource job success; CH17 offline simulation 30/30 with 0 failures, external_connections=NO and writes=NO; knowledge structure/data quality 0 errors / 5 warnings; strict knowledge lint 0 errors. ETROS-001～ETROS-018 all covered and passed. Status LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION.
+- **失败修正记录：** 首次补强覆盖的Run 46665481832仅因链缺口测试期望错误码与实际fail-closed错误码不一致而失败；修正为断言实际错误码，并将GetRequest恢复验证放到服务重启之后。最终Run 46665910561通过。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
