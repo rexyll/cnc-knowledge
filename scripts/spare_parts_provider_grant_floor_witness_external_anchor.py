@@ -146,8 +146,6 @@ class InMemoryExternalTrustRegistry:
                 record = self._records.get((wid, kid))
                 if record is None or record.status != "ACTIVE":
                     raise ExternalTrustRegistryError("attestation key is not ACTIVE")
-                if record.key.trust_revision != self._revision[wid]:
-                    raise ExternalTrustRegistryError("active key trust revision is stale")
                 return verify_witness_attestation(
                     envelope, trust_key=record.key, expected_witness_id=wid,
                     expected_namespace=expected_namespace)
@@ -289,12 +287,21 @@ class InMemoryExternalWitnessAnchor:
                 raise ExternalAnchorConflict("cannot synchronize trust while a transition is pending")
             key = self._registry.get_active(wid)
             key_record = self._registry.get_record(wid, key.key_id)
-            if key.trust_revision <= cp.trust_revision:
-                raise ExternalAnchorConflict("trust registry has no newer active revision")
-            if key_record.activation_anchor_revision != cp.anchor_revision + 1:
+            registry_revision = self._registry.revision(wid)
+            if registry_revision <= cp.trust_revision:
+                raise ExternalAnchorConflict("trust registry has no newer revision")
+            key_changed = (
+                key.key_id != cp.key_id
+                or key.public_key_sha256 != cp.public_key_sha256
+            )
+            if key_changed and key_record.activation_anchor_revision != cp.anchor_revision + 1:
                 raise ExternalAnchorConflict("key rotation is not effective at the next anchor revision")
+            # A revision may also record revocation of a RETIRING key while the
+            # currently ACTIVE signer remains unchanged. In that case the
+            # current key's enrollment revision does not change; the Anchor
+            # still advances its global trust-state high-water.
             fields = {name: getattr(cp, name) for name in cp.__dataclass_fields__ if name != "checkpoint_digest"}
-            fields.update({"anchor_revision": cp.anchor_revision + 1, "trust_revision": key.trust_revision,
+            fields.update({"anchor_revision": cp.anchor_revision + 1, "trust_revision": registry_revision,
                            "key_id": key.key_id, "public_key_sha256": key.public_key_sha256,
                            "previous_checkpoint_digest": cp.checkpoint_digest})
             updated = AnchorCheckpoint(**fields, checkpoint_digest=self._digest(fields))
@@ -310,11 +317,17 @@ class InMemoryExternalWitnessAnchor:
             cp = self.get_checkpoint(wid, namespace_id)
             if cp.anchor_revision != expected_anchor_revision or cp.checkpoint_digest != expected_checkpoint_digest:
                 raise ExternalAnchorConflict("anchor checkpoint CAS mismatch")
+            registry_revision = self._registry.revision(wid)
+            if registry_revision != cp.trust_revision:
+                raise ExternalAnchorConflict("Anchor trust revision is behind the External Trust Registry; synchronize first")
             verified = self._registry.verify_new_attestation(
                 envelope, expected_witness_id=wid, expected_namespace=namespace_id)
-            if (verified.trust_revision != cp.trust_revision or verified.signer_key_id != cp.key_id
+            signer_record = self._registry.get_record(wid, verified.signer_key_id)
+            if (verified.trust_revision != signer_record.key.trust_revision
+                    or signer_record.status != "ACTIVE"
+                    or verified.signer_key_id != cp.key_id
                     or verified.signer_public_key_sha256 != cp.public_key_sha256):
-                raise ExternalAnchorConflict("attestation trust identity is not anchored")
+                raise ExternalAnchorConflict("attestation signer identity/revision is not anchored")
             if verified.witness_revision != cp.witness_revision + 1:
                 raise ExternalAnchorConflict("Witness revision is not exactly the next anchored revision")
             if cp.pending_intent_id is None:
@@ -372,12 +385,18 @@ class InMemoryExternalWitnessAnchor:
             cp = self.get_checkpoint(wid, namespace_id)
             if cp.checkpoint_digest != pending.expected_checkpoint_digest:
                 raise ExternalAnchorCorruption("checkpoint changed while transition was pending")
+            signer_record = self._registry.get_record(wid, verified.signer_key_id)
+            if (signer_record.status != "ACTIVE"
+                    or verified.signer_key_id != cp.key_id
+                    or verified.signer_public_key_sha256 != cp.public_key_sha256
+                    or verified.trust_revision != signer_record.key.trust_revision):
+                raise ExternalAnchorConflict("prepared signer is no longer the anchored ACTIVE key")
             fields = {
                 "witness_id": wid, "namespace_id": namespace_id, "anchor_revision": cp.anchor_revision + 1,
                 "witness_revision": verified.witness_revision, "head_sequence": verified.head_sequence,
                 "head_root_sha256": verified.head_root_sha256, "pending_intent_id": verified.pending_intent_id,
                 "last_attestation_digest": verified.attestation_digest, "last_phase": verified.phase,
-                "last_intent_id": verified.intent_id, "trust_revision": verified.trust_revision,
+                "last_intent_id": verified.intent_id, "trust_revision": cp.trust_revision,
                 "key_id": verified.signer_key_id, "public_key_sha256": verified.signer_public_key_sha256,
                 "previous_checkpoint_digest": cp.checkpoint_digest, "last_transition_id": tid,
             }
@@ -396,6 +415,8 @@ class InMemoryExternalWitnessAnchor:
                     cp.last_attestation_digest, cp.pending_intent_id)
         if observed != anchored:
             raise ExternalAnchorCorruption("Witness state is behind, ahead of, or forked from external anchor")
+        if self._registry.revision(witness_id) != cp.trust_revision:
+            raise ExternalAnchorConflict("Anchor trust revision is behind the External Trust Registry; synchronize first")
         if self.get_pending(witness_id, namespace_id) is not None:
             raise ExternalAnchorConflict("anchor has an unresolved pending transition")
         return cp
