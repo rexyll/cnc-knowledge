@@ -1563,6 +1563,10 @@ class RootOfRootsExternalFloorCoordinator:
         )
 
 
+# Backward-compatible descriptive alias used by integration clients.
+RootOfRootsExternalFloorAuthorityCoordinator = RootOfRootsExternalFloorCoordinator
+
+
 __all__ = [
     "ExternalFloorAuthorityConflict",
     "ExternalFloorAuthorityError",
