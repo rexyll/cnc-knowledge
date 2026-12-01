@@ -1248,6 +1248,6 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 
 ## Round131-TAI-26 — Independently Custodied Root-of-Roots External Floor Authority
 
-新增 [External Floor Authority协议专题](./provider-grant-floor-witness-external-floor-authority.md) 和 [ETFA-001～ETFA-022计划矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority-v1.csv)。本轮处于协议设计/计划阶段，尚未实现代码；矩阵21项均为NOT_RUN。重点定义外部floor独立托管、双trust pin、Root service来源receipt验签、四字段CAS、幂等恢复、GetRecord按序号取证和floor catch-up逐条推进。
+新增 [External Floor Authority协议专题](./provider-grant-floor-witness-external-floor-authority.md) 和 [ETFA-001～ETFA-022计划矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority-v1.csv)。**实现与验收：** 新增`scripts/spare_parts_provider_grant_floor_witness_external_floor_authority.py`与26项专项unittest；Root service增加按序号GetRecord签名证据、独立record verifier和mTLS GET_RECORD scope；Authority SQLite参考服务支持WAL/FULL事务CAS、幂等receipt、重启恢复、unknown-outcome查询和逐条catch-up。ETFA-001～ETFA-022全部映射测试并通过[Knowledge Quality Run 46673635867](https://github.com/rexyll/cnc-knowledge/actions/runs/46673635867)（head `52d6e7da1aba9b4fe1d3ac217f00e6e37898b7fc`）；全库1558 tests / 41 skipped，CH12数值Job成功，知识质量0 errors / 5 warnings，strict lint 0 errors，CH17离线30/30。状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 
 **安全边界：** 本地双SQLite、双进程或不同软件密钥不构成独立故障域。真正防回滚需要独立管理、存储和备份域，Authority trust pin需通过out-of-band渠道配置。
