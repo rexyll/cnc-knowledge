@@ -600,14 +600,33 @@ class OfflineTrustPinBundleTests(unittest.TestCase):
     def test_two_registry_instances_have_one_concurrent_bundle_install_winner(self):
         first = self._first_bundle()
         self._install(self.registry, first)
-        second = self._rotation_bundle(first)
         peer = self._new_registry()
+        rotated_a = _service_pin(
+            "ROOT_OF_ROOTS",
+            service_id="round132-root-service",
+            cluster_id="round132-root-cluster",
+            epoch=2,
+            key_id="root-key-race-a",
+            trust_revision=2,
+            key=_private("root-race-a"),
+        )
+        rotated_b = _service_pin(
+            "ROOT_OF_ROOTS",
+            service_id="round132-root-service",
+            cluster_id="round132-root-cluster",
+            epoch=2,
+            key_id="root-key-race-b",
+            trust_revision=2,
+            key=_private("root-race-b"),
+        )
+        candidate_a = self._rotation_bundle(first, root_pin=rotated_a)
+        candidate_b = self._rotation_bundle(first, root_pin=rotated_b)
         state = self.registry.get_state()
         expected = (state["event_sequence"], state["event_digest"])
 
-        def install(registry):
+        def install(registry, bundle):
             return registry.install_bundle(
-                second,
+                bundle,
                 trusted_now_utc=TRUSTED_NOW,
                 expected_event_sequence=expected[0],
                 expected_event_digest=expected[1],
@@ -615,7 +634,10 @@ class OfflineTrustPinBundleTests(unittest.TestCase):
 
         outcomes = []
         with ThreadPoolExecutor(max_workers=2) as pool:
-            futures = [pool.submit(install, self.registry), pool.submit(install, peer)]
+            futures = [
+                pool.submit(install, self.registry, candidate_a),
+                pool.submit(install, peer, candidate_b),
+            ]
             for future in futures:
                 try:
                     outcomes.append(future.result())
@@ -628,9 +650,8 @@ class OfflineTrustPinBundleTests(unittest.TestCase):
     def test_registry_bootstrap_root_pin_cannot_be_learned_from_database(self):
         self._install(self.registry, self._first_bundle())
         other_root, _ = _root_set("otr-untrusted")
-        other_registry = self._new_registry(root_set=other_root)
         with self.assertRaisesRegex(TrustPinBundleIntegrityError, "BOOTSTRAP_ROOT_OR_SCOPE_MISMATCH"):
-            other_registry.get_state()
+            self._new_registry(root_set=other_root)
 
     def test_common_snapshot_rollback_is_not_self_detecting_without_higher_pin(self):
         first = self._first_bundle()
