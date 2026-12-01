@@ -1248,6 +1248,6 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 
 ## Round131-TAI-26 — Independently Custodied Root-of-Roots External Floor Authority
 
-新增 [External Floor Authority协议专题](./provider-grant-floor-witness-external-floor-authority.md) 和 [ETFA-001～ETFA-021计划矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority-v1.csv)。本轮处于协议设计/计划阶段，尚未实现代码；矩阵21项均为NOT_RUN。重点定义外部floor独立托管、双trust pin、Root service来源receipt验签、四字段CAS、幂等恢复和floor catch-up逐条推进。
+新增 [External Floor Authority协议专题](./provider-grant-floor-witness-external-floor-authority.md) 和 [ETFA-001～ETFA-022计划矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority-v1.csv)。本轮处于协议设计/计划阶段，尚未实现代码；矩阵21项均为NOT_RUN。重点定义外部floor独立托管、双trust pin、Root service来源receipt验签、四字段CAS、幂等恢复、GetRecord按序号取证和floor catch-up逐条推进。
 
 **安全边界：** 本地双SQLite、双进程或不同软件密钥不构成独立故障域。真正防回滚需要独立管理、存储和备份域，Authority trust pin需通过out-of-band渠道配置。
