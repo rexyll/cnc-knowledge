@@ -1011,3 +1011,11 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套模块：`scripts/spare_parts_provider_grant_floor_witness_root_of_roots_service_sqlite.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_root_of_roots_service.py`；专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-sqlite.md`。
 - 最终验收：Knowledge Quality Run 46665910561；ETROS-001～ETROS-019全部通过；全库1503 tests / 41 skipped；CH12数值资源Job成功；strict lint 0 errors；知识结构/数据质量0 errors/5 warnings。状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **边界：** 仅本机SQLite参考服务和loopback临时CA/leaf mTLS集成测试；不提供跨主机共识、WORM、HSM/KMS、独立管理员/备份故障域或真正远端anti-rollback根。共同快照回滚仍必须由带外external floor拒绝。
+
+
+## ASSET-000134 — Root-of-Roots External Floor Authority协议验收矩阵（2026-12-01）
+
+- `provider-grant-floor-witness-external-floor-authority-v1.csv`：项目原创21项协议设计与计划验收场景，覆盖bootstrap、Root service/Authority双receipt验签、四字段CAS、request幂等、unknown outcome恢复、floor catch-up、并发和共同回滚边界。
+- 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority.md`；计划见CH17 TaskPlan 6.17。
+- **状态：** PROPOSED_NOT_APPROVED / NOT_RUN；未实现Authority代码，未进行生产或独立故障域验证。
+- **边界：** 两个本地SQLite文件、两个进程或软件密钥不构成独立故障域；真正防回滚需独立管理/存储/备份域及out-of-band trust pin。
