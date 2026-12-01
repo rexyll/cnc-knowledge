@@ -1,7 +1,7 @@
 # Offline Trust Root与双服务TrustPinBundle引导、轮换及撤销协议
 
 **任务：** Round132-TAI-27  
-**状态：** IN_PROGRESS（协议设计及验收矩阵已建立；实现尚未完成）  
+**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION  
 **实体：** KNOW-000071 / ASSET-000135 / REL-000243  
 **依赖：** Round128 Root-of-Roots service pin；Round130 SQLite Root service；Round131 External Floor Authority及双层签名验证。
 
@@ -140,11 +140,17 @@ Bundle时间采用严格RFC3339 UTC格式，禁止无时区、模糊本地时间
 - install request/idempotency ledger；
 - current head及前驱摘要。
 
-每次重启/读取重验完整bundle链、transition链、签名、scope、时间字段与head。两个进程同时安装同一expected floor时只能一个CAS赢家。SQLite触发器或append-only表不等于WORM；共同恢复registry与唯一bootstrap root set为旧快照时，本地服务不能独自识别回滚。
+每次重启/读取重验完整bundle事件链、root-set transition链、签名、scope、时间字段与head。Registry使用一个全局event sequence/digest串联Bundle和RootSetTransition，同时分别维护bundle sequence与transition sequence；BEGIN IMMEDIATE下按expected event sequence/digest CAS。精确Bundle/transition重放返回REPLAYED且不增加event。config与event表设置不可变触发器，删除触发器/篡改事件仍由digest与签名重验拒绝。两个进程同时安装不同候选bundle时只能一个CAS赢家。SQLite触发器或append-only表不等于WORM；共同恢复registry与唯一bootstrap root set为旧快照时，本地服务不能独自识别回滚。
 
-## 9. 当前交付与状态
+## 9. 实现与验收结果
 
-验收矩阵为ETTB-001～ETTB-022，共22项。当前仅完成协议设计与场景规划，所有场景均NOT_RUN；实现和CI通过后才能更新为LOCAL_SYNTHETIC_TEST_PASS。设计覆盖bootstrap、阈值与成员唯一性、规范摘要、bundle sequence/fork、双service scope、UTC有效窗、正常轮换、epoch变化、紧急撤销、撤销防重激活、RootSet双阈值迁移、SQLite重启/篡改/并发及共同快照回滚盲区。
+验收矩阵ETTB-001～ETTB-022共22项均有自动化测试映射并通过本地合成CI。专项unittest共39项。最终验收：[Knowledge Quality Run 46680930690](https://github.com/rexyll/cnc-knowledge/actions/runs/46680930690)，head `6bf8f5b6deeea1b01b3d9adfc25ea4c54ae960f3`；两个必需Job均completed/success；全库1598 tests / 41 skipped；知识结构/数据质量0 errors / 5 warnings；strict lint 0 errors；CH12数值资源Job success；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
+
+实现模块：`scripts/spare_parts_provider_grant_floor_witness_external_trust_pin_bundle.py`。提供TrustRootPinSet、阈值签名TrustPinBundle verifier、RootSetTransition双阈值verifier和SQLiteTrustPinBundleRegistry。OTR私钥不进入模块或registry；registry只存预置bootstrap root的公钥、scope、完整签名bundle/transition事件与digest。
+
+Bundle exact replay及RootSetTransition exact replay都返回REPLAYED，不新建事件；OTR bootstrap root/scope配置不可被普通SQL UPDATE/DELETE修改，若配置缺失但事件历史还在则启动fail-closed。RootSetTransition必须递增revision，不得降低threshold，并由旧、新root set各自达到阈值签名。Bundle安装要求明确注入trusted UTC，校验not-before、expiry和最大有效期。
+
+**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 ## 10. 生产边界
 
@@ -153,3 +159,11 @@ Bundle时间采用严格RFC3339 UTC格式，禁止无时区、模糊本地时间
 - 生产要依赖真正独立的管理员/设备/备份域、硬件保护、双人/多方签名、独立UTC时间源、审计介质和恢复演练。
 - 本轮不实现生产HSM/KMS/TPM、WORM、透明日志、远端OTR集群或生产PKI，不接入Production Unified schema-v2，不执行机床业务写操作。
 - **当前状态：** IN_PROGRESS / NOT_PRODUCTION_VALIDATION。
+
+
+## 11. 专项测试与生产边界核验
+
+- **39项专项测试：** OTR bootstrap阈值、重复/未知签名者、签名与canonical body篡改、双服务role/scope、服务key和epoch轮换、trust revision单调性、紧急撤销与旧key防重激活、UTC有效窗、旧/新root双阈值迁移、root threshold禁止降低、配置缺失/篡改、exact replay、SQLite多实例CAS和共同快照回滚盲区。
+- **矩阵：** ETTB-001～ETTB-022全22项均标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，逐项列出测试方法名。
+- **最终CI：** [Knowledge Quality Run 46680930690](https://github.com/rexyll/cnc-knowledge/actions/runs/46680930690)，1598 tests / 41 skipped；CH12成功；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。
+- **生产限制：** 未部署OTR私钥硬件分持、实际离线签名人员/设备、WORM、透明日志、TPM/HSM/KMS、生产PKI、远端OTR quorum或独立管理员/备份域。共同恢复registry和唯一bootstrap root set仍无法由本地模型自行检测。
