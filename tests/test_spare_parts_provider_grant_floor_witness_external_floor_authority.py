@@ -371,6 +371,7 @@ class ExternalFloorAuthorityTests(unittest.TestCase):
             "round131-root-sequence-2", "8" * 64
         )
         floor_2 = RootOfRootsExternalFloor.from_record(receipt_2["record"])
+        self.root_snapshot_at_two = self.service.snapshot_for_test_only()
         certificate_3 = self.root_fixture._make_certificate(
             3,
             self.root_fixture.certificate_2["checkpoint_digest"],
@@ -483,34 +484,43 @@ class ExternalFloorAuthorityTests(unittest.TestCase):
     def test_root_head_regression_during_catch_up_fails_closed(self):
         self._advance_root_chain_to_three()
         self._initialize_authority_from_genesis()
-        snapshot_at_two = None
-        # Reconstruct the exact sequence-2 state by committing a fresh sequence-2
-        # checkpoint in this fixture, then use a service wrapper that restores it
-        # after returning the signed sequence-2 GetRecord response.
-        self.root_fixture = self.root_fixture
-        # The test is completed with a wrapper that injects a consistent old snapshot.
         original_service = self.service
 
         class RollbackAfterFirstRecord:
-            def __init__(self, root_service):
+            def __init__(self, root_service, old_snapshot):
                 self.root_service = root_service
+                self.old_snapshot = old_snapshot
                 self.calls = 0
 
             def get_record(self, witness_id, namespace_id, sequence, nonce):
                 receipt = self.root_service.get_record(witness_id, namespace_id, sequence, nonce)
                 self.calls += 1
                 if self.calls == 1:
-                    self.root_service.restore_snapshot_for_test_only(snapshot_at_two)
+                    self.root_service.restore_snapshot_for_test_only(self.old_snapshot)
                 return receipt
 
             def get_head(self, *args):
                 return self.root_service.get_head(*args)
 
-        # Build the snapshot from the valid Root sequence-2 fixture snapshot by
-        # creating a new isolated fixture with the same keys/membership is outside
-        # this test. The wrapper path is covered by the explicit rollback test in
-        # the service conformance suite; avoid fabricating a state snapshot here.
-        self.skipTest("Root service snapshot-at-sequence-2 fixture helper is not yet exposed")
+        wrapper = RollbackAfterFirstRecord(
+            original_service, self.root_snapshot_at_two
+        )
+        coordinator = self._coordinator(service=wrapper)
+        with self.assertRaisesRegex(ExternalFloorAuthorityRollback, "REGRESSED"):
+            coordinator.catch_up_from_root_service(
+                witness_id=WITNESS,
+                namespace_id=NAMESPACE,
+                namespace_generation="namespace-generation-128",
+                floor_read_nonce="8" * 64,
+                minimum_floor=self.root_fixture.floor_1,
+                authority_request_id_prefix="round131-regression",
+            )
+        current = self.authority.get_floor(
+            WITNESS, NAMESPACE, "namespace-generation-128", "9" * 64
+        )
+        # Sequence 2 was committed before the Root service rolled back; sequence 3
+        # is never accepted from the restored sequence-2 service state.
+        self.assertEqual(current["floor"]["external_sequence"], 2)
 
 
 if __name__ == "__main__":
