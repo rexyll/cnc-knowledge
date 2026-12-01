@@ -61,6 +61,17 @@ def _client_certificate(common_name: str, *, client_auth: bool = True, is_ca: bo
     return certificate.public_bytes(serialization.Encoding.DER)
 
 
+
+class _TlsSocketStub:
+    def __init__(self, certificate_der):
+        self.certificate_der = certificate_der
+        self.binary_form_requested = False
+
+    def getpeercert(self, *, binary_form=False):
+        self.binary_form_requested = binary_form
+        return self.certificate_der if binary_form else None
+
+
 class _StatusProvider:
     def __init__(self, evidence=None, error=None):
         self.evidence = evidence
@@ -355,6 +366,35 @@ class DurableRemoteWitnessTrustRegistryTests(unittest.TestCase):
                 self.root / "other.sqlite3", admin_principal_ids=self.admins,
                 minimum_trust_revision=0,
             )
+
+
+    def test_binding_row_tampering_is_detected_against_latest_audit_state_digest(self):
+        self._register()
+        with sqlite3.connect(self.database) as connection:
+            connection.execute(
+                "UPDATE certificates SET principal_id=?",
+                ("attacker-controlled-principal",),
+            )
+        with self.assertRaisesRegex(
+            DurableTrustRegistryIntegrityError,
+            "certificate binding state digest mismatch",
+        ):
+            SQLiteRemoteWitnessTrustRegistry(
+                self.database, admin_principal_ids=self.admins,
+            )
+
+    def test_tls_socket_adapter_reads_peer_der_and_uses_current_durable_snapshot(self):
+        self._register()
+        tls_socket = _TlsSocketStub(self.cert_a)
+        principal = self.registry.authenticate_tls_socket(
+            tls_socket,
+            witness_id="witness-A",
+            namespace_id="namespace-A",
+            operation="GET_HEAD",
+        )
+        self.assertTrue(tls_socket.binary_form_requested)
+        self.assertEqual(principal.principal_id, "remote-client-A")
+        self.assertEqual(principal.trust_revision, 2)
 
 
 if __name__ == "__main__":

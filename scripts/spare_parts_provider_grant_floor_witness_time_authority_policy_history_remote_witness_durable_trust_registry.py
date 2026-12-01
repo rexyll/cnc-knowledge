@@ -102,6 +102,30 @@ def _parse_utc(value: str) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
+
+def _binding_state_digest(connection: sqlite3.Connection) -> str:
+    state = []
+    for row in connection.execute(
+        """SELECT certificate_sha256, certificate_der, principal_id,
+                  witness_ids_json, namespace_ids_json, operations_json, status,
+                  created_revision, updated_revision, retire_after_utc
+           FROM certificates ORDER BY certificate_sha256"""
+    ):
+        state.append({
+            "certificate_sha256": row["certificate_sha256"],
+            "certificate_der_sha256": _sha256(bytes(row["certificate_der"])),
+            "principal_id": row["principal_id"],
+            "witness_ids_json": row["witness_ids_json"],
+            "namespace_ids_json": row["namespace_ids_json"],
+            "operations_json": row["operations_json"],
+            "status": row["status"],
+            "created_revision": row["created_revision"],
+            "updated_revision": row["updated_revision"],
+            "retire_after_utc": row["retire_after_utc"],
+        })
+    return _sha256(_canonical(state).encode("utf-8"))
+
+
 def _certificate_from_der(certificate_der: bytes) -> x509.Certificate:
     if type(certificate_der) is not bytes or not certificate_der:
         raise RemoteWitnessMtlsAuthenticationError("CLIENT_CERTIFICATE_REQUIRED")
@@ -300,6 +324,7 @@ class SQLiteRemoteWitnessTrustRegistry:
                 mode = connection.execute("PRAGMA journal_mode=WAL").fetchone()[0]
                 if str(mode).lower() != "wal":
                     raise DurableTrustRegistryError("SQLite WAL mode is required")
+                connection.execute("BEGIN IMMEDIATE")
                 connection.execute(
                     """CREATE TABLE IF NOT EXISTS trust_meta (
                         singleton INTEGER PRIMARY KEY CHECK(singleton=1),
@@ -354,6 +379,7 @@ class SQLiteRemoteWitnessTrustRegistry:
                         "actor_principal_id": "system-bootstrap",
                         "certificate_sha256": None,
                         "payload": {"schema_version": self.SCHEMA_VERSION},
+                        "binding_state_digest": _binding_state_digest(connection),
                         "created_at_utc": _utc_text(),
                     }
                     digest = _sha256(_canonical(body).encode("utf-8"))
@@ -365,6 +391,7 @@ class SQLiteRemoteWitnessTrustRegistry:
                         "INSERT INTO trust_meta(singleton, trust_revision, audit_sequence, audit_digest) VALUES(1,1,1,?)",
                         (digest,),
                     )
+                connection.execute("COMMIT")
             os.chmod(self.database_path, 0o600)
         except (sqlite3.Error, OSError) as exc:
             raise DurableTrustRegistryError("unable to initialize SQLite Trust Registry") from exc
@@ -381,6 +408,7 @@ class SQLiteRemoteWitnessTrustRegistry:
         expected_sequence = 1
         previous_digest = "0" * 64
         expected_revision = 1
+        last_body = None
         for row in connection.execute(
             "SELECT sequence, trust_revision, event_json, previous_digest, event_digest FROM audit_events ORDER BY sequence"
         ):
@@ -398,6 +426,7 @@ class SQLiteRemoteWitnessTrustRegistry:
             if body.get("sequence") != expected_sequence or body.get("trust_revision") != expected_revision:
                 raise DurableTrustRegistryIntegrityError("Trust Registry audit event identity mismatch")
             previous_digest = digest
+            last_body = body
             expected_sequence += 1
             expected_revision += 1
         final_sequence = expected_sequence - 1
@@ -408,13 +437,25 @@ class SQLiteRemoteWitnessTrustRegistry:
             or meta["audit_digest"] != previous_digest
         ):
             raise DurableTrustRegistryIntegrityError("Trust Registry metadata head does not match audit chain")
+        if last_body is None or last_body.get("binding_state_digest") != _binding_state_digest(connection):
+            raise DurableTrustRegistryIntegrityError("Trust Registry certificate binding state digest mismatch")
         if final_revision < self.minimum_trust_revision:
             raise DurableTrustRegistryIntegrityError("TRUST_REVISION_BELOW_PINNED_MINIMUM")
         return final_revision
 
     def verify_integrity(self) -> int:
-        with self._connect() as connection:
-            return self._verify_integrity(connection)
+        connection = self._connect()
+        try:
+            connection.execute("BEGIN")
+            revision = self._verify_integrity(connection)
+            connection.execute("COMMIT")
+            return revision
+        except Exception:
+            if connection.in_transaction:
+                connection.execute("ROLLBACK")
+            raise
+        finally:
+            connection.close()
 
     @property
     def trust_revision(self) -> int:
@@ -474,6 +515,7 @@ class SQLiteRemoteWitnessTrustRegistry:
                     "actor_principal_id": actor,
                     "certificate_sha256": certificate_sha256,
                     "payload": result_data,
+                    "binding_state_digest": _binding_state_digest(connection),
                     "created_at_utc": _utc_text(),
                 }
                 meta = connection.execute(
@@ -744,7 +786,9 @@ class SQLiteRemoteWitnessTrustRegistry:
         if instant.tzinfo is None:
             raise DurableTrustRegistryError("now must be timezone-aware")
         instant = instant.astimezone(timezone.utc)
-        with self._connect() as connection:
+        connection = self._connect()
+        try:
+            connection.execute("BEGIN")
             revision = self._verify_integrity(connection)
             if revision < minimum:
                 raise DurableTrustRegistryIntegrityError("TRUST_REVISION_BELOW_PINNED_MINIMUM")
@@ -775,7 +819,14 @@ class SQLiteRemoteWitnessTrustRegistry:
                 except (TypeError, ValueError, RemoteWitnessMtlsError) as exc:
                     raise DurableTrustRegistryIntegrityError("stored certificate binding is invalid") from exc
                 bindings.append(binding)
-        return RemoteWitnessMtlsTrustSnapshot(trust_revision=revision, bindings=tuple(bindings))
+            connection.execute("COMMIT")
+            return RemoteWitnessMtlsTrustSnapshot(trust_revision=revision, bindings=tuple(bindings))
+        except Exception:
+            if connection.in_transaction:
+                connection.execute("ROLLBACK")
+            raise
+        finally:
+            connection.close()
 
     def authenticate_peer_certificate_der(
         self,
@@ -806,14 +857,49 @@ class SQLiteRemoteWitnessTrustRegistry:
             self.status_cache.check(fingerprint, status_provider, now=instant)
         return authenticated
 
+    def authenticate_tls_socket(
+        self,
+        tls_socket,
+        *,
+        witness_id: str,
+        namespace_id: str,
+        operation: str,
+        status_provider: CertificateStatusProvider | None = None,
+        now: datetime | None = None,
+    ) -> AuthenticatedRemoteWitnessPrincipal:
+        """Authenticate the peer leaf from an established TLS socket on each request."""
+        if not callable(getattr(tls_socket, "getpeercert", None)):
+            raise RemoteWitnessMtlsAuthenticationError("TLS_PEER_CERTIFICATE_UNAVAILABLE")
+        try:
+            peer_der = tls_socket.getpeercert(binary_form=True)
+        except (OSError, ValueError) as exc:
+            raise RemoteWitnessMtlsAuthenticationError("TLS_PEER_CERTIFICATE_UNAVAILABLE") from exc
+        return self.authenticate_peer_certificate_der(
+            peer_der,
+            witness_id=witness_id,
+            namespace_id=namespace_id,
+            operation=operation,
+            status_provider=status_provider,
+            now=now,
+        )
+
     def get_binding_status(self, certificate_sha256: str) -> str:
         fingerprint = _fingerprint(certificate_sha256)
-        with self._connect() as connection:
+        connection = self._connect()
+        try:
+            connection.execute("BEGIN")
             self._verify_integrity(connection)
             row = connection.execute(
                 "SELECT status, retire_after_utc FROM certificates WHERE certificate_sha256=?",
                 (fingerprint,),
             ).fetchone()
+            connection.execute("COMMIT")
+        except Exception:
+            if connection.in_transaction:
+                connection.execute("ROLLBACK")
+            raise
+        finally:
+            connection.close()
         if row is None:
             raise DurableTrustRegistryConflict("CERTIFICATE_NOT_REGISTERED")
         if row["status"] == "ROTATING":
@@ -822,12 +908,21 @@ class SQLiteRemoteWitnessTrustRegistry:
         return row["status"]
 
     def audit_events(self) -> tuple[dict, ...]:
-        with self._connect() as connection:
+        connection = self._connect()
+        try:
+            connection.execute("BEGIN")
             self._verify_integrity(connection)
             rows = connection.execute(
                 "SELECT event_json FROM audit_events ORDER BY sequence"
             ).fetchall()
-        return tuple(json.loads(row["event_json"]) for row in rows)
+            connection.execute("COMMIT")
+            return tuple(json.loads(row["event_json"]) for row in rows)
+        except Exception:
+            if connection.in_transaction:
+                connection.execute("ROLLBACK")
+            raise
+        finally:
+            connection.close()
 
 
 __all__ = [
