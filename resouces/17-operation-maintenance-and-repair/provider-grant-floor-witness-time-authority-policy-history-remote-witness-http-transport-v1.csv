@@ -1,0 +1,13 @@
+scenario_id,threat_or_behavior,stimulus,expected_result,status,evidence,notes
+TAIRHT-001,HTTPS mTLS configuration,Construct HTTPS transport without a client certificate,Construction is rejected before network use,PROPOSED_NOT_APPROVED / NOT_RUN,,Certificate chain is caller-managed
+TAIRHT-002,Loopback-only plaintext test,Construct HTTP transport for a non-loopback host,Construction is rejected,PROPOSED_NOT_APPROVED / NOT_RUN,,Plain HTTP only for explicit loopback tests
+TAIRHT-003,Wire round-trip,Read head then execute AdvanceCAS through HTTP adapter,Existing protocol client verifies signed receipt and Root/Continuity fields,PROPOSED_NOT_APPROVED / NOT_RUN,,ThreadingHTTPServer local harness only
+TAIRHT-004,No caller identity spoofing,Inspect HTTP body and headers,principal_id is absent; service maps identity from authenticated peer certificate,PROPOSED_NOT_APPROVED / NOT_RUN,,HTTP test harness maps a fixed principal
+TAIRHT-005,Lost POST response,Commit request and return HTTP 504,Client uses original request ID GetRequest and resolves terminal outcome,PROPOSED_NOT_APPROVED / NOT_RUN,,No automatic POST retry
+TAIRHT-006,Malformed POST response,Commit request then return malformed 200 JSON,Client treats outcome as unknown and queries original request ID,PROPOSED_NOT_APPROVED / NOT_RUN,,Do not infer not-committed from response parse error
+TAIRHT-007,CAS conflict mapping,Return HTTP 409 CAS_CONFLICT,Transport raises RemoteWitnessConflict without a second commit,PROPOSED_NOT_APPROVED / NOT_RUN,,Explicit conflict is not retried
+TAIRHT-008,Continuity unavailable after Root,Return HTTP 503 when continuity proof is unavailable,No success response; caller remains unknown/unavailable until proof recovery,PROPOSED_NOT_APPROVED / NOT_RUN,,Root may already have committed
+TAIRHT-009,Redirect protection,Redirect a Witness request to another origin,Transport refuses redirect and does not forward request credentials,PROPOSED_NOT_APPROVED / NOT_RUN,,No automatic redirects
+TAIRHT-010,Response size limit,Return response beyond configured bound,GET is rejected; POST result is treated as unknown,PROPOSED_NOT_APPROVED / NOT_RUN,,Bound memory use
+TAIRHT-011,Wire schema validation,Return malformed record or receipt envelope fields,Strict decoder fails closed; mutation outcome remains unknown,PROPOSED_NOT_APPROVED / NOT_RUN,,Signature verification remains in protocol layer
+TAIRHT-012,OpenAPI security contract,Validate OpenAPI document,All operations require mutualTLS and request schemas omit principal_id,PROPOSED_NOT_APPROVED / NOT_RUN,,Contract only; server not deployed

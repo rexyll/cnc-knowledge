@@ -1,0 +1,559 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CNC Time Authority Remote Witness API",
+    "version": "1.0.0",
+    "description": "Remote monotonic Witness API. Security-decision reads are linearizable. The API gateway derives caller identity from the mTLS peer certificate; principal_id is never accepted in request bodies or headers."
+  },
+  "servers": [
+    {
+      "url": "https://witness.example.invalid",
+      "description": "Production endpoint placeholder; not a deployed service"
+    }
+  ],
+  "security": [
+    {
+      "mtls": []
+    }
+  ],
+  "paths": {
+    "/v1/witnesses/{witness_id}/namespaces/{namespace_id}/head": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/WitnessId"
+        },
+        {
+          "$ref": "#/components/parameters/NamespaceId"
+        }
+      ],
+      "get": {
+        "operationId": "getHead",
+        "summary": "Read the current namespace head using a linearizable read",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ChallengeNonce"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/WitnessResponse"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/witnesses/{witness_id}/namespaces/{namespace_id}/initialize": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/WitnessId"
+        },
+        {
+          "$ref": "#/components/parameters/NamespaceId"
+        }
+      ],
+      "post": {
+        "operationId": "initializeNamespace",
+        "summary": "Perform one-time expected-absent namespace bootstrap",
+        "description": "Requires a separately authorized bootstrap approval. Approver identity is derived from authenticated service-side approval records, not request body strings.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InitializeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/WitnessResponse"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/witnesses/{witness_id}/namespaces/{namespace_id}/advance-cas": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/WitnessId"
+        },
+        {
+          "$ref": "#/components/parameters/NamespaceId"
+        }
+      ],
+      "post": {
+        "operationId": "advanceCAS",
+        "summary": "Atomically append the next Root record using compare-and-swap",
+        "description": "The server archives and reads back the exact envelope before Root commit, advances Root transactionally, appends Continuity proof, and acknowledges only after both domains agree. The client must resolve unknown outcomes by the original request_id.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdvanceCASRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/WitnessResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/witnesses/{witness_id}/namespaces/{namespace_id}/requests/{request_id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/WitnessId"
+        },
+        {
+          "$ref": "#/components/parameters/NamespaceId"
+        },
+        {
+          "$ref": "#/components/parameters/RequestId"
+        }
+      ],
+      "get": {
+        "operationId": "getRequest",
+        "summary": "Resolve a terminal request outcome with a linearizable lookup",
+        "parameters": [
+          {
+            "name": "request_digest",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Sha256"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ChallengeNonce"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/WitnessResponse"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/witnesses/{witness_id}/namespaces/{namespace_id}/audit": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/WitnessId"
+        },
+        {
+          "$ref": "#/components/parameters/NamespaceId"
+        }
+      ],
+      "get": {
+        "operationId": "getAuditRange",
+        "summary": "Export a contiguous verifiable audit range",
+        "parameters": [
+          {
+            "name": "from_position",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contiguous audit records and proof chain",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditRange"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/witnesses/{witness_id}/namespaces/{namespace_id}/trust-status": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/WitnessId"
+        },
+        {
+          "$ref": "#/components/parameters/NamespaceId"
+        }
+      ],
+      "get": {
+        "operationId": "getTrustStatus",
+        "summary": "Read current service epoch and Trust Registry status",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ChallengeNonce"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current trust status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustStatus"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "mtls": {
+        "type": "mutualTLS",
+        "description": "Client certificate identity is mapped to a principal by the gateway."
+      }
+    },
+    "parameters": {
+      "WitnessId": {
+        "name": "witness_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        }
+      },
+      "NamespaceId": {
+        "name": "namespace_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        }
+      },
+      "RequestId": {
+        "name": "request_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        }
+      },
+      "ChallengeNonce": {
+        "name": "challenge_nonce",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/Sha256"
+        }
+      }
+    },
+    "schemas": {
+      "Sha256": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "InitializeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_absent",
+          "generation",
+          "request_id",
+          "checkpoint_envelope_b64",
+          "approval_ticket_id"
+        ],
+        "properties": {
+          "expected_absent": {
+            "const": true
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "checkpoint_envelope_b64": {
+            "type": "string",
+            "contentEncoding": "base64"
+          },
+          "approval_ticket_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        }
+      },
+      "AdvanceCASRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "request_id",
+          "request_digest",
+          "request_payload",
+          "expected_sequence",
+          "expected_record_digest",
+          "record_digest",
+          "envelope_b64",
+          "challenge_nonce"
+        ],
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "request_digest": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "request_payload": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "expected_sequence": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "expected_record_digest": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "record_digest": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "envelope_b64": {
+            "type": "string",
+            "contentEncoding": "base64"
+          },
+          "challenge_nonce": {
+            "$ref": "#/components/schemas/Sha256"
+          }
+        }
+      },
+      "WitnessRecord": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "required": [
+          "generation",
+          "sequence",
+          "request_id",
+          "request_digest",
+          "record_digest",
+          "envelope_digest",
+          "previous_record_digest",
+          "root_position",
+          "continuity_position",
+          "continuity_commit_digest"
+        ],
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "request_digest": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "record_digest": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "envelope_digest": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "previous_record_digest": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "root_position": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "continuity_position": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "continuity_commit_digest": {
+            "$ref": "#/components/schemas/Sha256"
+          }
+        }
+      },
+      "WitnessResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "receipt_envelope_b64",
+          "record"
+        ],
+        "properties": {
+          "receipt_envelope_b64": {
+            "type": "string",
+            "contentEncoding": "base64"
+          },
+          "record": {
+            "$ref": "#/components/schemas/WitnessRecord"
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "correlation_id": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "AuditRange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from_position",
+          "to_position",
+          "records"
+        ],
+        "properties": {
+          "from_position": {
+            "type": "integer"
+          },
+          "to_position": {
+            "type": "integer"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WitnessResponse"
+            }
+          }
+        }
+      },
+      "TrustStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "service_epoch",
+          "trust_revision",
+          "root_position",
+          "continuity_position",
+          "consistency"
+        ],
+        "properties": {
+          "service_epoch": {
+            "type": "integer"
+          },
+          "trust_revision": {
+            "type": "integer"
+          },
+          "root_position": {
+            "type": "integer"
+          },
+          "continuity_position": {
+            "type": "integer"
+          },
+          "consistency": {
+            "const": "LINEARIZABLE"
+          }
+        }
+      }
+    },
+    "responses": {
+      "WitnessResponse": {
+        "description": "Signed Witness receipt and committed record",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WitnessResponse"
+            }
+          }
+        }
+      },
+      "Error": {
+        "description": "Stable machine-readable error code",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      }
+    }
+  }
+}

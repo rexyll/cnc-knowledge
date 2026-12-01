@@ -36,3 +36,15 @@
 - **矩阵：** ASSET-000124 / TAIRPC-001～TAIRPC-015全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，证据为Run 46467261223和最终测试提交。
 - **边界：** 未部署HTTP/gRPC服务端、真实mTLS/RBAC、Root quorum、独立Continuity、WORM、HSM/KMS或远端灾备；没有生产审批。Fake仅为单进程volatile模型，不证明跨主机linearizability。
 - **完成结论：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round122-TAI-17 — Remote Witness HTTP Transport Adapter 与 OpenAPI v1
+
+- **登记时间：** 2026-12-01T09:06:00+08:00（Asia/Shanghai）。
+- **分支基线：** main @ f64e91e0152dfb702bc91b61604f1cf2c334c38c；严格main-only，不创建分支。
+- **目标：** 将Round121 transport-neutral Witness协议映射到HTTP客户端，并定义正式OpenAPI 3.1接口契约。
+- **范围：** GetHead、AdvanceCAS、GetRequest HTTP映射；HTTPS客户端证书配置、loopback-only明文测试限制、无自动重定向、严格wire schema、响应大小上限、错误状态映射和unknown outcome恢复。
+- **交付：** 标准库HTTP adapter、ThreadingHTTPServer测试harness、OpenAPI 3.1 JSON、TAIRHT-001～TAIRHT-012测试矩阵、CH17专题文档及资源登记。
+- **身份约束：** HTTP adapter不发送principal_id；生产Gateway必须由mTLS peer certificate映射principal。Loopback HTTP测试只验证wire适配，不证明真实mTLS。
+- **安全边界：** 未实现服务端、Root Quorum、独立Continuity、WORM、HSM/KMS或生产部署；CI通过后只标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **状态：** IN_PROGRESS；专项测试与Knowledge Quality CI待验收。

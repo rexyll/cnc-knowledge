@@ -1167,3 +1167,8 @@ Round119外部审计签名检查点本地参考切片已通过Run 46437079901：
 
 
 **Round121-TAI-16最终CI验收：** [Knowledge Quality Run 46467261223](https://github.com/rexyll/cnc-knowledge/actions/runs/46467261223)对应最终测试提交 `5dad0a3ea89a5ba91736feca7fac01367cf1c7fa`，两个必需Job通过；TAIRPC-001～015共15项专项测试通过，全库1342 tests / 40 skipped，CH12 143/143，CH17离线模拟30/30、0失败，知识结构/数据质量0 errors/5 warnings，严格校验0 errors。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；本地fake不证明远端服务、跨主机线性一致或生产独立故障域。
+
+
+### Round122-TAI-17 — Remote Witness HTTP Transport Adapter 与 OpenAPI v1
+
+新增 [HTTP Transport专题](./provider-grant-floor-witness-time-authority-policy-history-remote-witness-http-transport.md)、[OpenAPI 3.1契约](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-remote-witness-http-openapi-v1.json) 和 [TAIRHT-001～TAIRHT-012矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-remote-witness-http-transport-v1.csv)。HTTP adapter使用标准库实现GetHead/AdvanceCAS/GetRequest，明确mTLS身份从TLS peer certificate映射，拒绝principal_id header/body，mutation无自动重试，未知结果使用原request ID查询。当前为本地HTTP wire harness，不是已部署的真实mTLS服务。
