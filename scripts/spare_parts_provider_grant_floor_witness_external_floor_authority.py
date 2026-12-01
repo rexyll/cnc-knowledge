@@ -41,6 +41,7 @@ from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_service impo
     _raw_public_key,
     _receipt_signature_input,
     verify_root_of_roots_receipt,
+    verify_root_of_roots_record_receipt,
 )
 
 
