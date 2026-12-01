@@ -2533,7 +2533,7 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 ## 6.15 Round129-TAI-24 — Root-of-Roots mTLS HTTPS Transport Adapter与动态证书授权（计划）
 
 - **问题：** Round128提供transport-neutral Root-of-Roots Protocol及本地内存fake，但没有网络传输、客户端工作负载认证或可复用的服务端请求入口。Round125的mTLS Gateway已有真实TLS socket peer identity、SQLite durable certificate registry、逐请求scope授权和fail-closed HTTP解析，但其协议是旧Remote Witness record API，不能直接承载Root-of-Roots签名receipt和Quorum checkpoint schema。
-- **目标：** 新增Root-of-Roots专用mTLS HTTPS服务端与HTTP client transport。服务端在解析业务body之前读取真实TLS peer leaf并验证当前Trust Registry；每个请求对witness、registry namespace scope和operation执行授权。路由目标固定绑定一个Root-of-Roots业务namespace/generation，POST body中的resource三元组必须与配置完全匹配。客户端只传输规范JSON与原始签名receipt，不替代Round128的离线签名/外部floor verifier。
+- **目标：** 新增Root-of-Roots专用mTLS HTTPS服务端与HTTP client transport。服务端在解析业务body之前读取真实TLS peer leaf并验证当前Trust Registry；每个请求对witness、registry namespace scope和operation执行授权。路由目标固定绑定一个Root-of-Roots业务namespace/generation，POST body中的resource三元组必须与配置完全匹配。客户端只传输规范JSON与原始签名receipt，不替代Round128的离线签名/外部floor verifier；unknown outcome必须GetRequest原ID恢复，禁止自动重放mutation。
 - **实现范围：**
   1. 新增`scripts/spare_parts_provider_grant_floor_witness_root_of_roots_mtls_http.py`，定义RootOfRootsHTTPNamespace：witness ID、真实业务namespace路径、namespace generation，以及Trust Registry可表示的route namespace scope。
   2. 新增`create_root_of_roots_mtls_http_server`：只接受TLS server SSLContext、CERT_REQUIRED、TLS 1.2+；只开放Initialize、AdvanceCAS、GetHead、GetRequest四个路由；GET query精确字段、POST strict JSON、重复key/non-finite/body size/Transfer-Encoding/伪造principal header拒绝；peer认证和授权必须先于读取POST body。
@@ -2544,7 +2544,7 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
   7. 添加真实loopback TLS socket conformance tests：有效证书round trip、未注册peer在service调用前拒绝、动态撤销/注册、operation scope deny、principal header spoof、body/route namespace mismatch、重复JSON key、query重复字段、body过大、无客户端证书握手拒绝、lost POST response按原request ID GetRequest恢复。
 - **不在本轮范围：** 不部署公网服务、不宣称HTTP/2（本轮仅HTTP/1.1 over TLS）、不实现Raft/Paxos或真实Root-of-Roots远端后端、不引入容器/Kubernetes、SPIFFE、生产PKI/CA、真实CRL/OCSP responder、HSM/KMS/WORM、mTLS跨区域运营或生产独立管理域；不接入Production Unified schema-v2。
 - **验证范围：** 14项HTTP/mTLS专项测试；服务端确实由SSLSocket peer cert取身份而非header；Registry动态状态逐请求生效；未授权/无效身份不会调用Root-of-Roots service；transport对成功返回保持原始receipt并正确处理409/503/504；全库Knowledge Quality、CH12 143项和strict lint通过。
-- **交付物：** Root-of-Roots mTLS HTTPS server/client transport reference module、专项unittest、`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-mtls-http-v1.csv`（14项场景）、专题文档、CH17/资源README、ASSET-INDEX、ENTITY-REGISTRY、TaskPlan与TaskHistory。
+- **交付物：** Root-of-Roots mTLS HTTPS server/client transport reference module、专项unittest、`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-mtls-http-v1.csv`（15项场景）、专题文档、CH17/资源README、ASSET-INDEX、ENTITY-REGISTRY、TaskPlan与TaskHistory。
 - **安全与生产边界：** Round124 SQLite trust registry仍是本地数据库和同一管理/备份域；本轮TLS CA/leaf为临时测试证书，服务端Root-of-Roots依然是注入的Round128 fake。TLS peer authentication不代表生产证书生命周期治理；mTLS不能补足独立共识、WORM、HSM、ultimate floor或管理员/备份隔离。HTTP/1.1 server本地运行通过不等于公网部署安全评估或生产容量/DoS证明。
 - **依赖：** Round124 Durable Remote Witness Trust Registry；Round125 Remote Witness mTLS HTTP Gateway；Round128 Root-of-Roots Service Protocol与signature receipt verifier。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；本地HTTPS集成不代表生产PKI或独立信任域。
@@ -2555,7 +2555,10 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **实现：** 新增 `create_root_of_roots_mtls_http_server` 与 `HTTPSRootOfRootsTransport`，只提供HTTP/1.1 over TLS的Initialize、AdvanceCAS、GetHead和GetRequest四类操作；未宣称HTTP/2。
 - **身份和授权：** 服务端使用真实TLS SSLSocket peer leaf DER调用Round124 SQLite Trust Registry；每请求重新校验当前注册表并按witness、registry route namespace和operation授权；拒绝伪造principal header。route namespace alias与业务namespace路径/generation分离，POST body resource三元组必须匹配固定配置。
 - **HTTP安全：** POST先认证/授权再读取body；拒绝无client certificate、重复JSON key、重复query、非JSON content-type、Transfer-Encoding、超限body、principal body/header、未知route和不支持method；错误映射包含401/403/400/404/405/409/503/504；mutation transport不自动重试。
-- **专项测试：** 14/14专项测试方法通过，覆盖ETRM-001～ETRM-014共14项矩阵场景：真实TLS四操作、未知证书、动态撤销/注册、scope拒绝、namespace/generation绑定、strict JSON/query、body limit、无客户端证书、method/route allowlist和409 no-retry。
-- **CI：** [Knowledge Quality Run 46658972865](https://github.com/rexyll/cnc-knowledge/actions/runs/46658972865)，head `a5bf7764412f1cac9b5ae0adcf98d8ca11aa5307`，两个必需Job均completed/success；全库1467 tests / 40 skipped；CH12 143/143；知识结构/数据质量0 errors、5 warnings；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
+- **专项测试：** 15/15专项测试方法通过，覆盖ETRM-001～ETRM-015共14项矩阵场景：真实TLS四操作、未知证书、动态撤销/注册、scope拒绝、namespace/generation绑定、strict JSON/query、body limit、无客户端证书、method/route allowlist、409 no-retry，以及POST提交成功但HTTP响应丢失后以504/GetRequest原ID恢复、不自动重发。
+- **CI：** [Knowledge Quality Run 46659881443](https://github.com/rexyll/cnc-knowledge/actions/runs/46658972865)，head `393bf2cab0548c4cd36ceb41d26e1feebb007a89`，两个必需Job均completed/success；全库1468 tests / 40 skipped；CH12 143/143；知识结构/数据质量0 errors、5 warnings；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
 - **资源：** ASSET-000132 / ETRM-001～ETRM-014全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；专题、CSV、CH17/资源README、ASSET-INDEX、ENTITY-REGISTRY和TaskHistory已同步。
 - **生产差距：** 测试CA/leaf为临时证书；Trust Registry为本机SQLite；Root-of-Roots后端为测试double。未实现公网部署、HTTP/2、真实生产PKI/CRL/OCSP、SPIFFE、HSM/KMS/WORM、独立备份/管理员域、真实共识或ultimate floor；未接入Production Unified schema-v2。
+
+
+- **Unknown outcome补充验收：** ETRM-015模拟服务先记录AdvanceCAS请求，再丢失HTTP响应；Gateway返回504；HTTP transport不自动重试；客户端以同一request_id/request_digest和新challenge nonce调用GetRequest，成功读取原始COMMITTED结果。

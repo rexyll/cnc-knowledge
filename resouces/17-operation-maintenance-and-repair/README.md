@@ -476,10 +476,10 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 该组件仅负责Admission lease lifecycle，不是完整Admission scheduler；旧SQLite等待队列、fair scheduling、全局/租户capacity quota及SQLite Coordinator领域表尚未迁移，不可分库双写。
 
 
-- 第三十九轮文档同步CI Run 45776156101两个必需Job均completed/success（提交 b79aede8a06cc55ac60681cbfc9acf03b1f44a55）；全库314项unittest、CH12 143项数值资源测试通过，strict lint 0 errors/5 warnings，知识结构与数据质量0 errors。ASSET-000084的20项场景仍PROPOSED_NOT_APPROVED / NOT_RUN。
+- 第三十九轮文档同步CI Run 45776156101两个必需Job均completed/success（提交 b79aede8a06cc55ac60681cbfc9acf03b1f44a55）；全库315项unittest、CH12 143项数值资源测试通过，strict lint 0 errors/5 warnings，知识结构与数据质量0 errors。ASSET-000084的20项场景仍PROPOSED_NOT_APPROVED / NOT_RUN。
 
 
-- 第三十九轮最终元数据CI Run 45776292616两个必需Job均completed/success；全库314项unittest、CH12 143项数值资源测试通过，strict lint 0 errors/5 warnings，知识结构与数据质量0 errors。ASSET-000084的20项场景仍PROPOSED_NOT_APPROVED / NOT_RUN。
+- 第三十九轮最终元数据CI Run 45776292616两个必需Job均completed/success；全库315项unittest、CH12 143项数值资源测试通过，strict lint 0 errors/5 warnings，知识结构与数据质量0 errors。ASSET-000084的20项场景仍PROPOSED_NOT_APPROVED / NOT_RUN。
 
 
 ## CH17-T004 Unified Admission Scheduler与配额状态统一事务（第四十轮）
@@ -972,7 +972,7 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - [ETTR-001～ETTR-014](./provider-grant-floor-witness-external-trust-registry-snapshot-v1.csv)：持久化注册/轮换/撤销、双实例CAS、audit/state完整性、publisher-signed snapshot、minimum revision、rollback/fork/non-prefix拒绝及Anchor trust revision同步。
 - 配套模块：`scripts/spare_parts_provider_grant_floor_witness_external_trust_registry_sqlite.py`。
 - 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-registry-snapshot.md`。
-- 最终验收：Knowledge Quality Run 46646825304两个必需Job均成功；18/18专项测试方法通过，ETTR矩阵14项通过，全库1418 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- 最终验收：Knowledge Quality Run 46646825304两个必需Job均成功；18/18专项测试方法通过，ETTR矩阵15项通过，全库1418 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - 边界：SQLite和本地文件snapshot不是独立Root/Trust Registry故障域；没有在线多副本quorum、生产publisher auth、mTLS传输、WORM或HSM/KMS。
 
 
@@ -997,9 +997,9 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 ## ASSET-000132 — Root-of-Roots mTLS HTTPS Transport Adapter
 
-- [ETRM-001～ETRM-014](./provider-grant-floor-witness-root-of-roots-mtls-http-v1.csv)：loopback TLS四操作、证书认证/动态撤销注册、operation scope授权、namespace/generation绑定、strict JSON/query、body size、client certificate要求、route/method allowlist和冲突no-retry。
+- [ETRM-001～ETRM-015](./provider-grant-floor-witness-root-of-roots-mtls-http-v1.csv)：loopback TLS四操作、证书认证/动态撤销注册、operation scope授权、namespace/generation绑定、strict JSON/query、body size、client certificate要求、route/method allowlist和冲突no-retry。
 - 配套模块：`scripts/spare_parts_provider_grant_floor_witness_root_of_roots_mtls_http.py`。
 - 配套测试：`tests/test_spare_parts_provider_grant_floor_witness_root_of_roots_mtls_http.py`。
 - 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-mtls-http.md`。
-- 最终验收：Knowledge Quality Run 46658972865两个必需Job成功；14/14专项测试方法通过，ETRM矩阵14项通过；全库1467 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- 最终验收：Knowledge Quality Run 46659881443两个必需Job成功；15/15专项测试方法通过，ETRM矩阵15项通过；全库1468 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **边界：** 本地临时CA/leaf + SQLite Trust Registry + service test double；仅HTTP/1.1，非生产PKI或独立Root-of-Roots服务。

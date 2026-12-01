@@ -51,12 +51,19 @@ POST没有自动retry。遇到连接失败或HTTP 504时，上层必须保留原
 
 ## 6. 专项测试与验收
 
-资源矩阵：`ETRM-001～ETRM-014`，ASSET-000132。专项14个测试方法涵盖真实loopback TLS四操作round trip、未知证书、动态撤销/注册、operation scope拒绝、principal header伪造、namespace/generation不匹配、重复JSON/query、超限body、无客户端证书握手拒绝、不支持method/route、content-type和409冲突/no retry。
+资源矩阵：`ETRM-001～ETRM-015`，ASSET-000132。专项15个测试方法涵盖真实loopback TLS四操作round trip、未知证书、动态撤销/注册、operation scope拒绝、principal header伪造、namespace/generation不匹配、重复JSON/query、超限body、无客户端证书握手拒绝、不支持method/route、content-type和409冲突/no retry。
 
-Knowledge Quality Run [46658972865](https://github.com/rexyll/cnc-knowledge/actions/runs/46658972865)两个必需Job均completed/success；新增14个专项测试方法通过；全库1467 tests / 40 skipped；CH12 143/143；结构/数据质量0 errors、5 warnings；strict knowledge lint 0 errors；CH17离线模拟30/30、failed=0、external_connections=NO、writes=NO。
+Knowledge Quality Run [46659881443](https://github.com/rexyll/cnc-knowledge/actions/runs/46659881443)两个必需Job均completed/success；新增15个专项测试方法通过；全库1468 tests / 40 skipped；CH12 143/143；结构/数据质量0 errors、5 warnings；strict knowledge lint 0 errors；CH17离线模拟30/30、failed=0、external_connections=NO、writes=NO。
 
 ## 7. 生产差距与禁区
 
 此处TLS CA与leaf证书由临时测试CA生成，Trust Registry是本地SQLite，service使用测试double；本轮只实现HTTP/1.1，不声明HTTP/2。没有生产PKI/CA、真实CRL/OCSP responder、SPIFFE、HSM/KMS、WORM、远端共识、独立备份/管理员域、独立ultimate floor、容量/DoS测试或公网部署。Trust Registry仍可与其备份共同回滚。mTLS只认证通信peer并执行本地注册表scope授权，不能替代Root-of-Roots quorum、receipt验证或外部freshness floor。
 
 本轮没有接入Production Unified schema-v2，不执行Restore/Cutover或业务写入。所有结果只标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## 8.1 Unknown outcome恢复验收补充
+
+ETRM-015让服务test double先持久记录AdvanceCAS原请求，再在HTTP响应返回前模拟ConnectionError。Gateway返回504，transport不自动重放POST；客户端用完全相同的request ID与request digest、另一个challenge nonce调用GetRequest，拿回原COMMITTED结果。该用例验证传输层不会以新request掩盖unknown outcome，也不会在客户端透明重试mutation。
+
+Round129最终CI：[Knowledge Quality Run 46659881443](https://github.com/rexyll/cnc-knowledge/actions/runs/46659881443)，head `393bf2cab0548c4cd36ceb41d26e1feebb007a89`；15/15专项测试通过、全库1468 tests / 40 skipped、CH12 143/143、0结构/数据错误、5 warnings、strict lint 0 errors、CH17离线30/30。
