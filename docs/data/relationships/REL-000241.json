@@ -1,0 +1,20 @@
+{
+  "relation_id": "REL-000241",
+  "subject_id": "KNOW-000069",
+  "predicate": "HAS_ASSET",
+  "object_id": "ASSET-000133",
+  "qualifiers": {
+    "asset_role": "round130_root_of_roots_sqlite_conformance_matrix",
+    "article_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-sqlite.md",
+    "version": "1.0",
+    "scope": "18项本地合成测试场景；非企业正式验收或生产部署认证"
+  },
+  "source_ids": [],
+  "verification_status": "verified",
+  "confidence": "high",
+  "valid_from": null,
+  "valid_to": null,
+  "created_at": "2026-12-01T22:22:00+08:00",
+  "updated_at": "2026-12-01T22:22:00+08:00",
+  "notes": "项目原创测试矩阵文件，用于跟踪KNOW-000069参考适配器的本地自动化验收场景。"
+}
