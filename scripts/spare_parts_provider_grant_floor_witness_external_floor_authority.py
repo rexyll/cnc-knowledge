@@ -235,23 +235,18 @@ def _root_receipt_source(
     namespace_id: str,
     namespace_generation: str,
 ) -> dict[str, Any]:
+    """Verify Root service evidence before trusting or normalising its record."""
     receipt = dict(root_receipt)
     operation = receipt.get("operation")
     if operation not in {"INITIALIZE", "ADVANCE_CAS", "GET_REQUEST", "GET_RECORD"}:
         raise ExternalFloorAuthorityIntegrityError("unsupported Root-of-Roots source operation")
-    record_value = receipt.get("record")
-    if not isinstance(record_value, Mapping):
-        raise ExternalFloorAuthorityIntegrityError("Root-of-Roots source receipt lacks a record")
-    source_record = _normalise_record(record_value)
-    if (
-        source_record["witness_id"] != witness_id
-        or source_record["namespace_id"] != namespace_id
-        or source_record["namespace_generation"] != namespace_generation
-    ):
-        raise ExternalFloorAuthorityIntegrityError("Root-of-Roots source record scope/generation mismatch")
     nonce = receipt.get("nonce")
+
     if operation == "GET_RECORD":
-        sequence = source_record["external_sequence"]
+        record_value = receipt.get("record")
+        if not isinstance(record_value, Mapping):
+            raise ExternalFloorAuthorityIntegrityError("Root-of-Roots GetRecord lacks a target record")
+        sequence = _integer(record_value.get("external_sequence"), "external_sequence", 1)
         try:
             verified_record = verify_root_of_roots_record_receipt(
                 receipt,
@@ -265,7 +260,7 @@ def _root_receipt_source(
             )
         except RootOfRootsError as exc:
             raise ExternalFloorAuthorityIntegrityError("Root-of-Roots GetRecord evidence verification failed") from exc
-        return verified_record.record
+        return _normalise_record(verified_record.record)
 
     request_id = receipt.get("request_id")
     request_digest = receipt.get("request_digest")
@@ -285,11 +280,13 @@ def _root_receipt_source(
         )
     except (RootOfRootsError, RootOfRootsRollback) as exc:
         raise ExternalFloorAuthorityIntegrityError("Root-of-Roots source receipt verification failed") from exc
+
     if verified.outcome != "COMMITTED" or verified.record_digest is None:
         raise ExternalFloorAuthorityIntegrityError("Root-of-Roots source receipt is not COMMITTED")
-    if not isinstance(receipt.get("record"), Mapping):
+    record_value = receipt.get("record")
+    if not isinstance(record_value, Mapping):
         raise ExternalFloorAuthorityIntegrityError("Root-of-Roots source receipt lacks the committed record")
-    record = _normalise_record(receipt["record"])
+    record = _normalise_record(record_value)
     if (
         record["record_digest"] != verified.record_digest
         or record["witness_id"] != witness_id
@@ -299,7 +296,6 @@ def _root_receipt_source(
         raise ExternalFloorAuthorityIntegrityError("Root-of-Roots record scope/result differs from verified receipt")
     _assert_successor(record, previous_floor)
     return record
-
 
 def _assert_successor(
     record_value: Mapping[str, Any],
