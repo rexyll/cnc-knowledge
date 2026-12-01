@@ -1465,10 +1465,9 @@ class RootOfRootsExternalFloorCoordinator:
             floor = verified.floor
             results.append(verified)
             if floor.external_sequence >= observed_head_sequence:
-                # Re-read the next sequence once to catch concurrent Root commits.
-                # If it exists, its signed head raises observed_head_sequence.
-                # If it does not, the signed GetHead fallback confirms equality.
-                continue
+                # The signed GetRecord head observed for this target is fully
+                # covered. A later Root commit is picked up by the next catch-up.
+                return results
 
         raise ExternalFloorAuthorityUnavailable("EXTERNAL_FLOOR_CATCH_UP_LIMIT_REACHED")
 
