@@ -2513,8 +2513,8 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
   7. 为服务本身的共同回滚建立明确终端边界：真正的minimum Root-of-Roots floor必须由服务数据库/备份之外的HSM单调计数器、独立透明日志witness或独立治理服务保存；本轮只定义和测试消费该pin的接口，不实现物理硬件/外部生产服务。
 - **不在本轮范围：** 不部署网络服务、不实现Raft/Paxos、不连接HSM/KMS/WORM/透明日志、不建立真实管理员/备份隔离域、不变更Production Unified schema-v2、不接入业务Restore/Cutover、不声明RPO/RTO。
 - **验证范围：** 显式bootstrap/expected-absent；quorum certificate缺失/无效/旧证书拒绝；服务序列CAS单赢家；checkpoint跳号/同位置fork/错误前驱拒绝；request-id exact replay与payload/nonce冲突；签名回执服务身份/key/epoch/trust revision/nonce绑定；GetHead/GetRequest签名查询；服务状态恢复到旧快照但保留原签名key时，带外external floor拒绝旧回执；floor缺失或服务身份/epoch不匹配时fail-closed；未知提交结果按原request-id读取恢复。
-- **交付物：** Root-of-Roots服务协议/本地reference fake模块、专项unittest、`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-service-v1.csv`（18项场景）、专题文档、CH17/资源README、ASSET-INDEX、ENTITY-REGISTRY、TaskPlan与TaskHistory。
-- **验收标准：** 18项场景均通过；所有变更响应的Ed25519签名可在固定带外pin下验证且绑定请求nonce；双字段CAS对并发单赢家；证书序列严格单调；恢复后的旧签名响应在带外floor下被拒绝；全库Knowledge Quality、CH12 143项和strict lint通过。
+- **交付物：** Root-of-Roots服务协议/本地reference fake模块、专项unittest、`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-service-v1.csv`（19项场景）、专题文档、CH17/资源README、ASSET-INDEX、ENTITY-REGISTRY、TaskPlan与TaskHistory。
+- **验收标准：** 19项场景均通过；所有变更响应的Ed25519签名可在固定带外pin下验证且绑定请求nonce；双字段CAS对并发单赢家；证书序列严格单调；恢复后的旧签名响应在带外floor下被拒绝；全库Knowledge Quality、CH12 143项和strict lint通过。
 - **安全与生产边界：** 本地fake以进程内字典存储状态，重启会丢失；其功能只验证协议契约。即使未来服务使用共识集群，其签名也不自动证明新鲜度；如果Root-of-Roots及其唯一高水位证据共同回滚，仍无法检测。生产部署必须将service quorum、服务签名key、trust metadata、backup/restore operator和ultimate floor分域，终端floor保存在独立WORM/透明日志多witness或硬件单调根中，并完成真实网络分区、共同回滚、密钥失陷和恢复演练。
 - **依赖：** Round108 Monotonicity Witness Service Protocol；Round116 External Monotonic Anchor Contract / 本地Root-Continuity Reference Model；Round127 Root Continuity Quorum Certificate。
-- **状态：** IN_PROGRESS；先登记本计划，再实现接口、receipt verifier、local fake及18项专项测试。
+- **状态：** IN_PROGRESS；先登记本计划，再实现接口、receipt verifier、local fake及19项专项测试。
