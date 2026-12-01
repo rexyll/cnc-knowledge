@@ -600,6 +600,17 @@ class SQLiteTrustPinBundleRegistry:
             _canonical(self.expected_scope).decode("utf-8"),
         )
 
+    def _assert_configuration(self, db: sqlite3.Connection) -> None:
+        row = db.execute("SELECT * FROM otr_registry_config WHERE singleton=1").fetchone()
+        root_json, scope_json = self._bootstrap_config()
+        if (
+            row is None
+            or bytes(row["bootstrap_root_set_json"]).decode("utf-8") != root_json
+            or bytes(row["expected_scope_json"]).decode("utf-8") != scope_json
+            or int(row["schema_version"]) != _SCHEMA_VERSION
+        ):
+            raise TrustPinBundleIntegrityError("TRUST_PIN_BOOTSTRAP_ROOT_OR_SCOPE_MISMATCH")
+
     def _connect(self) -> sqlite3.Connection:
         db = None
         try:
@@ -638,6 +649,14 @@ class SQLiteTrustPinBundleRegistry:
             for statement in schema.split(";"):
                 if statement.strip():
                     db.execute(statement)
+            db.execute("""CREATE TRIGGER IF NOT EXISTS otr_config_no_update
+                BEFORE UPDATE ON otr_registry_config BEGIN
+                    SELECT RAISE(ABORT, 'OTR_CONFIG_IMMUTABLE');
+                END""")
+            db.execute("""CREATE TRIGGER IF NOT EXISTS otr_config_no_delete
+                BEFORE DELETE ON otr_registry_config BEGIN
+                    SELECT RAISE(ABORT, 'OTR_CONFIG_IMMUTABLE');
+                END""")
             db.execute("""CREATE TRIGGER IF NOT EXISTS otr_events_no_update
                 BEFORE UPDATE ON otr_registry_events BEGIN
                     SELECT RAISE(ABORT, 'OTR_EVENTS_APPEND_ONLY');
@@ -787,13 +806,7 @@ class SQLiteTrustPinBundleRegistry:
         db = self._connect()
         try:
             db.execute("BEGIN")
-            row = db.execute("SELECT * FROM otr_registry_config WHERE singleton=1").fetchone()
-            if row is None or int(row["schema_version"]) != _SCHEMA_VERSION:
-                raise TrustPinBundleIntegrityError("TRUST_PIN_REGISTRY_CONFIGURATION_MISSING")
-            if bytes(row["bootstrap_root_set_json"]).decode("utf-8") != self._bootstrap_config()[0]:
-                raise TrustPinBundleIntegrityError("TRUST_PIN_BOOTSTRAP_ROOT_CHANGED")
-            if bytes(row["expected_scope_json"]).decode("utf-8") != self._bootstrap_config()[1]:
-                raise TrustPinBundleIntegrityError("TRUST_PIN_SCOPE_CHANGED")
+            self._assert_configuration(db)
             state = self._replay(db)
             db.execute("COMMIT")
             return {
@@ -833,6 +846,7 @@ class SQLiteTrustPinBundleRegistry:
         db = self._connect()
         try:
             db.execute("BEGIN")
+            self._assert_configuration(db)
             state = self._replay(db)
             row = db.execute(
                 "SELECT event_sequence,event_type,event_digest FROM otr_registry_events WHERE event_digest=?",
@@ -878,6 +892,7 @@ class SQLiteTrustPinBundleRegistry:
         db = self._connect()
         try:
             db.execute("BEGIN IMMEDIATE")
+            self._assert_configuration(db)
             state = self._replay(db)
             existing = db.execute(
                 "SELECT event_sequence,event_type,event_digest FROM otr_registry_events WHERE event_digest=?",
