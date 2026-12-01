@@ -373,13 +373,32 @@ class RootContinuityQuorumTests(unittest.TestCase):
         checkpoint = self._checkpoint()
         certificate = self._certify(checkpoint)
         digest = certificate["checkpoint_digest"]
-        tampered = dict(certificate)
-        tampered_checkpoint = dict(checkpoint)
-        tampered_checkpoint["root_commit_digest"] = "f" * 64
-        tampered["checkpoint"] = tampered_checkpoint
-        # Recompute the enclosing digest would still not produce valid member signatures.
-        with self.assertRaises(RootContinuityQuorumIntegrityError):
-            self._verify(tampered, floor_position=1, floor_digest=digest)
+
+        # A separate, internally consistent Root/Continuity history at the same
+        # position cannot replace the externally pinned checkpoint.
+        branch_root, branch_anchor, fork_checkpoint = self._build_branch(
+            "floor-fork-branch", second_marker=None)
+        self.assertEqual(fork_checkpoint["position"], checkpoint["position"])
+        fork_replicas = self._make_replicas(
+            "floor-fork-members", branch_root, branch_anchor)
+        fork_certificate = self._certify(
+            fork_checkpoint,
+            ["root-member-1", "root-member-2", "root-member-3"],
+            fork_replicas,
+        )
+        with self.assertRaisesRegex(RootContinuityQuorumRollback, "SAME_POSITION_FORK"):
+            self._verify(
+                fork_certificate,
+                floor_position=1,
+                floor_digest=digest,
+            )
+
+        # Even a correctly signed next-position checkpoint cannot use an
+        # arbitrary predecessor: each member compares it to its durable vote head.
+        self._append_commit_and_reconcile("fork-floor-2", "b")
+        wrong_predecessor = self._checkpoint("f" * 64)
+        with self.assertRaises(RootContinuityQuorumConflict):
+            self.replicas["root-member-1"].vote(wrong_predecessor)
 
     def test_certificate_digest_or_vote_tampering_is_rejected(self):
         self._append_commit_and_reconcile("tamper-root-1", "a")
