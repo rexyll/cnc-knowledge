@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import copy
 import hashlib
 import sqlite3
@@ -24,6 +25,7 @@ from scripts.spare_parts_provider_grant_floor_witness_root_commit_reference impo
 from scripts.spare_parts_provider_grant_floor_witness_root_continuity_quorum import (
     RootContinuityQuorumMembership,
     SQLiteRootContinuityQuorumReplica,
+    _vote_input,
     build_quorum_certificate,
     build_root_continuity_checkpoint,
     root_continuity_checkpoint_digest,
@@ -252,6 +254,30 @@ class RootOfRootsServiceTests(unittest.TestCase):
         malformed["certificate"] = {"format": "invalid"}
         with self.assertRaises(RootOfRootsIntegrityError):
             self.service.initialize(malformed)
+
+    def test_valid_quorum_certificate_for_another_namespace_is_rejected(self):
+        checkpoint = dict(self.certificate_1["checkpoint"])
+        checkpoint["namespace_id"] = "/cnc/migration/isolated/round128-other/"
+        checkpoint_digest = root_continuity_checkpoint_digest(checkpoint)
+        votes = []
+        for member_id, private_key in list(self.member_private_keys.items())[:3]:
+            signature = private_key.sign(
+                _vote_input(member_id, self.membership.membership_epoch, checkpoint_digest)
+            )
+            votes.append({
+                "format": "cnc-root-continuity-quorum-vote-v1",
+                "member_id": member_id,
+                "membership_epoch": self.membership.membership_epoch,
+                "checkpoint_digest": checkpoint_digest,
+                "signature_base64": base64.b64encode(signature).decode("ascii"),
+            })
+        certificate = build_quorum_certificate(checkpoint, votes, self.membership)
+        request = dict(self.request_1)
+        request["request_id"] = "namespace-mismatch-certificate"
+        request["nonce"] = "9" * 64
+        request["certificate"] = certificate
+        with self.assertRaisesRegex(RootOfRootsIntegrityError, "namespace/generation"):
+            self.service.initialize(request)
 
     def test_two_of_five_certificate_is_not_accepted(self):
         from scripts.spare_parts_provider_grant_floor_witness_root_continuity_quorum import (
