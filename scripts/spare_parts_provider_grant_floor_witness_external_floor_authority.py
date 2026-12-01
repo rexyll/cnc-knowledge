@@ -1355,6 +1355,123 @@ class RootOfRootsExternalFloorCoordinator:
             raise ExternalFloorAuthorityIntegrityError("Authority mutation response is not COMMITTED")
         return verified
 
+    def catch_up_from_root_service(
+        self,
+        *,
+        witness_id: str,
+        namespace_id: str,
+        namespace_generation: str,
+        floor_read_nonce: str,
+        minimum_floor: RootOfRootsExternalFloor | None = None,
+        authority_request_id_prefix: str = "root-floor-catchup",
+        max_records: int = 256,
+    ) -> list[VerifiedExternalFloorAuthorityReceipt]:
+        """Advance a lagging floor one signed historical Root record at a time.
+
+        Each GetRecord response carries the requested historical record plus the
+        then-current service head. The latter determines the observed catch-up
+        target only; it is never copied directly into the External Floor.
+        """
+        witness_id = _identity(witness_id, "witness_id")
+        namespace_id = _namespace(namespace_id)
+        generation = _identity(namespace_generation, "namespace_generation")
+        prefix = _identity(authority_request_id_prefix, "authority_request_id_prefix")[:64]
+        if (
+            isinstance(max_records, bool)
+            or not isinstance(max_records, int)
+            or max_records < 1
+            or max_records > 10000
+        ):
+            raise ExternalFloorAuthorityError("CATCH_UP_LIMIT_INVALID")
+
+        floor = self._authority_floor(
+            witness_id, namespace_id, generation, _nonce(floor_read_nonce), minimum_floor
+        )
+        results: list[VerifiedExternalFloorAuthorityReceipt] = []
+        observed_head_sequence = floor.external_sequence
+
+        while len(results) < max_records:
+            next_sequence = floor.external_sequence + 1
+            try:
+                root_receipt = self.root_service.get_record(
+                    witness_id,
+                    namespace_id,
+                    next_sequence,
+                    secrets.token_hex(32),
+                )
+            except RootOfRootsConflict as exc:
+                # A valid same/empty head means the floor is already caught up.
+                # A head below the externally retained floor is a rollback.
+                head_nonce = secrets.token_hex(32)
+                try:
+                    head_receipt = self.root_service.get_head(
+                        witness_id, namespace_id, head_nonce
+                    )
+                    verify_root_of_roots_receipt(
+                        head_receipt,
+                        self.root_pin,
+                        floor,
+                        expected_nonce=head_nonce,
+                        expected_operation="GET_HEAD",
+                        expected_witness_id=witness_id,
+                        expected_namespace_id=namespace_id,
+                        expected_namespace_generation=generation,
+                    )
+                    return results
+                except RootOfRootsRollback as rollback:
+                    raise ExternalFloorAuthorityRollback(
+                        "ROOT_OF_ROOTS_SERVICE_BELOW_EXTERNAL_FLOOR"
+                    ) from rollback
+                except RootOfRootsError as head_error:
+                    raise ExternalFloorAuthorityIntegrityError(
+                        "GetRecord missing while signed Root-of-Roots head is not a valid caught-up head"
+                    ) from head_error
+                except Exception as head_error:
+                    raise ExternalFloorAuthorityUnavailable(
+                        "ROOT_OF_ROOTS_GET_RECORD_AND_HEAD_UNAVAILABLE"
+                    ) from head_error
+
+            evidence = verify_root_of_roots_record_receipt(
+                root_receipt,
+                self.root_pin,
+                floor,
+                expected_nonce=root_receipt.get("nonce"),
+                expected_witness_id=witness_id,
+                expected_namespace_id=namespace_id,
+                expected_namespace_generation=generation,
+                expected_external_sequence=next_sequence,
+            )
+            observed_head_sequence = max(
+                observed_head_sequence, evidence.head["external_sequence"]
+            )
+            record = evidence.record
+            authority_request_id = (
+                f"{prefix}-{next_sequence}-{record['record_digest'][:24]}"
+            )
+            verified = self._apply_root_receipt(
+                root_receipt,
+                authority_request_id=authority_request_id,
+                authority_nonce=secrets.token_hex(32),
+                floor_read_nonce=secrets.token_hex(32),
+                authority_recovery_nonce=secrets.token_hex(32),
+                minimum_floor=floor,
+                known_floor=floor,
+            )
+            expected_floor = RootOfRootsExternalFloor.from_record(record)
+            if verified.outcome != "COMMITTED" or verified.floor != expected_floor:
+                raise ExternalFloorAuthorityIntegrityError(
+                    "External Floor catch-up did not commit the exact next Root record"
+                )
+            floor = verified.floor
+            results.append(verified)
+            if floor.external_sequence >= observed_head_sequence:
+                # Re-read the next sequence once to catch concurrent Root commits.
+                # If it exists, its signed head raises observed_head_sequence.
+                # If it does not, the signed GetHead fallback confirms equality.
+                continue
+
+        raise ExternalFloorAuthorityUnavailable("EXTERNAL_FLOOR_CATCH_UP_LIMIT_REACHED")
+
     def advance_from_root_receipt(
         self,
         root_receipt: Mapping[str, Any],
