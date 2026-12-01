@@ -23,6 +23,7 @@ from scripts.spare_parts_provider_grant_floor_witness_time_authority_policy_hist
 )
 from scripts.spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_mtls_identity import (
     RemoteWitnessMtlsAuthenticationError,
+    RemoteWitnessMtlsAuthorizationError,
 )
 
 
@@ -317,6 +318,7 @@ class DurableRemoteWitnessTrustRegistryTests(unittest.TestCase):
             ("REVOKED", "CERTIFICATE_STATUS_REVOKED"),
             ("UNKNOWN", "CERTIFICATE_STATUS_UNKNOWN"),
         ):
+            self.registry.status_cache.invalidate(fingerprint)
             provider = _StatusProvider(evidence=CertificateStatusEvidence(
                 certificate_sha256=fingerprint, status=status,
                 this_update=now - timedelta(seconds=1),
@@ -332,12 +334,12 @@ class DurableRemoteWitnessTrustRegistryTests(unittest.TestCase):
 
     def test_snapshot_and_authentication_reject_wrong_scope(self):
         self._register()
-        with self.assertRaisesRegex(RemoteWitnessMtlsAuthenticationError, "WITNESS_NAMESPACE_SCOPE_DENIED"):
+        with self.assertRaisesRegex(RemoteWitnessMtlsAuthorizationError, "WITNESS_NAMESPACE_SCOPE_DENIED"):
             self.registry.authenticate_peer_certificate_der(
                 self.cert_a, witness_id="other-witness",
                 namespace_id="namespace-A", operation="GET_HEAD",
             )
-        with self.assertRaisesRegex(RemoteWitnessMtlsAuthenticationError, "OPERATION_NOT_PERMITTED"):
+        with self.assertRaisesRegex(RemoteWitnessMtlsAuthorizationError, "OPERATION_NOT_PERMITTED"):
             self.registry.authenticate_peer_certificate_der(
                 self.cert_a, witness_id="witness-A",
                 namespace_id="namespace-A", operation="INITIALIZE",
