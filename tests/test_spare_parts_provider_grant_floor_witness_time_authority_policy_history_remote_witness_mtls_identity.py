@@ -392,14 +392,15 @@ class RemoteWitnessMtlsIdentityTests(unittest.TestCase):
 
     def test_read_only_principal_cannot_advance(self):
         client = self._client(self.reader_cert_path, self.reader_key_path)
-        self.assertIsNone(client.get_head())
+        before = client.get_head()
         with self.assertRaisesRegex(RemoteWitnessProtocolError, "OPERATION_NOT_PERMITTED"):
             client.advance_cas(
                 request_id="reader-denied", request={"checkpoint": "must-deny"},
-                expected_sequence=0, expected_record_digest="0" * 64,
+                expected_sequence=0 if before is None else before.sequence,
+                expected_record_digest="0" * 64 if before is None else before.record_digest,
                 record_digest="b" * 64,
             )
-        self.assertIsNone(self.admin_client.get_head())
+        self.assertEqual(self.admin_client.get_head(), before)
 
     def test_namespace_scope_is_deny_by_default(self):
         der = self.admin_cert.public_bytes(serialization.Encoding.DER)
