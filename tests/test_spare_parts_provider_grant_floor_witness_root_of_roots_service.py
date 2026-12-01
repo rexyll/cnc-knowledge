@@ -483,10 +483,6 @@ class RootOfRootsServiceTests(unittest.TestCase):
                 expected_namespace_generation=GENERATION)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class SQLiteRootOfRootsServiceTests(RootOfRootsServiceTests):
     """Run the protocol suite against a restart-persistent SQLite adapter."""
 
@@ -634,9 +630,8 @@ class SQLiteRootOfRootsServiceTests(RootOfRootsServiceTests):
             db.commit()
         finally:
             db.close()
-        reopened = self._new_sqlite_service(self.main_database)
         with self.assertRaises(RootOfRootsIntegrityError):
-            reopened.get_head(WITNESS, NAMESPACE, "1" * 64)
+            self._new_sqlite_service(self.main_database)
 
     def test_persisted_request_and_receipt_tampering_fail_closed(self):
         for column in ("request_json", "receipt_json"):
@@ -658,9 +653,8 @@ class SQLiteRootOfRootsServiceTests(RootOfRootsServiceTests):
                     db.commit()
                 finally:
                     db.close()
-                reopened = self._new_sqlite_service(database)
                 with self.assertRaises(RootOfRootsIntegrityError):
-                    reopened.get_head(WITNESS, NAMESPACE, "2" * 64)
+                    self._new_sqlite_service(database)
 
     def test_head_metadata_tampering_fails_closed(self):
         db = sqlite3.connect(self.main_database)
@@ -673,9 +667,8 @@ class SQLiteRootOfRootsServiceTests(RootOfRootsServiceTests):
             db.commit()
         finally:
             db.close()
-        reopened = self._new_sqlite_service(self.main_database)
         with self.assertRaisesRegex(RootOfRootsIntegrityError, "HEAD_MISMATCH"):
-            reopened.get_head(WITNESS, NAMESPACE, "3" * 64)
+            self._new_sqlite_service(self.main_database)
 
     def test_database_common_snapshot_rollback_requires_out_of_band_floor(self):
         backup = self.directory / "root-of-roots-position-1.sqlite3"
@@ -720,3 +713,7 @@ class SQLiteRootOfRootsServiceTests(RootOfRootsServiceTests):
                 expected_namespace_id=NAMESPACE,
                 expected_namespace_generation=GENERATION,
             )
+
+
+if __name__ == "__main__":
+    unittest.main()
