@@ -8,7 +8,7 @@
     "External Floor Authority",
     "Root-of-Roots floor custodian"
   ],
-  "description": "定义独立于Root-of-Roots业务服务的External Floor Authority协议、双trust pin、四字段floor CAS、签名回执、幂等恢复和floor catch-up协调流程；当前为设计阶段，尚未实现与验收。",
+  "description": "定义独立于Root-of-Roots业务服务的External Floor Authority协议、双trust pin、四字段floor CAS、签名回执、幂等恢复和按sequence读取历史record的floor catch-up协调流程；当前为设计阶段，尚未实现与验收。",
   "primary_chapter": "CH17",
   "related_chapters": [
     "CH17"
@@ -42,12 +42,13 @@
     "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority-v1.csv",
     "implementation_path": "scripts/spare_parts_provider_grant_floor_witness_external_floor_authority.py",
     "test_file": "tests/test_spare_parts_provider_grant_floor_witness_external_floor_authority.py",
-    "matrix_scenario_count": 21,
+    "matrix_scenario_count": 22,
     "planning_status": "IN_PROGRESS",
     "implementation_status": "NOT_STARTED",
     "synthetic_only": true,
     "independent_failure_domain_deployed": false,
-    "production_anti_rollback": false
+    "production_anti_rollback": false,
+    "sequence_addressed_get_record": true
   },
   "notes": "本条目和矩阵仅定义下一阶段协议与本地参考实现范围。两个SQLite文件、不同进程或软件密钥不是独立故障域；真正防回滚仍要求独立管理/存储/备份域及out-of-band trust pin。当前21项场景均NOT_RUN。"
 }
