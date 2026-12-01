@@ -215,9 +215,9 @@
 - **计划：** 新增独立External Floor Authority Protocol、local-only SQLite conformance adapter和客户端协调器。推进floor前验证Root-of-Roots原始签名receipt、service trust pin、request identity、namespace/generation和四字段前驱；Authority自身另有独立service trust pin与nonce-bound Ed25519 receipt。
 - **安全边界：** 两个SQLite文件、不同进程或软件密钥本身不等于独立故障域；共同快照回滚和Authority trust pin共同回滚的限制必须明确测试，生产仍需独立管理/存储/备份域。
 - **规划提交：** \`cc1347594a8ce6a192ba1ec930e181594898ba41\`；详见CH17 TaskPlan 6.17 / Round131-TAI-26。
-- **状态：** IN_PROGRESS；下一步完善协议专题和ETFA-001～ETFA-020矩阵，再进入实现。
+- **状态：** IN_PROGRESS；下一步完善协议专题和ETFA-001～ETFA-022矩阵，再进入实现。
 
 
 - **Round131补充交付（计划/设计）：** 新增专题`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority.md`、22项ETFA矩阵`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority-v1.csv`、KNOW-000070、ASSET-000134和REL-000242；更新CH17 README、资源README/ASSET-INDEX和ENTITY-REGISTRY。所有ETFA场景保持NOT_RUN，尚未实现代码。
-- **关键协议设计点：** Root服务head可能领先External Floor Authority多个record；floor catch-up必须依据签名request evidence逐条推进，不得把最新head一次性写入floor。目标record与当前service head必须区分，逐条CAS验证前驱record/checkpoint digest。
+- **关键协议设计点：** Root服务head可能领先External Floor Authority多个record；floor catch-up必须依据签名record evidence逐条推进，不得把最新head一次性写入floor。仅GetRequest不足以让恢复者找到其他写入者的中间request ID，因此Round131计划新增按external_sequence读取并由Root服务签名的GetRecord接口；目标record与当前service head必须区分，逐条CAS验证前驱record/checkpoint digest，ETFA-022覆盖该场景。
 - **当前状态：** Round130已DONE并通过最终HEAD质量CI；Round131-TAI-26 IN_PROGRESS，下一步实现Authority API、SQLite local-only adapter和客户端协调器。
