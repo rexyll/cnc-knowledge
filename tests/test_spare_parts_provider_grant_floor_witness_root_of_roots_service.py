@@ -762,7 +762,7 @@ class SQLiteRootOfRootsServiceTests(RootOfRootsServiceTests):
             db.commit()
         finally:
             db.close()
-        with self.assertRaisesRegex(RootOfRootsIntegrityError, "RECORD_ROW_MISMATCH"):
+        with self.assertRaisesRegex(RootOfRootsIntegrityError, "CHAIN_OR_REQUEST_GAP"):
             self._new_sqlite_service(self.main_database)
 
     def test_sqlite_writer_lock_expires_as_unavailable_without_partial_commit(self):
@@ -950,6 +950,30 @@ class SQLiteRootOfRootsServiceTests(RootOfRootsServiceTests):
             )
             self.assertEqual(
                 verified_after_restart.head_record_digest,
+                floor_2.record_digest,
+            )
+
+            recovered_after_restart = transport.get_request(
+                WITNESS,
+                NAMESPACE,
+                request_2["request_id"],
+                request_digest,
+                "2" * 64,
+            )
+            verified_recovered_after_restart = verify_root_of_roots_receipt(
+                recovered_after_restart,
+                self.pin,
+                floor_2,
+                expected_nonce="2" * 64,
+                expected_operation="GET_REQUEST",
+                expected_witness_id=WITNESS,
+                expected_namespace_id=NAMESPACE,
+                expected_namespace_generation=GENERATION,
+                expected_request_id=request_2["request_id"],
+                expected_request_digest=request_digest,
+            )
+            self.assertEqual(
+                verified_recovered_after_restart.record_digest,
                 floor_2.record_digest,
             )
         finally:
