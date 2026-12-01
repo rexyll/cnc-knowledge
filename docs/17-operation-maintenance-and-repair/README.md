@@ -1183,3 +1183,8 @@ Round119外部审计签名检查点本地参考切片已通过Run 46437079901：
 
 
 **Round123-TAI-18最终CI验收：** [Knowledge Quality Run 46553638106](https://github.com/rexyll/cnc-knowledge/actions/runs/46553638106)最终测试提交为 `ae014eebdeef8cdf34d6a83a22be18b58c453a3c`，两个必需Job成功；TAIRMT-001～012共12项矩阵场景覆盖并通过；全库1364 tests / 40 skipped，CH12 143/143，CH17离线30/30，结构/数据质量0 errors/5 warnings，严格校验0 errors。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；内存trust snapshot不等于生产PKI/Trust Registry。
+
+
+### Round124-TAI-19 — Remote Witness Durable Trust Registry 与证书生命周期
+
+新增 [持久化Trust Registry专题](./provider-grant-floor-witness-time-authority-policy-history-remote-witness-durable-trust-registry.md) 与 [TAIDTR-001～TAIDTR-018矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-remote-witness-durable-trust-registry-v1.csv)。实现本地SQLite证书绑定、revision CAS、幂等管理请求、轮换重叠窗口及撤销/禁用；CRL/OCSP只提供严格新鲜度Provider接口，不含真实在线服务。CI验收待完成。

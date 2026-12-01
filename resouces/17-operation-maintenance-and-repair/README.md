@@ -949,3 +949,11 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 
 **ASSET-000126最终验收：** [Knowledge Quality Run 46553638106](https://github.com/rexyll/cnc-knowledge/actions/runs/46553638106)两个必需Job成功；mTLS专项集成、全库1364 tests / 40 skipped、CH12 143/143、CH17离线模拟30/30、strict lint 0 errors。TAIRMT矩阵12个场景均标记为LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；测试使用临时CA，不构成生产PKI或动态证书撤销验证。
+
+
+## ASSET-000127 — Remote Witness Durable Trust Registry与证书生命周期
+
+- provider-grant-floor-witness-time-authority-policy-history-remote-witness-durable-trust-registry-v1.csv：TAIDTR-001～TAIDTR-018测试矩阵，覆盖SQLite重启、管理员权限、revision CAS、幂等、轮换/撤销/禁用、双实例并发、审计与授权数据行完整性、TLS socket认证入口、最低revision回滚检测及CRL/OCSP新鲜度失败关闭。
+- 配套模块：scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_durable_trust_registry.py。
+- 配套专题：docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-remote-witness-durable-trust-registry.md。
+- 当前状态：CI待验收；仅本地SQLite参考实现。未接真实OCSP/CRL responder、域外Trust Registry、WORM、HSM/KMS或生产Gateway。

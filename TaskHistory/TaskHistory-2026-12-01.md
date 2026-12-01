@@ -84,3 +84,14 @@
 - **矩阵：** ASSET-000126 / TAIRMT-001～TAIRMT-012全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **边界：** 临时CA与私钥只在测试临时目录；trust snapshot为内存参考实现；无CRL/OCSP动态撤销、SPIFFE、HSM/KMS、生产Trust Registry、生产Gateway、Root Quorum或独立Continuity故障域。
 - **完成结论：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+## Round124-TAI-19 — Remote Witness Durable Trust Registry 与证书生命周期（实现/CI进行中）
+
+- **登记时间：** 2026-12-01T16:55:00+08:00（Asia/Shanghai）。
+- **基线：** main @ 238955154bd9b22c760414aa7d459d92dfd0134d；严格main-only，不创建分支。
+- **目标：** 将Round123的内存mTLS trust snapshot推进为可重启的SQLite本地参考注册表，提供证书登记、轮换、重叠窗口、撤销/禁用、CAS、幂等管理请求和信任审计链。
+- **实现提交：** 4bdca152187d4e0d4b005301415d1c4c79b62f99（实现模块及18项专项测试；CI进行中）。
+- **交付：** 新增SQLite Trust Registry模块、18项专项unittest和TAIDTR-001～018资源矩阵；新增专题文档并同步TaskPlan、TaskHistory及CH17资源索引。
+- **CRL/OCSP边界：** 提供状态证据Provider契约和严格过期缓存；仅fresh GOOD放行，REVOKED/UNKNOWN/过期/Provider异常全部拒绝。没有真实CRL分发点/OCSP responder连接，Provider必须承担证据签名和issuer验证。
+- **安全边界：** SQLite及WAL仍是同一主机/管理/备份域；哈希链不能防止有权管理员重写整库；minimum_trust_revision只有从域外独立单调锚注入才可检测共同回滚。未实现生产Trust Registry、跨主机一致性、WORM、HSM/KMS、生产mTLS Gateway或独立灾备。
+- **当前结论：** IN_PROGRESS；不提前标记LOCAL_SYNTHETIC_TEST_PASS，待专项测试和Knowledge Quality CI验收。
