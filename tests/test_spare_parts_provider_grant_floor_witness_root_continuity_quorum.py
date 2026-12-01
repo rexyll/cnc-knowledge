@@ -193,7 +193,9 @@ class RootContinuityQuorumTests(unittest.TestCase):
         self.assertEqual(checkpoint["position"], 1)
         self.assertEqual(checkpoint["root_position"], checkpoint["continuity_position"])
         self.assertEqual(checkpoint["root_commit_id"], "root-pending-1")
-        self.assertEqual(checkpoint["root_commit_digest"], checkpoint["continuity_previous_digest"] if False else checkpoint["root_commit_digest"])
+        entry = self.anchor.get_entry(1)
+        self.assertEqual(checkpoint["continuity_entry_digest"], entry["entry_digest"])
+        self.assertEqual(checkpoint["root_commit_digest"], entry["commit_digest"])
         self.assertEqual(checkpoint["previous_checkpoint_digest"], ZERO)
 
     def test_three_of_five_distinct_signatures_build_and_verify_certificate(self):
@@ -289,30 +291,25 @@ class RootContinuityQuorumTests(unittest.TestCase):
             "quorum-fork-B", second_marker="c")
         self.assertEqual(
             root_continuity_checkpoint_digest(checkpoint_1_b), digest_1)
-        branch_replicas = self._make_replicas(
-            "branch-B-members", branch_root, branch_anchor)
-        votes_b = [
-            branch_replicas[mid].vote(
-                build_root_continuity_checkpoint(
-                    branch_root, branch_anchor,
-                    membership_epoch=7, previous_checkpoint_digest=digest_1))
-            for mid in ["root-member-4", "root-member-5"]
-        ]
-        # The members that already voted for branch A cannot sign branch B.
+        # Repoint the two not-yet-voted members to the divergent but internally
+        # consistent Root/Continuity branch. Their local member journals still hold
+        # the same position-1 checkpoint digest, so they can sign only its successor.
+        checkpoint_b = build_root_continuity_checkpoint(
+            branch_root, branch_anchor,
+            membership_epoch=7, previous_checkpoint_digest=digest_1)
+        for member_id in ["root-member-4", "root-member-5"]:
+            self.replicas[member_id].root = branch_root
+            self.replicas[member_id].continuity = branch_anchor
+        votes_b = self._vote(checkpoint_b, ["root-member-4", "root-member-5"])
+        # The three members that already signed branch A refuse the competing
+        # position-2 checkpoint. A second 3-of-5 certificate cannot be assembled.
         for member_id in ["root-member-1", "root-member-2", "root-member-3"]:
-            branch_replicas[member_id].root = branch_root
-            branch_replicas[member_id].continuity = branch_anchor
+            self.replicas[member_id].root = branch_root
+            self.replicas[member_id].continuity = branch_anchor
             with self.assertRaises(RootContinuityQuorumConflict):
-                branch_replicas[member_id].vote(
-                    build_root_continuity_checkpoint(
-                        branch_root, branch_anchor,
-                        membership_epoch=7, previous_checkpoint_digest=digest_1))
+                self.replicas[member_id].vote(checkpoint_b)
         with self.assertRaises(RootContinuityQuorumUnavailable):
-            build_quorum_certificate(
-                build_root_continuity_checkpoint(
-                    branch_root, branch_anchor,
-                    membership_epoch=7, previous_checkpoint_digest=digest_1),
-                votes_b, self.membership)
+            build_quorum_certificate(checkpoint_b, votes_b, self.membership)
         certificate_a = build_quorum_certificate(
             checkpoint_a, votes_a, self.membership)
         self.assertEqual(self._verify(
