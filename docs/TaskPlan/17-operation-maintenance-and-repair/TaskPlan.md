@@ -2469,3 +2469,21 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **CI：** [Knowledge Quality Run 46646825304](https://github.com/rexyll/cnc-knowledge/actions/runs/46646825304)，head `ef7328f4e1eb32d8b2943c46f4a7fce270936d87`，两个必需Job均completed/success；全库1418 tests / 40 skipped；CH12 143/143；结构/数据质量0 errors、5 warnings；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
 - **资源：** ASSET-000129 / ETTR-001～014全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；专题、CSV、CH17/资源README、ASSET-INDEX、ENTITY-REGISTRY与TaskHistory完成归档。
 - **安全边界：** SQLite和本地snapshot副本不构成独立故障域、独立管理员、WORM或quorum；没有真实mTLS snapshot transport、HSM/KMS、生产publisher认证或跨主机linearizability。minimum trust revision必须由独立保护控制面提供。
+
+## 6.13 Round127-TAI-22 — Root Continuity 3-of-5 Quorum Certificate 与域外高水位验证（计划）
+
+- **问题：** Round117的Root/Continuity/client journal与Round111 backlog reconciler能发现单侧回滚、链损坏、position gap和fork；但当Root、Continuity、client journal连同各自本地备份被整体恢复到彼此一致的旧快照时，它们没有任何内部信息可以证明自己已过期。Round126的签名Trust Registry snapshot同样只能复制公开信任状态，尚未形成对Root/Continuity高水位的独立多成员见证。
+- **目标：** 为已经完整验证的Root commit + Continuity entry连续前缀建立可验证的3-of-5成员签名高水位证书；每个成员以自己的文件型SQLite投票日志，对checkpoint位置/前驱摘要执行单步CAS并拒绝同位置双签；证书验证必须结合域外注入的minimum position/checkpoint digest，才能拒绝证书、快照和多数派存储同时回滚的旧状态。
+- **实现范围：**
+  1. 新增`scripts/spare_parts_provider_grant_floor_witness_root_continuity_quorum.py`，定义固定membership epoch、奇数成员集合、严格多数阈值、规范化checkpoint、成员签名投票、quorum certificate聚合和验证。
+  2. Checkpoint逐项绑定service ID/epoch/cluster、Root position/commit ID/digest/previous digest、Continuity position/entry digest/previous digest、membership epoch及previous checkpoint digest；生成函数必须先通过现有Root完整日志与Continuity完整链验证，且只允许Root与Continuity共有的已确认位置。
+  3. 新增`SQLiteRootContinuityQuorumReplica`：每成员单独SQLite文件；私钥由外部调用方注入，不落库；事务内验证本地历史、expected position/predecessor CAS、写入一个vote、推进本地单调高水位；相同位置/相同checkpoint精确重放幂等，相同位置不同checkpoint拒绝。
+  4. Quorum certificate要求固定membership epoch内互不重复的成员签名，成员数不少于严格多数（5成员默认3）；任何成员未知、重复、签名无效、checkpoint不一致、certificate digest不匹配均拒绝。
+  5. Verifier要求外部提供minimum checkpoint position及digest：允许精确同高水位read-back，或只接受其直接后继且previous digest精确匹配；低于floor、同位置分叉、跳过位置或错误前驱全部拒绝。该pin不得从被验证的证书或可回滚SQLite中自举。
+- **不在本轮范围：** 不实现网络协议、成员发现、自动leader选举、动态membership变更、故障域/区域拓扑、真实Raft/Paxos、mTLS服务、WORM、HSM/KMS、远端控制面pin服务或生产部署。3-of-5只在本地独立SQLite文件和测试注入密钥上模拟多数派签名，不构成真实跨节点共识或独立管理员证明。
+- **验证范围：** Root/Continuity对齐checkpoint生成；每成员vote重启恢复和exact replay；per-member CAS冲突/同位置equivocation拒绝；3-of-5通过与2-of-5失败；重复/未知/无效签名拒绝；多数派交集阻断同一前驱下的竞争后继certificate；外部floor拒绝低版本/同位置fork/跳号/错误前驱；成员日志篡改失败关闭；Root/Continuity backlog未对齐时禁止生成checkpoint。
+- **交付物：** 新quorum reference模块、专项unittest、`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-continuity-quorum-v1.csv`（16项场景）、专题文档、CH17/资源README、ASSET-INDEX、TaskPlan、TaskHistory和实体登记。
+- **验收标准：** 全部专项测试通过；每份certificate至少3个不同成员签名且所有签名绑定相同checkpoint；单成员对一个position最多接受一个checkpoint；Verifier严格执行外部floor；Root/Continuity完整链不匹配或存在未锚定backlog时不签发；全库Knowledge Quality、CH12 143项和strict lint全部通过。
+- **安全与生产边界：** 本地SQLite投票日志可被整库回滚；若至少达到阈值的成员存储/密钥整体回滚或被控制，攻击者可能重建竞争证书。Quorum证书本身只能证明指定成员曾签署某checkpoint，不证明其后未发生更高commit。抗协同回滚仍依赖独立管理的minimum position/digest、透明日志/WORM或更高层Root-of-Roots；生产部署需真实跨区域节点、独立管理员/凭据/备份、远端共识和恢复演练。本轮所有测试只标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **依赖：** Round111 SQLiteRootAuthority / SQLiteRootContinuityAnchor / RootContinuityReconciler；Round116 External Monotonic Anchor Contract；Round117 Durable Root/Continuity/Client Journal；Round126 External Trust Registry snapshot与publisher pin模型。
+- **状态：** IN_PROGRESS；先登记本计划，再实现checkpoint/vote/certificate/verifier与16项专项测试。
