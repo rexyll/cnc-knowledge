@@ -40,7 +40,7 @@ from scripts.spare_parts_provider_grant_floor_witness_time_authority_policy_hist
 
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 _NAMESPACE = re.compile(r"/cnc/migration/isolated/[A-Za-z0-9][A-Za-z0-9._-]{0,63}/\Z")
-_OPERATIONS = frozenset({"INITIALIZE", "ADVANCE_CAS", "GET_HEAD", "GET_REQUEST"})
+_OPERATIONS = frozenset({"INITIALIZE", "ADVANCE_CAS", "GET_HEAD", "GET_REQUEST", "GET_RECORD"})
 _FORBIDDEN_IDENTITY_HEADERS = frozenset({
     "principal-id", "x-principal-id", "x-remote-witness-principal",
     "x-authenticated-principal", "x-witness-principal",
@@ -152,6 +152,24 @@ def _request_id_path(suffix: str) -> str | None:
     return decoded
 
 
+def _record_sequence_path(suffix: str) -> int | None:
+    marker = "/records/"
+    if not suffix.startswith(marker):
+        return None
+    encoded = suffix[len(marker):]
+    if not encoded or "/" in encoded or not encoded.isascii() or not encoded.isdigit():
+        return None
+    if encoded.startswith("0") or len(encoded) > 19:
+        return None
+    try:
+        value = int(encoded)
+    except ValueError:
+        return None
+    if value < 1 or value > (1 << 63) - 1 or str(value) != encoded:
+        return None
+    return value
+
+
 def _validate_server_context(context: ssl.SSLContext) -> None:
     if not isinstance(context, ssl.SSLContext):
         raise RootOfRootsHTTPError("SERVER_SSL_CONTEXT_REQUIRED")
@@ -183,7 +201,7 @@ def create_root_of_roots_mtls_http_server(
     """Create an HTTPS-only local Root-of-Roots gateway; caller owns its lifecycle."""
     if not isinstance(namespace, RootOfRootsHTTPNamespace):
         raise RootOfRootsHTTPError("ROOT_OF_ROOTS_HTTP_NAMESPACE_REQUIRED")
-    for method in ("initialize", "advance_cas", "get_head", "get_request"):
+    for method in ("initialize", "advance_cas", "get_head", "get_request", "get_record"):
         if not callable(getattr(service, method, None)):
             raise RootOfRootsHTTPError(f"ROOT_OF_ROOTS_SERVICE_MISSING_{method.upper()}")
     if not isinstance(trust_registry, SQLiteRemoteWitnessTrustRegistry):
@@ -290,19 +308,30 @@ def create_root_of_roots_mtls_http_server(
                         query["challenge_nonce"],
                     )
                 else:
-                    request_id = _request_id_path(suffix or "")
-                    if request_id is None:
-                        self._error(404, "NOT_FOUND")
-                        return
-                    query = _strict_query(parsed.query, {"request_digest", "challenge_nonce"})
-                    self._authenticate("GET_REQUEST")
-                    response = self.server.service.get_request(
-                        self.server.namespace.witness_id,
-                        self.server.namespace.namespace_id,
-                        request_id,
-                        query["request_digest"],
-                        query["challenge_nonce"],
-                    )
+                    sequence = _record_sequence_path(suffix or "")
+                    if sequence is not None:
+                        query = _strict_query(parsed.query, {"challenge_nonce"})
+                        self._authenticate("GET_RECORD")
+                        response = self.server.service.get_record(
+                            self.server.namespace.witness_id,
+                            self.server.namespace.namespace_id,
+                            sequence,
+                            query["challenge_nonce"],
+                        )
+                    else:
+                        request_id = _request_id_path(suffix or "")
+                        if request_id is None:
+                            self._error(404, "NOT_FOUND")
+                            return
+                        query = _strict_query(parsed.query, {"request_digest", "challenge_nonce"})
+                        self._authenticate("GET_REQUEST")
+                        response = self.server.service.get_request(
+                            self.server.namespace.witness_id,
+                            self.server.namespace.namespace_id,
+                            request_id,
+                            query["request_digest"],
+                            query["challenge_nonce"],
+                        )
                 self._send(200, response)
             except Exception as exc:
                 self._handle_error(exc)
@@ -495,6 +524,17 @@ class HTTPSRootOfRootsTransport:
         return self._request(
             "GET", self._prefix + "/requests/" + quote(request_id, safe="")
             + "?" + urlencode({"request_digest": request_digest, "challenge_nonce": nonce})
+        )
+
+    def get_record(
+        self, witness_id: str, namespace_id: str, external_sequence: int, nonce: str
+    ) -> dict[str, Any]:
+        self._assert_scope(witness_id, namespace_id)
+        if isinstance(external_sequence, bool) or not isinstance(external_sequence, int) or external_sequence < 1:
+            raise RootOfRootsHTTPError("CLIENT_RECORD_SEQUENCE_INVALID")
+        query = urlencode({"challenge_nonce": nonce})
+        return self._request(
+            "GET", self._prefix + "/records/" + str(external_sequence) + "?" + query
         )
 
     def _assert_scope(self, witness_id: str, namespace_id: str) -> None:
