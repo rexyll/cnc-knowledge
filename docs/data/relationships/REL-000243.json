@@ -1,0 +1,20 @@
+{
+  "relation_id": "REL-000243",
+  "subject_id": "KNOW-000071",
+  "predicate": "HAS_ASSET",
+  "object_id": "ASSET-000135",
+  "qualifiers": {
+    "asset_role": "round132_offline_trust_root_trust_pin_bundle_conformance_matrix",
+    "article_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-pin-bundle.md",
+    "version": "1.0",
+    "scope": "22项计划中的本地参考实现验收场景；当前NOT_RUN"
+  },
+  "source_ids": [],
+  "verification_status": "verified",
+  "confidence": "high",
+  "valid_from": null,
+  "valid_to": null,
+  "created_at": "2026-12-01T23:42:00+08:00",
+  "updated_at": "2026-12-01T23:42:00+08:00",
+  "notes": "项目原创OTR/TrustPinBundle协议专题与其验收矩阵之间的资源关联。"
+}
