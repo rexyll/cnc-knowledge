@@ -533,6 +533,8 @@ def verify_root_set_transition(
         raise TrustPinBundleIntegrityError("RootSetTransition cannot silently change OTR authority identity")
     if new_root.root_set_revision != old_root.root_set_revision + 1:
         raise TrustPinBundleRollback("RootSetTransition revision must advance exactly one")
+    if new_root.threshold < old_root.threshold:
+        raise TrustPinBundleRollback("RootSetTransition cannot lower the OTR signature threshold")
     if new_root.digest == old_root.digest:
         raise TrustPinBundleIntegrityError("RootSetTransition must change the OTR root set")
     message_old = _signature_input(_TRANSITION_OLD_DOMAIN, body)
