@@ -219,17 +219,18 @@ class _TlsHTTPServer(ThreadingHTTPServer):
         super().__init__(server_address, request_handler)
 
     def get_request(self):
-        while True:
-            raw_socket, address = super().get_request()
-            raw_socket.settimeout(5.0)
-            try:
-                tls_socket = self.tls_context.wrap_socket(raw_socket, server_side=True)
-                tls_socket.settimeout(None)
-                return tls_socket, address
-            except (OSError, ssl.SSLError, TimeoutError):
-                raw_socket.close()
-                # Failed unauthenticated handshakes are discarded; the server
-                # continues accepting new sockets without invoking HTTP handlers.
+        raw_socket, address = super().get_request()
+        raw_socket.settimeout(5.0)
+        try:
+            tls_socket = self.tls_context.wrap_socket(raw_socket, server_side=True)
+        except (OSError, ssl.SSLError, TimeoutError):
+            raw_socket.close()
+            # socketserver's request loop catches OSError and continues. Do not
+            # accept another socket here: doing so would block shutdown() while
+            # waiting for a new connection after a rejected TLS handshake.
+            raise
+        tls_socket.settimeout(None)
+        return tls_socket, address
 
 
 class RemoteWitnessMtlsIdentityTests(unittest.TestCase):
