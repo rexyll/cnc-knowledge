@@ -1,0 +1,53 @@
+{
+  "entity_id": "KNOW-000070",
+  "entity_type": "knowledge_article",
+  "canonical_name": "Root-of-Roots独立外部高水位托管协议与客户端协调器",
+  "english_name": "Independently custodied Root-of-Roots external floor authority protocol and client coordinator",
+  "aliases": [
+    "Round131-TAI-26",
+    "External Floor Authority",
+    "Root-of-Roots floor custodian"
+  ],
+  "description": "定义独立于Root-of-Roots业务服务的External Floor Authority协议、双trust pin、四字段floor CAS、签名回执、幂等恢复和floor catch-up协调流程；当前为设计阶段，尚未实现与验收。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "External Floor Authority"
+  ],
+  "tags": [
+    "CH17",
+    "Round131-TAI-26",
+    "Root-of-Roots",
+    "External Floor",
+    "Trust Authority",
+    "Anti-Rollback",
+    "Protocol Design"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-01T22:31:00+08:00",
+  "updated_at": "2026-12-01T22:31:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority.md",
+    "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority-v1.csv",
+    "implementation_path": "scripts/spare_parts_provider_grant_floor_witness_external_floor_authority.py",
+    "test_file": "tests/test_spare_parts_provider_grant_floor_witness_external_floor_authority.py",
+    "matrix_scenario_count": 21,
+    "planning_status": "IN_PROGRESS",
+    "implementation_status": "NOT_STARTED",
+    "synthetic_only": true,
+    "independent_failure_domain_deployed": false,
+    "production_anti_rollback": false
+  },
+  "notes": "本条目和矩阵仅定义下一阶段协议与本地参考实现范围。两个SQLite文件、不同进程或软件密钥不是独立故障域；真正防回滚仍要求独立管理/存储/备份域及out-of-band trust pin。当前21项场景均NOT_RUN。"
+}
