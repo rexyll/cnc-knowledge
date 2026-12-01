@@ -358,16 +358,22 @@ def _normalize_bundle(value: Mapping[str, Any] | bytes | str) -> tuple[dict[str,
     service_pins = body["service_pins"]
     if not isinstance(service_pins, list) or len(service_pins) != 2:
         raise TrustPinBundleIntegrityError("TrustPinBundle must contain exactly two service pins")
-    normalized_pins = [_normalize_service_pin(p, role) for p, role in zip(
-        sorted(service_pins, key=lambda x: str(x.get("service_role", ""))),
-        sorted(_SERVICE_ROLES),
-    )]
+    if any(not isinstance(pin, Mapping) for pin in service_pins):
+        raise TrustPinBundleIntegrityError("each service pin must be an object")
+    normalized_pins = []
+    for expected_role in sorted(_SERVICE_ROLES):
+        matches = [pin for pin in service_pins if pin.get("service_role") == expected_role]
+        if len(matches) != 1:
+            raise TrustPinBundleIntegrityError("TrustPinBundle must contain each service role exactly once")
+        normalized_pins.append(_normalize_service_pin(matches[0], expected_role))
     if {pin["service_role"] for pin in normalized_pins} != _SERVICE_ROLES:
         raise TrustPinBundleIntegrityError("TrustPinBundle must contain both distinct service roles")
     body["service_pins"] = normalized_pins
     if not isinstance(body["revocations"], list):
         raise TrustPinBundleIntegrityError("revocations must be an array")
     revocations = [_normalize_revocation(v) for v in body["revocations"]]
+    if any(_parse_utc(item["revoked_at_utc"], "revoked_at_utc") > issued for item in revocations):
+        raise TrustPinBundleIntegrityError("revocation effective time cannot be later than bundle issue time")
     revocation_keys = [
         (r["service_role"], r["service_id"], r["cluster_id"], r["service_epoch"], r["key_id"], r["public_key_sha256"])
         for r in revocations
@@ -508,16 +514,27 @@ def root_set_transition_digest(value: Mapping[str, Any] | bytes | str) -> str:
 def verify_root_set_transition(
     value: Mapping[str, Any] | bytes | str,
     old_root_set: TrustRootPinSet | Mapping[str, Any],
+    *,
+    trusted_now_utc: str | None,
+    enforce_time: bool = True,
 ) -> VerifiedRootSetTransition:
     old_root = _normalize_root_set(old_root_set)
     body, signatures_old, signatures_new = _normalize_root_set_transition(value)
     new_root = _normalize_root_set(body["new_root_set"])
+    if enforce_time:
+        now = _trusted_now(trusted_now_utc)
+        if _parse_utc(body["issued_at_utc"], "issued_at_utc") > now:
+            raise TrustPinBundleIntegrityError("RootSetTransition is issued in the future")
+    elif trusted_now_utc is not None:
+        _trusted_now(trusted_now_utc)
     if body["old_root_set_digest"] != old_root.digest:
         raise TrustPinBundleRollback("RootSetTransition old root-set digest mismatch")
     if new_root.authority_id != old_root.authority_id or new_root.cluster_id != old_root.cluster_id:
         raise TrustPinBundleIntegrityError("RootSetTransition cannot silently change OTR authority identity")
     if new_root.root_set_revision != old_root.root_set_revision + 1:
         raise TrustPinBundleRollback("RootSetTransition revision must advance exactly one")
+    if new_root.digest == old_root.digest:
+        raise TrustPinBundleIntegrityError("RootSetTransition must change the OTR root set")
     message_old = _signature_input(_TRANSITION_OLD_DOMAIN, body)
     message_new = _signature_input(_TRANSITION_NEW_DOMAIN, body)
     _verify_threshold_signatures(signatures_old, old_root, message_old, field="old root signatures")
@@ -609,6 +626,14 @@ class SQLiteTrustPinBundleRegistry:
             event_digest TEXT NOT NULL UNIQUE,
             event_json BLOB NOT NULL
         );
+        CREATE TRIGGER IF NOT EXISTS otr_events_no_update
+        BEFORE UPDATE ON otr_registry_events BEGIN
+            SELECT RAISE(ABORT, 'OTR_EVENTS_APPEND_ONLY');
+        END;
+        CREATE TRIGGER IF NOT EXISTS otr_events_no_delete
+        BEFORE DELETE ON otr_registry_events BEGIN
+            SELECT RAISE(ABORT, 'OTR_EVENTS_APPEND_ONLY');
+        END;
         """
         db = self._connect()
         try:
@@ -676,7 +701,7 @@ class SQLiteTrustPinBundleRegistry:
                 raise TrustPinBundleIntegrityError("TRUST_PIN_EVENT_DIGEST_MISMATCH")
 
             if event_type == "ROOT_SET_TRANSITION":
-                verified_transition = verify_root_set_transition(value, root_set)
+                verified_transition = verify_root_set_transition(value, root_set, trusted_now_utc=None, enforce_time=False)
                 transition = verified_transition.transition
                 if (
                     verified_transition.transition_sequence != transition_sequence + 1
@@ -897,11 +922,14 @@ class SQLiteTrustPinBundleRegistry:
         self,
         value: Mapping[str, Any] | bytes | str,
         *,
+        trusted_now_utc: str,
         expected_event_sequence: int,
         expected_event_digest: str,
     ) -> dict[str, Any]:
         state = self.get_state()
-        verified = verify_root_set_transition(value, state["root_set"])
+        verified = verify_root_set_transition(
+            value, state["root_set"], trusted_now_utc=trusted_now_utc, enforce_time=True
+        )
         if verified.transition_sequence != state["transition_sequence"] + 1:
             raise TrustPinBundleRollback("RootSetTransition sequence must advance exactly one")
         if verified.transition["previous_transition_digest"] != state["transition_digest"]:
