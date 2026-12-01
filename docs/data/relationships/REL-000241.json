@@ -7,7 +7,7 @@
     "asset_role": "round130_root_of_roots_sqlite_conformance_matrix",
     "article_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-sqlite.md",
     "version": "1.0",
-    "scope": "18项本地合成测试场景；非企业正式验收或生产部署认证"
+    "scope": "19项本地合成测试场景；非企业正式验收或生产部署认证"
   },
   "source_ids": [],
   "verification_status": "verified",
