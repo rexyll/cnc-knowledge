@@ -19,9 +19,11 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 from scripts.spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_durable_trust_registry import (
     DurableTrustRegistryError,
     DurableTrustRegistryIntegrityError,
+    SQLiteRemoteWitnessTrustRegistry,
+)
+from scripts.spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_mtls_identity import (
     RemoteWitnessMtlsAuthenticationError,
     RemoteWitnessMtlsAuthorizationError,
-    SQLiteRemoteWitnessTrustRegistry,
 )
 from scripts.spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_mtls_identity import (
     RemoteWitnessMtlsError,
