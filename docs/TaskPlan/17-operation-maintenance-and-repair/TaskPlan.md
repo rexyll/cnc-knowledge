@@ -2428,3 +2428,11 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **依赖：** Round121协议客户端/服务fake；Round122 HTTP v1 wire contract；Round123 mTLS身份/授权模型；Round124 SQLite Trust Registry。
 - **安全与生产边界：** 本轮只构建本地可重复测试的HTTPS Gateway适配切片，不部署服务、不开放公网、不接真实PKI/CA运营、CRL/OCSP responder、HSM/KMS、Root quorum、独立Continuity/WORM或生产Root/Trust Registry；临时证书与私钥仅在测试临时目录；CI成功只能标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **状态：** IN_PROGRESS；先建立本计划，再实现服务端适配与真实TLS集成测试。
+
+### Round125-TAI-20实施切片一 — HTTPS服务端与持久化mTLS授权接合
+
+- 新增 `scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_mtls_http_gateway.py`：HTTPS listener要求TLS 1.2+与CERT_REQUIRED；每个请求从SSL socket读取peer leaf DER，并通过Round124 SQLite Registry重新加载最新revision执行认证与Witness/namespace/operation scope授权；只实现GET head、GET request与POST advance-cas。
+- 新增 `tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_mtls_http_gateway.py`：使用临时本地CA/服务端/客户端证书，通过loopback真实TLS连接验证端到端路径。专项场景关联ASSET-000128 / TAIMHG-001～012，矩阵暂未标记通过。
+- Gateway拒绝principal类伪造header/body、重复query/JSON key、未知字段、超限body和非HTTPS listener；认证/授权及Registry完整性异常均在调用Witness service前失败。无Trust Registry管理HTTP接口。
+- 本地Registry仍是SQLite单管理/备份域；CRL/OCSP Provider仅在显式注入时调用，本轮没有真实Responder/证据Provider；注入的Witness service仍是Round121单进程Fake。
+- **状态：** IMPLEMENTATION_IN_PROGRESS / CI_VALIDATION_PENDING / NOT_PRODUCTION_VALIDATED；不可因本地TLS连接成功而称为生产mTLS Gateway。
