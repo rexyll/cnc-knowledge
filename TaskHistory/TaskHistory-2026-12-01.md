@@ -205,3 +205,14 @@
 - **最终CI：** [Knowledge Quality Run 46665910561](https://github.com/rexyll/cnc-knowledge/actions/runs/46665910561)，head `087c49bc3fc079391ed7f371a86e59ccf892dc8f`；两个必需Job均completed/success；全库1503 tests / 41 skipped（1462 passed）；CH12数值资源测试Job success；知识结构/数据质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
 - **生产差距：** SQLite及WAL/普通备份仍在一个回滚域；共同恢复为内部一致旧快照时，本机服务不能自行检测。仍需把RootOfRootsExternalFloor置于服务数据库和普通备份之外的独立域。没有真实跨主机quorum、Raft/Paxos、WORM、生产PKI、HSM/KMS或生产机床连接，未接入Production Unified schema-v2，无业务写操作。
 - **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round131-TAI-26 — Independently Custodied Root-of-Roots External Floor Authority（计划启动）
+
+- **登记时间：** 2026-12-01T22:28:00+08:00（Asia/Shanghai）。
+- **基线与分支：** Round130已在main最终验证通过；本轮继续只操作main，不创建分支。
+- **缺口：** \`RootOfRootsExternalFloor\`当前仍是调用方提供的四字段状态对象，尚无独立Authority服务负责floor持久化、CAS推进、签名回执和unknown-outcome恢复。若floor与Root-of-Roots服务及普通备份共同回滚，旧状态可能被重新接受。
+- **计划：** 新增独立External Floor Authority Protocol、local-only SQLite conformance adapter和客户端协调器。推进floor前验证Root-of-Roots原始签名receipt、service trust pin、request identity、namespace/generation和四字段前驱；Authority自身另有独立service trust pin与nonce-bound Ed25519 receipt。
+- **安全边界：** 两个SQLite文件、不同进程或软件密钥本身不等于独立故障域；共同快照回滚和Authority trust pin共同回滚的限制必须明确测试，生产仍需独立管理/存储/备份域。
+- **规划提交：** \`cc1347594a8ce6a192ba1ec930e181594898ba41\`；详见CH17 TaskPlan 6.17 / Round131-TAI-26。
+- **状态：** IN_PROGRESS；下一步完善协议专题和ETFA-001～ETFA-020矩阵，再进入实现。
