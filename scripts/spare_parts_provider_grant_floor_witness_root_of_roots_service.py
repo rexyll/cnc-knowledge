@@ -168,6 +168,9 @@ class RootOfRootsService(Protocol):
         self, witness_id: str, namespace_id: str, request_id: str,
         request_digest: str, nonce: str,
     ) -> dict[str, Any]: ...
+    def get_record(
+        self, witness_id: str, namespace_id: str, external_sequence: int, nonce: str
+    ) -> dict[str, Any]: ...
 
 
 def _identity(value: Any, field: str) -> str:
@@ -342,7 +345,7 @@ def _normalise_receipt_body(value: Any) -> dict[str, Any]:
     _identity(receipt["cluster_id"], "cluster_id")
     _identity(receipt["key_id"], "key_id")
     _integer(receipt["trust_revision"], "trust_revision", 1)
-    if receipt["operation"] not in {"INITIALIZE", "ADVANCE_CAS", "GET_HEAD", "GET_REQUEST"}:
+    if receipt["operation"] not in {"INITIALIZE", "ADVANCE_CAS", "GET_HEAD", "GET_REQUEST", "GET_RECORD"}:
         raise RootOfRootsIntegrityError("unsupported Root-of-Roots operation")
     _identity(receipt["witness_id"], "witness_id")
     _namespace(receipt["namespace_id"])
@@ -595,6 +598,31 @@ class InMemoryRootOfRootsService:
 
     # The following two methods exist only to inject coordinated service-state
     # rollback in tests. They are not part of RootOfRootsService.
+
+    def get_record(
+        self, witness_id: str, namespace_id: str, external_sequence: int, nonce: str
+    ) -> dict[str, Any]:
+        witness_id = _identity(witness_id, "witness_id")
+        namespace_id = _namespace(namespace_id)
+        external_sequence = _integer(external_sequence, "external_sequence", 1)
+        nonce = _nonce(nonce)
+        key = (witness_id, namespace_id)
+        with self._lock:
+            history = self._history.get(key, [])
+            if external_sequence > len(history):
+                raise RootOfRootsConflict("ROOT_OF_ROOTS_RECORD_NOT_FOUND")
+            record = copy.deepcopy(history[external_sequence - 1])
+            head = copy.deepcopy(history[-1])
+            return self._issue_receipt(
+                operation="GET_RECORD",
+                witness_id=witness_id,
+                namespace_id=namespace_id,
+                nonce=nonce,
+                outcome="RECORD",
+                record=record,
+                head=head,
+            )
+
     def snapshot_for_test_only(self) -> dict[str, Any]:
         with self._lock:
             return copy.deepcopy({"history": self._history, "requests": self._requests})
