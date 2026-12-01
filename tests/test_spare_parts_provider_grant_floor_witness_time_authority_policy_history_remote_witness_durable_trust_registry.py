@@ -378,7 +378,7 @@ class DurableRemoteWitnessTrustRegistryTests(unittest.TestCase):
             )
         with self.assertRaisesRegex(
             DurableTrustRegistryIntegrityError,
-            "certificate binding state digest mismatch",
+            "persisted state digest mismatch",
         ):
             SQLiteRemoteWitnessTrustRegistry(
                 self.database, admin_principal_ids=self.admins,
@@ -396,6 +396,22 @@ class DurableRemoteWitnessTrustRegistryTests(unittest.TestCase):
         self.assertTrue(tls_socket.binary_form_requested)
         self.assertEqual(principal.principal_id, "remote-client-A")
         self.assertEqual(principal.trust_revision, 2)
+
+
+    def test_idempotency_row_tampering_is_detected_against_latest_audit_state_digest(self):
+        self._register()
+        with sqlite3.connect(self.database) as connection:
+            connection.execute(
+                "UPDATE idempotency_requests SET result_json=?",
+                ("{}",),
+            )
+        with self.assertRaisesRegex(
+            DurableTrustRegistryIntegrityError,
+            "persisted state digest mismatch",
+        ):
+            SQLiteRemoteWitnessTrustRegistry(
+                self.database, admin_principal_ids=self.admins,
+            )
 
 
 if __name__ == "__main__":

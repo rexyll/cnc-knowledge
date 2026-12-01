@@ -105,6 +105,7 @@ def _parse_utc(value: str) -> datetime:
 
 def _binding_state_digest(connection: sqlite3.Connection) -> str:
     state = []
+    idempotency_state = []
     for row in connection.execute(
         """SELECT certificate_sha256, certificate_der, principal_id,
                   witness_ids_json, namespace_ids_json, operations_json, status,
@@ -123,7 +124,18 @@ def _binding_state_digest(connection: sqlite3.Connection) -> str:
             "updated_revision": row["updated_revision"],
             "retire_after_utc": row["retire_after_utc"],
         })
-    return _sha256(_canonical(state).encode("utf-8"))
+    for row in connection.execute(
+        "SELECT request_id, request_digest, result_json FROM idempotency_requests ORDER BY request_id"
+    ):
+        idempotency_state.append({
+            "request_id": row["request_id"],
+            "request_digest": row["request_digest"],
+            "result_json": row["result_json"],
+        })
+    return _sha256(_canonical({
+        "certificates": state,
+        "idempotency_requests": idempotency_state,
+    }).encode("utf-8"))
 
 
 def _certificate_from_der(certificate_der: bytes) -> x509.Certificate:
@@ -438,7 +450,7 @@ class SQLiteRemoteWitnessTrustRegistry:
         ):
             raise DurableTrustRegistryIntegrityError("Trust Registry metadata head does not match audit chain")
         if last_body is None or last_body.get("binding_state_digest") != _binding_state_digest(connection):
-            raise DurableTrustRegistryIntegrityError("Trust Registry certificate binding state digest mismatch")
+            raise DurableTrustRegistryIntegrityError("Trust Registry persisted state digest mismatch")
         if final_revision < self.minimum_trust_revision:
             raise DurableTrustRegistryIntegrityError("TRUST_REVISION_BELOW_PINNED_MINIMUM")
         return final_revision
@@ -508,6 +520,17 @@ class SQLiteRemoteWitnessTrustRegistry:
                     raise DurableTrustRegistryStaleRevision("TRUST_REVISION_CAS_MISMATCH")
                 new_revision = current + 1
                 result_data = apply(connection, new_revision)
+                result = DurableTrustMutationResult(
+                    trust_revision=new_revision,
+                    certificate_sha256=result_data["certificate_sha256"],
+                    status=result_data["status"],
+                    request_id=request,
+                    event_type=event_type,
+                )
+                connection.execute(
+                    "INSERT INTO idempotency_requests(request_id, request_digest, result_json) VALUES(?,?,?)",
+                    (request, request_digest, _canonical(result.__dict__)),
+                )
                 event = {
                     "sequence": current + 1,
                     "trust_revision": new_revision,
@@ -533,17 +556,6 @@ class SQLiteRemoteWitnessTrustRegistry:
                 )
                 if update.rowcount != 1:
                     raise DurableTrustRegistryStaleRevision("TRUST_REVISION_CAS_MISMATCH")
-                result = DurableTrustMutationResult(
-                    trust_revision=new_revision,
-                    certificate_sha256=result_data["certificate_sha256"],
-                    status=result_data["status"],
-                    request_id=request,
-                    event_type=event_type,
-                )
-                connection.execute(
-                    "INSERT INTO idempotency_requests(request_id, request_digest, result_json) VALUES(?,?,?)",
-                    (request, request_digest, _canonical(result.__dict__)),
-                )
                 connection.execute("COMMIT")
                 return result
             except Exception:
