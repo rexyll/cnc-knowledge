@@ -44,7 +44,7 @@
     "implementation_path": "scripts/spare_parts_provider_grant_floor_witness_root_of_roots_service_sqlite.py",
     "test_file": "tests/test_spare_parts_provider_grant_floor_witness_root_of_roots_service.py",
     "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-sqlite-v1.csv",
-    "matrix_scenario_count": 18,
+    "matrix_scenario_count": 19,
     "ci_run_id": 46665910561,
     "ci_head_sha": "087c49bc3fc079391ed7f371a86e59ccf892dc8f",
     "ci_status": "completed/success",
