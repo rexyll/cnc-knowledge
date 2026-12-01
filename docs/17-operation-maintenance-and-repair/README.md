@@ -1188,3 +1188,9 @@ Round119外部审计签名检查点本地参考切片已通过Run 46437079901：
 ### Round124-TAI-19 — Remote Witness Durable Trust Registry 与证书生命周期
 
 新增 [持久化Trust Registry专题](./provider-grant-floor-witness-time-authority-policy-history-remote-witness-durable-trust-registry.md) 与 [TAIDTR-001～TAIDTR-018矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-remote-witness-durable-trust-registry-v1.csv)。实现本地SQLite证书绑定、revision CAS、幂等管理请求、轮换重叠窗口及撤销/禁用；CRL/OCSP只提供严格新鲜度Provider接口，不含真实在线服务。已通过 [Knowledge Quality Run 46613050989](https://github.com/rexyll/cnc-knowledge/actions/runs/46613050989)：18项TAIDTR场景通过，全库1382 tests / 40 skipped，CH12 143/143，CH17离线30/30，结构/数据质量0 errors/5 warnings，严格知识校验0 errors。结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+### Round125-TAI-20 — Durable mTLS HTTP Gateway服务端适配层
+
+新增 [Remote Witness mTLS HTTP Gateway专题](./provider-grant-floor-witness-time-authority-policy-history-remote-witness-mtls-http-gateway.md) 与 [TAIMHG-001～TAIMHG-012矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-remote-witness-mtls-http-gateway-v1.csv)。实现将Round122 HTTP v1、Round123 peer identity和Round124 SQLite Durable Trust Registry接合，Gateway每个请求从真实TLS socket读取peer leaf DER并执行最新持久化授权，再调用Witness service；仅开放head、request lookup和advance-cas三条路由，不提供管理接口或明文模式。
+
+**当前状态：** 实现/专项测试已提交到main，CI尚待核验；TAIMHG-001～012仍NOT_RUN。测试使用临时CA及本机TLS listener，不代表生产PKI、生产CRL/OCSP服务、WORM、Root quorum或独立故障域。
