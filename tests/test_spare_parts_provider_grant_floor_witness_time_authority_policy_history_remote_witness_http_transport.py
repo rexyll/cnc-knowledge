@@ -68,6 +68,21 @@ class _WitnessHTTPHandler(BaseHTTPRequestHandler):
             namespace, suffix = self._context(parsed)
             principal = self.server.mapped_principal  # test gateway identity mapping
             if suffix == "/head":
+                if self.server.redirect_next_head:
+                    self.server.redirect_next_head = False
+                    self.send_response(302)
+                    self.send_header("Location", "https://redirect.invalid/steal")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                if self.server.corrupt_next_head_response:
+                    self.server.corrupt_next_head_response = False
+                    self._send(200, {"unexpected": "shape"})
+                    return
+                if self.server.oversize_next_head_response:
+                    self.server.oversize_next_head_response = False
+                    self._send(200, {"large": "x" * 10000})
+                    return
                 response = self.server.service.get_head(
                     namespace, principal_id=principal,
                     challenge_nonce=query["challenge_nonce"][0],
@@ -122,6 +137,10 @@ class _WitnessHTTPHandler(BaseHTTPRequestHandler):
                 self.server.corrupt_next_advance_response = False
                 self._send(200, {"broken": True})
                 return
+            if self.server.oversize_next_advance_response:
+                self.server.oversize_next_advance_response = False
+                self._send(200, {"large": "x" * 10000})
+                return
             self._send(200, _wire_response(response))
         except RemoteOutcomeUnknown as exc:
             self._send(504, {"error": {"code": str(exc)}})
@@ -150,6 +169,10 @@ class HTTPRemoteWitnessTransportTests(unittest.TestCase):
         self.server.mapped_principal = "cnc-knowledge-test-client"
         self.server.principal_field_seen = False
         self.server.corrupt_next_advance_response = False
+        self.server.redirect_next_head = False
+        self.server.corrupt_next_head_response = False
+        self.server.oversize_next_head_response = False
+        self.server.oversize_next_advance_response = False
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         base_url = f"http://127.0.0.1:{self.server.server_port}"
@@ -259,6 +282,34 @@ class HTTPRemoteWitnessTransportTests(unittest.TestCase):
         request_schema = spec["components"]["schemas"]["AdvanceCASRequest"]
         self.assertNotIn("principal_id", request_schema["properties"])
         self.assertEqual(spec["components"]["securitySchemes"]["mtls"]["type"], "mutualTLS")
+
+
+    def test_redirect_is_rejected_and_not_followed(self):
+        self.server.redirect_next_head = True
+        with self.assertRaisesRegex(RemoteWitnessUnavailable, "HTTP_REDIRECT_NOT_ALLOWED"):
+            self.client.get_head()
+
+    def test_oversized_get_fails_and_oversized_post_is_resolved(self):
+        self.transport.max_response_bytes = 8192
+        self.server.oversize_next_head_response = True
+        with self.assertRaisesRegex(RemoteWitnessProtocolError, "exceeds configured size limit"):
+            self.client.get_head()
+
+        self.server.oversize_next_advance_response = True
+        record = self.client.advance_cas(
+            request_id="http-request-oversize",
+            request=self.request_payload(),
+            expected_sequence=0,
+            expected_record_digest=self.zero,
+            record_digest="a" * 64,
+        )
+        self.assertEqual(record.sequence, 1)
+
+    def test_get_with_invalid_wire_schema_fails_closed(self):
+        self.server.corrupt_next_head_response = True
+        with self.assertRaisesRegex(RemoteWitnessProtocolError, "response schema is invalid"):
+            self.client.get_head()
+
 
 
 if __name__ == "__main__":
