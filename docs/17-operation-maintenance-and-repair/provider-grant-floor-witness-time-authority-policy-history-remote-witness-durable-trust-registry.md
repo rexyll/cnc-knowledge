@@ -1,7 +1,7 @@
 # Remote Witness Durable Trust Registry 与证书生命周期参考实现
 
 **任务：** Round124-TAI-19  
-**状态：** LOCAL SQLITE REFERENCE / CI VALIDATION PENDING / NOT PRODUCTION VALIDATED
+**状态：** LOCAL SQLITE REFERENCE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION
 
 ## 1. 目标与边界
 
@@ -74,6 +74,18 @@ SQLite文件/WAL备份、恢复、复制与跨主机共享语义尚未作为生�
 
 资源矩阵：TAIDTR-001～TAIDTR-018，资产编号ASSET-000127。
 
-专项测试覆盖持久化重启、管理员约束、CAS、幂等与ID复用、轮换重叠窗口、立即撤销、revoke/disable、双实例并发、审计事件及binding/idempotency数据行篡改、TLS socket身份入口、外部minimum revision回滚检测、CRL/OCSP新鲜度/撤销/未知/不可用以及scope拒绝。
+专项测试覆盖持久化重启、管理员约束、CAS、幂等与ID复用、轮换重叠窗口、立即撤销、revoke/disable、双实例并发、审计事件及binding/idempotency数据行篡改、TLS socket-like peer DER适配入口（单测stub）、外部minimum revision回滚检测、CRL/OCSP新鲜度/撤销/未知/不可用以及scope拒绝。
 
 CI通过仅可标记为LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。未完成真实CA/PKI接入、OCSP/CRL签名验证Provider、独立域外Trust Registry、HSM/KMS、生产Gateway、远端quorum、外部单调锚/WORM和跨故障域恢复演练。
+
+## CI验收结果
+
+- **实现/测试提交：** `8be0ff23cee8b70f5cd7b82fdae73002b32a7e35`；该提交包含SQLite trust registry与18项专项测试。
+- **代码验收：** [Knowledge Quality Run 46612757602](https://github.com/rexyll/cnc-knowledge/actions/runs/46612757602) 两个必需Job均成功。
+- **文档/资源验收：** [Knowledge Quality Run 46613050989](https://github.com/rexyll/cnc-knowledge/actions/runs/46613050989) 对归档文档、资源矩阵和索引进行再次验证，两个必需Job均成功；文档归档提交为 `10d881123f1cc49118ac5a9a82b5f5aa54e4bdfc`。
+- **专项测试与全库：** TAIDTR-001～TAIDTR-018共18项场景通过；全库1382 tests / 40 skipped；CH12数值资源测试143/143通过。
+- **质量：** Knowledge structure/data quality PASS（0 errors、5 warnings）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO；strict knowledge lint PASS（0 errors：22 chapters、231 Markdown、751 internal links、262 entities、240 relationships、428 sources、837 chapter source citations）。
+- **边界：** 结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。未接真实CRL分发点或OCSP responder；Provider签名/issuer验证尚需生产实现。SQLite、WAL和备份仍在同一管理/恢复域，审计链不能抵御拥有整库改写权限的管理员；minimum revision必须来自独立域外单调锚才能检测共同回滚。无生产Trust Registry、跨主机linearizability、WORM、HSM/KMS、生产Gateway或独立灾备。
+
+
+**TLS边界补充：** 本轮socket适配测试使用提供`getpeercert(binary_form=True)`的测试stub验证调用路径和peer DER映射；它不替代真实TLS握手或证书链验证。生产调用必须传入已由CERT_REQUIRED `SSLContext`完成客户端证书链验证的TLS socket。

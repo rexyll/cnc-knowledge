@@ -2189,4 +2189,4 @@
 - **CRL/OCSP：** 仅实现可替换的证据Provider接口和严格新鲜度缓存策略；只接受fresh GOOD；过期、UNKNOWN、REVOKED、签名/issuer验证失败或Provider不可用均拒绝。未接入在线Responder。
 - **测试矩阵：** ASSET-000127 / TAIDTR-001～TAIDTR-018。
 - **生产限制：** SQLite不是域外独立Trust Registry；外部minimum revision必须由独立单调锚提供才具防回滚意义。无真实OCSP/CRL服务、HSM/KMS、WORM、生产Gateway、跨主机线性一致、独立备份/灾备验证。
-- **验收状态：** 实现和测试提交已进入main；Knowledge Quality CI待验收；未验收前不标记DONE。
+- **验收结果：** 实现/测试提交 `8be0ff23cee8b70f5cd7b82fdae73002b32a7e35`；18项TAIDTR测试通过。Knowledge Quality Run [46612757602](https://github.com/rexyll/cnc-knowledge/actions/runs/46612757602)与文档归档Run [46613050989](https://github.com/rexyll/cnc-knowledge/actions/runs/46613050989)两个必需Job均成功；全库1382 tests / 40 skipped，CH12 143/143，CH17离线30/30，严格知识校验0 errors，结构/数据质量0 errors/5 warnings。

@@ -95,3 +95,14 @@
 - **CRL/OCSP边界：** 提供状态证据Provider契约和严格过期缓存；仅fresh GOOD放行，REVOKED/UNKNOWN/过期/Provider异常全部拒绝。没有真实CRL分发点/OCSP responder连接，Provider必须承担证据签名和issuer验证。
 - **安全边界：** SQLite及WAL仍是同一主机/管理/备份域；哈希链不能防止有权管理员重写整库；minimum_trust_revision只有从域外独立单调锚注入才可检测共同回滚。未实现生产Trust Registry、跨主机一致性、WORM、HSM/KMS、生产mTLS Gateway或独立灾备。
 - **当前结论：** IN_PROGRESS；不提前标记LOCAL_SYNTHETIC_TEST_PASS，待专项测试和Knowledge Quality CI验收。
+
+### Round124-TAI-19 — 最终验收记录
+
+- **实现提交：** `4bdca152187d4e0d4b005301415d1c4c79b62f99`；测试修复 `9cdfbac9c69d5968e2e2040c4bcad7057c1f63ac`；binding与审计状态摘要加固 `7eb4967023c9506e98cc369d32304a43009e6035`；轮换/缓存测试修复 `640561dde1b15ed5f6aea43247c8f13e3e3d383f`；registry state与idempotency ledger摘要加固 `8be0ff23cee8b70f5cd7b82fdae73002b32a7e35`，均在main。
+- **文档/资源归档提交：** `10d881123f1cc49118ac5a9a82b5f5aa54e4bdfc`；包含专题、18项CSV矩阵、CH17/资源README、ASSET-INDEX、TaskPlan和TaskHistory。
+- **CI：** [Knowledge Quality Run 46612757602](https://github.com/rexyll/cnc-knowledge/actions/runs/46612757602)验证最终实现/测试；[Knowledge Quality Run 46613050989](https://github.com/rexyll/cnc-knowledge/actions/runs/46613050989)验证文档/资源归档，两个Run的两个必需Job均completed/success。
+- **专项测试：** TAIDTR-001～TAIDTR-018共18项通过，覆盖持久化重启、管理员allowlist、revision CAS、幂等/ID冲突、rotation overlap和即时撤销、revoke/disable、双实例并发单赢家、审计事件篡改、certificate binding和idempotency数据行篡改、域外minimum revision旧快照检测、CRL/OCSP GOOD/过期/REVOKED/UNKNOWN/服务不可用、TLS socket peer DER入口及scope拒绝。
+- **全库测试：** 1382 tests / 40 skipped；CH12数值资源测试143/143。
+- **质量检查：** Knowledge structure/data quality PASS（0 errors、5 warnings）；strict knowledge lint PASS（0 errors：22 chapters、231 Markdown、751 internal links、262 entities、240 relationships、428 sources、837 chapter source citations）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **安全边界：** 本轮只交付本地SQLite参考注册表。没有真实CRL/OCSP responder或Provider签名/issuer验证实现；没有生产Trust Registry、生产Gateway、HSM/KMS、WORM或远端quorum。SQLite及WAL与备份同处一个管理/恢复域；hash chain与state digest能检测局部修改，不能抵御有权限者重写整库；共同回滚只有在minimum revision由独立域外单调锚提供时才可检测。所有结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **完成结论：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
