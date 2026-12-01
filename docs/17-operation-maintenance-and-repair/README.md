@@ -1251,3 +1251,10 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 新增 [External Floor Authority协议专题](./provider-grant-floor-witness-external-floor-authority.md) 和 [ETFA-001～ETFA-022计划矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority-v1.csv)。**实现与验收：** 新增`scripts/spare_parts_provider_grant_floor_witness_external_floor_authority.py`与27项专项unittest；Root service增加按序号GetRecord签名证据、独立record verifier和mTLS GET_RECORD scope；Authority SQLite参考服务支持WAL/FULL事务CAS、幂等receipt、重启恢复、unknown-outcome查询和逐条catch-up。ETFA-001～ETFA-022全部逐项映射测试并通过[Knowledge Quality Run 46675469645](https://github.com/rexyll/cnc-knowledge/actions/runs/46675469645)（head `b36c7e2d3a8a66391abb2f110a4af27c5aede9de`）；全库1559 tests / 41 skipped，CH12数值Job成功，知识质量0 errors / 5 warnings，strict lint 0 errors，CH17离线30/30。状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 
 **安全边界：** 本地双SQLite、双进程或不同软件密钥不构成独立故障域。真正防回滚需要独立管理、存储和备份域，Authority trust pin需通过out-of-band渠道配置。
+
+
+## Round132-TAI-27 — Offline Trust Root and Dual-Service TrustPinBundle
+
+新增 [Offline Trust Root / TrustPinBundle协议专题](./provider-grant-floor-witness-external-trust-pin-bundle.md) 与 [ETTB-001～ETTB-022计划矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-pin-bundle-v1.csv)。本轮定义独立OTR预置root set、双服务pin bundle、正常key轮换、紧急撤销、OTR root-set双阈值迁移及trusted UTC有效期校验。当前为协议设计/规划阶段，22项ETTB全部NOT_RUN，尚未实现代码。
+
+**安全边界：** 客户端OTR bootstrap pin必须经独立out-of-band渠道预置；不允许从Root-of-Roots、External Floor Authority或普通SQLite数据库自动学习OTR公钥。两个服务及其软件密钥仍不构成独立管理员/硬件故障域；OTR quorum和唯一bootstrap pin共同失陷时需要更高层人工恢复仪式。
