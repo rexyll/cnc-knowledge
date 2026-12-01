@@ -1,7 +1,7 @@
 # Root-of-Roots独立外部高水位托管协议与客户端协调器
 
 **任务：** Round131-TAI-26  
-**状态：** IN_PROGRESS（规划与协议设计阶段）  
+**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION  
 **资产：** ASSET-000134 / KNOW-000070  
 **依赖：** Round127 Root Continuity quorum certificate；Round128 Root-of-Roots签名receipt与\`RootOfRootsExternalFloor\`；Round129 mTLS HTTPS Gateway；Round130 SQLite Durable Root-of-Roots Service。
 
@@ -22,7 +22,7 @@ Round131将该floor升级为独立的External Floor Authority API，并为客户
 
 ### 2.1 Root-of-Roots Service
 
-负责接受quorum-certified checkpoint并维护外部record链，提供Initialize、AdvanceCAS、GetHead和GetRequest。其receipt由Root-of-Roots service Ed25519密钥签名。
+负责接受quorum-certified checkpoint并维护外部record链，提供Initialize、AdvanceCAS、GetHead、GetRequest和按sequence读取的GetRecord。GetRecord返回目标历史record与调用时的当前head，整个响应由Root-of-Roots service Ed25519密钥签名；mTLS Gateway使用独立GET_RECORD operation scope授权。
 
 ### 2.2 External Floor Authority
 
@@ -34,14 +34,14 @@ Round131将该floor升级为独立的External Floor Authority API，并为客户
 
 ## 3. Authority协议
 
-Transport-neutral API拟定义为：
+Transport-neutral Authority API由参考实现提供：
 
 - \`initialize_floor(request)\`：只接受显式expected-absent和全零floor；必须附带已验签的Root-of-Roots genesis receipt。
 - \`advance_floor_cas(request)\`：在四字段CAS匹配时，把floor严格推进一个external sequence/checkpoint position；请求携带Root-of-Roots service签名证据。
 - \`get_floor(witness_id, namespace_id, generation, nonce)\`：返回nonce-bound Authority签名floor receipt。
 - \`get_request(witness_id, namespace_id, request_id, request_digest, nonce)\`：恢复一次floor推进是否已提交。
 
-每个推进请求都应保存规范request、request digest、来源Root receipt digest、推进后的四字段floor以及Authority原始签名receipt。相同request exact replay必须返回原始签名receipt；request ID被不同payload或nonce复用时拒绝。签名回执绑定Authority身份/epoch/cluster/key/trust revision、namespace/generation、request ID/digest、nonce和floor四字段。
+每个推进请求保存规范request、request digest、来源Root receipt、推进后的四字段floor以及Authority原始签名receipt。SQLite参考实现使用WAL、FULL synchronous、foreign keys、busy timeout和BEGIN IMMEDIATE事务，原子写入record、request/idempotency结果及head；每次重启和读操作重新验证完整历史链。相同request exact replay必须返回原始签名receipt；request ID被不同payload或nonce复用时拒绝。签名回执绑定Authority身份/epoch/cluster/key/trust revision、namespace/generation、request ID/digest、nonce和floor四字段。
 
 ## 4. Root receipt验证与floor推进
 
@@ -59,7 +59,7 @@ Authority必须在修改状态前验证Root-of-Roots service来源证据：
 
 一个必须显式设计的竞态是：Root-of-Roots已经提交到position \(n+1\)，而External Floor Authority仍在\(n-1\)。例如客户端在提交position \(n\) 后崩溃，另一客户端随后又提交了position \(n+1\)。
 
-此时不能将Authority直接推进到\(n+1\)，因为中间position \(n\)尚未在Authority中逐条确认。协调器应通过原request ID/digest取得目标record的签名证据，先验证并推进\(n\)，再取得并验证\(n+1\)。
+此时不能将Authority直接推进到\(n+1\)，因为中间position \(n\)尚未在Authority中逐条确认。只靠GetRequest也不够，因为恢复客户端未必知道其他写入者的request ID。协调器改用GetRecord(external_sequence)读取带签名的历史record，先验证并推进\(n\)，再取得并验证\(n+1\)。
 
 因此，专用record-evidence verifier必须区分：
 - **目标record：** 本次准备推进到Authority的历史record，必须恰好是当前floor的下一条；
@@ -81,11 +81,11 @@ Authority必须在修改状态前验证Root-of-Roots service来源证据：
 
 本轮计划提供\`local_only\` SQLite参考适配器，采用WAL、FULL synchronous、foreign keys、busy timeout和事务CAS。Authority配置固定自身签名公钥指纹与Root-of-Roots trust pin；floor history、request ledger、signed receipt和metadata head在事务中原子提交。多实例并发时必须只有一个四字段CAS赢家。所有读取重新验证完整floor链、前驱关系、request/receipt绑定和metadata head。
 
-本地SQLite参考实现不能证明管理域独立。两个SQLite文件、两个进程或两把不同软件密钥都不等于跨主机或跨管理员故障域。
+本地SQLite参考实现不能证明管理域独立。两个SQLite文件、两个进程或两把不同软件密钥都不等于跨主机或跨管理员故障域。Authority对Root-of-Roots使用独立配置的trust pin；客户端另行持有Authority trust pin，两者都不会从对应数据库自动学习。
 
 ## 8. 验收矩阵与当前状态
 
-资源矩阵为ETFA-001～ETFA-022，覆盖按sequence的GetRecord历史取证、bootstrap、来源receipt和Authority receipt验签、四字段CAS、namespace/generation隔离、trust pin漂移、幂等与unknown outcome恢复、floor catch-up、并发单赢家、篡改/缺口/分叉/跳跃、Root服务回滚拒绝及Authority共同快照回滚盲区。当前所有场景均为NOT_RUN；只有实现和CI完成后才允许改为LOCAL_SYNTHETIC_TEST_PASS。
+资源矩阵为ETFA-001～ETFA-022，22项全部具有自动化测试映射。新增26项Authority专项测试；另有Root GetRecord签名验证、SQLite持久化读路径和mTLS GET_RECORD route/transport scope测试。最终验收：[Knowledge Quality Run 46673635867](https://github.com/rexyll/cnc-knowledge/actions/runs/46673635867)，head `52d6e7da1aba9b4fe1d3ac217f00e6e37898b7fc`；两个必需Job success；全库1558 tests / 41 skipped；CH12数值资源Job success；知识结构/数据质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。矩阵为LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 ## 9. 明确的生产边界
 
@@ -93,3 +93,15 @@ Authority必须在修改状态前验证Root-of-Roots service来源证据：
 - Authority自身若与其唯一trust pin、签名key和普通备份共同回滚，本地验证仍无法自行发现。
 - 生产必须将External Floor Authority放在不同管理、存储和备份故障域；Authority trust pin通过独立渠道配置；必要时使用TPM/HSM/KMS、WORM/透明日志、独立管理员、独立恢复权限和演练。
 - 按sequence读取历史record的服务签名和mTLS授权也必须纳入测试。本轮不宣称真实远端共识、生产mTLS公网部署、HSM/KMS或独立ultimate root已经实现，也不接入Production Unified schema-v2，不执行机床业务写操作。
+
+
+## 10. 最终实现与验证结果
+
+- **Authority API与实现：** `RootOfRootsExternalFloorAuthority` Protocol、`SQLiteRootOfRootsExternalFloorAuthority` local-only reference adapter、`RootOfRootsExternalFloorCoordinator`客户端协调器。
+- **Root历史记录证据：** `get_record(witness_id, namespace_id, external_sequence, nonce)`返回指定record和当时head的签名receipt；`verify_root_of_roots_record_receipt`检查service pin、nonce、namespace/generation、sequence和四字段前驱。mTLS GET_RECORD使用独立操作权限。
+- **Catch-up：** `catch_up_from_root_service`先读取并验签Authority floor，再以floor+1为序号循环获取GetRecord，逐条验证、CAS推进；不依赖未知写入者的request ID，不把service head直接写入floor。head在过程中回退或分叉时拒绝。
+- **专项用例：** 26项Authority测试通过，覆盖锁超时、精确幂等、重启、unknown outcome、request ID冲突、存储篡改、并发CAS和共同快照回滚盲区。
+- **最终CI：** [Knowledge Quality Run 46673635867](https://github.com/rexyll/cnc-knowledge/actions/runs/46673635867)。全库1558 tests / 41 skipped；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+**限制：** 这是本地合成参考实现。测试证明协议与本地持久化/transport边界，不证明External Floor Authority已部署到独立管理、存储或备份故障域；Authority自身及其唯一trust pin共同回滚仍需更高层独立可信根。
