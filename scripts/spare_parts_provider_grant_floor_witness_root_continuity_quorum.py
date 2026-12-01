@@ -38,8 +38,9 @@ _ZERO = "0" * 64
 _ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 _HEX_RE = re.compile(r"[0-9a-f]{64}\Z")
 _CHECKPOINT_FIELDS = frozenset({
-    "format", "membership_epoch", "position", "service_id", "service_epoch",
-    "cluster_id", "root_position", "root_commit_id", "root_commit_digest",
+    "format", "membership_epoch", "position", "witness_id", "namespace_id",
+    "namespace_generation", "service_id", "service_epoch", "cluster_id",
+    "root_position", "root_commit_id", "root_commit_digest",
     "root_previous_digest", "continuity_position", "continuity_entry_digest",
     "continuity_previous_digest", "previous_checkpoint_digest",
 })
@@ -189,6 +190,10 @@ def _normalise_checkpoint(value: Any) -> dict[str, Any]:
         raise RootContinuityQuorumIntegrityError("unsupported checkpoint format")
     _integer(checkpoint["membership_epoch"], "membership_epoch", 1)
     position = _integer(checkpoint["position"], "position", 1)
+    _identity(checkpoint["witness_id"], "witness_id")
+    if not isinstance(checkpoint["namespace_id"], str) or not _NAMESPACE.fullmatch(checkpoint["namespace_id"]):
+        raise RootContinuityQuorumIntegrityError("checkpoint namespace_id has invalid isolated namespace syntax")
+    _identity(checkpoint["namespace_generation"], "namespace_generation")
     _identity(checkpoint["service_id"], "service_id")
     _integer(checkpoint["service_epoch"], "service_epoch", 1)
     _identity(checkpoint["cluster_id"], "cluster_id")
@@ -251,11 +256,25 @@ def build_root_continuity_checkpoint(
         or entry.get("root_previous_digest") != proof["previous_root_digest"]
     ):
         raise RootContinuityQuorumIntegrityError("Root commit and Continuity entry do not match")
+    # The namespace and generation are part of the signed checkpoint itself.
+    # A Root-of-Roots service must never infer them from caller routing metadata.
+    commit_request = root._get_request(proof["commit_id"])
+    if (
+        commit_request.get("root_position") != root_position
+        or commit_request.get("commit_digest") != proof["commit_digest"]
+        or commit_request.get("witness_id") is None
+        or commit_request.get("namespace_id") is None
+        or commit_request.get("namespace_generation") is None
+    ):
+        raise RootContinuityQuorumIntegrityError("Root commit request context is incomplete or inconsistent")
 
     return _normalise_checkpoint({
         "format": _CHECKPOINT_FORMAT,
         "membership_epoch": epoch,
         "position": root_position,
+        "witness_id": commit_request["witness_id"],
+        "namespace_id": commit_request["namespace_id"],
+        "namespace_generation": commit_request["namespace_generation"],
         "service_id": root.service_id,
         "service_epoch": root.service_epoch,
         "cluster_id": root.cluster_id,
