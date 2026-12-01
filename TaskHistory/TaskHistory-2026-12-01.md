@@ -161,3 +161,17 @@
 - **矩阵与索引：** ASSET-000130 / ETQ-001～ETQ-016全部验收；KNOW-000066、CH17 README、资源README、ASSET-INDEX和TaskPlan已同步。
 - **限制：** 3-of-5仅在单机多SQLite成员日志及测试注入密钥上模拟。无真实分布式共识、网络分区/节点替换、独立管理员/备份故障域、mTLS、WORM、HSM/KMS或Root-of-Roots生产服务；外部minimum floor必须位于成员数据库和备份之外。
 - **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round128-TAI-23 — Root-of-Roots 外部高水位服务接口与签名回执
+
+- **基线：** main @ `7ed95443c31d3af0e16122671ca6d98e663cac0d`；Round127 3-of-5 checkpoint CI已验收。
+- **计划：** 新增CH17 TaskPlan 6.14，接合Round108 Monotonicity Witness Service Contract、Round116 External Monotonic Anchor Contract与Round127 quorum certificate，定义更高层Root-of-Roots外部单调序列与签名回执接口。
+- **新增实现：** `scripts/spare_parts_provider_grant_floor_witness_root_of_roots_service.py`。提供transport-neutral Protocol、process-local `InMemoryRootOfRootsService` fake、explicit expected-absent Initialize、AdvanceCAS、GetHead、GetRequest、nonce-bound Ed25519 receipts、service trust pin、external floor validator和test-only coordinated state snapshot rollback injection。
+- **新增专项测试：** `tests/test_spare_parts_provider_grant_floor_witness_root_of_roots_service.py`，19/19测试方法通过。覆盖quorum certificate验证、namespace/generation绑定、3-of-5阈值、CAS并发单赢家、幂等request replay/冲突、签名身份/nonce、GetHead/GetRequest和同签名key下的服务旧快照回滚。
+- **关键身份绑定修正：** Round127 quorum checkpoint显式加入成员签名覆盖的witness_id、namespace_id与namespace_generation；Root-of-Roots对证书claim与请求资源身份逐字段比较，并在外部记录和签名回执中保留generation。有效但归属其他namespace/generation的证书被拒绝。
+- **回滚实验：** 服务position 2提交后，把测试fake的服务history/request ledger恢复到position 1，但继续使用同一服务签名私钥。position 1 GetHead回执签名有效；只有依赖域外保存的position 2 external floor时，客户端才拒绝其过期状态。证明签名认证不等于freshness。
+- **矩阵/正文：** 新增ASSET-000131 / ETRO-001～ETRO-019及专题 `provider-grant-floor-witness-root-of-roots-service.md`；更新CH17 TaskPlan、README、资源README、ASSET-INDEX及KNOW-000067。
+- **最终CI：** [Knowledge Quality Run 46655512524](https://github.com/rexyll/cnc-knowledge/actions/runs/46655512524)，head `294b6179988bd712e238d498bbef6af0e4e6eef4`，两个必需Job均completed/success；全库1453 tests / 40 skipped；CH12 143/143；结构/数据质量0 errors/5 warnings；strict lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
+- **生产边界：** 本轮只有进程内存fake，没有真实远端服务、共识、mTLS、HSM/KMS、WORM/透明日志或独立ultimate floor。服务与其唯一外部floor共同回滚仍不可检测；未接入Production Unified schema-v2，未执行Restore/Cutover或业务写入。
+- **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

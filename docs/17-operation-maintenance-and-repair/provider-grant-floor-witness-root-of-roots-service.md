@@ -1,7 +1,7 @@
 # Root-of-Roots 外部单调高水位服务接口与签名回执
 
 **任务：** Round128-TAI-23  
-**状态：** IMPLEMENTATION_IN_PROGRESS / CI_VALIDATION_PENDING / NOT_PRODUCTION_VALIDATION  
+**状态：** LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION  
 **资产：** ASSET-000131 / KNOW-000067  
 **依赖：** Round108 Monotonicity Witness Service Protocol、Round116 External Monotonic Anchor Contract、Round127 Root Continuity Quorum Certificate
 
@@ -87,3 +87,14 @@ GetRequest允许返回较早的原始request结果，但回执同时携带当前
 ## 9. 验收状态
 
 本地Conformance fake仅用于本轮protocol unit tests。所有测试结果保持`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；没有部署真实Root-of-Roots、多副本共识、HSM/KMS、WORM、透明日志或独立终端floor。
+
+
+## 10. 最终验收
+
+Knowledge Quality Run [46655512524](https://github.com/rexyll/cnc-knowledge/actions/runs/46655512524)两个必需Job均completed/success；19/19专项测试方法通过，ETRO-001～ETRO-019共19项矩阵场景覆盖；全库1453 tests / 40 skipped；CH12 143/143；知识结构/数据质量0 errors、5 warnings；strict knowledge lint 0 errors；CH17离线模拟30/30、failed=0、external_connections=NO、writes=NO。
+
+实现的核心行为：Root checkpoint由Round127 3-of-5成员签名；checkpoint签名显式覆盖witness_id、namespace_id与namespace_generation；Root-of-Roots检查证书与请求身份相同；外部记录采用双字段CAS并绑定request ID、certificate digest及前驱；服务响应签名绑定service ID/epoch/cluster/key/trust revision、operation、namespace/generation、request digest与caller nonce。
+
+回滚测试把服务内部history/request状态恢复到position 1但保留同一服务签名私钥。旧GetHead响应签名仍然有效；当调用方保存的域外floor已到position 2时，Verifier因外部sequence/record/checkpoint低于floor而拒绝。该实验展示签名和新鲜度的边界。
+
+以上结果仅验证本地进程内存conformance fake。未部署真实remote consensus、mTLS、HSM/KMS、WORM、透明日志、独立管理员/备份域或真正external floor；服务与ultimate floor若共同回滚仍不可检测。Production Unified schema-v2未接入，未授权Restore/Cutover，也没有业务写入。

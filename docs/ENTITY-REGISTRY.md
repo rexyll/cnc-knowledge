@@ -149,3 +149,4 @@
 - KNOW-000064 — Remote Witness持久化mTLS HTTP Gateway服务端集成参考（CH17，Round125-TAI-20；本地真实TLS握手 + SQLite Durable Trust Registry动态授权；NOT_PRODUCTION_VALIDATION）。
 - KNOW-000065 — External Witness Trust Registry持久化与签名快照同步（CH17，Round126-TAI-21；Witness signer key lifecycle与Anchor trust revision同步的本地参考适配器；NOT_PRODUCTION_VALIDATION）。
 - KNOW-000066 — Root Continuity 3-of-5 Quorum Certificate与域外高水位验证（CH17，Round127-TAI-22；本地成员投票/签名证书参考模型；LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
+- KNOW-000067 — Root-of-Roots外部单调高水位服务接口与签名回执（CH17，Round128-TAI-23；Root quorum checkpoint的外层单调序列、nonce-bound签名回执和域外floor本地conformance fake；LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。

@@ -1210,3 +1210,14 @@ Round119外部审计签名检查点本地参考切片已通过Run 46437079901：
 **边界：** 本轮是独立SQLite投票日志与注入Ed25519密钥的本地合成模型，不是Raft/Paxos、真实远端quorum或独立故障域。Verifier的minimum floor必须由外部不可共同回滚的控制面提供；达到阈值的成员存储和密钥共同回滚仍需Root-of-Roots/WORM/HSM或透明日志等更高层控制。
 
 **最终验收：** [Knowledge Quality Run 46650290707](https://github.com/rexyll/cnc-knowledge/actions/runs/46650290707)两个必需Job成功；ETQ-001～ETQ-016共16项场景由16个专项测试方法覆盖；全库1434 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round128-TAI-23 — Root-of-Roots 外部单调高水位服务接口与签名回执
+
+新增 [Root-of-Roots服务专题](./provider-grant-floor-witness-root-of-roots-service.md) 与 [ETRO-001～ETRO-019矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-service-v1.csv)。模块 `scripts/spare_parts_provider_grant_floor_witness_root_of_roots_service.py` 提供Root-of-Roots transport-neutral API Protocol、进程内测试fake、explicit bootstrap、AdvanceCAS、GetHead/GetRequest、Ed25519 nonce-bound receipt和domain-outside external floor verifier。
+
+Root quorum certificate现绑定witness ID、namespace和namespace generation；Root-of-Roots必须匹配请求与证书身份。共同回滚测试证明保留签名key的旧状态仍可产生有效签名，只有域外floor可拒绝过期响应。
+
+**最终验收：** [Knowledge Quality Run 46655512524](https://github.com/rexyll/cnc-knowledge/actions/runs/46655512524)两个必需Job成功；19/19专项测试方法通过，ETRO-001～ETRO-019共19项场景通过；全库1453 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+**边界：** Root-of-Roots本轮实现仍是进程内存fake；无真实remote consensus、mTLS、HSM/KMS、WORM/透明日志或独立ultimate floor。未接入Production Unified schema-v2。

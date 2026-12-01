@@ -2517,4 +2517,15 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **验收标准：** 19项场景均通过；所有变更响应的Ed25519签名可在固定带外pin下验证且绑定请求nonce；双字段CAS对并发单赢家；证书序列严格单调；恢复后的旧签名响应在带外floor下被拒绝；全库Knowledge Quality、CH12 143项和strict lint通过。
 - **安全与生产边界：** 本地fake以进程内字典存储状态，重启会丢失；其功能只验证协议契约。即使未来服务使用共识集群，其签名也不自动证明新鲜度；如果Root-of-Roots及其唯一高水位证据共同回滚，仍无法检测。生产部署必须将service quorum、服务签名key、trust metadata、backup/restore operator和ultimate floor分域，终端floor保存在独立WORM/透明日志多witness或硬件单调根中，并完成真实网络分区、共同回滚、密钥失陷和恢复演练。
 - **依赖：** Round108 Monotonicity Witness Service Protocol；Round116 External Monotonic Anchor Contract / 本地Root-Continuity Reference Model；Round127 Root Continuity Quorum Certificate。
-- **状态：** IN_PROGRESS；先登记本计划，再实现接口、receipt verifier、local fake及19项专项测试。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；本地fake与独立服务生产部署严格区分。
+
+
+### Round128-TAI-23 — 最终验收
+
+- **实现：** 新增 `RootOfRootsService` transport-neutral Protocol 与 `InMemoryRootOfRootsService` conformance fake；提供显式expected-absent Initialize、AdvanceCAS、签名GetHead/GetRequest、request-id幂等记录、外部sequence/record/checkpoint双字段CAS、Ed25519 nonce-bound receipt与离线验签器。
+- **身份绑定修正：** Round127 quorum checkpoint已扩展为成员签名覆盖 `witness_id`、`namespace_id`、`namespace_generation`；Root-of-Roots request/record/head及回执验签也绑定同一三元组。服务拒绝有效但属于其他namespace/generation的证书。
+- **防回滚：** 测试将服务状态恢复到position 1而保留相同合法服务签名密钥，证明旧GetHead回执仍可密码学验签，但当调用方带外floor已推进到position 2时必须拒绝该响应。签名真实性不等于状态新鲜度。
+- **专项测试：** 19/19专项测试方法通过，覆盖ETRO-001～ETRO-019共19项矩阵场景。
+- **CI：** [Knowledge Quality Run 46655512524](https://github.com/rexyll/cnc-knowledge/actions/runs/46655512524)，head `294b6179988bd712e238d498bbef6af0e4e6eef4`，两个必需Job均completed/success；全库1453 tests / 40 skipped；CH12 143/143；知识结构/数据质量0 errors、5 warnings；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
+- **资源：** ASSET-000131 / ETRO-001～ETRO-019全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；专题、CSV、CH17/资源README、ASSET-INDEX、ENTITY-REGISTRY和TaskHistory已同步。
+- **生产边界：** `InMemoryRootOfRootsService`只在当前进程内存持有状态，并非remote service、consensus cluster或独立备份域。没有mTLS transport、真实Root quorum部署、HSM/KMS、WORM/透明日志、独立管理/恢复凭据或物理单调计数器；若服务及唯一ultimate floor共同回滚，仍不可检测。Production Unified schema-v2未接入，本轮不授权Restore/Cutover或任何业务状态变更。

@@ -983,3 +983,13 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套测试：`tests/test_spare_parts_provider_grant_floor_witness_root_continuity_quorum.py`。
 - 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-continuity-quorum.md`。
 - 最终验收：Knowledge Quality Run 46650290707两个必需Job成功；16/16专项测试方法通过，ETQ-001～ETQ-016共16项矩阵场景通过；全库1434 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## ASSET-000131 — Root-of-Roots外部单调高水位服务接口与签名回执
+
+- [ETRO-001～ETRO-019](./provider-grant-floor-witness-root-of-roots-service-v1.csv)：显式expected-absent bootstrap、3-of-5证书校验、namespace/generation绑定、external CAS单赢家、nonce-bound Ed25519 receipt、exact request recovery、服务同密钥状态回滚与带外external floor拒旧状态。
+- 配套模块：`scripts/spare_parts_provider_grant_floor_witness_root_of_roots_service.py`。
+- 配套测试：`tests/test_spare_parts_provider_grant_floor_witness_root_of_roots_service.py`。
+- 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-service.md`。
+- 最终验收：Knowledge Quality Run 46655512524两个必需Job成功；19/19专项测试方法通过，ETRO矩阵19项通过；全库1453 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **边界：** InMemory fake非remote consensus/独立故障域；没有mTLS、HSM/KMS、WORM/透明日志或真正external monotonic service。服务及ultimate floor共同回滚仍可能失去检测能力。

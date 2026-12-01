@@ -110,3 +110,8 @@ Knowledge Quality Run [46650290707](https://github.com/rexyll/cnc-knowledge/acti
 专项分叉测试将同一已提交Root/Continuity position-1前缀通过SQLite在线backup复制为两个本地分支，再写入不同position-2 successor。分支A的三个成员持久签名后，分支B只有另外两个成员可以签名，不能形成第二张3-of-5证书。另以独立有效签名的同位置fork证书验证external floor拒绝。
 
 以上结果仅验证本地合成模型：没有真实Raft/Paxos、跨节点网络通信、跨区域/独立管理域、WORM、HSM/KMS或外部floor服务。多成员数据库与密钥达到阈值后共同回滚/失陷仍可能重建竞争证书，生产防协同回滚需更高层独立Root-of-Roots或透明日志/WORM等控制。
+
+
+## 10. Round128 namespace binding extension
+
+Round128将checkpoint签名claims扩展为显式绑定 `witness_id`、`namespace_id` 和 `namespace_generation`。Checkpoint builder从已提交Root request context中读取这三个字段，成员签名覆盖它们；Root-of-Roots接入层必须将其与请求资源标识逐字段比对，不能只依据URL或调用者提供的标签。扩展后的Round127 schema与Root-of-Roots接口在Knowledge Quality Run [46655512524](https://github.com/rexyll/cnc-knowledge/actions/runs/46655512524)中一同通过全库1453 tests / 40 skipped与CH12 143/143。此扩展的验证结果仍属LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
