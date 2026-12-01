@@ -85,7 +85,7 @@ Authority必须在修改状态前验证Root-of-Roots service来源证据：
 
 ## 8. 验收矩阵与当前状态
 
-资源矩阵为ETFA-001～ETFA-022，22项全部具有自动化测试映射。新增26项Authority专项测试；另有Root GetRecord签名验证、SQLite持久化读路径和mTLS GET_RECORD route/transport scope测试。最终验收：[Knowledge Quality Run 46673635867](https://github.com/rexyll/cnc-knowledge/actions/runs/46673635867)，head `52d6e7da1aba9b4fe1d3ac217f00e6e37898b7fc`；两个必需Job success；全库1558 tests / 41 skipped；CH12数值资源Job success；知识结构/数据质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。矩阵为LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+资源矩阵为ETFA-001～ETFA-022，22项全部具有自动化测试映射。新增26项Authority专项测试；另有Root GetRecord签名验证、SQLite持久化读路径和mTLS GET_RECORD route/transport scope测试。最终验收：[Knowledge Quality Run 46674403460](https://github.com/rexyll/cnc-knowledge/actions/runs/46673635867)，head `6a8b197f3a8570b2e01451f2378b2e7e45c058d3`；两个必需Job success；全库1559 tests / 41 skipped；CH12数值资源Job success；知识结构/数据质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。矩阵为LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 ## 9. 明确的生产边界
 
@@ -101,7 +101,7 @@ Authority必须在修改状态前验证Root-of-Roots service来源证据：
 - **Root历史记录证据：** `get_record(witness_id, namespace_id, external_sequence, nonce)`返回指定record和当时head的签名receipt；`verify_root_of_roots_record_receipt`检查service pin、nonce、namespace/generation、sequence和四字段前驱。mTLS GET_RECORD使用独立操作权限。
 - **Catch-up：** `catch_up_from_root_service`先读取并验签Authority floor，再以floor+1为序号循环获取GetRecord，逐条验证、CAS推进；不依赖未知写入者的request ID，不把service head直接写入floor。head在过程中回退或分叉时拒绝。
 - **专项用例：** 26项Authority测试通过，覆盖锁超时、精确幂等、重启、unknown outcome、request ID冲突、存储篡改、并发CAS和共同快照回滚盲区。
-- **最终CI：** [Knowledge Quality Run 46673635867](https://github.com/rexyll/cnc-knowledge/actions/runs/46673635867)。全库1558 tests / 41 skipped；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。
+- **最终CI：** [Knowledge Quality Run 46674403460](https://github.com/rexyll/cnc-knowledge/actions/runs/46673635867)。全库1559 tests / 41 skipped；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 **限制：** 这是本地合成参考实现。测试证明协议与本地持久化/transport边界，不证明External Floor Authority已部署到独立管理、存储或备份故障域；Authority自身及其唯一trust pin共同回滚仍需更高层独立可信根。
