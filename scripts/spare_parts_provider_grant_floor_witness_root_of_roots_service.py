@@ -183,9 +183,6 @@ class RootOfRootsService(Protocol):
     def get_record(
         self, witness_id: str, namespace_id: str, external_sequence: int, nonce: str
     ) -> dict[str, Any]: ...
-    def get_record(
-        self, witness_id: str, namespace_id: str, external_sequence: int, nonce: str
-    ) -> dict[str, Any]: ...
 
 
 def _identity(value: Any, field: str) -> str:
