@@ -342,6 +342,7 @@ class RootOfRootsServiceTests(unittest.TestCase):
                 tampered, self.pin, self.floor_zero,
                 expected_nonce=self.request_1["nonce"], expected_operation="INITIALIZE",
                 expected_witness_id=WITNESS, expected_namespace_id=NAMESPACE,
+                expected_namespace_generation=GENERATION,
                 expected_request_id=self.request_1["request_id"],
                 expected_request_digest=self.init_request_digest)
 
@@ -350,7 +351,8 @@ class RootOfRootsServiceTests(unittest.TestCase):
         verified = verify_root_of_roots_receipt(
             receipt, self.pin, self.floor_1,
             expected_nonce="b" * 64, expected_operation="GET_HEAD",
-            expected_witness_id=WITNESS, expected_namespace_id=NAMESPACE)
+            expected_witness_id=WITNESS, expected_namespace_id=NAMESPACE,
+                expected_namespace_generation=GENERATION)
         self.assertEqual(verified.head_record_digest, self.floor_1.record_digest)
 
     def test_get_request_recovers_lost_mutation_response(self):
@@ -392,7 +394,8 @@ class RootOfRootsServiceTests(unittest.TestCase):
         verify_root_of_roots_receipt(
             stale_signed_head, self.pin, self.floor_1,
             expected_nonce="1" * 64, expected_operation="GET_HEAD",
-            expected_witness_id=WITNESS, expected_namespace_id=NAMESPACE)
+            expected_witness_id=WITNESS, expected_namespace_id=NAMESPACE,
+                expected_namespace_generation=GENERATION)
         with self.assertRaisesRegex(RootOfRootsRollback, "BELOW_EXTERNAL_FLOOR"):
             verify_root_of_roots_receipt(
                 stale_signed_head, self.pin, floor_2,
@@ -415,13 +418,15 @@ class RootOfRootsServiceTests(unittest.TestCase):
         verified = verify_root_of_roots_receipt(
             receipt, self.pin, empty_floor,
             expected_nonce="4" * 64, expected_operation="GET_HEAD",
-            expected_witness_id=WITNESS, expected_namespace_id=NAMESPACE)
+            expected_witness_id=WITNESS, expected_namespace_id=NAMESPACE,
+                expected_namespace_generation=GENERATION)
         self.assertEqual(verified.outcome, "NOT_INITIALIZED")
         with self.assertRaises(RootOfRootsRollback):
             verify_root_of_roots_receipt(
                 receipt, self.pin, self.floor_1,
                 expected_nonce="4" * 64, expected_operation="GET_HEAD",
-                expected_witness_id=WITNESS, expected_namespace_id=NAMESPACE)
+                expected_witness_id=WITNESS, expected_namespace_id=NAMESPACE,
+                expected_namespace_generation=GENERATION)
 
 
 if __name__ == "__main__":
