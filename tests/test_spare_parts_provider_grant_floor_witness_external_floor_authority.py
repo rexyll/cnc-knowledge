@@ -25,6 +25,7 @@ from scripts.spare_parts_provider_grant_floor_witness_external_floor_authority i
 )
 from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_service import (
     RootOfRootsExternalFloor,
+    RootOfRootsError,
     root_of_roots_request_digest,
 )
 from test_spare_parts_provider_grant_floor_witness_root_of_roots_service import (
