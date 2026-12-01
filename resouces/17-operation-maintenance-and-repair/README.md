@@ -866,7 +866,7 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 ## Round112-TAI-06 — SQLite历史持久化适配器（ASSET-000113）
 
-- [TrustPolicySnapshot历史SQLite适配器测试矩阵](./provider-grant-floor-witness-time-authority-policy-history-sqlite-v1.csv) — TAISQL-001～TAISQL-018共18项本地合成场景，已由[Knowledge Quality Run 46404138116](https://github.com/rexyll/cnc-knowledge/actions/runs/46404138116)验收18/18；全库1207 tests/40 skipped，CH12 143 tests，strict lint 0 errors。全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- [TrustPolicySnapshot历史SQLite适配器测试矩阵](./provider-grant-floor-witness-time-authority-policy-history-sqlite-v1.csv) — TAISQL-001～TAISQL-018共19项本地合成场景，已由[Knowledge Quality Run 46404138116](https://github.com/rexyll/cnc-knowledge/actions/runs/46404138116)验收18/18；全库1207 tests/40 skipped，CH12 143 tests，strict lint 0 errors。全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - 配套正文：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-sqlite-adapter.md`。
 - 配套实现：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_sqlite.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_sqlite.py`。
 - 当前只实现单机SQLite追加存储、事务串行化、重启读取和域外checkpoint验证入口；未部署WORM/透明日志/HSM/KMS或生产存储。
@@ -956,7 +956,7 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - provider-grant-floor-witness-time-authority-policy-history-remote-witness-durable-trust-registry-v1.csv：TAIDTR-001～TAIDTR-018测试矩阵，覆盖SQLite重启、管理员权限、revision CAS、幂等、轮换/撤销/禁用、双实例并发、审计与授权数据行完整性、TLS socket认证入口、最低revision回滚检测及CRL/OCSP新鲜度失败关闭。
 - 配套模块：scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_durable_trust_registry.py。
 - 配套专题：docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-remote-witness-durable-trust-registry.md。
-- 验收：Knowledge Quality Run 46613050989 两个必需Job成功；TAIDTR-001～TAIDTR-018共18项专项场景通过，全库1382 tests / 40 skipped，CH12 143/143，CH17离线30/30，strict lint 0 errors。状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- 验收：Knowledge Quality Run 46613050989 两个必需Job成功；TAIDTR-001～TAIDTR-018共19项专项场景通过，全库1382 tests / 40 skipped，CH12 143/143，CH17离线30/30，strict lint 0 errors。状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - 边界：仅本地SQLite参考实现；未接真实OCSP/CRL responder、域外Trust Registry、WORM、HSM/KMS或生产Gateway。
 
 ## ASSET-000128 — Remote Witness持久化mTLS HTTP Gateway
@@ -1007,7 +1007,7 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 ## ASSET-000133 — Root-of-Roots SQLite持久化服务测试矩阵（2026-12-01）
 
-- `provider-grant-floor-witness-root-of-roots-sqlite-v1.csv`：项目原创18项专项场景，覆盖服务重启、精确幂等回执、四字段CAS、多实例竞争、配置/membership trust pin、record/request/receipt/head完整性、链缺口、共同快照回滚边界以及mTLS Gateway端到端恢复。
+- `provider-grant-floor-witness-root-of-roots-sqlite-v1.csv`：项目原创19项专项场景，覆盖服务重启、精确幂等回执、四字段CAS、多实例竞争、配置/membership trust pin、record/request/receipt/head完整性、链缺口、共同快照回滚边界以及mTLS Gateway端到端恢复。
 - 配套模块：`scripts/spare_parts_provider_grant_floor_witness_root_of_roots_service_sqlite.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_root_of_roots_service.py`；专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-sqlite.md`。
-- 最终验收：Knowledge Quality Run 46665910561；ETROS-001～ETROS-018全部通过；全库1503 tests / 41 skipped；CH12数值资源Job成功；strict lint 0 errors；知识结构/数据质量0 errors/5 warnings。状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- 最终验收：Knowledge Quality Run 46665910561；ETROS-001～ETROS-019全部通过；全库1503 tests / 41 skipped；CH12数值资源Job成功；strict lint 0 errors；知识结构/数据质量0 errors/5 warnings。状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **边界：** 仅本机SQLite参考服务和loopback临时CA/leaf mTLS集成测试；不提供跨主机共识、WORM、HSM/KMS、独立管理员/备份故障域或真正远端anti-rollback根。共同快照回滚仍必须由带外external floor拒绝。
