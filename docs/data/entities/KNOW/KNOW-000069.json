@@ -1,0 +1,65 @@
+{
+  "entity_id": "KNOW-000069",
+  "entity_type": "knowledge_article",
+  "canonical_name": "Root-of-Roots SQLite持久化服务参考适配器",
+  "english_name": "SQLite durable Root-of-Roots service reference adapter",
+  "aliases": [
+    "Round130-TAI-25",
+    "SQLiteRootOfRootsService",
+    "Root-of-Roots durable local service"
+  ],
+  "description": "在不改变Root-of-Roots协议、record、Ed25519 receipt和external floor verifier的前提下，提供文件型SQLite本地持久化服务参考实现；覆盖事务性四字段CAS、幂等回执恢复、trust/membership pin、完整链校验和mTLS HTTPS Gateway集成。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "Root-of-Roots持久化服务"
+  ],
+  "tags": [
+    "CH17",
+    "Round130-TAI-25",
+    "Root-of-Roots",
+    "SQLite",
+    "Durability",
+    "CAS",
+    "Idempotency",
+    "mTLS",
+    "Local Synthetic Testing"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-01T22:22:00+08:00",
+  "updated_at": "2026-12-01T22:22:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-sqlite.md",
+    "implementation_path": "scripts/spare_parts_provider_grant_floor_witness_root_of_roots_service_sqlite.py",
+    "test_file": "tests/test_spare_parts_provider_grant_floor_witness_root_of_roots_service.py",
+    "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-sqlite-v1.csv",
+    "matrix_scenario_count": 18,
+    "ci_run_id": 46665910561,
+    "ci_head_sha": "087c49bc3fc079391ed7f371a86e59ccf892dc8f",
+    "ci_status": "completed/success",
+    "repository_test_count": 1503,
+    "repository_test_skipped": 41,
+    "repository_test_passed": 1462,
+    "ch12_resource_job": "completed/success",
+    "strict_knowledge_lint": "PASS_0_ERRORS",
+    "knowledge_structure_quality": "PASS_0_ERRORS_5_WARNINGS",
+    "ch17_offline_scenarios": 30,
+    "ch17_offline_failed": 0,
+    "synthetic_only": true,
+    "real_remote_quorum_connected": false,
+    "independent_backup_failure_domain": false,
+    "production_anti_rollback": false
+  },
+  "notes": "本条目描述项目原创的本地参考实现及CI合成测试证据。通过测试不代表真实远端Root-of-Roots、跨主机共识、生产PKI、WORM、HSM/KMS或独立故障域已部署。SQLite数据库/WAL/普通备份共同回滚为内部一致旧快照时，本地服务无法自行检测，客户端必须使用数据库和普通备份之外独立保存的RootOfRootsExternalFloor。未连接生产机床或企业业务系统。"
+}
