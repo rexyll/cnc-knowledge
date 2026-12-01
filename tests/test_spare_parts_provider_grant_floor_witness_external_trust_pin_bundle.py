@@ -758,5 +758,63 @@ class OfflineTrustPinBundleTests(unittest.TestCase):
         self.assertEqual(self.registry.get_state()["root_set_revision"], 1)
 
 
+    def test_exact_bundle_replay_after_expiry_is_idempotent(self):
+        bundle = self._first_bundle()
+        self._install(self.registry, bundle)
+        before = self.registry.get_state()
+        replay = self.registry.install_bundle(
+            bundle,
+            trusted_now_utc="2026-12-03T12:00:00Z",
+            expected_event_sequence=before["event_sequence"],
+            expected_event_digest=before["event_digest"],
+        )
+        after = self.registry.get_state()
+        self.assertEqual(replay["outcome"], "REPLAYED")
+        self.assertEqual(after["event_sequence"], before["event_sequence"])
+        self.assertEqual(after["bundle_digest"], before["bundle_digest"])
+
+    def test_exact_root_set_transition_replay_is_idempotent(self):
+        self._install(self.registry, self._first_bundle())
+        next_root, next_keys = _root_set("otr-replay", revision=2)
+        transition = _transition(self.root_set, next_root, self.otr_keys, next_keys)
+        state = self.registry.get_state()
+        first = self.registry.install_root_set_transition(
+            transition,
+            trusted_now_utc=TRUSTED_NOW,
+            expected_event_sequence=state["event_sequence"],
+            expected_event_digest=state["event_digest"],
+        )
+        before = self.registry.get_state()
+        replay = self.registry.install_root_set_transition(
+            transition,
+            trusted_now_utc="2026-12-03T12:00:00Z",
+            expected_event_sequence=before["event_sequence"],
+            expected_event_digest=before["event_digest"],
+        )
+        after = self.registry.get_state()
+        self.assertEqual(first["outcome"], "INSTALLED")
+        self.assertEqual(replay["outcome"], "REPLAYED")
+        self.assertEqual(after["event_sequence"], before["event_sequence"])
+        self.assertEqual(after["root_set_digest"], next_root.digest)
+
+    def test_bootstrap_root_and_scope_configuration_rows_are_immutable(self):
+        db = sqlite3.connect(self.database)
+        try:
+            with self.assertRaises(sqlite3.IntegrityError):
+                db.execute(
+                    "UPDATE otr_registry_config SET expected_scope_json=? WHERE singleton=1",
+                    (b'{"environment":"prod","system_id":"cnc-knowledge"}',),
+                )
+                db.commit()
+            db.rollback()
+            with self.assertRaises(sqlite3.IntegrityError):
+                db.execute("DELETE FROM otr_registry_config WHERE singleton=1")
+                db.commit()
+            db.rollback()
+        finally:
+            db.close()
+        self.assertEqual(self.registry.get_state()["event_sequence"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
