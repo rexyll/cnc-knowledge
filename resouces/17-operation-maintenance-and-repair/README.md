@@ -938,3 +938,11 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 
 **ASSET-000125最终验收：** [Knowledge Quality Run 46551444337](https://github.com/rexyll/cnc-knowledge/actions/runs/46551444337)两个必需Job成功；TAIRHT-001～012共12项专项测试通过，全库1354 tests / 40 skipped，CH12 143 tests，CH17离线30/30、failed=0，strict lint 0 errors。OpenAPI JSON与HTTP矩阵全部归档；状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。loopback HTTP测试未验证真实mTLS或生产独立故障域。
+
+
+## ASSET-000126 — Remote Witness mTLS Identity Mapping 与 Namespace RBAC
+
+- [TAIRMT-001～TAIRMT-012](./provider-grant-floor-witness-time-authority-policy-history-remote-witness-mtls-identity-v1.csv)：真实TLS socket握手、client CA、证书fingerprint、unknown/revoked identity、namespace scope、operation RBAC和server CA校验。
+- 配套模块：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_mtls_identity.py`。
+- 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-remote-witness-mtls-identity.md`。
+- 当前状态：PROPOSED_NOT_APPROVED / NOT_RUN；仅临时测试CA与内存trust snapshot参考实现，非生产PKI/Trust Registry。

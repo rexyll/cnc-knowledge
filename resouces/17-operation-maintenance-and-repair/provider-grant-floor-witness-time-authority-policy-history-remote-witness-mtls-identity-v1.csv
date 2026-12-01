@@ -1,0 +1,13 @@
+scenario_id,threat_or_behavior,stimulus,expected_result,status,evidence,notes
+TAIRMT-001,Valid mTLS peer identity,Present a CA-valid registered client certificate,Gateway maps peer DER fingerprint to configured principal,PROPOSED_NOT_APPROVED / NOT_RUN,,Local CA and socket only
+TAIRMT-002,Missing client certificate,Connect without a client cert to CERT_REQUIRED server,TLS handshake fails before HTTP handler,PROPOSED_NOT_APPROVED / NOT_RUN,,No principal is created
+TAIRMT-003,Untrusted client CA,Present a certificate signed by a different CA,TLS handshake is rejected by server trust store,PROPOSED_NOT_APPROVED / NOT_RUN,,No application-level fallback
+TAIRMT-004,Unknown registered identity,Present a trusted-CA leaf absent from trust snapshot,Gateway returns UNKNOWN_CLIENT_CERTIFICATE,PROPOSED_NOT_APPROVED / NOT_RUN,,Deny by default
+TAIRMT-005,Revoked/disabled leaf,Present certificate mapped to REVOKED binding,Gateway rejects before business operation,PROPOSED_NOT_APPROVED / NOT_RUN,,Requires trust snapshot refresh in production
+TAIRMT-006,Namespace scope enforcement,Use valid principal outside its witness/namespace allowlist,Gateway returns WITNESS_NAMESPACE_SCOPE_DENIED,PROPOSED_NOT_APPROVED / NOT_RUN,,Exact namespace identity binding
+TAIRMT-007,Operation-level RBAC,Use reader certificate to invoke AdvanceCAS,Gateway returns OPERATION_NOT_PERMITTED without mutation,PROPOSED_NOT_APPROVED / NOT_RUN,,GET allowed; writes denied
+TAIRMT-008,Invalid peer certificate bytes,Supply absent or malformed DER to mapper,Authentication fails closed,PROPOSED_NOT_APPROVED / NOT_RUN,,No parse fallback
+TAIRMT-009,Duplicate certificate mapping,Configure same fingerprint twice,Trust snapshot construction fails,PROPOSED_NOT_APPROVED / NOT_RUN,,No ambiguous principal selection
+TAIRMT-010,Untrusted server CA,Client validates server using unrelated CA,Client rejects TLS server identity,PROPOSED_NOT_APPROVED / NOT_RUN,,Server authentication is independent from client auth
+TAIRMT-011,Authenticated end-to-end protocol,Use valid cert through HTTP transport and Gateway to fake Witness,Receipt signature and Root/Continuity tuple are verified,PROPOSED_NOT_APPROVED / NOT_RUN,,In-memory fake backend only
+TAIRMT-012,No caller principal spoofing,Supply local client config principal inconsistent with certificate mapping,Service receives certificate-mapped principal only,PROPOSED_NOT_APPROVED / NOT_RUN,,Transport principal argument is not transmitted

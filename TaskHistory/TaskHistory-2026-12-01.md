@@ -60,3 +60,15 @@
 - **矩阵：** ASSET-000125 / TAIRHT-001～TAIRHT-012均标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **安全边界：** HTTP wire harness仅loopback；HTTPS要求client certificate并由SSLContext加载，但未运行真实mTLS服务端。未部署Root Quorum、独立Continuity、WORM、HSM/KMS、RBAC或跨故障域灾备。
 - **完成结论：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round123-TAI-18 — Remote Witness mTLS Peer Identity Mapping 与 Namespace RBAC 参考实现
+
+- **登记时间：** 2026-12-01T09:20:00+08:00（Asia/Shanghai）。
+- **分支基线：** main @ 4daf2f5c3b38e6e71a9ed0e7fb9f5fbfc43a933d；严格main-only，不创建分支。
+- **目标：** 将Round122客户端证书配置推进到可执行的服务端Gateway身份映射和deny-by-default授权。
+- **范围：** TLS 1.2+ CERT_REQUIRED服务器上下文、peer leaf DER提取、SHA-256 fingerprint映射、principal/Witness/namespace/operation授权、REVOKED/DISABLED拒绝。
+- **测试：** 临时测试CA、server/client证书、有效/未知/撤销/未受信client、多种scope和reader-only操作，完整接入Round121 RemoteWitnessProtocolClient与Round122 HTTP transport。
+- **交付：** mTLS身份映射模块、10项以上专项测试、TAIRMT-001～TAIRMT-012矩阵、CH17专题及资源登记。
+- **边界：** trust snapshot仅为内存参考快照；测试CA/私钥仅存临时目录。无CRL/OCSP动态刷新、SPIFFE、KMS/HSM、生产Trust Registry、生产Gateway、Root/Continuity跨故障域。
+- **状态：** IN_PROGRESS；专项测试与Knowledge Quality CI待验收。

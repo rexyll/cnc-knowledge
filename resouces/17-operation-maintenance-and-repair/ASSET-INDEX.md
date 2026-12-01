@@ -284,3 +284,6 @@
 
 | provider-grant-floor-witness-time-authority-policy-history-remote-witness-http-openapi-v1.json | Remote Witness HTTP API OpenAPI 3.1规范 / ASSET-000125A | CNC Knowledge项目生成的API规范 | 2026-12-01 | 项目原创规范；无外部复制资料 | CH17 / Round122-TAI-17 / KNOW-000063 | 定义mutualTLS security scheme、Initialize/AdvanceCAS/GetHead/GetRequest/GetAudit/GetTrustStatus接口；不代表服务端已部署。 |
 | provider-grant-floor-witness-time-authority-policy-history-remote-witness-http-transport-v1.csv | Remote Witness HTTP Transport与OpenAPI测试矩阵 / ASSET-000125B | 项目原创本地合成测试场景 | 2026-12-01 | 标准库HTTP客户端适配器与OpenAPI 3.1契约；非已部署远端服务 | CH17 / Round122-TAI-17 / KNOW-000063 | TAIRHT-001～TAIRHT-012共12项通过Knowledge Quality Run 46551444337 / commit ae518481ce8c2e0f0f9e4eb12c6f75dd7c38d5c2；全库1354 tests/40 skipped，CH12 143，CH17离线30/30，结构/数据质量0 errors/5 warnings，strict lint 0 errors。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。 |
+
+
+| provider-grant-floor-witness-time-authority-policy-history-remote-witness-mtls-identity-v1.csv | Remote Witness mTLS身份映射与Namespace RBAC测试矩阵 / ASSET-000126 | 项目原创本地合成TLS集成测试 | 2026-12-01 | 临时测试CA、测试证书和内存principal映射；非生产PKI | CH17 / Round123-TAI-18 / KNOW-000063 | TAIRMT-001～TAIRMT-012覆盖client cert握手、peer DER identity mapping、revocation、namespace/operation RBAC和Round122/121端到端receipt；CI前PROPOSED_NOT_APPROVED / NOT_RUN。 |

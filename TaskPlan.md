@@ -2157,3 +2157,14 @@
 - **质量：** Knowledge structure/data quality PASS（0 errors、5 warnings）；strict knowledge lint PASS（0 errors：22 chapters、229 Markdown、744 internal links、262 entities、240 relationships、428 sources、837 chapter source citations）。
 - **边界：** 仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。测试使用loopback HTTP server，不证明真实mTLS握手、证书撤销、RBAC、远端Root Quorum、独立Continuity、WORM/HSM或跨主机线性一致性。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round123-TAI-18 — Remote Witness mTLS Peer Identity Mapping 与 Namespace RBAC（2026-12-01）
+
+- **目标：** 让Remote Witness Gateway从真实TLS peer certificate派生principal，不允许客户端通过request header/body伪造身份；执行Witness/namespace/operation级deny-by-default授权。
+- **基线：** main @ 4daf2f5c3b38e6e71a9ed0e7fb9f5fbfc43a933d；严格main-only。
+- **实现：** 新增RemoteWitnessMtlsPrincipalBinding、RemoteWitnessMtlsTrustSnapshot、RemoteWitnessMtlsAuthenticator及TLS 1.2+ CERT_REQUIRED server context factory。
+- **测试：** 临时CA/服务/客户端证书；覆盖有效身份、无证书、错误CA、未知/撤销证书、namespace越权、reader写入拒绝、bad DER、重复fingerprint、server CA验证与端到端HTTP/receipt。
+- **安全限制：** 本轮trust snapshot为内存参考实现，不是生产Trust Registry；未实现CRL/OCSP、SPIFFE、KMS/HSM、远端quorum、独立Continuity或生产部署。
+- **交付文档：** CH17 mTLS身份映射专题、TAIRMT-001～012矩阵、ASSET-000126和TaskHistory。
+- **验收门槛：** 全部mTLS专项测试、全库测试、严格知识校验、CH12/CH17 CI通过后标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

@@ -1175,3 +1175,8 @@ Round119外部审计签名检查点本地参考切片已通过Run 46437079901：
 
 
 **Round122-TAI-17最终CI验收：** [Knowledge Quality Run 46551444337](https://github.com/rexyll/cnc-knowledge/actions/runs/46551444337)对应最终测试提交 `ae518481ce8c2e0f0f9e4eb12c6f75dd7c38d5c2`，两个必需Job通过；TAIRHT-001～012共12项专项测试通过，全库1354 tests / 40 skipped，CH12 143/143，CH17离线模拟30/30、0失败，结构/数据质量0 errors/5 warnings，严格校验0 errors。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；loopback wire harness不证明真实mTLS或远端Root/Continuity独立故障域。
+
+
+### Round123-TAI-18 — Remote Witness mTLS Peer Identity Mapping 与 Namespace RBAC
+
+新增 [mTLS Gateway身份映射专题](./provider-grant-floor-witness-time-authority-policy-history-remote-witness-mtls-identity.md) 与 [TAIRMT-001～TAIRMT-012矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-remote-witness-mtls-identity-v1.csv)。使用TLS peer certificate DER fingerprint映射principal，并实施Witness/namespace/operation allowlist；未认证证书和越权operation在进入业务处理前拒绝。当前为临时测试CA与内存trust snapshot参考实现，未部署生产Gateway。
