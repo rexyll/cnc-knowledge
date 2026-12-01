@@ -982,4 +982,4 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套模块：`scripts/spare_parts_provider_grant_floor_witness_root_continuity_quorum.py`。
 - 配套测试：`tests/test_spare_parts_provider_grant_floor_witness_root_continuity_quorum.py`。
 - 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-continuity-quorum.md`。
-- 当前状态：IMPLEMENTATION_IN_PROGRESS / CI_VALIDATION_PENDING / NOT_PRODUCTION_VALIDATION；五个本地SQLite副本不证明真实跨主机quorum或独立故障域。
+- 最终验收：Knowledge Quality Run 46650290707两个必需Job成功；16/16专项测试方法通过，ETQ-001～ETQ-016共16项矩阵场景通过；全库1434 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

@@ -150,3 +150,14 @@
 - **首轮测试反馈：** 首次新增测试运行发现两处测试夹具问题：两个独立生成的Root首条commit包含不同内容摘要，不能假定等价；陈旧position测试预期异常类型过窄。后续改为SQLite在线备份复制共同前缀，并调整拒绝断言。修正后最终CI待核验。
 - **安全边界：** 多个本地SQLite文件与测试注入密钥不构成真实Raft/Paxos、独立管理/备份故障域或WORM。若达到阈值的成员数据库/密钥被共同回滚或控制，仍可能重建竞争证书；external minimum floor必须由更高层独立信任根持有。
 - **状态：** IN_PROGRESS / CI_VALIDATION_PENDING / NOT_PRODUCTION_VALIDATION。
+
+
+### Round127-TAI-22 — 最终验收补充
+
+- **实现与测试：** `scripts/spare_parts_provider_grant_floor_witness_root_continuity_quorum.py`及`tests/test_spare_parts_provider_grant_floor_witness_root_continuity_quorum.py`完成；16/16测试方法通过。首轮测试发现分叉测试的独立Root初始化数据并非确定性相同，随后改用SQLite在线backup复制相同position-1前缀，再分别写入position-2分叉；陈旧position测试也按实际Conflict类型修正。
+- **多数派交集：** 五个成员先对共享position-1投票；分支A的三个成员签署position-2后，分支B即使内部Root/Continuity链一致，也只能获得其余两个成员的签名，不能达到3-of-5。已签分支A的成员拒绝同位置第二次签名。
+- **外部高水位：** 验证器要求域外minimum position/checkpoint digest，仅接受精确read-back或直接后继；测试覆盖同位置fork、旧证书回滚、跨位置跳号、错误前驱拒绝。
+- **CI：** [Knowledge Quality Run 46650290707](https://github.com/rexyll/cnc-knowledge/actions/runs/46650290707)，head `b42fd90125dffffa519354cd6de09b0af0109182`，两个必需Job成功；全库1434 tests / 40 skipped；CH12 143/143；结构/数据质量0 errors/5 warnings；strict lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
+- **矩阵与索引：** ASSET-000130 / ETQ-001～ETQ-016全部验收；KNOW-000066、CH17 README、资源README、ASSET-INDEX和TaskPlan已同步。
+- **限制：** 3-of-5仅在单机多SQLite成员日志及测试注入密钥上模拟。无真实分布式共识、网络分区/节点替换、独立管理员/备份故障域、mTLS、WORM、HSM/KMS或Root-of-Roots生产服务；外部minimum floor必须位于成员数据库和备份之外。
+- **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

@@ -1209,4 +1209,4 @@ Round119外部审计签名检查点本地参考切片已通过Run 46437079901：
 
 **边界：** 本轮是独立SQLite投票日志与注入Ed25519密钥的本地合成模型，不是Raft/Paxos、真实远端quorum或独立故障域。Verifier的minimum floor必须由外部不可共同回滚的控制面提供；达到阈值的成员存储和密钥共同回滚仍需Root-of-Roots/WORM/HSM或透明日志等更高层控制。
 
-**状态：** IN_PROGRESS / CI_VALIDATION_PENDING / NOT_PRODUCTION_VALIDATION。
+**最终验收：** [Knowledge Quality Run 46650290707](https://github.com/rexyll/cnc-knowledge/actions/runs/46650290707)两个必需Job成功；ETQ-001～ETQ-016共16项场景由16个专项测试方法覆盖；全库1434 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

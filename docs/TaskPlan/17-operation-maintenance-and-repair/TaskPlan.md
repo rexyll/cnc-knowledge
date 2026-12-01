@@ -2486,4 +2486,15 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **验收标准：** 全部专项测试通过；每份certificate至少3个不同成员签名且所有签名绑定相同checkpoint；单成员对一个position最多接受一个checkpoint；Verifier严格执行外部floor；Root/Continuity完整链不匹配或存在未锚定backlog时不签发；全库Knowledge Quality、CH12 143项和strict lint全部通过。
 - **安全与生产边界：** 本地SQLite投票日志可被整库回滚；若至少达到阈值的成员存储/密钥整体回滚或被控制，攻击者可能重建竞争证书。Quorum证书本身只能证明指定成员曾签署某checkpoint，不证明其后未发生更高commit。抗协同回滚仍依赖独立管理的minimum position/digest、透明日志/WORM或更高层Root-of-Roots；生产部署需真实跨区域节点、独立管理员/凭据/备份、远端共识和恢复演练。本轮所有测试只标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **依赖：** Round111 SQLiteRootAuthority / SQLiteRootContinuityAnchor / RootContinuityReconciler；Round116 External Monotonic Anchor Contract；Round117 Durable Root/Continuity/Client Journal；Round126 External Trust Registry snapshot与publisher pin模型。
-- **状态：** IN_PROGRESS；先登记本计划，再实现checkpoint/vote/certificate/verifier与16项专项测试。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；本地3-of-5签名模型不等于生产quorum或独立故障域。
+
+
+### Round127-TAI-22 — 最终验收
+
+- **实现：** 新增 `SQLiteRootContinuityQuorumReplica`、固定membership epoch、3-of-5严格多数证书及Ed25519 member vote；checkpoint逐字段绑定Root commit与Continuity entry并验证两条完整链。
+- **单成员安全：** 每成员SQLite日志持久化唯一位置投票；exact replay返回原签名；同位置不同checkpoint、跳号、错误前驱均拒绝。成员每次签名前重新核验当前Root/Continuity head。
+- **Quorum/rollback：** 3-of-5证书聚合和离线验签通过；外部minimum position/digest只接受精确read-back或直接后继；低版本、同位置fork、跳号和错误前驱拒绝。双分支测试验证共享position-1前缀后，3个已签分支A的成员拒绝分支B，分支B只获得2票，不能形成第二份quorum。
+- **专项测试：** 16/16个专项测试方法通过，覆盖ETQ-001～ETQ-016共16项矩阵场景。
+- **CI：** [Knowledge Quality Run 46650290707](https://github.com/rexyll/cnc-knowledge/actions/runs/46650290707)，head `b42fd90125dffffa519354cd6de09b0af0109182`，两个必需Job均completed/success；全库1434 tests / 40 skipped；CH12 143/143；知识结构/数据质量0 errors、5 warnings；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
+- **资源：** ASSET-000130 / ETQ-001～ETQ-016全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；专题、CSV、CH17/资源README、ASSET-INDEX、ENTITY-REGISTRY和TaskHistory已同步。
+- **安全边界：** 本地SQLite投票日志、测试密钥不是生产独立信任域；没有真实Raft/Paxos、网络成员通信、跨区域节点、独立管理员/备份域、WORM、HSM/KMS或独立floor服务。成员数据库/密钥达阈值共同回滚仍可能产生竞争证书；抗协同回滚仍依赖更高层独立Root-of-Roots或可信floor。
