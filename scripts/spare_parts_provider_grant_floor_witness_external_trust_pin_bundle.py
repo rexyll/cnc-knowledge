@@ -668,6 +668,11 @@ class SQLiteTrustPinBundleRegistry:
             row = db.execute("SELECT * FROM otr_registry_config WHERE singleton=1").fetchone()
             root_json, scope_json = self._bootstrap_config()
             if row is None:
+                existing_events = db.execute(
+                    "SELECT 1 FROM otr_registry_events LIMIT 1"
+                ).fetchone()
+                if existing_events is not None:
+                    raise TrustPinBundleIntegrityError("TRUST_PIN_BOOTSTRAP_CONFIG_MISSING_WITH_HISTORY")
                 db.execute(
                     """INSERT INTO otr_registry_config
                     (singleton,bootstrap_root_set_json,expected_scope_json,schema_version)
