@@ -193,7 +193,7 @@ class SQLiteExternalTrustRegistryTests(unittest.TestCase):
             )
 
     def test_two_instances_cas_has_one_initial_registration_winner(self):
-        other = SQLiteExternalTrustRegistry(self.root / "other.sqlite")
+        other = SQLiteExternalTrustRegistry(self.database)
         _, key_b = _key(b"round126-racer-b", "key-126-racer-b", 1)
         barrier = threading.Barrier(3)
         outcomes = []
@@ -420,11 +420,10 @@ class SQLiteExternalTrustRegistryTests(unittest.TestCase):
 
     def test_retiring_key_revocation_advances_global_revision_without_expiring_active_signer(self):
         self._register()
-        _, new_private, new_key = self._rotate(self.registry, self.old_private, self.old_key)
-        checkpoint = None
         anchor = SQLiteExternalWitnessAnchor(self.root / "anchor.sqlite", self.registry)
         checkpoint = anchor.bootstrap(
             _WITNESS, _NAMESPACE, approvers=("security-a", "security-b"))
+        _, new_private, new_key = self._rotate(self.registry, self.old_private, self.old_key)
         # The rotation is effective at the next namespace anchor revision.
         checkpoint = anchor.synchronize_trust(
             _WITNESS, _NAMESPACE,
