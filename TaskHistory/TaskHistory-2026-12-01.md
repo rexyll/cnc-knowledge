@@ -175,3 +175,16 @@
 - **最终CI：** [Knowledge Quality Run 46655512524](https://github.com/rexyll/cnc-knowledge/actions/runs/46655512524)，head `294b6179988bd712e238d498bbef6af0e4e6eef4`，两个必需Job均completed/success；全库1453 tests / 40 skipped；CH12 143/143；结构/数据质量0 errors/5 warnings；strict lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
 - **生产边界：** 本轮只有进程内存fake，没有真实远端服务、共识、mTLS、HSM/KMS、WORM/透明日志或独立ultimate floor。服务与其唯一外部floor共同回滚仍不可检测；未接入Production Unified schema-v2，未执行Restore/Cutover或业务写入。
 - **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round129-TAI-24 — Root-of-Roots mTLS HTTPS Transport Adapter
+
+- **基线：** main @ `40c733a783208f16bc5f785f2994e6a3345217a5`；Round128 Root-of-Roots Protocol与external floor verifier已验收。
+- **计划：** 新增CH17 TaskPlan 6.15，复用Round124 durable client certificate registry与Round125 mTLS Gateway边界，为Root-of-Roots独立实现HTTP/1.1 over TLS server和client transport。
+- **新增实现：** `scripts/spare_parts_provider_grant_floor_witness_root_of_roots_mtls_http.py`。服务端要求TLS 1.2+/CERT_REQUIRED，提供Initialize、AdvanceCAS、GetHead、GetRequest四类路由；客户端`HTTPSRootOfRootsTransport`执行CA server validation、hostname verification和client certificate mutual TLS，不自动重试POST、不代替验签。
+- **身份与授权：** 服务端逐请求从SSLSocket获取peer leaf DER，通过SQLiteRemoteWitnessTrustRegistry当前状态完成认证与witness/registry route namespace/operation scope授权。证书身份不接受header/body伪造。Trust Registry route namespace alias与Root-of-Roots业务namespace path/generation独立；POST业务三元组必须匹配固定目标。
+- **新增专项测试：** `tests/test_spare_parts_provider_grant_floor_witness_root_of_roots_mtls_http.py`，14/14测试方法通过；真实loopback TLS、未注册证书、撤销即时生效、新证书动态注册、operation scope拒绝、principal spoof、namespace/generation mismatch、重复JSON/query、body超限、无客户端证书、method/route拒绝及409 no-retry均覆盖。
+- **资源/正文：** 新增ASSET-000132 / ETRM-001～ETRM-014及专题`provider-grant-floor-witness-root-of-roots-mtls-http.md`；Round129测试矩阵与CH17/资源README、ASSET-INDEX、ENTITY-REGISTRY和TaskPlan同步。
+- **代码CI：** [Knowledge Quality Run 46658972865](https://github.com/rexyll/cnc-knowledge/actions/runs/46658972865)，head `a5bf7764412f1cac9b5ae0adcf98d8ca11aa5307`，两个必需Job均completed/success；全库1467 tests / 40 skipped；CH12 143/143；结构/数据质量0 errors/5 warnings；strict lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
+- **边界：** 临时本地CA/leaf、SQLite Trust Registry和注入service test double只证明本地transport conformance；本轮仅HTTP/1.1，无HTTP/2、真实生产PKI/CRL/OCSP、SPIFFE、HSM/KMS、WORM、远端共识或独立管理/备份域。没有接入Production Unified schema-v2，无业务写入。
+- **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

@@ -993,3 +993,13 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-service.md`。
 - 最终验收：Knowledge Quality Run 46655512524两个必需Job成功；19/19专项测试方法通过，ETRO矩阵19项通过；全库1453 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **边界：** InMemory fake非remote consensus/独立故障域；没有mTLS、HSM/KMS、WORM/透明日志或真正external monotonic service。服务及ultimate floor共同回滚仍可能失去检测能力。
+
+
+## ASSET-000132 — Root-of-Roots mTLS HTTPS Transport Adapter
+
+- [ETRM-001～ETRM-014](./provider-grant-floor-witness-root-of-roots-mtls-http-v1.csv)：loopback TLS四操作、证书认证/动态撤销注册、operation scope授权、namespace/generation绑定、strict JSON/query、body size、client certificate要求、route/method allowlist和冲突no-retry。
+- 配套模块：`scripts/spare_parts_provider_grant_floor_witness_root_of_roots_mtls_http.py`。
+- 配套测试：`tests/test_spare_parts_provider_grant_floor_witness_root_of_roots_mtls_http.py`。
+- 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-mtls-http.md`。
+- 最终验收：Knowledge Quality Run 46658972865两个必需Job成功；14/14专项测试方法通过，ETRM矩阵14项通过；全库1467 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **边界：** 本地临时CA/leaf + SQLite Trust Registry + service test double；仅HTTP/1.1，非生产PKI或独立Root-of-Roots服务。

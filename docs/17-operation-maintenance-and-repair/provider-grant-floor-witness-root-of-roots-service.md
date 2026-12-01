@@ -98,3 +98,8 @@ Knowledge Quality Run [46655512524](https://github.com/rexyll/cnc-knowledge/acti
 回滚测试把服务内部history/request状态恢复到position 1但保留同一服务签名私钥。旧GetHead响应签名仍然有效；当调用方保存的域外floor已到position 2时，Verifier因外部sequence/record/checkpoint低于floor而拒绝。该实验展示签名和新鲜度的边界。
 
 以上结果仅验证本地进程内存conformance fake。未部署真实remote consensus、mTLS、HSM/KMS、WORM、透明日志、独立管理员/备份域或真正external floor；服务与ultimate floor若共同回滚仍不可检测。Production Unified schema-v2未接入，未授权Restore/Cutover，也没有业务写入。
+
+
+## Round129 mTLS transport extension
+
+Round129增加Root-of-Roots专用HTTP/1.1 over TLS transport adapter。它复用Round124/125 durable client certificate Trust Registry，在TLS socket peer identity上执行逐请求witness/route-scope/operation授权，并将业务namespace/generation与固定route target绑定。参考专题：[Root-of-Roots mTLS HTTPS Transport Adapter](./provider-grant-floor-witness-root-of-roots-mtls-http.md)。该扩展只证明本地临时CA、SQLite Trust Registry和注入service test double的loopback transport conformance，不代表生产PKI、生产Root-of-Roots、独立故障域或远端共识。

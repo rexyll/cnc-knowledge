@@ -1221,3 +1221,14 @@ Root quorum certificate现绑定witness ID、namespace和namespace generation；
 **最终验收：** [Knowledge Quality Run 46655512524](https://github.com/rexyll/cnc-knowledge/actions/runs/46655512524)两个必需Job成功；19/19专项测试方法通过，ETRO-001～ETRO-019共19项场景通过；全库1453 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 **边界：** Root-of-Roots本轮实现仍是进程内存fake；无真实remote consensus、mTLS、HSM/KMS、WORM/透明日志或独立ultimate floor。未接入Production Unified schema-v2。
+
+
+## Round129-TAI-24 — Root-of-Roots mTLS HTTPS Transport Adapter
+
+新增 [Root-of-Roots mTLS HTTPS专题](./provider-grant-floor-witness-root-of-roots-mtls-http.md) 与 [ETRM-001～ETRM-014矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-mtls-http-v1.csv)。模块 `scripts/spare_parts_provider_grant_floor_witness_root_of_roots_mtls_http.py` 包含TLS 1.2+/CERT_REQUIRED HTTPS server与`HTTPSRootOfRootsTransport`，提供Initialize、AdvanceCAS、GetHead和GetRequest四操作。
+
+服务端逐请求从TLS socket读取peer certificate，并通过Round124 SQLite Trust Registry授权；registry route namespace alias与真实业务namespace/generation分开绑定。测试覆盖动态注册/撤销、scope授权、strict parsing和拒绝伪造身份。
+
+**最终验收：** [Knowledge Quality Run 46658972865](https://github.com/rexyll/cnc-knowledge/actions/runs/46658972865)两个必需Job成功；14/14专项测试方法通过，ETRM-001～ETRM-014共14项场景覆盖；全库1467 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+**边界：** 临时CA/leaf、SQLite Trust Registry和注入Root-of-Roots service test double仅验证本地mTLS transport；仅HTTP/1.1，无生产PKI、HTTP/2、远端共识、HSM/KMS/WORM或独立管理/备份故障域。
