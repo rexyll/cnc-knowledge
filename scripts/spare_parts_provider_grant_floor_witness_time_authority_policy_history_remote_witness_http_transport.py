@@ -109,7 +109,7 @@ class HTTPRemoteWitnessTransport:
     def _namespace_prefix(self, namespace: RemoteWitnessNamespace) -> str:
         wid = urllib.parse.quote(namespace.witness_id, safe="")
         nid = urllib.parse.quote(namespace.namespace_id, safe="")
-        return f"{self.base_url}/v1/witnesses/{wid}/namespaces/{nid}"
+        return f"/v1/witnesses/{wid}/namespaces/{nid}"
 
     def _request(self, method: str, path: str, *, body: Mapping[str, Any] | None = None,
                  mutation: bool = False) -> bytes:
