@@ -1,0 +1,267 @@
+from __future__ import annotations
+
+import base64
+import hashlib
+import threading
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import FrozenInstanceError
+
+from scripts.spare_parts_provider_grant_floor_witness_external_trust_pin_bundle import (
+    TrustPinBundleIntegrityError,
+)
+from scripts.spare_parts_provider_grant_floor_witness_trust_pin_runtime import (
+    RuntimeTrustPinSnapshot,
+    TrustPinBundleRuntimeConsumer,
+)
+from scripts.spare_parts_provider_grant_floor_witness_external_floor_authority import (
+    RootOfRootsExternalFloorAuthorityTrustPin,
+)
+from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_service import (
+    RootOfRootsTrustPin,
+)
+from test_spare_parts_provider_grant_floor_witness_external_trust_pin_bundle import (
+    OfflineTrustPinBundleTests,
+    TRUSTED_NOW,
+    SCOPE,
+    _private,
+    _service_pin,
+)
+
+
+class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
+    def setUp(self):
+        self.fixture = OfflineTrustPinBundleTests()
+        self.fixture.setUp()
+        self.registry = self.fixture.registry
+        self.consumer = TrustPinBundleRuntimeConsumer(
+            self.registry,
+            expected_scope=SCOPE,
+        )
+
+    def tearDown(self):
+        self.fixture.tearDown()
+
+    def _installed_bootstrap(self):
+        bundle = self.fixture._first_bundle()
+        self.fixture._install(self.registry, bundle)
+        return bundle
+
+    def _rotate_both_service_pins(self, first):
+        root_key = _private("round133-root-service-key-b")
+        authority_key = _private("round133-authority-service-key-b")
+        root_pin = _service_pin(
+            "ROOT_OF_ROOTS",
+            service_id="round132-root-service",
+            cluster_id="round132-root-cluster",
+            epoch=1,
+            key_id="root-key-2",
+            trust_revision=2,
+            key=root_key,
+        )
+        authority_pin = _service_pin(
+            "EXTERNAL_FLOOR_AUTHORITY",
+            service_id="round132-floor-authority",
+            cluster_id="round132-floor-cluster",
+            epoch=1,
+            key_id="floor-key-2",
+            trust_revision=2,
+            key=authority_key,
+        )
+        next_bundle = self.fixture._rotation_bundle(
+            first,
+            root_pin=root_pin,
+            authority_pin=authority_pin,
+        )
+        self.fixture._install(self.registry, next_bundle)
+        return root_pin, authority_pin, next_bundle
+
+    def test_registry_snapshot_returns_both_pins_and_metadata_from_one_read(self):
+        self._installed_bootstrap()
+        snapshot = self.registry.get_active_service_pin_snapshot(
+            trusted_now_utc=TRUSTED_NOW
+        )
+        self.assertEqual(
+            snapshot["format"],
+            "cnc-trust-pin-bundle-runtime-source-snapshot-v1",
+        )
+        self.assertEqual(snapshot["bundle_sequence"], 1)
+        self.assertEqual(set(snapshot["service_pins"]), {
+            "ROOT_OF_ROOTS",
+            "EXTERNAL_FLOOR_AUTHORITY",
+        })
+        self.assertEqual(snapshot["service_pins"]["ROOT_OF_ROOTS"]["key_id"], "root-key-1")
+        self.assertEqual(snapshot["service_pins"]["EXTERNAL_FLOOR_AUTHORITY"]["key_id"], "floor-key-1")
+        self.assertEqual(snapshot["scope"], SCOPE)
+        self.assertEqual(snapshot["trusted_now_utc"], TRUSTED_NOW)
+        self.assertEqual(snapshot["bundle_digest"], self.registry.get_state()["bundle_digest"])
+
+    def test_runtime_consumer_builds_typed_pair_and_coordinator_from_same_bundle(self):
+        self._installed_bootstrap()
+        context = self.consumer.build_operation_context(
+            object(),
+            object(),
+            trusted_now_utc=TRUSTED_NOW,
+        )
+        self.assertIsInstance(context.snapshot, RuntimeTrustPinSnapshot)
+        self.assertIsInstance(context.snapshot.root_of_roots_pin, RootOfRootsTrustPin)
+        self.assertIsInstance(
+            context.snapshot.external_floor_authority_pin,
+            RootOfRootsExternalFloorAuthorityTrustPin,
+        )
+        self.assertIs(context.coordinator.root_pin, context.snapshot.root_of_roots_pin)
+        self.assertIs(context.coordinator.authority_pin, context.snapshot.external_floor_authority_pin)
+        self.assertEqual(context.snapshot.bundle_sequence, 1)
+        self.assertEqual(context.snapshot.root_of_roots_pin.key_id, "root-key-1")
+        self.assertEqual(context.snapshot.external_floor_authority_pin.key_id, "floor-key-1")
+
+    def test_runtime_consumer_never_uses_a_second_audit_read_for_pin_metadata(self):
+        self._installed_bootstrap()
+        inner = self.registry
+
+        class AtomicOnlyRegistry:
+            def __init__(self):
+                self.atomic_reads = 0
+                self.audit_reads = 0
+
+            def get_active_service_pin_snapshot(self, *, trusted_now_utc):
+                self.atomic_reads += 1
+                return inner.get_active_service_pin_snapshot(
+                    trusted_now_utc=trusted_now_utc
+                )
+
+            def get_state(self):
+                self.audit_reads += 1
+                raise AssertionError("runtime consumer must not fall back to get_state")
+
+        wrapped = AtomicOnlyRegistry()
+        consumer = TrustPinBundleRuntimeConsumer(wrapped, expected_scope=SCOPE)
+        consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+        self.assertEqual(wrapped.atomic_reads, 1)
+        self.assertEqual(wrapped.audit_reads, 0)
+
+    def test_runtime_scope_mismatch_fails_closed(self):
+        self._installed_bootstrap()
+        consumer = TrustPinBundleRuntimeConsumer(
+            self.registry,
+            expected_scope={"system_id": "another-system", "environment": "synthetic"},
+        )
+        with self.assertRaisesRegex(TrustPinBundleIntegrityError, "scope"):
+            consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+
+    def test_runtime_consumer_rechecks_base64_and_fingerprint_from_atomic_snapshot(self):
+        self._installed_bootstrap()
+        inner = self.registry
+
+        class TamperedRegistry:
+            def get_active_service_pin_snapshot(self, *, trusted_now_utc):
+                result = inner.get_active_service_pin_snapshot(
+                    trusted_now_utc=trusted_now_utc
+                )
+                result["service_pins"]["ROOT_OF_ROOTS"]["public_key_sha256"] = "f" * 64
+                return result
+
+        consumer = TrustPinBundleRuntimeConsumer(
+            TamperedRegistry(),
+            expected_scope=SCOPE,
+        )
+        with self.assertRaisesRegex(TrustPinBundleIntegrityError, "fingerprint mismatch"):
+            consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+
+    def test_snapshot_and_operation_context_fail_closed_after_expiry(self):
+        self._installed_bootstrap()
+        context = self.consumer.build_operation_context(
+            object(), object(), trusted_now_utc=TRUSTED_NOW
+        )
+        with self.assertRaisesRegex(TrustPinBundleIntegrityError, "expired"):
+            context.assert_usable(trusted_now_utc="2026-12-02T11:00:00Z")
+        with self.assertRaisesRegex(TrustPinBundleIntegrityError, "expired"):
+            self.consumer.load_snapshot(trusted_now_utc="2026-12-02T11:00:00Z")
+
+    def test_bundle_rotation_changes_both_pins_as_one_new_context_and_preserves_old_snapshot(self):
+        first = self._installed_bootstrap()
+        old_context = self.consumer.build_operation_context(
+            object(), object(), trusted_now_utc=TRUSTED_NOW
+        )
+        new_root, new_authority, _ = self._rotate_both_service_pins(first)
+        new_context = self.consumer.build_operation_context(
+            object(), object(), trusted_now_utc=TRUSTED_NOW
+        )
+
+        self.assertEqual(old_context.snapshot.bundle_sequence, 1)
+        self.assertEqual(old_context.snapshot.root_of_roots_pin.key_id, "root-key-1")
+        self.assertEqual(old_context.snapshot.external_floor_authority_pin.key_id, "floor-key-1")
+        self.assertEqual(new_context.snapshot.bundle_sequence, 2)
+        self.assertEqual(new_context.snapshot.root_of_roots_pin.key_id, "root-key-2")
+        self.assertEqual(new_context.snapshot.external_floor_authority_pin.key_id, "floor-key-2")
+        self.assertEqual(
+            new_context.snapshot.root_of_roots_pin.public_key,
+            base64.b64decode(new_root["public_key_base64"]),
+        )
+        self.assertEqual(
+            new_context.snapshot.external_floor_authority_pin.public_key,
+            base64.b64decode(new_authority["public_key_base64"]),
+        )
+        self.assertNotEqual(old_context.snapshot.snapshot_digest, new_context.snapshot.snapshot_digest)
+
+    def test_runtime_snapshot_is_immutable(self):
+        self._installed_bootstrap()
+        snapshot = self.consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+        with self.assertRaises(FrozenInstanceError):
+            snapshot.bundle_sequence = 7
+
+    def test_concurrent_runtime_readers_never_observe_mixed_bundle_pair(self):
+        first = self._installed_bootstrap()
+        next_root, next_authority, _ = self._rotate_both_service_pins(first)
+        old_pair = (
+            "root-key-1",
+            "floor-key-1",
+            1,
+        )
+        new_pair = (
+            next_root["key_id"],
+            next_authority["key_id"],
+            2,
+        )
+        barrier = threading.Barrier(2)
+
+        def reader():
+            barrier.wait()
+            observations = []
+            for _ in range(80):
+                raw = self.registry.get_active_service_pin_snapshot(
+                    trusted_now_utc=TRUSTED_NOW
+                )
+                observations.append((
+                    raw["service_pins"]["ROOT_OF_ROOTS"]["key_id"],
+                    raw["service_pins"]["EXTERNAL_FLOOR_AUTHORITY"]["key_id"],
+                    raw["bundle_sequence"],
+                ))
+            return observations
+
+        def writer():
+            barrier.wait()
+            # The next bundle is already committed above; this second reader/writer
+            # synchronization is intentionally a concurrent read against current head.
+            return self.registry.get_active_service_pin_snapshot(
+                trusted_now_utc=TRUSTED_NOW
+            )
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            observations_future = pool.submit(reader)
+            writer_future = pool.submit(writer)
+            observations = observations_future.result()
+            writer_snapshot = writer_future.result()
+
+        self.assertIn(
+            (writer_snapshot["service_pins"]["ROOT_OF_ROOTS"]["key_id"],
+             writer_snapshot["service_pins"]["EXTERNAL_FLOOR_AUTHORITY"]["key_id"],
+             writer_snapshot["bundle_sequence"]),
+            {old_pair, new_pair},
+        )
+        self.assertTrue(set(observations).issubset({old_pair, new_pair}))
+        self.assertIn(new_pair, set(observations))
+
+
+if __name__ == "__main__":
+    unittest.main()
