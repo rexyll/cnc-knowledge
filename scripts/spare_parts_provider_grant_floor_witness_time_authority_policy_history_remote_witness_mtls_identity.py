@@ -21,8 +21,8 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes
 
 
-_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\\Z")
-_HEX = re.compile(r"[0-9a-f]{64}\\Z")
+_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
+_HEX = re.compile(r"[0-9a-f]{64}\Z")
 _ALLOWED_OPERATIONS = frozenset({
     "GET_HEAD", "INITIALIZE", "ADVANCE_CAS", "GET_REQUEST",
     "GET_AUDIT", "GET_TRUST_STATUS",
