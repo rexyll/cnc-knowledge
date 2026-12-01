@@ -1255,6 +1255,6 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 
 ## Round132-TAI-27 — Offline Trust Root and Dual-Service TrustPinBundle
 
-新增 [Offline Trust Root / TrustPinBundle协议专题](./provider-grant-floor-witness-external-trust-pin-bundle.md) 与 [ETTB-001～ETTB-022计划矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-pin-bundle-v1.csv)。本轮定义独立OTR预置root set、双服务pin bundle、正常key轮换、紧急撤销、OTR root-set双阈值迁移及trusted UTC有效期校验。当前为协议设计/规划阶段，22项ETTB全部NOT_RUN，尚未实现代码。
+新增 [Offline Trust Root / TrustPinBundle协议专题](./provider-grant-floor-witness-external-trust-pin-bundle.md) 与 [ETTB-001～ETTB-022计划矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-pin-bundle-v1.csv)。**实现与验收：** 新增`scripts/spare_parts_provider_grant_floor_witness_external_trust_pin_bundle.py`与39项专项unittest；registry仅持有预置OTR公钥、不接收私钥；支持OTR阈值签名、双服务pin原子Bundle、正常key轮换、紧急撤销、旧key防重激活、旧/新root双阈值迁移、trusted UTC、WAL/FULL事件registry、append-only触发器与exact replay。ETTB-001～ETTB-022全部逐项映射测试并通过[Knowledge Quality Run 46680930690](https://github.com/rexyll/cnc-knowledge/actions/runs/46680930690)（head `6bf8f5b6deeea1b01b3d9adfc25ea4c54ae960f3`）；全库1598 tests / 41 skipped，CH12成功，知识质量0 errors / 5 warnings，strict lint 0 errors，CH17离线30/30。状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 
 **安全边界：** 客户端OTR bootstrap pin必须经独立out-of-band渠道预置；不允许从Root-of-Roots、External Floor Authority或普通SQLite数据库自动学习OTR公钥。两个服务及其软件密钥仍不构成独立管理员/硬件故障域；OTR quorum和唯一bootstrap pin共同失陷时需要更高层人工恢复仪式。
