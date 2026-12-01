@@ -65,6 +65,21 @@ def _root_set(prefix: str, revision: int = 1):
     ), keys
 
 
+def _root_set_of_size(prefix: str, *, count: int, revision: int, threshold: int):
+    keys = {f"{prefix}-{i}": _private(f"{prefix}-member-{i}") for i in range(1, count + 1)}
+    pins = tuple(
+        OTRMemberPin(member_id=member_id, public_key=_public_bytes(key))
+        for member_id, key in keys.items()
+    )
+    return TrustRootPinSet(
+        authority_id="round132-offline-trust-root",
+        root_set_revision=revision,
+        cluster_id="round132-otr-cluster",
+        members=pins,
+        threshold=threshold,
+    ), keys
+
+
 def _service_pin(role, *, service_id, cluster_id, epoch, key_id, trust_revision, key):
     public = _public_bytes(key)
     return {
@@ -675,6 +690,72 @@ class OfflineTrustPinBundleTests(unittest.TestCase):
         # The restored database and its bootstrap root set are internally consistent.
         # Detecting this requires an independent higher-level bundle/registry floor.
         self.assertEqual(restored.get_state()["bundle_sequence"], 1)
+
+
+    def test_root_set_transition_rejects_revision_reuse_and_threshold_downgrade(self):
+        reused_revision, reused_keys = _root_set("otr-reused-revision", revision=1)
+        revision_transition = _transition(
+            self.root_set, reused_revision, self.otr_keys, reused_keys
+        )
+        with self.assertRaisesRegex(TrustPinBundleRollback, "revision"):
+            verify_root_set_transition(
+                revision_transition, self.root_set, trusted_now_utc=TRUSTED_NOW
+            )
+
+        old_root, old_keys = _root_set_of_size(
+            "otr-supermajority", count=5, revision=1, threshold=4
+        )
+        weaker_root, weaker_keys = _root_set_of_size(
+            "otr-weaker", count=5, revision=2, threshold=3
+        )
+        threshold_transition = _transition(
+            old_root, weaker_root, old_keys, weaker_keys
+        )
+        with self.assertRaisesRegex(TrustPinBundleRollback, "lower"):
+            verify_root_set_transition(
+                threshold_transition, old_root, trusted_now_utc=TRUSTED_NOW
+            )
+
+    def test_old_otr_quorum_compromise_cannot_be_recovered_from_registry_alone(self):
+        self._install(self.registry, self._first_bundle())
+        replacement_root, replacement_keys = _root_set("otr-recovery", revision=2)
+        transition_without_old_quorum = _transition(
+            self.root_set,
+            replacement_root,
+            self.otr_keys,
+            replacement_keys,
+            old_signers={list(self.otr_keys)[0]: self.otr_keys[list(self.otr_keys)[0]]},
+        )
+        with self.assertRaisesRegex(TrustPinBundleIntegrityError, "threshold"):
+            verify_root_set_transition(
+                transition_without_old_quorum,
+                self.root_set,
+                trusted_now_utc=TRUSTED_NOW,
+            )
+        with self.assertRaisesRegex(TrustPinBundleIntegrityError, "BOOTSTRAP_ROOT_OR_SCOPE_MISMATCH"):
+            self._new_registry(root_set=replacement_root)
+
+    def test_root_set_transition_sequence_and_previous_digest_are_enforced(self):
+        first = self._first_bundle()
+        self._install(self.registry, first)
+        replacement_root, replacement_keys = _root_set("otr-sequence", revision=2)
+        invalid = _transition(
+            self.root_set,
+            replacement_root,
+            self.otr_keys,
+            replacement_keys,
+            sequence=2,
+            previous="f" * 64,
+        )
+        state = self.registry.get_state()
+        with self.assertRaisesRegex(TrustPinBundleRollback, "sequence"):
+            self.registry.install_root_set_transition(
+                invalid,
+                trusted_now_utc=TRUSTED_NOW,
+                expected_event_sequence=state["event_sequence"],
+                expected_event_digest=state["event_digest"],
+            )
+        self.assertEqual(self.registry.get_state()["root_set_revision"], 1)
 
 
 if __name__ == "__main__":
