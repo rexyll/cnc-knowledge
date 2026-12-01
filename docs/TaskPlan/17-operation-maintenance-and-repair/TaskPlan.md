@@ -2529,3 +2529,22 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **CI：** [Knowledge Quality Run 46655512524](https://github.com/rexyll/cnc-knowledge/actions/runs/46655512524)，head `294b6179988bd712e238d498bbef6af0e4e6eef4`，两个必需Job均completed/success；全库1453 tests / 40 skipped；CH12 143/143；知识结构/数据质量0 errors、5 warnings；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
 - **资源：** ASSET-000131 / ETRO-001～ETRO-019全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；专题、CSV、CH17/资源README、ASSET-INDEX、ENTITY-REGISTRY和TaskHistory已同步。
 - **生产边界：** `InMemoryRootOfRootsService`只在当前进程内存持有状态，并非remote service、consensus cluster或独立备份域。没有mTLS transport、真实Root quorum部署、HSM/KMS、WORM/透明日志、独立管理/恢复凭据或物理单调计数器；若服务及唯一ultimate floor共同回滚，仍不可检测。Production Unified schema-v2未接入，本轮不授权Restore/Cutover或任何业务状态变更。
+
+## 6.15 Round129-TAI-24 — Root-of-Roots mTLS HTTPS Transport Adapter与动态证书授权（计划）
+
+- **问题：** Round128提供transport-neutral Root-of-Roots Protocol及本地内存fake，但没有网络传输、客户端工作负载认证或可复用的服务端请求入口。Round125的mTLS Gateway已有真实TLS socket peer identity、SQLite durable certificate registry、逐请求scope授权和fail-closed HTTP解析，但其协议是旧Remote Witness record API，不能直接承载Root-of-Roots签名receipt和Quorum checkpoint schema。
+- **目标：** 新增Root-of-Roots专用mTLS HTTPS服务端与HTTP client transport。服务端在解析业务body之前读取真实TLS peer leaf并验证当前Trust Registry；每个请求对witness、registry namespace scope和operation执行授权。路由目标固定绑定一个Root-of-Roots业务namespace/generation，POST body中的resource三元组必须与配置完全匹配。客户端只传输规范JSON与原始签名receipt，不替代Round128的离线签名/外部floor verifier。
+- **实现范围：**
+  1. 新增`scripts/spare_parts_provider_grant_floor_witness_root_of_roots_mtls_http.py`，定义RootOfRootsHTTPNamespace：witness ID、真实业务namespace路径、namespace generation，以及Trust Registry可表示的route namespace scope。
+  2. 新增`create_root_of_roots_mtls_http_server`：只接受TLS server SSLContext、CERT_REQUIRED、TLS 1.2+；只开放Initialize、AdvanceCAS、GetHead、GetRequest四个路由；GET query精确字段、POST strict JSON、重复key/non-finite/body size/Transfer-Encoding/伪造principal header拒绝；peer认证和授权必须先于读取POST body。
+  3. 复用Round124/125的`SQLiteRemoteWitnessTrustRegistry.authenticate_tls_socket`，每请求实时读取状态；支持动态证书注册、轮换、撤销/disabled和逐Witness/route namespace/operation scope；Registry损坏或不可用必须fail-closed。
+  4. 新增`HTTPSRootOfRootsTransport`：使用标准证书链校验的TLS client context、受信CA和显式client certificate；提供initialize/advance_cas/get_head/get_request；不自动重试POST、不自行更新external floor、不代替上层验签。
+  5. HTTP body中的业务resource身份(witness_id、namespace_id、namespace_generation)必须匹配固定HTTP route target；registry route namespace scope是独立授权别名，仅用于将短scope映射到目标业务namespace，不能取代Round128 resource三元组。
+  6. 定义最小错误映射与超时语义：400非法输入、401 peer证书不可接受、403 scope拒绝、404未知路径、405不支持method、409 CAS/idempotency conflict、503 Registry或Root-of-Roots不可用、504 unknown outcome；响应不泄露证书/密钥/请求数据。
+  7. 添加真实loopback TLS socket conformance tests：有效证书round trip、未注册peer在service调用前拒绝、动态撤销/注册、operation scope deny、principal header spoof、body/route namespace mismatch、重复JSON key、query重复字段、body过大、无客户端证书握手拒绝、lost POST response按原request ID GetRequest恢复。
+- **不在本轮范围：** 不部署公网服务、不宣称HTTP/2（本轮仅HTTP/1.1 over TLS）、不实现Raft/Paxos或真实Root-of-Roots远端后端、不引入容器/Kubernetes、SPIFFE、生产PKI/CA、真实CRL/OCSP responder、HSM/KMS/WORM、mTLS跨区域运营或生产独立管理域；不接入Production Unified schema-v2。
+- **验证范围：** 至少12项HTTP/mTLS专项测试；服务端确实由SSLSocket peer cert取身份而非header；Registry动态状态逐请求生效；未授权/无效身份不会调用Root-of-Roots service；transport对成功返回保持原始receipt并正确处理409/503/504；全库Knowledge Quality、CH12 143项和strict lint通过。
+- **交付物：** Root-of-Roots mTLS HTTPS server/client transport reference module、专项unittest、`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-mtls-http-v1.csv`（12项以上场景）、专题文档、CH17/资源README、ASSET-INDEX、ENTITY-REGISTRY、TaskPlan与TaskHistory。
+- **安全与生产边界：** Round124 SQLite trust registry仍是本地数据库和同一管理/备份域；本轮TLS CA/leaf为临时测试证书，服务端Root-of-Roots依然是注入的Round128 fake。TLS peer authentication不代表生产证书生命周期治理；mTLS不能补足独立共识、WORM、HSM、ultimate floor或管理员/备份隔离。HTTP/1.1 server本地运行通过不等于公网部署安全评估或生产容量/DoS证明。
+- **依赖：** Round124 Durable Remote Witness Trust Registry；Round125 Remote Witness mTLS HTTP Gateway；Round128 Root-of-Roots Service Protocol与signature receipt verifier。
+- **状态：** IN_PROGRESS；先登记本计划，再实现server/client transport和12+项专项测试。
