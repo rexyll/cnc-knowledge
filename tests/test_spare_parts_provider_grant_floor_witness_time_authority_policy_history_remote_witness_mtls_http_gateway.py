@@ -417,7 +417,9 @@ class DurableMtlsHTTPGatewayTests(unittest.TestCase):
         self.assertEqual(
             self.client.get_request("gateway-lost-response", record.request_digest), record)
         self.assertEqual(self.service.calls["advance_cas"], 1)
-        self.assertEqual(self.service.calls["get_request"], 1)
+        # One lookup is the client's automatic recovery; the second is this
+        # explicit postcondition read proving the original request is retained.
+        self.assertEqual(self.service.calls["get_request"], 2)
 
     def test_registry_state_tampering_fails_closed_before_service_call(self):
         with sqlite3.connect(self.registry.database_path) as connection:
@@ -431,7 +433,7 @@ class DurableMtlsHTTPGatewayTests(unittest.TestCase):
         context.load_cert_chain(str(self.server_cert_path), str(self.server_key_path))
         context.load_verify_locations(cafile=str(self.ca_path))
         context.verify_mode = ssl.CERT_OPTIONAL
-        with self.assertRaisesRegex(RemoteWitnessHTTPGatewayError, "CERT_REQUIRED"):
+        with self.assertRaisesRegex(RemoteWitnessHTTPGatewayError, "require client certificates"):
             create_remote_witness_mtls_http_gateway_server(
                 ("127.0.0.1", 0),
                 namespace=self.namespace,
