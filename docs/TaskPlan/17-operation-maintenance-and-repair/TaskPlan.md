@@ -2614,3 +2614,26 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **中间失败修正：** 早期运行暴露Root GetRecord错误类型映射、GET_REQUEST期间head ahead校验及历史record验证边界问题；已修正为签名验证/范围错误统一fail-closed，并在最终Run通过。早期失败运行未计为验收通过。
 - **生产差距：** External Floor Authority目前是独立软件身份和独立本地SQLite文件的参考服务；两个SQLite/进程/软件密钥并不构成独立管理、存储或备份故障域。Authority与其trust pin/签名key共同回滚时仍需更高层out-of-band root。未部署远端共识、WORM、TPM/HSM/KMS、生产PKI或跨管理员故障域，不是生产防回滚认证。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## 6.18 Round132-TAI-27 — Offline Trust Root and Dual-Service TrustPin Bundle Bootstrap/Rotation
+
+- **问题与背景：** Round128～Round131已建立Root-of-Roots和External Floor Authority两个独立服务身份、out-of-band trust pin消费接口及双层签名验证。当前pin仍由部署者以外部输入提供；缺少统一的签发、分发、轮换、撤销、恢复和防回滚协议。若运维直接从当前服务或服务数据库学习新公钥，攻击者可能用被替换的服务身份覆盖客户端pin。
+- **目标：** 设计并实现一个独立Offline Trust Root（OTR）及双服务TrustPinBundle机制。OTR成员阈值签名批准Root-of-Roots和External Floor Authority公钥/epoch/trust revision；客户端仅信任独立预置的OTR根成员集合及其阈值，不得从两个业务服务或普通SQLite数据库自动学习OTR根。
+- **协议与数据模型：**
+  1. 新增\`TrustRootPinSet\`：绑定OTR authority ID、root-set revision、成员ID/Ed25519公钥、奇数成员集合及严格多数阈值。OTR成员私钥不得进入仓库、数据库、CI日志或应用环境配置。
+  2. 新增规范化\`TrustPinBundle\`：包含bundle sequence、previous bundle digest、root-set revision、issued/not-before/expiry UTC时间、scope、Root-of-Roots service pin、External Floor Authority pin、rotation/revocation reason和签名集合；签名采用RFC8785 canonical JSON及独立domain separator。
+  3. Bootstrap必须显式expected-absent、sequence=1和zero previous digest；客户端必须使用预置OTR root set验证阈值签名后才可安装。
+  4. 正常服务key轮换必须严格增加service trust revision，并保留旧bundle作为可验证历史；服务epoch变化、key ID变化、公钥指纹变化均须由新bundle显式授权。
+  5. 紧急撤销/疑似key compromise允许跳过旧service key的交叉签名，但仍必须获得OTR阈值批准；被撤销key/epoch不得从旧bundle重放恢复。
+  6. OTR root成员集合本身的轮换必须由旧root threshold和新root threshold双重签名的RootSetTransition批准，且sequence/previous digest连续。若旧root quorum整体失陷或共同回滚，不能靠同一bundle自证修复，必须有更高层人工/out-of-band recovery ceremony。
+  7. Bundle安装只接受恰好下一个sequence并匹配previous bundle digest；同序列不同digest视为fork，低序列或跳跃拒绝；安装成功后持久化完整bundle与digest。
+  8. Bundle的service scope固定绑定service role、service ID、cluster ID、epoch、key ID、trust revision、公钥与fingerprint；客户端业务namespace/generation白名单不得由服务响应放宽。
+  9. Bundle有效期检查使用明确注入的可信UTC时间源；本地wall clock不可信或时间不在有效窗内时fail-closed。过期bundle不可用于新安装，但已安装bundle仍可用于历史审计验证。
+  10. 设计离线文件/签名介质分发流程与审计清单；本轮不提供生产云HSM/KMS、TPM quote、WORM、远端OTR API或真实多管理员设备。
+- **实现范围：** 新增\`scripts/spare_parts_provider_grant_floor_witness_external_trust_pin_bundle.py\`，实现OTR pin set、阈值签名bundle verifier、RootSetTransition verifier和local-only SQLite append-only bundle registry；提供明确调用方输入的UTC时间与当前bundle floor；不保存OTR成员私钥。
+- **专项验收矩阵：** ASSET-000135 / ETTB-001～ETTB-022，覆盖bootstrap、阈值签名、未知/重复成员、canonical digest、sequence/previous digest、scope、UTC有效窗、正常key rotation、epoch升级、紧急撤销、旧bundle重放、同序列fork、缺失签名、root-set双阈值轮换、旧root compromise recovery boundary、SQLite重启/篡改/多实例CAS、共同快照回滚盲区、无可信时间时fail-closed。
+- **交付物：** OTR/TrustPinBundle protocol与SQLite参考实现、专项unittest、\`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-pin-bundle-v1.csv\`、专题设计文档、KNOW-000071/ASSET-000135/REL-000243，并更新CH17 README、资源README/ASSET-INDEX、ENTITY-REGISTRY与当日TaskHistory。
+- **验收标准：** ETTB-001～ETTB-022逐项具有可重复测试证据；非OTR阈值签名、scope错配、过期/未生效bundle、旧sequence、fork、跳跃、被撤销service key均拒绝；普通轮换与紧急撤销只接受显式OTR批准；root-set轮换验证双阈值；SQLite恢复和并发安装严格单赢家；全库Knowledge Quality、CH12数值资源和strict lint全部通过。
+- **安全与生产边界：** 本地签名成员和SQLite registry只是协议conformance模型，不证明不同组织/管理员/硬件故障域真实存在。生产必须把OTR私钥分持于独立管理员/设备，使用硬件保护、离线签名、双人/多方审批、独立审计和恢复介质；root key与其唯一bootstrap pin共同失陷/回滚仍需更高层恢复根。不得将local-only验证标成生产PKI或抗国家级攻击认证。
+- **状态：** IN_PROGRESS。
