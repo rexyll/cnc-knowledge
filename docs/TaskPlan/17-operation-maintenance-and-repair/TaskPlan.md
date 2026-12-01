@@ -2642,3 +2642,24 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **最终CI：** [Knowledge Quality Run 46682301487](https://github.com/rexyll/cnc-knowledge/actions/runs/46682301487)，head `24348192afdfa1d4f0b959996b798030105efdc8`；两个必需Job均completed/success；全库1601 tests / 41 skipped；CH12数值资源Job success；知识结构/数据质量0 errors / 5 warnings；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
 - **生产差距：** OTR仍是协议conformance模型，私钥离线分持、独立管理员/硬件故障域、独立时间源和恢复介质未部署。SQLite registry与客户端唯一bootstrap root set共同回滚仍需要更高层可信根；本轮不是生产PKI/HSM/KMS/TPM/WORM或国家级抗攻击认证。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## 6.19 Round133-TAI-28 — Atomic TrustPinBundle Runtime Consumer and Dual-Service Typed Pin Snapshot
+
+- **问题与背景：** Round132已提供Offline Trust Root、TrustPinBundle和local-only SQLite registry；Registry的\`get_active_service_pins(trusted_now_utc)\`返回双服务原始字典。Round128 Root-of-Roots客户端和Round131 External Floor Authority协调器则分别要求不同的强类型trust pin。当前缺少正式的runtime adapter把同一个已验证bundle的两个pin原子转换为typed pair，并携带bundle digest、sequence、root-set revision、scope和有效期元数据。若调用方分开读取两类pin、缓存过期对象或自行拼接字典，可能形成跨bundle混合信任状态。
+- **目标：** 新增TrustPinBundle Runtime Consumer，提供同一SQLite读事务获取的不可变双服务RuntimeTrustPinSnapshot，将两个service pin强类型转换，并在同一个snapshot中创建Round131协调器。每个顶层操作必须显式注入trusted UTC并获取一次新snapshot；两个pin必须来自同一bundle，不从服务响应、普通配置或服务数据库补齐。
+- **协议与数据模型：**
+  1. 扩展SQLiteTrustPinBundleRegistry，增加\`get_active_service_pin_snapshot(trusted_now_utc)\`；在一个只读事务中校验bootstrap config、重放/验签完整event链、取current bundle及两个service pins、校验not-before/expiry，并返回bundle sequence/digest、root-set revision/digest、scope、有效窗和双服务原始pin。不得先调用get_active_service_pins再调用get_state分两次读取。
+  2. 新增不可变\`RuntimeTrustPinSnapshot\`：包含RootOfRootsTrustPin、RootOfRootsExternalFloorAuthorityTrustPin、bundle sequence/digest、root-set revision/digest、scope、issued/not-before/expiry及本次装载trusted UTC；snapshot digest绑定所有元数据及两个typed pin身份/公钥指纹。
+  3. Root-of-Roots pin转换绑定service ID、service epoch、cluster ID、key ID、trust revision和32-byte raw Ed25519 public key；External Floor Authority pin转换绑定对应authority ID/epoch/cluster/key/revision与32-byte raw key。
+  4. 转换时严格base64解码、规范重编码、SHA-256 fingerprint复核；service role必须恰好各一个；双服务service ID及public-key fingerprint不得相同；字段缺失、未知字段、scope mismatch或fingerprint mismatch fail-closed。
+  5. 新增TrustPinBundleRuntimeConsumer，固定expected scope；\`load_snapshot(trusted_now_utc)\`每次从Registry的一次原子snapshot读取构造typed pair；\`build_operation_context(..., trusted_now_utc)\`使用同一个RuntimeTrustPinSnapshot同时构建RootOfRootsExternalFloorCoordinator。禁止传入一新一旧两个独立pin。
+  6. RuntimeTrustPinSnapshot必须为冻结/不可变结构；保存bundle sequence/digest和expires_at，提供显式时间检查。运行时调用方在每个新的顶层操作开始时重新构造context，不得跨bundle rotation或expiry长期缓存context。
+  7. bundle轮换时两个service pins必须整体切换：新context要么看到旧bundle完整pair，要么看到新bundle完整pair，不得出现一半新pin、一半旧pin；正在执行的单个顶层操作使用其启动时captured snapshot，不在操作中途分别刷新某一pin。
+  8. 本轮不提供后台轮询或自动替换正在运行的RPC对象；不从Root/Authority服务失败响应中学习新key，不自动降级到registry audit get_state或host配置。
+- **实现范围：** 修改\`scripts/spare_parts_provider_grant_floor_witness_external_trust_pin_bundle.py\`，增加单事务runtime snapshot；新增typed runtime consumer/snapshot模块\`scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py\`，复用RootOfRootsTrustPin与RootOfRootsExternalFloorAuthorityTrustPin以及Round131 coordinator；实现仅local-only。
+- **专项验收矩阵：** ASSET-000136 / ETRC-001～ETRC-018，覆盖单事务双pin snapshot、强类型字段转换、Base64/fingerprint、role/identity/key分离、scope绑定、trusted UTC、not-before/expiry、bundle/root revision摘要绑定、同bundle coordinator构造、bundle rotation原子切换、无bundle/registry不可用、历史get_state禁止runtime fallback、snapshot不可变、context重新装载、SQLite restart/tamper/并发rotation及无半更新观察。
+- **交付物：** runtime consumer模块、Registry原子snapshot API、18项专项unittest、ETRC CSV矩阵、KNOW-000072/ASSET-000136/REL-000244，Round133专题文档及本章README/资源README/ASSET-INDEX/ENTITY-REGISTRY/TaskHistory同步。
+- **验收标准：** ETRC-001～ETRC-018全部映射可重复测试；每个snapshot只能含来自同一bundle的两个typed pins；强类型字段、公钥字节和fingerprint完全匹配；过期/未生效、scope错配、registry不可信或部分pin均拒绝；bundle rotation并发观察不能形成混合pair；全库Knowledge Quality、CH12数值资源及strict lint通过。
+- **生产与部署边界：** SQLite读事务只能保证本地Registry内部一致性，不提供跨主机共识或WORM；typed snapshot不是远端管理员/硬件故障域证据。生产仍需OTR私钥离线分持、独立客户端bootstrap root set、独立时间源和管理员/备份域；OTR quorum与唯一bootstrap root共同回滚需要更高层恢复根。不得将local-only测试标记生产PKI认证。
+- **状态：** IN_PROGRESS。
