@@ -158,7 +158,7 @@ Bundle exact replay及RootSetTransition exact replay都返回REPLAYED，不新�
 - OTR成员公钥配置在客户端之外建立；OTR私钥需离线分持，不得放入业务数据库或本仓库。
 - 生产要依赖真正独立的管理员/设备/备份域、硬件保护、双人/多方签名、独立UTC时间源、审计介质和恢复演练。
 - 本轮不实现生产HSM/KMS/TPM、WORM、透明日志、远端OTR集群或生产PKI，不接入Production Unified schema-v2，不执行机床业务写操作。
-- **当前状态：** IN_PROGRESS / NOT_PRODUCTION_VALIDATION。
+- **当前状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 
 ## 11. 专项测试与生产边界核验
