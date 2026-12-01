@@ -85,11 +85,11 @@ Authority必须在修改状态前验证Root-of-Roots service来源证据：
 
 ## 8. 验收矩阵与当前状态
 
-资源矩阵为ETFA-001～ETFA-021，覆盖bootstrap、来源receipt和Authority receipt验签、四字段CAS、namespace/generation隔离、trust pin漂移、幂等与unknown outcome恢复、floor catch-up、并发单赢家、篡改/缺口/分叉/跳跃、Root服务回滚拒绝及Authority共同快照回滚盲区。当前所有场景均为NOT_RUN；只有实现和CI完成后才允许改为LOCAL_SYNTHETIC_TEST_PASS。
+资源矩阵为ETFA-001～ETFA-022，覆盖bootstrap、来源receipt和Authority receipt验签、四字段CAS、namespace/generation隔离、trust pin漂移、幂等与unknown outcome恢复、floor catch-up、并发单赢家、篡改/缺口/分叉/跳跃、Root服务回滚拒绝及Authority共同快照回滚盲区。当前所有场景均为NOT_RUN；只有实现和CI完成后才允许改为LOCAL_SYNTHETIC_TEST_PASS。
 
 ## 9. 明确的生产边界
 
 - 本地两个SQLite文件不等于独立failure domain。
 - Authority自身若与其唯一trust pin、签名key和普通备份共同回滚，本地验证仍无法自行发现。
 - 生产必须将External Floor Authority放在不同管理、存储和备份故障域；Authority trust pin通过独立渠道配置；必要时使用TPM/HSM/KMS、WORM/透明日志、独立管理员、独立恢复权限和演练。
-- 本轮不宣称真实远端共识、生产mTLS公网部署、HSM/KMS或独立ultimate root已经实现，也不接入Production Unified schema-v2，不执行机床业务写操作。
+- 按sequence读取历史record的服务签名和mTLS授权也必须纳入测试。本轮不宣称真实远端共识、生产mTLS公网部署、HSM/KMS或独立ultimate root已经实现，也不接入Production Unified schema-v2，不执行机床业务写操作。
