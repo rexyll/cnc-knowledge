@@ -1,0 +1,58 @@
+{
+  "entity_id": "KNOW-000071",
+  "entity_type": "knowledge_article",
+  "canonical_name": "Offline Trust Root与双服务TrustPinBundle引导、轮换及撤销协议",
+  "english_name": "Offline Trust Root and dual-service TrustPinBundle bootstrap, rotation and revocation protocol",
+  "aliases": [
+    "Round132-TAI-27",
+    "Offline Trust Root",
+    "OTR",
+    "TrustPinBundle",
+    "Dual-service trust pin bundle"
+  ],
+  "description": "定义独立Offline Trust Root通过阈值签名批准Root-of-Roots与External Floor Authority双服务TrustPinBundle的引导、正常轮换、紧急撤销、OTR root-set双阈值迁移和可信UTC有效期验证；当前为协议设计与场景规划阶段。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "Offline Trust Root与TrustPinBundle"
+  ],
+  "tags": [
+    "CH17",
+    "Round132-TAI-27",
+    "Offline Trust Root",
+    "OTR",
+    "TrustPinBundle",
+    "Trust Rotation",
+    "Key Revocation",
+    "Anti-Rollback"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-01T23:42:00+08:00",
+  "updated_at": "2026-12-01T23:42:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-pin-bundle.md",
+    "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-pin-bundle-v1.csv",
+    "implementation_path": "scripts/spare_parts_provider_grant_floor_witness_external_trust_pin_bundle.py",
+    "test_file": "tests/test_spare_parts_provider_grant_floor_witness_external_trust_pin_bundle.py",
+    "matrix_scenario_count": 22,
+    "planning_status": "IN_PROGRESS",
+    "implementation_status": "NOT_STARTED",
+    "synthetic_only": true,
+    "otr_private_keys_stored_in_repo": false,
+    "independent_failure_domain_deployed": false,
+    "production_pki": false,
+    "production_anti_rollback": false
+  },
+  "notes": "本条目目前描述协议设计与本地参考实现范围，不表示OTR成员私钥、独立管理员/硬件故障域或生产PKI已经部署。客户端必须预置OTR TrustRootPinSet，不能从Root-of-Roots、External Floor Authority或普通SQLite数据库自动学习OTR根。OTR root quorum及唯一bootstrap pin共同失陷/回滚仍需更高层人工/out-of-band恢复根。"
+}
