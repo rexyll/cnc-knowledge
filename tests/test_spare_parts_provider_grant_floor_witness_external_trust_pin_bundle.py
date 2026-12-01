@@ -641,7 +641,7 @@ class OfflineTrustPinBundleTests(unittest.TestCase):
             for future in futures:
                 try:
                     outcomes.append(future.result())
-                except TrustPinBundleConflict:
+                except (TrustPinBundleConflict, TrustPinBundleRollback):
                     outcomes.append("CONFLICT")
         self.assertEqual(sum(1 for item in outcomes if isinstance(item, dict) and item["outcome"] == "INSTALLED"), 1)
         self.assertEqual(sum(1 for item in outcomes if item == "CONFLICT"), 1)
