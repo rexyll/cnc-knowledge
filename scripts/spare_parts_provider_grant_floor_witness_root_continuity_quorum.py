@@ -37,6 +37,7 @@ _CERTIFICATE_DOMAIN = b"cnc-root-continuity-quorum-certificate-v1\x00"
 _ZERO = "0" * 64
 _ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 _HEX_RE = re.compile(r"[0-9a-f]{64}\Z")
+_NAMESPACE = re.compile(r"/cnc/migration/isolated/[A-Za-z0-9][A-Za-z0-9._-]{0,63}/\Z")
 _CHECKPOINT_FIELDS = frozenset({
     "format", "membership_epoch", "position", "witness_id", "namespace_id",
     "namespace_generation", "service_id", "service_epoch", "cluster_id",
