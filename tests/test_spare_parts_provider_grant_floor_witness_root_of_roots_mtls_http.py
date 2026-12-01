@@ -24,6 +24,7 @@ from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_mtls_http im
 )
 from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_service import (
     RootOfRootsConflict,
+    root_of_roots_request_digest,
 )
 from scripts.spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_durable_trust_registry import (
     SQLiteRemoteWitnessTrustRegistry,
@@ -118,6 +119,8 @@ class _RootOfRootsService:
         self.calls = {"initialize": 0, "advance_cas": 0, "get_head": 0, "get_request": 0}
         self.failure = None
         self.last_request = None
+        self.requests = {}
+        self.drop_next_advance_response = False
 
     def _count(self, operation):
         self.calls[operation] += 1
@@ -127,11 +130,18 @@ class _RootOfRootsService:
     def initialize(self, request):
         self._count("initialize")
         self.last_request = dict(request)
+        self.requests[request["request_id"]] = dict(request)
         return {"operation": "INITIALIZE", "outcome": "COMMITTED", "request": dict(request)}
 
     def advance_cas(self, request):
         self._count("advance_cas")
         self.last_request = dict(request)
+        self.requests[request["request_id"]] = dict(request)
+        if self.drop_next_advance_response:
+            self.drop_next_advance_response = False
+            # The test double commits the original request before the gateway
+            # observes a lost response. The client must resolve, not retry.
+            raise ConnectionError("simulated connection loss after commit")
         return {"operation": "ADVANCE_CAS", "outcome": "COMMITTED", "request": dict(request)}
 
     def get_head(self, witness_id, namespace_id, nonce):
@@ -143,10 +153,13 @@ class _RootOfRootsService:
 
     def get_request(self, witness_id, namespace_id, request_id, request_digest, nonce):
         self._count("get_request")
+        request = self.requests.get(request_id)
         return {
             "operation": "GET_REQUEST", "witness_id": witness_id,
             "namespace_id": namespace_id, "request_id": request_id,
-            "request_digest": request_digest, "nonce": nonce, "record": None,
+            "request_digest": request_digest, "nonce": nonce,
+            "outcome": "COMMITTED" if request is not None else "NOT_FOUND",
+            "record": request,
         }
 
 
@@ -406,6 +419,28 @@ class RootOfRootsMtlsHTTPTests(unittest.TestCase):
             cert_path=self.client_cert_path, key_path=self.client_key_path)
         self.assertEqual(status, 400)
         self.assertEqual(self.service.calls["advance_cas"], 0)
+
+    def test_lost_advance_response_is_resolved_by_original_request_id(self):
+        request = self._request()
+        request["request_id"] = "round129-lost-response-request"
+        self.service.drop_next_advance_response = True
+        with self.assertRaises(RootOfRootsHTTPRemoteError) as caught:
+            self.transport.advance_cas(request)
+        self.assertEqual(caught.exception.status, 504)
+        self.assertEqual(self.service.calls["advance_cas"], 1)
+
+        recovered = self.transport.get_request(
+            WITNESS,
+            BUSINESS_NAMESPACE,
+            request["request_id"],
+            root_of_roots_request_digest(request),
+            "d" * 64,
+        )
+        self.assertEqual(recovered["operation"], "GET_REQUEST")
+        self.assertEqual(recovered["outcome"], "COMMITTED")
+        self.assertEqual(recovered["record"]["request_id"], request["request_id"])
+        self.assertEqual(self.service.calls["advance_cas"], 1)
+        self.assertEqual(self.service.calls["get_request"], 1)
 
     def test_transport_preserves_http_conflict_without_automatic_retry(self):
         self.service.failure = RootOfRootsConflict("EXTERNAL_HIGH_WATER_CAS_CONFLICT")
