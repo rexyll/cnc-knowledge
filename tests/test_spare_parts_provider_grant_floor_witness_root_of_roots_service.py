@@ -277,6 +277,10 @@ class RootOfRootsServiceTests(unittest.TestCase):
         stale["expected_external_sequence"] = 0
         with self.assertRaisesRegex(RootOfRootsConflict, "EXTERNAL_HIGH_WATER_CAS_CONFLICT"):
             self.service.advance_cas(stale)
+        stale_checkpoint = self._advance_request("stale-checkpoint-cas", "6" * 64)
+        stale_checkpoint["expected_checkpoint_digest"] = "f" * 64
+        with self.assertRaisesRegex(RootOfRootsConflict, "EXTERNAL_HIGH_WATER_CAS_CONFLICT"):
+            self.service.advance_cas(stale_checkpoint)
 
     def test_two_concurrent_advance_cas_requests_have_one_winner(self):
         self._ensure_certificate_2()
@@ -397,13 +401,6 @@ class RootOfRootsServiceTests(unittest.TestCase):
             self.certificate_1, 1, self.floor_1.record_digest,
             1, self.floor_1.checkpoint_digest, False)
         with self.assertRaises(RootOfRootsConflict):
-            self.service.advance_cas(request)
-
-    def test_wrong_expected_checkpoint_floor_is_rejected_even_with_valid_certificate(self):
-        self._ensure_certificate_2()
-        request = self._advance_request("wrong-cp-floor", "3" * 64)
-        request["expected_checkpoint_digest"] = "f" * 64
-        with self.assertRaisesRegex(RootOfRootsConflict, "EXTERNAL_HIGH_WATER_CAS_CONFLICT"):
             self.service.advance_cas(request)
 
     def test_uninitialized_namespace_read_is_signed_but_cannot_satisfy_nonzero_floor(self):
