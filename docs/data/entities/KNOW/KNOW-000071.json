@@ -10,7 +10,7 @@
     "TrustPinBundle",
     "Dual-service trust pin bundle"
   ],
-  "description": "定义独立Offline Trust Root通过阈值签名批准Root-of-Roots与External Floor Authority双服务TrustPinBundle的引导、正常轮换、紧急撤销、OTR root-set双阈值迁移和可信UTC有效期验证；当前为协议设计与场景规划阶段。",
+  "description": "Offline Trust Root（OTR）与双服务TrustPinBundle local-only参考实现：预置root pin阈值签名、RFC8785 bundle digest、Root-of-Roots/External Floor Authority双service pin原子安装、正常轮换、紧急撤销、旧key防重激活、root-set双阈值迁移、trusted UTC有效期和SQLite事件registry。通过本地合成CI，不构成生产PKI或独立故障域认证。",
   "primary_chapter": "CH17",
   "related_chapters": [
     "CH17"
@@ -35,7 +35,7 @@
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-12-01T23:42:00+08:00",
-  "updated_at": "2026-12-01T23:42:00+08:00",
+  "updated_at": "2026-12-01T23:58:00+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -46,13 +46,25 @@
     "implementation_path": "scripts/spare_parts_provider_grant_floor_witness_external_trust_pin_bundle.py",
     "test_file": "tests/test_spare_parts_provider_grant_floor_witness_external_trust_pin_bundle.py",
     "matrix_scenario_count": 22,
-    "planning_status": "IN_PROGRESS",
-    "implementation_status": "NOT_STARTED",
+    "planning_status": "DONE",
+    "implementation_status": "LOCAL_SYNTHETIC_TEST_PASS",
     "synthetic_only": true,
     "otr_private_keys_stored_in_repo": false,
     "independent_failure_domain_deployed": false,
     "production_pki": false,
-    "production_anti_rollback": false
+    "production_anti_rollback": false,
+    "unit_test_count": 39,
+    "ci_run_id": 46680930690,
+    "ci_head_sha": "6bf8f5b6deeea1b01b3d9adfc25ea4c54ae960f3",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46680930690",
+    "ci_status": "completed/success",
+    "repository_test_count": 1598,
+    "repository_test_skipped": 41,
+    "ch17_offline_simulated": 30,
+    "ch17_offline_failed": 0,
+    "strict_knowledge_lint": "PASS_0_ERRORS",
+    "knowledge_quality": "PASS_0_ERRORS_5_WARNINGS",
+    "otr_private_keys_stored_in_registry": false
   },
-  "notes": "本条目目前描述协议设计与本地参考实现范围，不表示OTR成员私钥、独立管理员/硬件故障域或生产PKI已经部署。客户端必须预置OTR TrustRootPinSet，不能从Root-of-Roots、External Floor Authority或普通SQLite数据库自动学习OTR根。OTR root quorum及唯一bootstrap pin共同失陷/回滚仍需更高层人工/out-of-band恢复根。"
+  "notes": "客户端OTR TrustRootPinSet必须经独立out-of-band渠道预置；OTR私钥由离线人员/设备持有，不进入仓库或registry。SQLite保存公钥pin、签名bundle/transition和事件digest。共同回滚registry与唯一bootstrap root set仍需要更高层独立恢复根；未部署生产PKI、WORM、TPM/HSM/KMS或独立管理员/硬件故障域。"
 }
