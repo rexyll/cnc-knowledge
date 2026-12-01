@@ -73,9 +73,9 @@ Initialize/AdvanceCAS在同一数据库连接中执行 \`BEGIN IMMEDIATE\`。在
 
 ## 3. 验证方案与结果
 
-专项矩阵为ETROS-001～ETROS-018，覆盖重启恢复、精确回执重放、request ID冲突、跨实例并发CAS、文件路径限制、服务身份/签名key/quorum membership pin、配置行缺失、record/request/receipt/head篡改、共同快照回滚及外部floor拒绝旧响应。Round128既有协议测试也在SQLite适配器上复用，检查对原协议的兼容。
+专项矩阵为ETROS-001～ETROS-019，覆盖重启恢复、精确回执重放、request ID冲突、跨实例并发CAS、文件路径限制、服务身份/签名key/quorum membership pin、配置行缺失、record/request/receipt/head篡改、共同快照回滚及外部floor拒绝旧响应。Round128既有协议测试也在SQLite适配器上复用，检查对原协议的兼容。
 
-**最终验收：** Final: both required CI jobs completed/success; repository unit suite 1503 tests / 41 skipped (1462 passed); CH12 numerical resource job success; CH17 offline simulation 30/30 with 0 failures, external_connections=NO and writes=NO; knowledge structure/data quality 0 errors / 5 warnings; strict knowledge lint 0 errors. ETROS-001～ETROS-018 all covered and passed. Status LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION. 专项Root-of-Roots与SQLite适配器测试、mTLS Gateway四操作端到端测试、服务重启后GetRequest恢复、链缺口与数据库共同快照回滚边界验证均通过。18项矩阵状态与CI证据已逐项登记。
+**最终验收：** Final: both required CI jobs completed/success; repository unit suite 1503 tests / 41 skipped (1462 passed); CH12 numerical resource job success; CH17 offline simulation 30/30 with 0 failures, external_connections=NO and writes=NO; knowledge structure/data quality 0 errors / 5 warnings; strict knowledge lint 0 errors. ETROS-001～ETROS-019 all covered and passed. Status LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION. 专项Root-of-Roots与SQLite适配器测试、mTLS Gateway四操作端到端测试、服务重启后GetRequest恢复、链缺口与数据库共同快照回滚边界验证均通过。18项矩阵状态与CI证据已逐项登记。
 
 ## 4. 运行限制和生产差距
 
