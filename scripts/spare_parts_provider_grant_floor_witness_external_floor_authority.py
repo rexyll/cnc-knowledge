@@ -852,7 +852,10 @@ class SQLiteRootOfRootsExternalFloorAuthority:
             if verified.outcome != "COMMITTED" or verified.floor != new_floor or verified.record_digest != record["record_digest"]:
                 raise ExternalFloorAuthorityIntegrityError("EXTERNAL_FLOOR_PERSISTED_RECEIPT_MISMATCH")
             loaded_records.append(record)
-            loaded_receipts.append(receipt)
+            # _read_current needs the original Root-of-Roots signed evidence,
+            # not the Authority's own commit receipt. The Authority receipt
+            # has already been independently verified above.
+            loaded_receipts.append(root_receipt)
             loaded_requests.append(request)
             previous_floor = new_floor
 
