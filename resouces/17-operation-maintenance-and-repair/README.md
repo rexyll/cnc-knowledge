@@ -974,3 +974,12 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-registry-snapshot.md`。
 - 最终验收：Knowledge Quality Run 46646825304两个必需Job均成功；18/18专项测试方法通过，ETTR矩阵14项通过，全库1418 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - 边界：SQLite和本地文件snapshot不是独立Root/Trust Registry故障域；没有在线多副本quorum、生产publisher auth、mTLS传输、WORM或HSM/KMS。
+
+
+## ASSET-000130 — Root Continuity 3-of-5 Quorum Certificate本地参考矩阵
+
+- [ETQ-001～ETQ-016](./provider-grant-floor-witness-root-continuity-quorum-v1.csv)：Root/Continuity精确绑定、backlog拒签、成员持久投票、单位置CAS/equivocation、3-of-5阈值、重复/无效签名、多数派交集、外部高水位拒绝旧证书、成员历史完整性与membership pin。
+- 配套模块：`scripts/spare_parts_provider_grant_floor_witness_root_continuity_quorum.py`。
+- 配套测试：`tests/test_spare_parts_provider_grant_floor_witness_root_continuity_quorum.py`。
+- 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-continuity-quorum.md`。
+- 当前状态：IMPLEMENTATION_IN_PROGRESS / CI_VALIDATION_PENDING / NOT_PRODUCTION_VALIDATION；五个本地SQLite副本不证明真实跨主机quorum或独立故障域。

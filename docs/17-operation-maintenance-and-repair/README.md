@@ -1201,3 +1201,12 @@ Round119外部审计签名检查点本地参考切片已通过Run 46437079901：
 新增 [External Witness Trust Registry专题](./provider-grant-floor-witness-external-trust-registry-snapshot.md) 和 [ETTR-001～ETTR-014矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-registry-snapshot-v1.csv)。`SQLiteExternalTrustRegistry`持久化Round105的Witness Ed25519 signer public-key、生命周期、全局revision和audit链；使用外部publisher key签名完整snapshot，导入端进行publisher pin、minimum revision、prefix和fork检测。导入后需逐namespace执行Anchor trust CAS同步。
 
 **最终验收：** [Knowledge Quality Run 46646825304](https://github.com/rexyll/cnc-knowledge/actions/runs/46646825304)两个必需Job成功；18/18专项测试通过、ETTR-001～014共14项矩阵场景覆盖；全库1418 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；未证明独立管理/备份故障域、quorum或跨主机linearizability。
+
+
+### Round127-TAI-22 — Root Continuity 3-of-5 Quorum Certificate 与域外高水位验证
+
+新增 [Root Continuity Quorum专题](./provider-grant-floor-witness-root-continuity-quorum.md) 与 [ETQ-001～ETQ-016矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-continuity-quorum-v1.csv)。实现模块为 `scripts/spare_parts_provider_grant_floor_witness_root_continuity_quorum.py`，专项测试为 `tests/test_spare_parts_provider_grant_floor_witness_root_continuity_quorum.py`。当前阶段加入了固定membership epoch、3-of-5签名证书、每成员SQLite单位置单签CAS、Root/Continuity双链逐项校验和外部minimum position/digest floor verifier。
+
+**边界：** 本轮是独立SQLite投票日志与注入Ed25519密钥的本地合成模型，不是Raft/Paxos、真实远端quorum或独立故障域。Verifier的minimum floor必须由外部不可共同回滚的控制面提供；达到阈值的成员存储和密钥共同回滚仍需Root-of-Roots/WORM/HSM或透明日志等更高层控制。
+
+**状态：** IN_PROGRESS / CI_VALIDATION_PENDING / NOT_PRODUCTION_VALIDATION。

@@ -138,3 +138,15 @@
 - **最终CI：** [Knowledge Quality Run 46646825304](https://github.com/rexyll/cnc-knowledge/actions/runs/46646825304)，head `ef7328f4e1eb32d8b2943c46f4a7fce270936d87`，两个必需Job success；18/18新测试通过；全库1418 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30、failed=0、external_connections=NO、writes=NO。
 - **边界：** 仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。SQLite数据库和snapshot文件仍属于调用方管理/备份域；无独立quorum、mTLS snapshot transport、WORM、HSM/KMS、生产publisher auth或跨主机一致性。审批字符串不是已认证的人类审批身份。
 - **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round127-TAI-22 — Root Continuity 3-of-5 Quorum Certificate（实施中）
+
+- **基线：** main @ `2353f5686379dbcc064028036c1182548df952d7`；Round126签名Trust Registry快照同步已验收。
+- **计划：** 新增CH17 TaskPlan 6.13，目标为对Root/Continuity共同确认的位置建立3-of-5 Ed25519签名高水位证书，并以域外minimum position/digest拒绝旧证书。
+- **新增实现：** `scripts/spare_parts_provider_grant_floor_witness_root_continuity_quorum.py`；定义固定membership epoch、checkpoint digest、成员签名投票、每成员SQLite单位置单签CAS、3-of-5证书聚合/验签和外部floor验证。
+- **新增测试：** `tests/test_spare_parts_provider_grant_floor_witness_root_continuity_quorum.py`，16项测试方法覆盖Root/Continuity对齐、backlog拒签、持久投票、exact replay、equivocation、3-of-5/2-of-5、重复/无效投票、多数派交集、外部高水位、篡改和并发。
+- **矩阵/专题：** 新增ASSET-000130 / ETQ-001～ETQ-016及[Quorum专题](../docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-continuity-quorum.md)；CH17 README、资源README、ASSET-INDEX与ENTITY-REGISTRY已登记初始条目。
+- **首轮测试反馈：** 首次新增测试运行发现两处测试夹具问题：两个独立生成的Root首条commit包含不同内容摘要，不能假定等价；陈旧position测试预期异常类型过窄。后续改为SQLite在线备份复制共同前缀，并调整拒绝断言。修正后最终CI待核验。
+- **安全边界：** 多个本地SQLite文件与测试注入密钥不构成真实Raft/Paxos、独立管理/备份故障域或WORM。若达到阈值的成员数据库/密钥被共同回滚或控制，仍可能重建竞争证书；external minimum floor必须由更高层独立信任根持有。
+- **状态：** IN_PROGRESS / CI_VALIDATION_PENDING / NOT_PRODUCTION_VALIDATION。
