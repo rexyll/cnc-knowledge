@@ -12,6 +12,8 @@ import hashlib
 import sqlite3
 import threading
 from pathlib import Path
+
+from cryptography.hazmat.primitives import serialization
 from typing import Any, Mapping
 
 from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_service import (
@@ -175,12 +177,14 @@ class SQLiteRootOfRootsService(InMemoryRootOfRootsService):
             if current == 0:
                 db.execute(f"PRAGMA user_version={_SCHEMA_VERSION}")
             db.execute("COMMIT")
+        except sqlite3.Error as exc:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise RootOfRootsUnavailable("ROOT_OF_ROOTS_SQLITE_UNAVAILABLE") from exc
         except Exception:
             if db.in_transaction:
                 db.execute("ROLLBACK")
             raise
-        except sqlite3.Error as exc:
-            raise RootOfRootsUnavailable("ROOT_OF_ROOTS_SQLITE_UNAVAILABLE") from exc
         finally:
             db.close()
 
@@ -203,7 +207,9 @@ class SQLiteRootOfRootsService(InMemoryRootOfRootsService):
     def _configuration(self) -> tuple[Any, ...]:
         membership_epoch, membership_threshold, membership_sha256 = self._membership_pin()
         public_key_sha256 = hashlib.sha256(
-            self.signing_key.public_key().public_bytes_raw()
+            self.signing_key.public_key().public_bytes(
+                serialization.Encoding.Raw, serialization.PublicFormat.Raw
+            )
         ).hexdigest()
         return (
             self.service_id,
@@ -245,6 +251,16 @@ class SQLiteRootOfRootsService(InMemoryRootOfRootsService):
                 "SELECT * FROM root_of_roots_service_config WHERE singleton=1"
             ).fetchone()
             if row is None:
+                existing_data = any(
+                    db.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone() is not None
+                    for table in (
+                        "root_of_roots_records",
+                        "root_of_roots_requests",
+                        "root_of_roots_heads",
+                    )
+                )
+                if existing_data:
+                    raise RootOfRootsIntegrityError("ROOT_OF_ROOTS_SQLITE_CONFIG_MISSING")
                 db.execute(
                     """INSERT INTO root_of_roots_service_config
                     (singleton,service_id,service_epoch,cluster_id,key_id,trust_revision,
