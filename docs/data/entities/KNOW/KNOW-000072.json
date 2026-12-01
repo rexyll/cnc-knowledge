@@ -1,0 +1,53 @@
+{
+  "entity_id": "KNOW-000072",
+  "entity_type": "knowledge_article",
+  "canonical_name": "TrustPinBundle运行时双服务pin原子消费器",
+  "english_name": "Atomic dual-service TrustPinBundle runtime consumer",
+  "aliases": [
+    "Round133-TAI-28",
+    "RuntimeTrustPinSnapshot",
+    "TrustPinBundle Runtime Consumer"
+  ],
+  "description": "把同一个已验证TrustPinBundle中的Root-of-Roots与External Floor Authority service pins在单个SQLite只读snapshot中原子读取、强类型转换并构建Round131 coordinator operation context；每个顶层操作使用显式trusted UTC重新加载。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "TrustPinBundle Runtime Consumer"
+  ],
+  "tags": [
+    "CH17",
+    "Round133-TAI-28",
+    "TrustPinBundle",
+    "Runtime Snapshot",
+    "Typed Trust Pin",
+    "Atomic Read"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-02T00:15:00+08:00",
+  "updated_at": "2026-12-02T00:15:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-pin-runtime.md",
+    "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-pin-runtime-v1.csv",
+    "registry_implementation": "scripts/spare_parts_provider_grant_floor_witness_external_trust_pin_bundle.py",
+    "runtime_implementation": "scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py",
+    "test_file": "tests/test_spare_parts_provider_grant_floor_witness_trust_pin_runtime.py",
+    "matrix_scenario_count": 18,
+    "planning_status": "IN_PROGRESS",
+    "implementation_status": "NOT_STARTED",
+    "synthetic_only": true,
+    "production_pki": false,
+    "independent_failure_domain_deployed": false
+  },
+  "notes": "运行时pin对必须来自同一个已验证bundle snapshot；expired/not-yet-valid fail-closed。SQLite事务只保证本地一致性，不提供WORM/远端共识或独立管理员/硬件故障域。"
+}
