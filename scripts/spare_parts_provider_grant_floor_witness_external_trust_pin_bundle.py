@@ -626,14 +626,6 @@ class SQLiteTrustPinBundleRegistry:
             event_digest TEXT NOT NULL UNIQUE,
             event_json BLOB NOT NULL
         );
-        CREATE TRIGGER IF NOT EXISTS otr_events_no_update
-        BEFORE UPDATE ON otr_registry_events BEGIN
-            SELECT RAISE(ABORT, 'OTR_EVENTS_APPEND_ONLY');
-        END;
-        CREATE TRIGGER IF NOT EXISTS otr_events_no_delete
-        BEFORE DELETE ON otr_registry_events BEGIN
-            SELECT RAISE(ABORT, 'OTR_EVENTS_APPEND_ONLY');
-        END;
         """
         db = self._connect()
         try:
@@ -644,6 +636,14 @@ class SQLiteTrustPinBundleRegistry:
             for statement in schema.split(";"):
                 if statement.strip():
                     db.execute(statement)
+            db.execute("""CREATE TRIGGER IF NOT EXISTS otr_events_no_update
+                BEFORE UPDATE ON otr_registry_events BEGIN
+                    SELECT RAISE(ABORT, 'OTR_EVENTS_APPEND_ONLY');
+                END""")
+            db.execute("""CREATE TRIGGER IF NOT EXISTS otr_events_no_delete
+                BEFORE DELETE ON otr_registry_events BEGIN
+                    SELECT RAISE(ABORT, 'OTR_EVENTS_APPEND_ONLY');
+                END""")
             row = db.execute("SELECT * FROM otr_registry_config WHERE singleton=1").fetchone()
             root_json, scope_json = self._bootstrap_config()
             if row is None:
