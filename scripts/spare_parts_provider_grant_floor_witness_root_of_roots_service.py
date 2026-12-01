@@ -784,8 +784,8 @@ def verify_root_of_roots_receipt(
     head = body["head"]
     generation = _identity(expected_namespace_generation, "expected_namespace_generation")
     if allow_head_ahead:
-        if expected_operation != "GET_HEAD":
-            raise RootOfRootsIntegrityError("allow_head_ahead is valid only for GET_HEAD")
+        if expected_operation not in {"GET_HEAD", "GET_REQUEST"}:
+            raise RootOfRootsIntegrityError("allow_head_ahead is valid only for GET_HEAD or GET_REQUEST")
         _validate_external_head_not_below_floor(
             head, floor, pin, body["witness_id"], body["namespace_id"], generation
         )
