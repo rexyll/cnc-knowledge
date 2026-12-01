@@ -14,12 +14,13 @@ permissions:
 
 concurrency:
   group: cnc-knowledge-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.ref == 'refs/heads/main' }}
 
 jobs:
   quality:
     name: Knowledge structure and data quality
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
