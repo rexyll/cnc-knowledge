@@ -831,5 +831,58 @@ class OfflineTrustPinBundleTests(unittest.TestCase):
             self._new_registry()
 
 
+    def test_bootstrap_requires_zero_previous_digest_at_verifier_boundary(self):
+        bundle = self._first_bundle()
+        bundle["previous_bundle_digest"] = "a" * 64
+        with self.assertRaisesRegex(TrustPinBundleIntegrityError, "zero previous digest"):
+            verify_trust_pin_bundle(
+                bundle,
+                self.root_set,
+                trusted_now_utc=TRUSTED_NOW,
+                expected_scope=SCOPE,
+            )
+
+    def test_two_service_pins_must_not_reuse_service_identity_or_signing_key(self):
+        duplicate_identity = dict(self.authority_pin)
+        duplicate_identity["service_id"] = self.root_pin["service_id"]
+        with self.assertRaisesRegex(TrustPinBundleIntegrityError, "service IDs must be distinct"):
+            verify_trust_pin_bundle(
+                self._first_bundle(authority_pin=duplicate_identity),
+                self.root_set,
+                trusted_now_utc=TRUSTED_NOW,
+                expected_scope=SCOPE,
+            )
+
+        duplicate_key = dict(self.authority_pin)
+        duplicate_key["public_key_base64"] = self.root_pin["public_key_base64"]
+        duplicate_key["public_key_sha256"] = self.root_pin["public_key_sha256"]
+        with self.assertRaisesRegex(TrustPinBundleIntegrityError, "signing keys must be distinct"):
+            verify_trust_pin_bundle(
+                self._first_bundle(authority_pin=duplicate_key),
+                self.root_set,
+                trusted_now_utc=TRUSTED_NOW,
+                expected_scope=SCOPE,
+            )
+
+    def test_active_service_pins_require_a_currently_valid_trust_bundle(self):
+        with self.assertRaises(otr.TrustPinBundleUnavailable):
+            self.registry.get_active_service_pins(trusted_now_utc=TRUSTED_NOW)
+
+        self._install(self.registry, self._first_bundle())
+        active = self.registry.get_active_service_pins(trusted_now_utc=TRUSTED_NOW)
+        self.assertEqual(set(active), {"ROOT_OF_ROOTS", "EXTERNAL_FLOOR_AUTHORITY"})
+
+        with self.assertRaisesRegex(TrustPinBundleIntegrityError, "expired for active service trust"):
+            self.registry.get_active_service_pins(
+                trusted_now_utc="2026-12-02T11:00:00Z"
+            )
+
+        # The expired signed bundle remains available to historical audit/replay,
+        # but it is not returned by the runtime-facing active-pin accessor.
+        historical = self.registry.get_state()
+        self.assertIsNotNone(historical["bundle"])
+        self.assertEqual(historical["bundle_sequence"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
