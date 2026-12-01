@@ -106,3 +106,13 @@
 - **质量检查：** Knowledge structure/data quality PASS（0 errors、5 warnings）；strict knowledge lint PASS（0 errors：22 chapters、231 Markdown、751 internal links、262 entities、240 relationships、428 sources、837 chapter source citations）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - **安全边界：** 本轮只交付本地SQLite参考注册表。没有真实CRL/OCSP responder或Provider签名/issuer验证实现；没有生产Trust Registry、生产Gateway、HSM/KMS、WORM或远端quorum。SQLite及WAL与备份同处一个管理/恢复域；hash chain与state digest能检测局部修改，不能抵御有权限者重写整库；共同回滚只有在minimum revision由独立域外单调锚提供时才可检测。所有结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **完成结论：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+## Round125-TAI-20 — Remote Witness Durable mTLS HTTP Gateway（2026-12-01）
+
+- **计划：** 先在CH17 TaskPlan新增6.11 Round125节点（提交 `c93a3e57f4875a81a171b8a8b9b78bf97ec12485`），保持main-only。
+- **基线：** Round124已在Knowledge Quality Run 46613050989验收；全库1382 tests / 40 skipped、CH12 143/143、strict lint 0 errors。
+- **实现：** 新增HTTPS服务端Gateway模块，绑定Round122 HTTP v1 wire contract、Round123 mTLS身份模型与Round124 SQLite Durable Trust Registry；每请求从TLS peer leaf DER解析principal并读取最新Trust Registry revision，实行Witness/namespace/operation授权后才调用注入的Witness service。
+- **路由/安全：** 只开放GET head、GET request、POST advance-cas；TLS 1.2+ / CERT_REQUIRED；拒绝principal伪造header/body、重复query/JSON key、异常path、未知字段和超限body；无Trust Registry管理API和明文HTTP服务模式。
+- **测试与资源：** 新增真实本地TLS临时CA集成测试及ASSET-000128 / TAIMHG-001～TAIMHG-012矩阵；测试和矩阵尚待CI验收，当前场景均NOT_RUN。
+- **实现提交：** Gateway模块 `03437f6786fc229176ceabf0f49a920ec529151d`；测试初版 `171693e7d27ce2136c77a4e163b9c82fbc91e44a`；路径/错误处理修复 `dc08defcfa81343086b9708ec704ae1fe259e8fd`；测试证书fixture修复 `1bec748a6bfb7fa44344c0a52a2503906cd3c9af`；mTLS错误类型导入修复 `3ccf3e8c9cf4022a630f6c53735598aad5dfbf6e`；CSV矩阵 `357bb8fd82b54ad412788627155cf8127a88f5e2`；专题文档 `e6948da73302472ce897f5504238b217dafd19bf`。
+- **当前边界：** 已写入文档和测试设计，但尚无CI结果，不能将任何测试矩阵标记为PASS。临时证书私钥只在测试临时目录；SQLite与备份仍为同一故障/管理域；无真实CRL/OCSP responder、Root quorum、独立Continuity/WORM、HSM/KMS或生产部署。
