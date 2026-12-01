@@ -2562,3 +2562,23 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 
 
 - **Unknown outcome补充验收：** ETRM-015模拟服务先记录AdvanceCAS请求，再丢失HTTP响应；Gateway返回504；HTTP transport不自动重试；客户端以同一request_id/request_digest和新challenge nonce调用GetRequest，成功读取原始COMMITTED结果。
+
+## 6.16 Round130-TAI-25 — SQLite Durable Root-of-Roots Service Reference Adapter
+
+- **问题与背景：** Round128的`InMemoryRootOfRootsService`和Round129的mTLS HTTPS Gateway已覆盖协议与本机网络入口，但服务状态仍只保存在进程内存。进程退出会丢失external sequence、record history和request idempotency结果；当前Gateway测试double不是可重启的持久化服务后端。
+- **目标：** 在不改变Round128请求、record、receipt和离线验签协议的前提下，实现一个本机SQLite持久化Root-of-Roots参考适配器，继续实现`RootOfRootsService` Protocol，可直接注入Round129 HTTPS Gateway。明确证明“事务持久化/重启恢复”不等于“独立远端单调锚”。
+- **基线：** Round129最终归档后main HEAD；本任务只在`main`实施，不创建分支。实现前再次确认远端HEAD，提交时采用非强制fast-forward更新。
+- **实现范围：**
+  1. 新增`SQLiteRootOfRootsService`，兼容`initialize`、`advance_cas`、`get_head`、`get_request`接口；复用Round128规范化、证书验证、record构造和Ed25519 receipt签名逻辑，不复制或改变协议字段。
+  2. 使用持久文件型SQLite数据库；拒绝`:memory:`和URI/shared-cache模式；启用WAL、foreign keys、busy timeout与适当同步级别；数据库不可访问、损坏或schema不兼容时fail-closed。
+  3. 首次建库时固定service_id、service_epoch、cluster_id、key_id、trust_revision、服务公钥指纹及quorum membership epoch/成员公钥集合摘要。后续启动若任一配置不一致必须拒绝，不允许静默更换身份/成员集合。
+  4. 持久化按(witness_id, namespace_id)隔离的record链、namespace_generation、head元数据，以及(request_id, request_digest, 原始规范request、原始签名receipt)幂等结果；历史record与request结果必须在同一个事务内落盘。
+  5. Initialize/AdvanceCAS采用`BEGIN IMMEDIATE`作为SQLite单写线性化点；事务内重新读取并完整验证当前链，比较external sequence、record digest、checkpoint position和checkpoint digest四字段CAS，验证quorum certificate，生成record和nonce-bound receipt，并原子写入record、head与request结果。多实例竞争时只能有一个CAS赢家。
+  6. 所有读操作从数据库事务读取当前状态，不依赖构造时缓存；读取前验证完整连续record链、record digest、前驱record/checkpoint digest、namespace generation稳定性、request/record一一对应、规范request digest、已存receipt签名和meta head一致性。
+  7. 精确重放相同request返回完全相同的已持久化签名receipt；request ID被不同nonce或payload复用时拒绝；GetRequest在服务重启后可恢复原COMMITTED receipt/record，并使用新nonce签发当前head绑定的查询receipt。
+  8. 通过Round129 HTTPS Gateway进行端到端注入测试，证明TLS peer授权、SQLite事务和Root-of-Roots协议组合不改变现有HTTP wire contract。
+- **专项验证矩阵：** ASSET-000133 / ETROS-001～ETROS-018，至少覆盖：文件重启恢复、精确receipt重放、请求ID payload/nonce冲突、跨实例并发CAS、初始化唯一性、四字段CAS、generation固定、membership/service trust pin漂移拒绝、record/receipt/request行篡改、链缺口/重排/分叉、meta head篡改、旧数据库快照恢复的已知盲区、GetRequest重启恢复、SQLite锁/不可用失败关闭、HTTPS Gateway真实TLS端到端。
+- **交付物：** `scripts/spare_parts_provider_grant_floor_witness_root_of_roots_service_sqlite.py`；对应unittest；`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-sqlite-v1.csv`；专题设计文档；CH17 README、资源README、ASSET-INDEX、ENTITY-REGISTRY、TaskPlan与当日TaskHistory同步。
+- **验收标准：** 18项矩阵均有实际测试证据；单库重启与多实例CAS通过；所有持久化签名结果可以按原pin重新验签；数据库局部篡改、链缺口和trust drift均fail-closed；Round129 HTTPS Gateway的Initialize/AdvanceCAS/GetHead/GetRequest集成测试通过；全库Knowledge Quality、CH12数值资源测试和strict lint全部通过后才标记DONE。
+- **安全、运行与生产边界：** 本适配器仍是单机SQLite参考实现，不是远端服务、Raft/Paxos共识集群、WORM、独立备份域或生产防回滚根。SQLite数据库、WAL、文件系统快照和备份仍可被同一管理员/恢复域共同回滚；共同恢复到内部一致的旧快照无法由本适配器自身发现。真正anti-rollback仍依赖服务数据库/备份之外独立保存的Root-of-RootsExternalFloor，以及经独立管理和故障域部署的服务quorum、密钥、审计归档与恢复控制。
+- **状态：** IN_PROGRESS。
