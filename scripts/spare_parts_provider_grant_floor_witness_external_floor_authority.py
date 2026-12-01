@@ -1429,11 +1429,15 @@ class RootOfRootsExternalFloorCoordinator:
                         raise ExternalFloorAuthorityIntegrityError(
                             "GetRecord is missing even though the signed head claims later records"
                         )
+                    verified_head_digest = (
+                        verified_head.head_record_digest
+                        if verified_head.head_record_digest is not None else _ZERO
+                    )
                     if (
                         verified_head.external_sequence < observed_head_sequence
                         or (
                             verified_head.external_sequence == observed_head_sequence
-                            and verified_head.head_record_digest != observed_head_digest
+                            and verified_head_digest != observed_head_digest
                         )
                     ):
                         raise ExternalFloorAuthorityRollback(
