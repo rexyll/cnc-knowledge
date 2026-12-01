@@ -485,12 +485,18 @@ class SQLiteExternalTrustRegistry:
         elif active_keys != [active]:
             raise ExternalAnchorCorruption("Trust Registry active pointer/status mismatch")
         for record in records:
+            if record["status"] not in _ALLOWED_STATUSES:
+                raise ExternalAnchorCorruption("Trust Registry key lifecycle status is invalid")
             if record["registered_revision"] > revision or record["status_revision"] > revision:
                 raise ExternalAnchorCorruption("Trust Registry key revision exceeds registry head")
-            if record["status_revision"] < record["registered_revision"]:
+            if (record["registered_revision"] < 1
+                    or record["status_revision"] < record["registered_revision"]):
                 raise ExternalAnchorCorruption("Trust Registry key status revision predates registration")
             if record["key_trust_revision"] != record["registered_revision"]:
                 raise ExternalAnchorCorruption("Trust Registry key registration revision mismatch")
+            if (record["activation_anchor_revision"] is not None
+                    and record["activation_anchor_revision"] < 1):
+                raise ExternalAnchorCorruption("Trust Registry key activation anchor revision is invalid")
 
         state = _state_digest(witness_id, revision, active, records)
         if last_body.get("binding_state_digest") != state:
