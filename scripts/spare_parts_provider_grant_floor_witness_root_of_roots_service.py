@@ -49,13 +49,13 @@ _ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 _DIGEST_RE = re.compile(r"[0-9a-f]{64}\Z")
 _NONCE_RE = re.compile(r"[0-9a-f]{64}\Z")
 _REQUEST_FIELDS = frozenset({
-    "format", "operation", "witness_id", "namespace_id", "request_id",
+    "format", "operation", "witness_id", "namespace_id", "namespace_generation", "request_id",
     "nonce", "expected_external_sequence", "expected_record_digest",
     "expected_checkpoint_position", "expected_checkpoint_digest",
     "expected_absent", "certificate",
 })
 _RECORD_FIELDS = frozenset({
-    "format", "witness_id", "namespace_id", "service_id", "service_epoch",
+    "format", "witness_id", "namespace_id", "namespace_generation", "service_id", "service_epoch",
     "cluster_id", "external_sequence", "checkpoint_position",
     "checkpoint_digest", "quorum_certificate_digest", "membership_epoch",
     "previous_checkpoint_digest", "previous_record_digest", "request_id",
@@ -238,6 +238,7 @@ def _normalise_record(value: Any) -> dict[str, Any]:
         raise RootOfRootsIntegrityError("unsupported Root-of-Roots record format")
     _identity(record["witness_id"], "witness_id")
     _identity(record["namespace_id"], "namespace_id")
+    _identity(record["namespace_generation"], "namespace_generation")
     _identity(record["service_id"], "service_id")
     _integer(record["service_epoch"], "service_epoch", 1)
     _identity(record["cluster_id"], "cluster_id")
@@ -270,6 +271,7 @@ def _normalise_request(value: Any, operation: str) -> dict[str, Any]:
         raise RootOfRootsIntegrityError("Root-of-Roots request format/operation mismatch")
     _identity(request["witness_id"], "witness_id")
     _identity(request["namespace_id"], "namespace_id")
+    _identity(request["namespace_generation"], "namespace_generation")
     _identity(request["request_id"], "request_id")
     _nonce(request["nonce"])
     _integer(request["expected_external_sequence"], "expected_external_sequence")
@@ -294,7 +296,7 @@ def _normalise_request(value: Any, operation: str) -> dict[str, Any]:
 
 
 def _build_record(
-    *, witness_id: str, namespace_id: str, service_id: str,
+    *, witness_id: str, namespace_id: str, namespace_generation: str, service_id: str,
     service_epoch: int, cluster_id: str, external_sequence: int,
     checkpoint_position: int, checkpoint_digest: str,
     quorum_certificate_digest: str, membership_epoch: int,
@@ -305,6 +307,7 @@ def _build_record(
         "format": _RECORD_FORMAT,
         "witness_id": witness_id,
         "namespace_id": namespace_id,
+        "namespace_generation": namespace_generation,
         "service_id": service_id,
         "service_epoch": service_epoch,
         "cluster_id": cluster_id,
@@ -444,6 +447,16 @@ class InMemoryRootOfRootsService:
             raise RootOfRootsConflict("checkpoint must advance exactly one position")
         if verified.checkpoint["previous_checkpoint_digest"] != floor_digest:
             raise RootOfRootsConflict("checkpoint predecessor differs from external high-water")
+        if (
+            verified.checkpoint["witness_id"],
+            verified.checkpoint["namespace_id"],
+            verified.checkpoint["namespace_generation"],
+        ) != (
+            request["witness_id"],
+            request["namespace_id"],
+            request["namespace_generation"],
+        ):
+            raise RootOfRootsIntegrityError("quorum checkpoint namespace/generation does not match Root-of-Roots request")
         return verified
 
     def _commit(self, value: Mapping[str, Any], operation: str) -> dict[str, Any]:
@@ -485,6 +498,7 @@ class InMemoryRootOfRootsService:
             verified = self._verify_request_certificate(request, current)
             record = _build_record(
                 witness_id=key[0], namespace_id=key[1],
+                namespace_generation=request["namespace_generation"],
                 service_id=self.service_id, service_epoch=self.service_epoch,
                 cluster_id=self.cluster_id,
                 external_sequence=actual_sequence + 1,
@@ -569,6 +583,7 @@ def _validate_external_head(
     pin: RootOfRootsTrustPin,
     witness_id: str,
     namespace_id: str,
+    namespace_generation: str,
 ) -> None:
     if head is None:
         if floor.external_sequence != 0:
@@ -579,8 +594,10 @@ def _validate_external_head(
         pin.service_id, pin.service_epoch, pin.cluster_id
     ):
         raise RootOfRootsIntegrityError("Root-of-Roots record service identity differs from trust pin")
-    if (record["witness_id"], record["namespace_id"]) != (witness_id, namespace_id):
-        raise RootOfRootsIntegrityError("Root-of-Roots record namespace differs from query")
+    if (record["witness_id"], record["namespace_id"], record["namespace_generation"]) != (
+        witness_id, namespace_id, namespace_generation
+    ):
+        raise RootOfRootsIntegrityError("Root-of-Roots record namespace/generation differs from query")
     sequence = record["external_sequence"]
     if sequence < floor.external_sequence:
         raise RootOfRootsRollback("ROOT_OF_ROOTS_RESPONSE_BELOW_EXTERNAL_FLOOR")
@@ -611,6 +628,7 @@ def verify_root_of_roots_receipt(
     expected_operation: str,
     expected_witness_id: str,
     expected_namespace_id: str,
+    expected_namespace_generation: str,
     expected_request_id: str | None = None,
     expected_request_digest: str | None = None,
 ) -> VerifiedRootOfRootsReceipt:
@@ -659,7 +677,8 @@ def verify_root_of_roots_receipt(
 
     head = body["head"]
     _validate_external_head(
-        head, floor, pin, body["witness_id"], body["namespace_id"]
+        head, floor, pin, body["witness_id"], body["namespace_id"],
+        _identity(expected_namespace_generation, "expected_namespace_generation"),
     )
     record = body["record"]
     if body["operation"] in {"INITIALIZE", "ADVANCE_CAS"}:
@@ -680,6 +699,10 @@ def verify_root_of_roots_receipt(
         if body["outcome"] == "COMMITTED":
             if record is None or record["request_id"] != body["request_id"] or record["request_digest"] != body["request_digest"]:
                 raise RootOfRootsIntegrityError("GET_REQUEST record binding mismatch")
+            if (record["witness_id"], record["namespace_id"], record["namespace_generation"]) != (
+                body["witness_id"], body["namespace_id"], _identity(expected_namespace_generation, "expected_namespace_generation")
+            ):
+                raise RootOfRootsIntegrityError("GET_REQUEST record namespace/generation mismatch")
             if head is None or record["external_sequence"] > head["external_sequence"]:
                 raise RootOfRootsIntegrityError("GET_REQUEST record is ahead of current service head")
         elif body["outcome"] == "NOT_FOUND" and record is not None:
