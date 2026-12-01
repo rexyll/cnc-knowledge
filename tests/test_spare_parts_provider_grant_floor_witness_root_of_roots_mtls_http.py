@@ -306,7 +306,7 @@ class RootOfRootsMtlsHTTPTests(unittest.TestCase):
         )
         self.assertEqual(
             self.service.calls,
-            {"initialize": 1, "advance_cas": 1, "get_head": 1, "get_request": 1},
+            {"initialize": 1, "advance_cas": 1, "get_head": 1, "get_request": 1, "get_record": 0},
         )
 
     def test_unregistered_certificate_is_rejected_before_service_call(self):
