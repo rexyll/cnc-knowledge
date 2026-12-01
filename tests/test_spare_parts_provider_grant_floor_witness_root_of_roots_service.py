@@ -252,8 +252,9 @@ class RootOfRootsServiceTests(unittest.TestCase):
         malformed["request_id"] = "root-of-roots-bad-cert"
         malformed["nonce"] = "3" * 64
         malformed["certificate"] = {"format": "invalid"}
+        empty_service = self._make_service()
         with self.assertRaises(RootOfRootsIntegrityError):
-            self.service.initialize(malformed)
+            empty_service.initialize(malformed)
 
     def test_valid_quorum_certificate_for_another_namespace_is_rejected(self):
         checkpoint = dict(self.certificate_1["checkpoint"])
@@ -301,12 +302,27 @@ class RootOfRootsServiceTests(unittest.TestCase):
 
     def test_stale_external_sequence_or_record_digest_fails_compare_and_swap(self):
         self._ensure_certificate_2()
-        stale = self._advance_request("stale-external-cas", "5" * 64)
-        stale["expected_external_sequence"] = 0
+        first_advance = self._advance_request("advance-before-stale-cas", "5" * 64)
+        committed = self.service.advance_cas(first_advance)
+        record_2 = committed["record"]
+
+        stale_sequence = self._request(
+            "ADVANCE_CAS", "stale-external-sequence", "6" * 64,
+            self.certificate_2,
+            self.floor_1.external_sequence, self.floor_1.record_digest,
+            self.floor_1.checkpoint_position, self.floor_1.checkpoint_digest,
+            False,
+        )
         with self.assertRaisesRegex(RootOfRootsConflict, "EXTERNAL_HIGH_WATER_CAS_CONFLICT"):
-            self.service.advance_cas(stale)
-        stale_checkpoint = self._advance_request("stale-checkpoint-cas", "6" * 64)
-        stale_checkpoint["expected_checkpoint_digest"] = "f" * 64
+            self.service.advance_cas(stale_sequence)
+
+        stale_checkpoint = self._request(
+            "ADVANCE_CAS", "stale-checkpoint-cas", "7" * 64,
+            self.certificate_2,
+            record_2["external_sequence"], record_2["record_digest"],
+            record_2["checkpoint_position"], "f" * 64,
+            False,
+        )
         with self.assertRaisesRegex(RootOfRootsConflict, "EXTERNAL_HIGH_WATER_CAS_CONFLICT"):
             self.service.advance_cas(stale_checkpoint)
 
