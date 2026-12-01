@@ -226,115 +226,6 @@ def _normalise_request(value: Any, operation: str) -> dict[str, Any]:
     return request
 
 
-@dataclass(frozen=True)
-class VerifiedRootOfRootsRecordEvidence:
-    record: dict[str, Any]
-    head: dict[str, Any]
-
-
-def verify_root_of_roots_record_receipt(
-    receipt_value: Mapping[str, Any] | bytes | str,
-    pin: RootOfRootsTrustPin,
-    floor: RootOfRootsExternalFloor,
-    *,
-    expected_nonce: str,
-    expected_witness_id: str,
-    expected_namespace_id: str,
-    expected_namespace_generation: str,
-    expected_external_sequence: int,
-) -> VerifiedRootOfRootsRecordEvidence:
-    """Verify a signed historical record independently of a possibly newer head.
-
-    The target record must be exactly the next step above floor. The signed
-    current head may be later, but it must be in the same service/scope and
-    must not precede the requested target. Catch-up still advances one record
-    at a time; a newer head is never copied directly into the floor.
-    """
-    if isinstance(receipt_value, (bytes, str)):
-        receipt = _decode_object(receipt_value, "Root-of-Roots GetRecord receipt")
-    elif isinstance(receipt_value, Mapping):
-        receipt = dict(receipt_value)
-    else:
-        raise ExternalFloorAuthorityIntegrityError("GetRecord receipt must be an object")
-    from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_service import (
-        _RECEIPT_FIELDS,
-        _RECEIPT_FORMAT,
-    )
-    if set(receipt) != _RECEIPT_FIELDS:
-        raise ExternalFloorAuthorityIntegrityError("GetRecord receipt fields mismatch")
-    signature_text = receipt.pop("signature_base64")
-    if not isinstance(signature_text, str):
-        raise ExternalFloorAuthorityIntegrityError("GetRecord signature must be base64 text")
-    body = _normalise_root_receipt_body(receipt)
-    if body["format"] != _RECEIPT_FORMAT or body["operation"] != "GET_RECORD":
-        raise ExternalFloorAuthorityIntegrityError("Root-of-Roots receipt is not GET_RECORD")
-    if (
-        body["service_id"], body["service_epoch"], body["cluster_id"],
-        body["key_id"], body["trust_revision"],
-    ) != (
-        pin.service_id, pin.service_epoch, pin.cluster_id, pin.key_id, pin.trust_revision
-    ):
-        raise ExternalFloorAuthorityIntegrityError("Root-of-Roots GetRecord service trust pin mismatch")
-    witness_id = _identity(expected_witness_id, "expected_witness_id")
-    namespace_id = _namespace(expected_namespace_id)
-    generation = _identity(expected_namespace_generation, "expected_namespace_generation")
-    if (body["witness_id"], body["namespace_id"]) != (witness_id, namespace_id):
-        raise ExternalFloorAuthorityIntegrityError("Root-of-Roots GetRecord scope mismatch")
-    if body["request_id"] is not None or body["request_digest"] is not None:
-        raise ExternalFloorAuthorityIntegrityError("GetRecord must not be bound to a mutation request identity")
-    if body["nonce"] != _nonce(expected_nonce):
-        raise ExternalFloorAuthorityIntegrityError("Root-of-Roots GetRecord nonce mismatch")
-    try:
-        signature = base64.b64decode(signature_text, validate=True)
-        if len(signature) != 64 or base64.b64encode(signature).decode("ascii") != signature_text:
-            raise ValueError("noncanonical signature")
-        Ed25519PublicKey.from_public_bytes(pin.public_key).verify(
-            signature, _receipt_signature_input(body)
-        )
-    except (InvalidSignature, ValueError) as exc:
-        raise ExternalFloorAuthorityIntegrityError("Root-of-Roots GetRecord signature is invalid") from exc
-
-    if body["outcome"] != "RECORD" or not isinstance(body["record"], Mapping) or not isinstance(body["head"], Mapping):
-        raise ExternalFloorAuthorityIntegrityError("GetRecord receipt must contain RECORD and signed head")
-    record = _normalise_record(body["record"])
-    head = _normalise_record(body["head"])
-    target_sequence = _integer(expected_external_sequence, "expected_external_sequence", 1)
-    if (
-        record["external_sequence"] != target_sequence
-        or target_sequence != floor.external_sequence + 1
-        or record["checkpoint_position"] != floor.checkpoint_position + 1
-        or record["previous_record_digest"] != floor.record_digest
-        or record["previous_checkpoint_digest"] != floor.checkpoint_digest
-    ):
-        raise RootOfRootsRollback("ROOT_RECORD_DOES_NOT_EXTEND_CURRENT_EXTERNAL_FLOOR")
-    for candidate in (record, head):
-        if (
-            candidate["service_id"], candidate["service_epoch"], candidate["cluster_id"]
-        ) != (pin.service_id, pin.service_epoch, pin.cluster_id):
-            raise ExternalFloorAuthorityIntegrityError("Root-of-Roots record/head identity differs from pin")
-        if (
-            candidate["witness_id"], candidate["namespace_id"], candidate["namespace_generation"]
-        ) != (witness_id, namespace_id, generation):
-            raise ExternalFloorAuthorityIntegrityError("Root-of-Roots record/head namespace generation mismatch")
-    if (
-        head["external_sequence"] < record["external_sequence"]
-        or head["checkpoint_position"] < record["checkpoint_position"]
-        or (
-            head["external_sequence"] == record["external_sequence"]
-            and head["record_digest"] != record["record_digest"]
-        )
-    ):
-        raise ExternalFloorAuthorityIntegrityError("Root-of-Roots current head precedes or forks requested record")
-    return VerifiedRootOfRootsRecordEvidence(record=record, head=head)
-
-
-def _normalise_root_receipt_body(value: Any) -> dict[str, Any]:
-    from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_service import (
-        _normalise_receipt_body,
-    )
-    return _normalise_receipt_body(value)
-
-
 def _root_receipt_source(
     root_receipt: Mapping[str, Any],
     root_pin: RootOfRootsTrustPin,
@@ -346,9 +237,21 @@ def _root_receipt_source(
 ) -> dict[str, Any]:
     receipt = dict(root_receipt)
     operation = receipt.get("operation")
+    if operation not in {"INITIALIZE", "ADVANCE_CAS", "GET_REQUEST", "GET_RECORD"}:
+        raise ExternalFloorAuthorityIntegrityError("unsupported Root-of-Roots source operation")
+    record_value = receipt.get("record")
+    if not isinstance(record_value, Mapping):
+        raise ExternalFloorAuthorityIntegrityError("Root-of-Roots source receipt lacks a record")
+    source_record = _normalise_record(record_value)
+    if (
+        source_record["witness_id"] != witness_id
+        or source_record["namespace_id"] != namespace_id
+        or source_record["namespace_generation"] != namespace_generation
+    ):
+        raise ExternalFloorAuthorityIntegrityError("Root-of-Roots source record scope/generation mismatch")
+    nonce = receipt.get("nonce")
     if operation == "GET_RECORD":
-        nonce = receipt.get("nonce")
-        sequence = receipt.get("record", {}).get("external_sequence") if isinstance(receipt.get("record"), Mapping) else None
+        sequence = source_record["external_sequence"]
         try:
             verified_record = verify_root_of_roots_record_receipt(
                 receipt,
@@ -360,15 +263,12 @@ def _root_receipt_source(
                 expected_namespace_generation=namespace_generation,
                 expected_external_sequence=sequence,
             )
-        except (RootOfRootsError, ExternalFloorAuthorityError) as exc:
+        except RootOfRootsError as exc:
             raise ExternalFloorAuthorityIntegrityError("Root-of-Roots GetRecord evidence verification failed") from exc
         return verified_record.record
 
-    if operation not in {"INITIALIZE", "ADVANCE_CAS", "GET_REQUEST"}:
-        raise ExternalFloorAuthorityIntegrityError("source Root-of-Roots receipt is not a committed mutation, GetRequest recovery, or GetRecord evidence")
     request_id = receipt.get("request_id")
     request_digest = receipt.get("request_digest")
-    nonce = receipt.get("nonce")
     try:
         verified = verify_root_of_roots_receipt(
             receipt,
@@ -1303,7 +1203,13 @@ class RootOfRootsExternalFloorCoordinator:
         source = dict(root_receipt)
         witness_id = _identity(source.get("witness_id"), "witness_id")
         namespace_id = _namespace(source.get("namespace_id"))
-        generation = _identity(source.get("namespace_generation"), "namespace_generation")
+        source_record = source.get("record")
+        if not isinstance(source_record, Mapping):
+            raise ExternalFloorAuthorityIntegrityError("Root-of-Roots receipt lacks a record")
+        generation = _identity(
+            _normalise_record(source_record)["namespace_generation"],
+            "namespace_generation",
+        )
         previous = known_floor if known_floor is not None else self._authority_floor(
             witness_id, namespace_id, generation, floor_read_nonce, minimum_floor
         )
@@ -1563,8 +1469,8 @@ class RootOfRootsExternalFloorCoordinator:
             witness_id=witness_id, namespace_id=namespace_id,
             namespace_generation=namespace_generation,
         )
-        # The normal apply path reads floor again; this is intentional because it
-        # detects any Authority advancement between recovery and mutation.
+        # Reuse the authenticated floor read. The Authority's transactional
+        # four-field CAS rejects any concurrent advance after this read.
         return self._apply_root_receipt(
             root_receipt,
             authority_request_id=authority_request_id,
