@@ -1,0 +1,20 @@
+{
+  "relation_id": "REL-000242",
+  "subject_id": "KNOW-000070",
+  "predicate": "HAS_ASSET",
+  "object_id": "ASSET-000134",
+  "qualifiers": {
+    "asset_role": "round131_external_floor_authority_conformance_matrix",
+    "article_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority.md",
+    "version": "1.0",
+    "scope": "21项计划中的本地参考协议场景；当前NOT_RUN"
+  },
+  "source_ids": [],
+  "verification_status": "verified",
+  "confidence": "high",
+  "valid_from": null,
+  "valid_to": null,
+  "created_at": "2026-12-01T22:31:00+08:00",
+  "updated_at": "2026-12-01T22:31:00+08:00",
+  "notes": "项目原创协议设计与其验收矩阵之间的资源关联。"
+}
