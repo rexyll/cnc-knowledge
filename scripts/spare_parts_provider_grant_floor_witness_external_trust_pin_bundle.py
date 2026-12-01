@@ -368,6 +368,12 @@ def _normalize_bundle(value: Mapping[str, Any] | bytes | str) -> tuple[dict[str,
         normalized_pins.append(_normalize_service_pin(matches[0], expected_role))
     if {pin["service_role"] for pin in normalized_pins} != _SERVICE_ROLES:
         raise TrustPinBundleIntegrityError("TrustPinBundle must contain both distinct service roles")
+    service_ids = [pin["service_id"] for pin in normalized_pins]
+    public_key_fingerprints = [pin["public_key_sha256"] for pin in normalized_pins]
+    if len(service_ids) != len(set(service_ids)):
+        raise TrustPinBundleIntegrityError("Root-of-Roots and External Floor Authority service IDs must be distinct")
+    if len(public_key_fingerprints) != len(set(public_key_fingerprints)):
+        raise TrustPinBundleIntegrityError("Root-of-Roots and External Floor Authority signing keys must be distinct")
     body["service_pins"] = normalized_pins
     if not isinstance(body["revocations"], list):
         raise TrustPinBundleIntegrityError("revocations must be an array")
@@ -380,8 +386,14 @@ def _normalize_bundle(value: Mapping[str, Any] | bytes | str) -> tuple[dict[str,
     ]
     if len(revocation_keys) != len(set(revocation_keys)):
         raise TrustPinBundleIntegrityError("duplicate service revocation")
-    if kind == "BOOTSTRAP" and (body["bundle_sequence"] != 1 or body["revocations"]):
-        raise TrustPinBundleIntegrityError("BOOTSTRAP must be sequence 1 without revocations")
+    if kind == "BOOTSTRAP" and (
+        body["bundle_sequence"] != 1
+        or body["previous_bundle_digest"] != _ZERO
+        or body["revocations"]
+    ):
+        raise TrustPinBundleIntegrityError(
+            "BOOTSTRAP must be sequence 1 with zero previous digest and no revocations"
+        )
     if kind == "NORMAL_ROTATION" and revocations:
         raise TrustPinBundleIntegrityError("NORMAL_ROTATION cannot carry emergency revocations")
     if kind == "EMERGENCY_REVOCATION" and not revocations:
@@ -806,6 +818,31 @@ class SQLiteTrustPinBundleRegistry:
             "transition_sequence": transition_sequence,
             "transition_digest": transition_digest,
         }
+
+    def get_active_service_pins(
+        self, *, trusted_now_utc: str
+    ) -> dict[str, dict[str, Any]]:
+        """Return currently usable service pins only when an injected UTC time validates the bundle.
+
+        get_state() remains an audit/state-replay API and intentionally works for
+        expired historical bundles. Runtime callers must use this method so an
+        expired or not-yet-valid bundle can never be mistaken for active trust.
+        """
+        now = _trusted_now(trusted_now_utc)
+        state = self.get_state()
+        bundle = state["bundle"]
+        if bundle is None:
+            raise TrustPinBundleUnavailable("TRUST_PIN_BUNDLE_NOT_INSTALLED")
+        not_before = _parse_utc(bundle["not_before_utc"], "not_before_utc")
+        expires = _parse_utc(bundle["expires_at_utc"], "expires_at_utc")
+        if now < not_before:
+            raise TrustPinBundleIntegrityError("TrustPinBundle is not yet valid for active service trust")
+        if now >= expires:
+            raise TrustPinBundleIntegrityError("TrustPinBundle has expired for active service trust")
+        pins = state["active_service_pins"]
+        if set(pins) != _SERVICE_ROLES:
+            raise TrustPinBundleIntegrityError("active TrustPinBundle does not contain both service roles")
+        return {role: dict(pin) for role, pin in pins.items()}
 
     def get_state(self) -> dict[str, Any]:
         db = self._connect()
