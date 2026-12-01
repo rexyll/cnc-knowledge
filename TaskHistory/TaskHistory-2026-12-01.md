@@ -238,3 +238,15 @@
 
 
 - **最终复核补充：** 增加ETFA-005直接测试，证明Root来源receipt不可跨namespace或namespace generation复用，拒绝后floor不发生变化。最终Knowledge Quality Run 46675469645 / head `b36c7e2d3a8a66391abb2f110a4af27c5aede9de`：两项必需Job均success；全库1559 tests / 41 skipped；CH12数值资源Job成功；CH17离线30/30、failed=0、external_connections=NO、writes=NO；结构质量0 errors/5 warnings；strict lint 0 errors。ETFA-001～ETFA-022逐项测试映射均PASS。
+
+
+## Round132-TAI-27 — Offline Trust Root / Dual-Service TrustPinBundle（计划启动）
+
+- **登记时间：** 2026-12-01T23:42:00+08:00（Asia/Shanghai）。
+- **基线与分支：** Round131已在main最终验证通过；继续只操作`main`，未创建分支。
+- **缺口：** Round131已消费两套out-of-band trust pin，但缺少pin签发、双服务一致分发、轮换、撤销、恢复及pin自身防回滚的统一协议。若客户端从业务服务或SQLite数据库自动学习公钥，可能被伪造服务响应替换pin。
+- **计划：** 新增Offline Trust Root（OTR）预置root set与阈值签名TrustPinBundle；原子绑定Root-of-Roots与External Floor Authority两个service pin。定义bootstrap、normal key rotation、emergency revocation、OTR root-set old/new双阈值迁移、trusted UTC有效窗和SQLite local-only append-only registry。
+- **验收资源：** 新增专题`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-pin-bundle.md`、ETTB-001～ETTB-022矩阵`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-pin-bundle-v1.csv`、KNOW-000071、ASSET-000135与REL-000243；更新CH17 README、资源README/ASSET-INDEX及ENTITY-REGISTRY。
+- **安全边界：** OTR成员私钥不得入库或进入仓库；客户端必须经独立out-of-band介质预置OTR root set。OTR quorum与唯一bootstrap pin共同失陷时，需要更高层人工/独立介质恢复根。两个本地服务或SQLite文件不构成独立故障域。
+- **TaskPlan提交：** `4f3d6c672f1cb88b4b98137392e545b5a4fe8851`；见CH17 TaskPlan 6.18。
+- **状态：** IN_PROGRESS；协议专题和矩阵已建立，22项场景均NOT_RUN，下一步实现本地OTR verifier与TrustPinBundle registry。
