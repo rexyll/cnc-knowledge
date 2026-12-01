@@ -428,6 +428,63 @@ class DurableMtlsHTTPGatewayTests(unittest.TestCase):
             self.client.get_head()
         self.assertEqual(self.service.calls["get_head"], 0)
 
+    def test_disabled_certificate_is_rejected_on_the_next_request(self):
+        reader_key, reader_cert = _make_leaf(self.ca_key, self.ca_cert, "gateway-disabled")
+        reader_cert_path, reader_key_path = _write_pair(
+            self.directory, "disabled", reader_key, reader_cert)
+        registered = self.registry.register_certificate(
+            reader_cert.public_bytes(serialization.Encoding.DER),
+            principal_id="gateway-reader",
+            witness_ids={self.namespace.witness_id},
+            namespace_ids={self.namespace.namespace_id},
+            operations=_OPERATIONS,
+            actor_principal_id="gateway-admin",
+            expected_trust_revision=self.registry.trust_revision,
+            request_id="register-disabled-client",
+        )
+        reader_client = RemoteWitnessProtocolClient(
+            self._transport(reader_cert_path, reader_key_path),
+            self.namespace, self.trust, principal_id="gateway-reader")
+        self.registry.disable_certificate(
+            registered.certificate_sha256,
+            actor_principal_id="gateway-admin",
+            expected_trust_revision=self.registry.trust_revision,
+            request_id="disable-client",
+        )
+        with self.assertRaisesRegex(RemoteWitnessProtocolError, "CLIENT_CERTIFICATE_REVOKED_OR_DISABLED"):
+            reader_client.get_head()
+        self.assertEqual(self.service.calls["get_head"], 0)
+
+    def test_tls_handshake_rejects_connections_without_client_certificate(self):
+        context = ssl.create_default_context(cafile=str(self.ca_path))
+        connection = http.client.HTTPSConnection(
+            "127.0.0.1", self.server.server_port, context=context, timeout=3)
+        try:
+            with self.assertRaises((ssl.SSLError, OSError, http.client.HTTPException)):
+                connection.request(
+                    "GET",
+                    "/v1/witnesses/witness-gateway-A/namespaces/policy-history-gateway-A/head?challenge_nonce="
+                    + "1" * 64,
+                )
+                response = connection.getresponse()
+                response.read()
+        finally:
+            connection.close()
+        self.assertEqual(self.service.calls["get_head"], 0)
+
+    def test_transfer_encoding_is_rejected(self):
+        status, raw = self._raw(
+            "POST",
+            "/v1/witnesses/witness-gateway-A/namespaces/policy-history-gateway-A/advance-cas",
+            body=b"0\\r\\n\\r\\n",
+            headers={"Content-Type": "application/json", "Transfer-Encoding": "chunked"},
+            cert_path=self.client_cert_path,
+            key_path=self.client_key_path,
+        )
+        self.assertEqual(status, 400)
+        self.assertIn(b"TRANSFER_ENCODING_NOT_SUPPORTED", raw)
+        self.assertEqual(self.service.calls["advance_cas"], 0)
+
     def test_gateway_requires_cert_required_server_tls_context(self):
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(str(self.server_cert_path), str(self.server_key_path))
