@@ -150,16 +150,22 @@ class SQLiteRootOfRootsService(InMemoryRootOfRootsService):
         self._initialize_configuration_and_validate()
 
     def _connect(self) -> sqlite3.Connection:
-        db = sqlite3.connect(
-            self.database,
-            timeout=self.timeout,
-            isolation_level=None,
-        )
-        db.row_factory = sqlite3.Row
-        db.execute(f"PRAGMA busy_timeout={max(1, int(self.timeout * 1000))}")
-        db.execute("PRAGMA foreign_keys=ON")
-        db.execute("PRAGMA synchronous=FULL")
-        return db
+        db = None
+        try:
+            db = sqlite3.connect(
+                self.database,
+                timeout=self.timeout,
+                isolation_level=None,
+            )
+            db.row_factory = sqlite3.Row
+            db.execute(f"PRAGMA busy_timeout={max(1, int(self.timeout * 1000))}")
+            db.execute("PRAGMA foreign_keys=ON")
+            db.execute("PRAGMA synchronous=FULL")
+            return db
+        except sqlite3.Error as exc:
+            if db is not None:
+                db.close()
+            raise RootOfRootsUnavailable("ROOT_OF_ROOTS_SQLITE_UNAVAILABLE") from exc
 
     def _initialize_database(self) -> None:
         db = self._connect()
