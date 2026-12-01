@@ -47,7 +47,7 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
         self.fixture._install(self.registry, bundle)
         return bundle
 
-    def _rotate_both_service_pins(self, first):
+    def _rotate_both_service_pins(self, first, *, install=True):
         root_key = _private("round133-root-service-key-b")
         authority_key = _private("round133-authority-service-key-b")
         root_pin = _service_pin(
@@ -73,7 +73,8 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
             root_pin=root_pin,
             authority_pin=authority_pin,
         )
-        self.fixture._install(self.registry, next_bundle)
+        if install:
+            self.fixture._install(self.registry, next_bundle)
         return root_pin, authority_pin, next_bundle
 
     def test_registry_snapshot_returns_both_pins_and_metadata_from_one_read(self):
@@ -212,23 +213,26 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
 
     def test_concurrent_runtime_readers_never_observe_mixed_bundle_pair(self):
         first = self._installed_bootstrap()
-        next_root, next_authority, _ = self._rotate_both_service_pins(first)
-        old_pair = (
-            "root-key-1",
-            "floor-key-1",
-            1,
+        next_root, next_authority, next_bundle = self._rotate_both_service_pins(
+            first, install=False
         )
-        new_pair = (
-            next_root["key_id"],
-            next_authority["key_id"],
-            2,
-        )
-        barrier = threading.Barrier(2)
+        old_pair = ("root-key-1", "floor-key-1", 1)
+        new_pair = (next_root["key_id"], next_authority["key_id"], 2)
+        reader_started = threading.Event()
+        writer_committed = threading.Event()
 
         def reader():
-            barrier.wait()
             observations = []
-            for _ in range(80):
+            initial = self.registry.get_active_service_pin_snapshot(
+                trusted_now_utc=TRUSTED_NOW
+            )
+            observations.append((
+                initial["service_pins"]["ROOT_OF_ROOTS"]["key_id"],
+                initial["service_pins"]["EXTERNAL_FLOOR_AUTHORITY"]["key_id"],
+                initial["bundle_sequence"],
+            ))
+            reader_started.set()
+            while not writer_committed.is_set():
                 raw = self.registry.get_active_service_pin_snapshot(
                     trusted_now_utc=TRUSTED_NOW
                 )
@@ -237,30 +241,31 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
                     raw["service_pins"]["EXTERNAL_FLOOR_AUTHORITY"]["key_id"],
                     raw["bundle_sequence"],
                 ))
+            final = self.registry.get_active_service_pin_snapshot(
+                trusted_now_utc=TRUSTED_NOW
+            )
+            observations.append((
+                final["service_pins"]["ROOT_OF_ROOTS"]["key_id"],
+                final["service_pins"]["EXTERNAL_FLOOR_AUTHORITY"]["key_id"],
+                final["bundle_sequence"],
+            ))
             return observations
 
         def writer():
-            barrier.wait()
-            # The next bundle is already committed above; this second reader/writer
-            # synchronization is intentionally a concurrent read against current head.
-            return self.registry.get_active_service_pin_snapshot(
-                trusted_now_utc=TRUSTED_NOW
-            )
+            if not reader_started.wait(timeout=5):
+                raise AssertionError("reader did not start before writer")
+            self.fixture._install(self.registry, next_bundle)
+            writer_committed.set()
 
         with ThreadPoolExecutor(max_workers=2) as pool:
-            observations_future = pool.submit(reader)
-            writer_future = pool.submit(writer)
-            observations = observations_future.result()
-            writer_snapshot = writer_future.result()
+            read_future = pool.submit(reader)
+            write_future = pool.submit(writer)
+            write_future.result()
+            observations = read_future.result()
 
-        self.assertIn(
-            (writer_snapshot["service_pins"]["ROOT_OF_ROOTS"]["key_id"],
-             writer_snapshot["service_pins"]["EXTERNAL_FLOOR_AUTHORITY"]["key_id"],
-             writer_snapshot["bundle_sequence"]),
-            {old_pair, new_pair},
-        )
+        self.assertIn(old_pair, observations)
+        self.assertIn(new_pair, observations)
         self.assertTrue(set(observations).issubset({old_pair, new_pair}))
-        self.assertIn(new_pair, set(observations))
 
 
 if __name__ == "__main__":
