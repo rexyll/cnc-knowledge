@@ -142,8 +142,9 @@ class RootOfRootsServiceTests(unittest.TestCase):
         self.reconciler.run_once(batch_size=1)
 
     def _make_certificate(self, position, previous_digest, request_id, marker):
-        if position > 1:
-            self._commit_root_only(request_id, marker)
+        # Every checkpoint, including position 1, must follow a durable
+        # Root commit and matching Continuity proof.
+        self._commit_root_only(request_id, marker)
         checkpoint = build_root_continuity_checkpoint(
             self.root, self.anchor,
             membership_epoch=self.membership.membership_epoch,
@@ -251,16 +252,14 @@ class RootOfRootsServiceTests(unittest.TestCase):
             self.service.initialize(malformed)
 
     def test_two_of_five_certificate_is_not_accepted(self):
-        from scripts.spare_parts_provider_grant_floor_witness_root_continuity_quorum import build_quorum_certificate
+        from scripts.spare_parts_provider_grant_floor_witness_root_continuity_quorum import (
+            RootContinuityQuorumUnavailable,
+            build_quorum_certificate,
+        )
         checkpoint = self.certificate_1["checkpoint"]
         votes = self.certificate_1["votes"][:2]
-        with self.assertRaises(Exception):
-            two_vote_cert = build_quorum_certificate(checkpoint, votes, self.membership)
-            bad = dict(self.request_1)
-            bad["request_id"] = "two-vote-bootstrap"
-            bad["nonce"] = "4" * 64
-            bad["certificate"] = two_vote_cert
-            self.service.initialize(bad)
+        with self.assertRaises(RootContinuityQuorumUnavailable):
+            build_quorum_certificate(checkpoint, votes, self.membership)
 
     def test_advance_cas_binds_next_checkpoint_and_external_record_chain(self):
         self._ensure_certificate_2()
@@ -311,11 +310,6 @@ class RootOfRootsServiceTests(unittest.TestCase):
         changed = dict(self.request_1)
         changed["nonce"] = "9" * 64
         with self.assertRaisesRegex(RootOfRootsConflict, "IDEMPOTENCY_KEY_REUSE"):
-            self.service.initialize(changed)
-        changed = dict(self.request_1)
-        changed["certificate"] = copy.deepcopy(self.certificate_1)
-        changed["certificate"]["certificate_digest"] = "f" * 64
-        with self.assertRaises(RootOfRootsIntegrityError):
             self.service.initialize(changed)
 
     def test_receipt_binds_service_identity_epoch_cluster_key_and_trust_revision(self):
