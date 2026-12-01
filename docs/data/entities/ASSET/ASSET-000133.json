@@ -4,11 +4,11 @@
   "canonical_name": "Root-of-Roots SQLite持久化服务专项验收矩阵v1",
   "english_name": "Root-of-Roots SQLite durable service conformance matrix v1",
   "aliases": [
-    "ETROS-001～ETROS-018",
+    "ETROS-001～ETROS-019",
     "Root-of-Roots SQLite test matrix",
     "ASSET-000133"
   ],
-  "description": "18项项目原创本地合成验收场景，覆盖Root-of-Roots SQLite服务重启、幂等、事务CAS、service/quorum trust pin、链与签名回执完整性、共同快照回滚边界和mTLS HTTPS Gateway端到端恢复。",
+  "description": "19项项目原创本地合成验收场景，覆盖Root-of-Roots SQLite服务重启、幂等、事务CAS、service/quorum trust pin、链与签名回执完整性、共同快照回滚边界和mTLS HTTPS Gateway端到端恢复。",
   "primary_chapter": "CH17",
   "related_chapters": [
     "CH17"
@@ -48,7 +48,7 @@
     "generated_on": "2026-12-01",
     "version": "1.0",
     "authoring_method": "Project-authored local synthetic conformance scenarios",
-    "scenario_count": 18,
+    "scenario_count": 19,
     "approval_status": "NOT_PRODUCTION_APPROVED",
     "execution_status": "LOCAL_SYNTHETIC_TEST_PASS",
     "synthetic_only": true,
