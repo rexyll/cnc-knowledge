@@ -181,6 +181,7 @@ class RootOfRootsServiceTests(unittest.TestCase):
             "operation": operation,
             "witness_id": WITNESS,
             "namespace_id": NAMESPACE,
+            "namespace_generation": GENERATION,
             "request_id": request_id,
             "nonce": nonce,
             "expected_external_sequence": expected_sequence,
@@ -215,6 +216,7 @@ class RootOfRootsServiceTests(unittest.TestCase):
             expected_operation=request["operation"],
             expected_witness_id=WITNESS,
             expected_namespace_id=NAMESPACE,
+            expected_namespace_generation=GENERATION,
             expected_request_id=request["request_id"],
             expected_request_digest=root_of_roots_request_digest(request),
         )
@@ -326,6 +328,7 @@ class RootOfRootsServiceTests(unittest.TestCase):
                 self.init_receipt, wrong_pin, self.floor_zero,
                 expected_nonce=self.request_1["nonce"], expected_operation="INITIALIZE",
                 expected_witness_id=WITNESS, expected_namespace_id=NAMESPACE,
+                expected_namespace_generation=GENERATION,
                 expected_request_id=self.request_1["request_id"],
                 expected_request_digest=self.init_request_digest)
 
@@ -363,6 +366,7 @@ class RootOfRootsServiceTests(unittest.TestCase):
             recovered, self.pin, floor,
             expected_nonce="d" * 64, expected_operation="GET_REQUEST",
             expected_witness_id=WITNESS, expected_namespace_id=NAMESPACE,
+            expected_namespace_generation=GENERATION,
             expected_request_id=request["request_id"],
             expected_request_digest=req_digest)
         self.assertEqual(verified.record_digest, recovered["record"]["record_digest"])
@@ -393,7 +397,8 @@ class RootOfRootsServiceTests(unittest.TestCase):
             verify_root_of_roots_receipt(
                 stale_signed_head, self.pin, floor_2,
                 expected_nonce="1" * 64, expected_operation="GET_HEAD",
-                expected_witness_id=WITNESS, expected_namespace_id=NAMESPACE)
+                expected_witness_id=WITNESS, expected_namespace_id=NAMESPACE,
+                expected_namespace_generation=GENERATION)
 
     def test_old_checkpoint_certificate_cannot_advance_external_head(self):
         request = self._request(
