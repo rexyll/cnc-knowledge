@@ -1,7 +1,7 @@
 # External Witness Trust Registry 持久化与签名快照同步
 
 **任务：** Round126-TAI-21  
-**状态：** IMPLEMENTATION_IN_PROGRESS / CI_VALIDATION_PENDING / NOT_PRODUCTION_VALIDATION  
+**状态：** LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION  
 **资产：** ASSET-000129 / KNOW-000065
 
 ## 1. 目标和职责区分
@@ -104,3 +104,10 @@ Snapshot复制不会自动使新key在所有Witness namespace上生效。每个A
 - 生产部署仍须证明Root/Continuity/Trust Registry分别具有独立管理员、凭据、备份恢复权限和故障域，并完成真实多副本分区/故障转移、线性一致CAS、密钥托管、撤销延迟和灾备恢复演练。
 
 因此，本轮最多标记为`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+
+
+## 8. 最终验收
+
+Knowledge Quality Run [46646825304](https://github.com/rexyll/cnc-knowledge/actions/runs/46646825304) 的两个必需Job均completed/success。18/18新专项测试通过，对应ETTR-001～ETTR-014共14项矩阵场景；全库1418 tests / 40 skipped；CH12数值资源143/143；知识结构/数据质量0 errors、5 warnings；strict knowledge lint 0 errors；CH17离线模拟30/30、failed=0、external_connections=NO、writes=NO。
+
+结果只证明测试环境中的SQLite持久化、签名snapshot校验/导入和本地Anchor CAS行为。没有证明独立管理员或备份故障域、Root quorum、跨主机linearizability、WORM、HSM/KMS或真实publisher认证服务。
