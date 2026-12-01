@@ -819,6 +819,64 @@ class SQLiteTrustPinBundleRegistry:
             "transition_digest": transition_digest,
         }
 
+    def get_active_service_pin_snapshot(
+        self, *, trusted_now_utc: str
+    ) -> dict[str, Any]:
+        """Read both service pins and bundle metadata in one SQLite read transaction.
+
+        Do not implement this through separate get_active_service_pins/get_state
+        calls: an intervening bundle rotation could otherwise create a
+        mixed-version Root-of-Roots/External Floor Authority pair.
+        """
+        now = _trusted_now(trusted_now_utc)
+        db = self._connect()
+        try:
+            db.execute("BEGIN")
+            self._assert_configuration(db)
+            state = self._replay(db)
+            verified_bundle = state["bundle"]
+            if verified_bundle is None:
+                raise TrustPinBundleUnavailable("TRUST_PIN_BUNDLE_NOT_INSTALLED")
+            bundle = dict(verified_bundle.bundle)
+            not_before = _parse_utc(bundle["not_before_utc"], "not_before_utc")
+            expires = _parse_utc(bundle["expires_at_utc"], "expires_at_utc")
+            if now < not_before:
+                raise TrustPinBundleIntegrityError("TrustPinBundle is not yet valid for active service trust")
+            if now >= expires:
+                raise TrustPinBundleIntegrityError("TrustPinBundle has expired for active service trust")
+            pins = verified_bundle.service_pins
+            if set(pins) != _SERVICE_ROLES:
+                raise TrustPinBundleIntegrityError("active TrustPinBundle does not contain both service roles")
+            snapshot = {
+                "format": "cnc-trust-pin-bundle-runtime-source-snapshot-v1",
+                "event_sequence": state["event_sequence"],
+                "event_digest": state["event_digest"],
+                "bundle_sequence": verified_bundle.bundle_sequence,
+                "bundle_digest": verified_bundle.bundle_digest,
+                "root_set_revision": verified_bundle.root_set_revision,
+                "root_set_digest": state["root_set_digest"],
+                "scope": dict(verified_bundle.scope),
+                "issued_at_utc": bundle["issued_at_utc"],
+                "not_before_utc": bundle["not_before_utc"],
+                "expires_at_utc": bundle["expires_at_utc"],
+                "trusted_now_utc": trusted_now_utc,
+                "service_pins": {
+                    role: dict(pins[role]) for role in sorted(_SERVICE_ROLES)
+                },
+            }
+            db.execute("COMMIT")
+            return snapshot
+        except sqlite3.Error as exc:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise TrustPinBundleUnavailable("TRUST_PIN_SQLITE_UNAVAILABLE") from exc
+        except Exception:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise
+        finally:
+            db.close()
+
     def get_active_service_pins(
         self, *, trusted_now_utc: str
     ) -> dict[str, dict[str, Any]]:
