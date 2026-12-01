@@ -276,7 +276,7 @@ class RootContinuityQuorumTests(unittest.TestCase):
         # SQLite prefix with SQLite's online backup API for branch B.
         self._append_commit_and_reconcile("shared-root-position-1", "a")
         checkpoint_1 = self._checkpoint()
-        votes_1 = self._vote(checkpoint_1, replicas=self.replicas)
+        votes_1 = self._vote(checkpoint_1, list(self.replicas), self.replicas)
         certificate_1 = build_quorum_certificate(checkpoint_1, votes_1, self.membership)
         digest_1 = certificate_1["checkpoint_digest"]
 
