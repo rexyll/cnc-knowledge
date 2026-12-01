@@ -1003,3 +1003,11 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-mtls-http.md`。
 - 最终验收：Knowledge Quality Run 46659881443两个必需Job成功；15/15专项测试方法通过，ETRM矩阵15项通过；全库1468 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **边界：** 本地临时CA/leaf + SQLite Trust Registry + service test double；仅HTTP/1.1，非生产PKI或独立Root-of-Roots服务。
+
+
+## ASSET-000133 — Root-of-Roots SQLite持久化服务测试矩阵（2026-12-01）
+
+- `provider-grant-floor-witness-root-of-roots-sqlite-v1.csv`：项目原创18项专项场景，覆盖服务重启、精确幂等回执、四字段CAS、多实例竞争、配置/membership trust pin、record/request/receipt/head完整性、链缺口、共同快照回滚边界以及mTLS Gateway端到端恢复。
+- 配套模块：`scripts/spare_parts_provider_grant_floor_witness_root_of_roots_service_sqlite.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_root_of_roots_service.py`；专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-sqlite.md`。
+- 最终验收：Knowledge Quality Run 46665910561；ETROS-001～ETROS-018全部通过；全库1503 tests / 41 skipped；CH12数值资源Job成功；strict lint 0 errors；知识结构/数据质量0 errors/5 warnings。状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **边界：** 仅本机SQLite参考服务和loopback临时CA/leaf mTLS集成测试；不提供跨主机共识、WORM、HSM/KMS、独立管理员/备份故障域或真正远端anti-rollback根。共同快照回滚仍必须由带外external floor拒绝。
