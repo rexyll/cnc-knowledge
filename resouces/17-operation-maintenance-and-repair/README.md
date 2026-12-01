@@ -958,3 +958,10 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套专题：docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-remote-witness-durable-trust-registry.md。
 - 验收：Knowledge Quality Run 46613050989 两个必需Job成功；TAIDTR-001～TAIDTR-018共18项专项场景通过，全库1382 tests / 40 skipped，CH12 143/143，CH17离线30/30，strict lint 0 errors。状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - 边界：仅本地SQLite参考实现；未接真实OCSP/CRL responder、域外Trust Registry、WORM、HSM/KMS或生产Gateway。
+
+## ASSET-000128 — Remote Witness持久化mTLS HTTP Gateway
+
+- [TAIMHG-001～TAIMHG-012](./provider-grant-floor-witness-time-authority-policy-history-remote-witness-mtls-http-gateway-v1.csv)：真实本地TLS握手、peer leaf DER到SQLite持久化Trust Registry授权、每请求revision刷新、namespace/operation拒绝、身份伪造字段拒绝、严格path/query/JSON、请求体上限、unknown POST恢复与Registry完整性失败关闭。
+- 配套模块：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_mtls_http_gateway.py`。
+- 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-remote-witness-mtls-http-gateway.md`。
+- 当前状态：实现和测试已添加，等待Knowledge Quality CI；矩阵所有项目暂为NOT_RUN。仅限本地临时CA与SQLite参考环境，不构成生产PKI、远端quorum或生产Gateway验证。
