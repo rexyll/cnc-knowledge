@@ -439,6 +439,27 @@ class InMemoryRootOfRootsService:
     def _verify_request_certificate(
         self, request: Mapping[str, Any], current: dict[str, Any] | None,
     ):
+        candidate_certificate = request["certificate"]
+        candidate_checkpoint = (
+            candidate_certificate.get("checkpoint")
+            if isinstance(candidate_certificate, Mapping) else None
+        )
+        # Reject an identity/routing mismatch before applying freshness checks.
+        # This is an early rejection only; the certificate is still fully
+        # signature-verified below before any state mutation is possible.
+        if isinstance(candidate_checkpoint, Mapping):
+            if (
+                candidate_checkpoint.get("witness_id"),
+                candidate_checkpoint.get("namespace_id"),
+                candidate_checkpoint.get("namespace_generation"),
+            ) != (
+                request["witness_id"],
+                request["namespace_id"],
+                request["namespace_generation"],
+            ):
+                raise RootOfRootsIntegrityError(
+                    "quorum checkpoint namespace/generation does not match Root-of-Roots request"
+                )
         floor_position = current["checkpoint_position"] if current else 0
         floor_digest = current["checkpoint_digest"] if current else _ZERO
         try:
@@ -554,7 +575,7 @@ class InMemoryRootOfRootsService:
         request_digest: str, nonce: str,
     ) -> dict[str, Any]:
         witness_id = _identity(witness_id, "witness_id")
-        namespace_id = _identity(namespace_id, "namespace_id")
+        namespace_id = _namespace(namespace_id)
         request_id = _identity(request_id, "request_id")
         request_digest = _digest(request_digest, "request_digest")
         nonce = _nonce(nonce)
