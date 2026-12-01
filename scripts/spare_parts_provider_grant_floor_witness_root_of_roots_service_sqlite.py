@@ -27,6 +27,7 @@ from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_service impo
     _decode_object,
     _digest,
     _identity,
+    _integer,
     _namespace,
     _normalise_record,
     _normalise_request,
