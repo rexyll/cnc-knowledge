@@ -26,6 +26,7 @@ TRUSTED_NOW = otr_fixture.TRUSTED_NOW
 SCOPE = otr_fixture.SCOPE
 _private = otr_fixture._private
 _service_pin = otr_fixture._service_pin
+_revocation = otr_fixture._revocation
 
 
 class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
@@ -349,6 +350,49 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
             first.external_floor_authority_pin.public_key,
             second.external_floor_authority_pin.public_key,
         )
+
+
+    def test_runtime_consumer_rejects_a_bundle_before_not_before(self):
+        self._installed_bootstrap()
+        with self.assertRaisesRegex(TrustPinBundleIntegrityError, "not yet valid"):
+            self.consumer.load_snapshot(
+                trusted_now_utc="2026-12-01T10:59:59Z"
+            )
+
+    def test_new_runtime_context_after_emergency_revocation_excludes_old_service_key(self):
+        first = self._installed_bootstrap()
+        replacement_key = _private("round133-root-emergency-replacement")
+        replacement_pin = _service_pin(
+            "ROOT_OF_ROOTS",
+            service_id="round132-root-service",
+            cluster_id="round132-root-cluster",
+            epoch=2,
+            key_id="root-key-emergency",
+            trust_revision=2,
+            key=replacement_key,
+        )
+        emergency_bundle = self.fixture._rotation_bundle(
+            first,
+            root_pin=replacement_pin,
+            kind="EMERGENCY_REVOCATION",
+            revocations=[_revocation(self.fixture.root_pin)],
+        )
+        self.fixture._install(self.registry, emergency_bundle)
+
+        context = self.consumer.build_operation_context(
+            object(), object(), trusted_now_utc=TRUSTED_NOW
+        )
+        self.assertEqual(context.snapshot.bundle_sequence, 2)
+        self.assertEqual(context.snapshot.root_of_roots_pin.key_id, "root-key-emergency")
+        self.assertEqual(
+            context.snapshot.root_of_roots_pin.public_key,
+            base64.b64decode(replacement_pin["public_key_base64"]),
+        )
+        self.assertNotEqual(
+            context.snapshot.root_of_roots_pin.public_key,
+            base64.b64decode(self.fixture.root_pin["public_key_base64"]),
+        )
+        self.assertEqual(context.snapshot.external_floor_authority_pin.key_id, "floor-key-1")
 
 
 if __name__ == "__main__":
