@@ -63,7 +63,7 @@ Bundle主体采用RFC8785 canonical JSON，至少包含：
 - 变更原因、审批单/离线仪式审计引用、被替换/撤销的旧service identity/key/epoch清单；
 - OTR member signatures。
 
-每个service pin至少绑定\`service_role\`、service ID、cluster ID、epoch、key ID、trust revision、公钥、SHA-256 fingerprint和有效状态。两个service role必须分别且唯一出现；不允许用Root服务pin替代Authority pin，反之亦然。
+每个service pin至少绑定\`service_role\`、service ID、cluster ID、epoch、key ID、trust revision、公钥、SHA-256 fingerprint和有效状态。两个service role必须分别且唯一出现；Root-of-Roots与External Floor Authority的service ID和Ed25519公钥指纹必须彼此不同；不允许用Root服务pin替代Authority pin，反之亦然。
 
 Bundle digest对不含signature集合的canonical主体计算，并使用独立domain separator；每个OTR成员对同一主体摘要签名。验签按member ID去重，只计算当前root set内的有效签名。未知、重复、格式错误或无效签名不能增加计票。
 
@@ -128,7 +128,7 @@ Bundle时间采用严格RFC3339 UTC格式，禁止无时区、模糊本地时间
 - 若可信时间源不可用、格式错误或无法证明可信，拒绝安装。
 - \`trusted_now < not_before\`时拒绝提前生效。
 - \`trusted_now >= expires_at\`时拒绝用于新的安装。
-- 历史bundle即使过期，也可用于历史签名/审计验证；过期不抹去其曾经有效的事实。
+- 历史bundle即使过期，也可用于历史签名/审计验证；过期不抹去其曾经有效的事实。运行时必须使用get_active_service_pins(trusted_now_utc)，显式检查not-before/expiry；过期或未生效bundle不会作为active pins返回。get_state仅用于历史状态审计。
 - \`issued_at <= not_before < expires_at\`，并限制最大bundle有效期，避免无限期pin。
 
 ## 8. SQLite registry与回滚边界
@@ -144,7 +144,7 @@ Bundle时间采用严格RFC3339 UTC格式，禁止无时区、模糊本地时间
 
 ## 9. 实现与验收结果
 
-验收矩阵ETTB-001～ETTB-022共22项均有自动化测试映射并通过本地合成CI。专项unittest共39项。最终验收：[Knowledge Quality Run 46680930690](https://github.com/rexyll/cnc-knowledge/actions/runs/46680930690)，head `6bf8f5b6deeea1b01b3d9adfc25ea4c54ae960f3`；两个必需Job均completed/success；全库1598 tests / 41 skipped；知识结构/数据质量0 errors / 5 warnings；strict lint 0 errors；CH12数值资源Job success；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
+验收矩阵ETTB-001～ETTB-022共22项均有自动化测试映射并通过本地合成CI。专项unittest共42项。最终验收：[Knowledge Quality Run 46682301487](https://github.com/rexyll/cnc-knowledge/actions/runs/46682301487)，head `24348192afdfa1d4f0b959996b798030105efdc8`；两个必需Job均completed/success；全库1601 tests / 41 skipped；知识结构/数据质量0 errors / 5 warnings；strict lint 0 errors；CH12数值资源Job success；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
 
 实现模块：`scripts/spare_parts_provider_grant_floor_witness_external_trust_pin_bundle.py`。提供TrustRootPinSet、阈值签名TrustPinBundle verifier、RootSetTransition双阈值verifier和SQLiteTrustPinBundleRegistry。OTR私钥不进入模块或registry；registry只存预置bootstrap root的公钥、scope、完整签名bundle/transition事件与digest。
 
@@ -163,7 +163,16 @@ Bundle exact replay及RootSetTransition exact replay都返回REPLAYED，不新�
 
 ## 11. 专项测试与生产边界核验
 
-- **39项专项测试：** OTR bootstrap阈值、重复/未知签名者、签名与canonical body篡改、双服务role/scope、服务key和epoch轮换、trust revision单调性、紧急撤销与旧key防重激活、UTC有效窗、旧/新root双阈值迁移、root threshold禁止降低、配置缺失/篡改、exact replay、SQLite多实例CAS和共同快照回滚盲区。
+- **42项专项测试：** OTR bootstrap阈值、重复/未知签名者、签名与canonical body篡改、双服务role/scope、服务key和epoch轮换、trust revision单调性、紧急撤销与旧key防重激活、UTC有效窗、旧/新root双阈值迁移、root threshold禁止降低、配置缺失/篡改、exact replay、SQLite多实例CAS和共同快照回滚盲区。
 - **矩阵：** ETTB-001～ETTB-022全22项均标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，逐项列出测试方法名。
-- **最终CI：** [Knowledge Quality Run 46680930690](https://github.com/rexyll/cnc-knowledge/actions/runs/46680930690)，1598 tests / 41 skipped；CH12成功；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。
+- **最终CI：** [Knowledge Quality Run 46682301487](https://github.com/rexyll/cnc-knowledge/actions/runs/46682301487)，1601 tests / 41 skipped；CH12成功；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。
 - **生产限制：** 未部署OTR私钥硬件分持、实际离线签名人员/设备、WORM、透明日志、TPM/HSM/KMS、生产PKI、远端OTR quorum或独立管理员/备份域。共同恢复registry和唯一bootstrap root set仍无法由本地模型自行检测。
+
+
+## 12. 最终安全补强与复验
+
+- Bootstrap verifier要求sequence=1、previous bundle digest为全零且无revocation。
+- Root-of-Roots与External Floor Authority的service ID和Ed25519 public-key fingerprint不得相同。
+- 运行时仅使用get_active_service_pins(trusted_now_utc)取得双服务pins；过期/未生效bundle fail-closed，get_state保留作历史审计。
+- 新增3项专项测试后，OTR专项总数42项；ETTB-001～ETTB-022全部有测试映射。
+- 最终验收：[Knowledge Quality Run 46682301487](https://github.com/rexyll/cnc-knowledge/actions/runs/46682301487)，head 24348192afdfa1d4f0b959996b798030105efdc8；全库1601 tests / 41 skipped；两个必需Job success；CH12成功；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。

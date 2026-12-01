@@ -10,7 +10,7 @@
     "TrustPinBundle",
     "Dual-service trust pin bundle"
   ],
-  "description": "Offline Trust Root（OTR）与双服务TrustPinBundle local-only参考实现：预置root pin阈值签名、RFC8785 bundle digest、Root-of-Roots/External Floor Authority双service pin原子安装、正常轮换、紧急撤销、旧key防重激活、root-set双阈值迁移、trusted UTC有效期和SQLite事件registry。通过本地合成CI，不构成生产PKI或独立故障域认证。",
+  "description": "Offline Trust Root（OTR）与双服务TrustPinBundle local-only参考实现：预置root pin阈值签名、RFC8785 bundle digest、双服务pin原子安装、正常轮换、紧急撤销、旧key防重激活、root-set双阈值迁移、trusted UTC有效期和SQLite事件registry；42项专项测试与全库CI通过，非生产验证。",
   "primary_chapter": "CH17",
   "related_chapters": [
     "CH17"
@@ -35,7 +35,7 @@
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-12-01T23:42:00+08:00",
-  "updated_at": "2026-12-01T23:58:00+08:00",
+  "updated_at": "2026-12-02T00:10:00+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -53,18 +53,22 @@
     "independent_failure_domain_deployed": false,
     "production_pki": false,
     "production_anti_rollback": false,
-    "unit_test_count": 39,
-    "ci_run_id": 46680930690,
-    "ci_head_sha": "6bf8f5b6deeea1b01b3d9adfc25ea4c54ae960f3",
-    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46680930690",
+    "unit_test_count": 42,
+    "ci_run_id": 46682301487,
+    "ci_head_sha": "24348192afdfa1d4f0b959996b798030105efdc8",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46682301487",
     "ci_status": "completed/success",
-    "repository_test_count": 1598,
+    "repository_test_count": 1601,
     "repository_test_skipped": 41,
     "ch17_offline_simulated": 30,
     "ch17_offline_failed": 0,
     "strict_knowledge_lint": "PASS_0_ERRORS",
     "knowledge_quality": "PASS_0_ERRORS_5_WARNINGS",
-    "otr_private_keys_stored_in_registry": false
+    "otr_private_keys_stored_in_registry": false,
+    "ch12_resource_job": "completed/success",
+    "bootstrap_requires_zero_previous_digest": true,
+    "dual_service_ids_and_public_keys_distinct": true,
+    "runtime_active_pins_require_trusted_utc": true
   },
-  "notes": "客户端OTR TrustRootPinSet必须经独立out-of-band渠道预置；OTR私钥由离线人员/设备持有，不进入仓库或registry。SQLite保存公钥pin、签名bundle/transition和事件digest。共同回滚registry与唯一bootstrap root set仍需要更高层独立恢复根；未部署生产PKI、WORM、TPM/HSM/KMS或独立管理员/硬件故障域。"
+  "notes": "仅local-only SQLite/reference verifier；OTR私钥不由实现接收或存储。Bootstrap强制zero previous digest，双服务service ID/Ed25519公钥指纹分离；运行时active pins需要显式trusted UTC并拒绝expired/not-yet-valid bundle。两个本地服务/数据库不是独立故障域；OTR quorum与唯一bootstrap root set共同回滚仍需更高层独立恢复根。"
 }

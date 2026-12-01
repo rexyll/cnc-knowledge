@@ -249,7 +249,7 @@
 - **验收资源：** 新增专题`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-pin-bundle.md`、ETTB-001～ETTB-022矩阵`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-pin-bundle-v1.csv`、KNOW-000071、ASSET-000135与REL-000243；更新CH17 README、资源README/ASSET-INDEX及ENTITY-REGISTRY。
 - **安全边界：** OTR成员私钥不得入库或进入仓库；客户端必须经独立out-of-band介质预置OTR root set。OTR quorum与唯一bootstrap pin共同失陷时，需要更高层人工/独立介质恢复根。两个本地服务或SQLite文件不构成独立故障域。
 - **TaskPlan提交：** `4f3d6c672f1cb88b4b98137392e545b5a4fe8851`；见CH17 TaskPlan 6.18。
-- **状态：** IN_PROGRESS；协议专题和矩阵已建立，22项场景均NOT_RUN，下一步实现本地OTR verifier与TrustPinBundle registry。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；实现、42项专项测试与22项ETTB场景逐项映射均已完成。
 
 
 ## Round132-TAI-27 — Offline Trust Root / Dual-Service TrustPinBundle实施与本地合成验收完成
@@ -260,9 +260,13 @@
 - **轮换/撤销：** NORMAL_ROTATION要求service trust revision单调增加；EMERGENCY_REVOCATION可不要求旧service key交叉签名，但必须由当前OTR quorum阈值批准；被撤销/退役的service identity/key/epoch不能重新激活。RootSetTransition必须递增revision、sequence和前驱digest，并禁止降低OTR threshold。
 - **Registry强化：** SQLite采用WAL/FULL synchronous/foreign keys/busy timeout/BEGIN IMMEDIATE；bundle和root transition统一串入append-only digest事件链，exact replay返回REPLAYED且不增加event；bootstrap root/scope配置行设置不可变触发器，配置缺失但存在事件历史时fail-closed。每次读取/重启重验事件、签名和前驱链。
 - **OTR密钥边界：** 实现只接受OTR公钥pin，不接收或存储OTR私钥。测试fixture私钥仅在测试进程中生成；registry只存公开root pin、bundle/transition签名和摘要。
-- **专项测试：** \`tests/test_spare_parts_provider_grant_floor_witness_external_trust_pin_bundle.py\`共39项专项测试；ETTB-001～ETTB-022共22项场景全部映射至具体测试方法。覆盖OTR bootstrap threshold、重复/未知签名者、签名和canonical body篡改、双service role/scope、normal/emergency rotation、revocation anti-reactivation、trusted UTC、双阈值root rotation、threshold downgrade、old root quorum compromise boundary、SQLite重启/篡改/并发/重放及common snapshot rollback盲区。
-- **最终CI：** [Knowledge Quality Run 46680930690](https://github.com/rexyll/cnc-knowledge/actions/runs/46680930690)，head \`6bf8f5b6deeea1b01b3d9adfc25ea4c54ae960f3\`；两个必需Job均completed/success；全库1598 tests / 41 skipped；CH12数值资源Job success；知识结构/数据质量0 errors / 5 warnings；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
+- **专项测试：** \`tests/test_spare_parts_provider_grant_floor_witness_external_trust_pin_bundle.py\`共42项专项测试；ETTB-001～ETTB-022共22项场景全部映射至具体测试方法。覆盖OTR bootstrap threshold、重复/未知签名者、签名和canonical body篡改、双service role/scope、normal/emergency rotation、revocation anti-reactivation、trusted UTC、双阈值root rotation、threshold downgrade、old root quorum compromise boundary、SQLite重启/篡改/并发/重放及common snapshot rollback盲区。
+- **最终CI：** [Knowledge Quality Run 46682301487](https://github.com/rexyll/cnc-knowledge/actions/runs/46682301487)，head \`24348192afdfa1d4f0b959996b798030105efdc8\`；两个必需Job均completed/success；全库1601 tests / 41 skipped；CH12数值资源Job success；知识结构/数据质量0 errors / 5 warnings；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
 - **资源与实体：** 新增专题\`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-pin-bundle.md\`、矩阵\`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-pin-bundle-v1.csv\`、KNOW-000071、ASSET-000135与REL-000243；更新CH17 README、资源README/ASSET-INDEX、ENTITY-REGISTRY和CH17 TaskPlan 6.18。
-- **中间失败透明记录：** 最初Round132测试CI有两项fixture问题：bootstrap root mismatch断言包在错误调用位置；并发测试误用同一bundle，实际验证了idempotent replay而不是不同候选的CAS竞争。修正后改为初始化时捕获bootstrap mismatch，并让两个不同合法候选同时竞争同一head。后续新增threshold downgrade、OTR compromise、exact replay和bootstrap config missing边界测试，最终Run 46680930690通过。失败/取消运行不计为验收通过。
+- **中间失败透明记录：** 最初Round132测试CI有两项fixture问题：bootstrap root mismatch断言包在错误调用位置；并发测试误用同一bundle，实际验证了idempotent replay而不是不同候选的CAS竞争。修正后改为初始化时捕获bootstrap mismatch，并让两个不同合法候选同时竞争同一head。后续新增threshold downgrade、OTR compromise、exact replay和bootstrap config missing边界测试，最终Run 46682301487通过。失败/取消运行不计为验收通过。
 - **生产差距：** OTR成员私钥离线分持、实际多管理员/设备/硬件故障域、独立可信UTC源、WORM、TPM/HSM/KMS、生产PKI、远端OTR quorum和恢复介质未部署。SQLite registry与唯一bootstrap root set共同回滚仍需更高层独立恢复根；未接入Production Unified schema-v2，无机床业务写操作。
 - **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+- **最终安全补强：** BOOTSTRAP verifier强制sequence=1与zero previous digest；Root-of-Roots与External Floor Authority service ID及Ed25519 public-key fingerprint必须互异；新增get_active_service_pins(trusted_now_utc)，过期/未生效bundle无法作为runtime active pins返回，历史状态仍可审计。
+- **42项专项测试：** 新增bootstrap零前驱、双服务ID/密钥分离、运行时过期pin拒绝3项测试；修正测试fixture重复keyword后，最终全库CI通过。
+- **最终CI：** [Knowledge Quality Run 46682301487](https://github.com/rexyll/cnc-knowledge/actions/runs/46682301487)，head 24348192afdfa1d4f0b959996b798030105efdc8；两个必需Job均completed/success；全库1601 tests / 41 skipped；CH12数值资源Job成功；知识结构/数据质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
