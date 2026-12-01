@@ -39,6 +39,7 @@ from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_service impo
     RootOfRootsIntegrityError,
     RootOfRootsRollback,
     RootOfRootsTrustPin,
+    RootOfRootsUnavailable,
     root_of_roots_request_digest,
     verify_root_of_roots_receipt,
 )
@@ -497,6 +498,7 @@ class SQLiteRootOfRootsServiceTests(RootOfRootsServiceTests):
         service_id=SERVICE_ID,
         service_key=None,
         membership=None,
+        timeout=15.0,
     ):
         return SQLiteRootOfRootsService(
             database,
@@ -507,6 +509,7 @@ class SQLiteRootOfRootsServiceTests(RootOfRootsServiceTests):
             trust_revision=TRUST_REVISION,
             signing_key=service_key or self.service_key,
             membership=membership or self.membership,
+            timeout=timeout,
         )
 
     def _make_service(self, snapshot=None):
@@ -713,6 +716,246 @@ class SQLiteRootOfRootsServiceTests(RootOfRootsServiceTests):
                 expected_namespace_id=NAMESPACE,
                 expected_namespace_generation=GENERATION,
             )
+
+
+    def test_all_four_compare_and_swap_fields_are_enforced(self):
+        self._ensure_certificate_2()
+        invalid_values = {
+            "expected_external_sequence": 0,
+            "expected_record_digest": "f" * 64,
+            "expected_checkpoint_position": 0,
+            "expected_checkpoint_digest": "e" * 64,
+        }
+        for index, (field, value) in enumerate(invalid_values.items(), 1):
+            with self.subTest(field=field):
+                request = self._advance_request(
+                    f"sqlite-cas-field-{field}",
+                    f"{index:x}" * 64,
+                )
+                request[field] = value
+                with self.assertRaises(RootOfRootsConflict):
+                    self.service.advance_cas(request)
+
+    def test_namespace_generation_is_bound_to_quorum_certificate(self):
+        self._ensure_certificate_2()
+        request = self._advance_request(
+            "sqlite-generation-drift", "9" * 64
+        )
+        request["namespace_generation"] = "attacker-generation"
+        with self.assertRaisesRegex(RootOfRootsIntegrityError, "namespace/generation"):
+            self.service.advance_cas(request)
+
+    def test_deleted_prefix_record_creates_a_rejected_chain_gap(self):
+        self._ensure_certificate_2()
+        request = self._advance_request(
+            "sqlite-chain-gap-advance", "a" * 64
+        )
+        self.service.advance_cas(request)
+        db = sqlite3.connect(self.main_database)
+        try:
+            db.execute("PRAGMA foreign_keys=OFF")
+            db.execute(
+                """DELETE FROM root_of_roots_records
+                WHERE witness_id=? AND namespace_id=? AND external_sequence=1""",
+                (WITNESS, NAMESPACE),
+            )
+            db.commit()
+        finally:
+            db.close()
+        with self.assertRaisesRegex(RootOfRootsIntegrityError, "RECORD_ROW_MISMATCH"):
+            self._new_sqlite_service(self.main_database)
+
+    def test_sqlite_writer_lock_expires_as_unavailable_without_partial_commit(self):
+        self._ensure_certificate_2()
+        request = self._advance_request(
+            "sqlite-writer-lock-timeout", "b" * 64
+        )
+        short_timeout = self._new_sqlite_service(
+            self.main_database, timeout=0.05
+        )
+        lock = sqlite3.connect(self.main_database, isolation_level=None)
+        try:
+            lock.execute("BEGIN IMMEDIATE")
+            with self.assertRaisesRegex(RootOfRootsUnavailable, "SQLITE_UNAVAILABLE"):
+                short_timeout.advance_cas(request)
+        finally:
+            if lock.in_transaction:
+                lock.execute("ROLLBACK")
+            lock.close()
+        head = short_timeout.get_head(WITNESS, NAMESPACE, "c" * 64)
+        verified = verify_root_of_roots_receipt(
+            head,
+            self.pin,
+            self.floor_1,
+            expected_nonce="c" * 64,
+            expected_operation="GET_HEAD",
+            expected_witness_id=WITNESS,
+            expected_namespace_id=NAMESPACE,
+            expected_namespace_generation=GENERATION,
+        )
+        self.assertEqual(verified.external_sequence, 1)
+
+    def test_sqlite_backend_is_injected_into_mtls_gateway_for_four_operations_and_restart(self):
+        from test_spare_parts_provider_grant_floor_witness_root_of_roots_mtls_http import (
+            _make_ca,
+            _make_leaf,
+            _write_pair,
+        )
+        from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_mtls_http import (
+            HTTPSRootOfRootsTransport,
+            RootOfRootsHTTPNamespace,
+            create_root_of_roots_mtls_http_server,
+        )
+        from scripts.spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_durable_trust_registry import (
+            SQLiteRemoteWitnessTrustRegistry,
+        )
+        from scripts.spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_mtls_identity import (
+            create_remote_witness_mtls_server_context,
+        )
+
+        tls_dir = self.directory / "sqlite-gateway"
+        tls_dir.mkdir(parents=True, exist_ok=True)
+        ca_key, ca_cert = _make_ca()
+        server_key, server_cert = _make_leaf(
+            ca_key, ca_cert, "round130-localhost", server=True
+        )
+        client_key, client_cert = _make_leaf(
+            ca_key, ca_cert, "round130-sqlite-client"
+        )
+        server_cert_path, server_key_path = _write_pair(
+            tls_dir, "server", server_key, server_cert
+        )
+        client_cert_path, client_key_path = _write_pair(
+            tls_dir, "client", client_key, client_cert
+        )
+        ca_path = tls_dir / "ca.pem"
+        ca_path.write_bytes(ca_cert.public_bytes(serialization.Encoding.PEM))
+
+        registry = SQLiteRemoteWitnessTrustRegistry(
+            tls_dir / "trust-registry.sqlite3",
+            admin_principal_ids={"round130-admin"},
+        )
+        registry.register_certificate(
+            client_cert.public_bytes(serialization.Encoding.DER),
+            principal_id="round130-client",
+            witness_ids={WITNESS},
+            namespace_ids={"root-of-roots-round130"},
+            operations={"INITIALIZE", "ADVANCE_CAS", "GET_HEAD", "GET_REQUEST"},
+            actor_principal_id="round130-admin",
+            expected_trust_revision=registry.trust_revision,
+            request_id="round130-register-sqlite-client",
+        )
+        namespace = RootOfRootsHTTPNamespace(
+            WITNESS,
+            NAMESPACE,
+            GENERATION,
+            "root-of-roots-round130",
+        )
+        database = tls_dir / "root-of-roots.sqlite3"
+        service = self._new_sqlite_service(database)
+        server_context = create_remote_witness_mtls_server_context(
+            server_certfile=str(server_cert_path),
+            server_keyfile=str(server_key_path),
+            client_ca_file=str(ca_path),
+        )
+        server = create_root_of_roots_mtls_http_server(
+            ("127.0.0.1", 0),
+            namespace=namespace,
+            service=service,
+            trust_registry=registry,
+            server_ssl_context=server_context,
+        )
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            transport = HTTPSRootOfRootsTransport(
+                f"https://127.0.0.1:{server.server_port}",
+                namespace=namespace,
+                ca_file=str(ca_path),
+                client_certfile=str(client_cert_path),
+                client_keyfile=str(client_key_path),
+                timeout=3,
+            )
+
+            initialized = transport.initialize(self.request_1)
+            self.assertEqual(initialized, service.initialize(self.request_1))
+            self._verify_mutation(initialized, self.request_1, self.floor_zero)
+
+            self._ensure_certificate_2()
+            request_2 = self._advance_request(
+                "sqlite-mtls-gateway-advance", "d" * 64
+            )
+            committed = transport.advance_cas(request_2)
+            verified_commit = self._verify_mutation(
+                committed, request_2, self.floor_1
+            )
+            self.assertEqual(verified_commit.outcome, "COMMITTED")
+            floor_2 = RootOfRootsExternalFloor.from_record(committed["record"])
+
+            head_receipt = transport.get_head(
+                WITNESS, NAMESPACE, "e" * 64
+            )
+            verified_head = verify_root_of_roots_receipt(
+                head_receipt,
+                self.pin,
+                floor_2,
+                expected_nonce="e" * 64,
+                expected_operation="GET_HEAD",
+                expected_witness_id=WITNESS,
+                expected_namespace_id=NAMESPACE,
+                expected_namespace_generation=GENERATION,
+            )
+            self.assertEqual(
+                verified_head.head_record_digest, floor_2.record_digest
+            )
+
+            request_digest = root_of_roots_request_digest(request_2)
+            request_receipt = transport.get_request(
+                WITNESS,
+                NAMESPACE,
+                request_2["request_id"],
+                request_digest,
+                "f" * 64,
+            )
+            verified_request = verify_root_of_roots_receipt(
+                request_receipt,
+                self.pin,
+                floor_2,
+                expected_nonce="f" * 64,
+                expected_operation="GET_REQUEST",
+                expected_witness_id=WITNESS,
+                expected_namespace_id=NAMESPACE,
+                expected_namespace_generation=GENERATION,
+                expected_request_id=request_2["request_id"],
+                expected_request_digest=request_digest,
+            )
+            self.assertEqual(
+                verified_request.record_digest, floor_2.record_digest
+            )
+
+            restarted_service = self._new_sqlite_service(database)
+            server.service = restarted_service
+            after_restart = transport.get_head(
+                WITNESS, NAMESPACE, "1" * 64
+            )
+            verified_after_restart = verify_root_of_roots_receipt(
+                after_restart,
+                self.pin,
+                floor_2,
+                expected_nonce="1" * 64,
+                expected_operation="GET_HEAD",
+                expected_witness_id=WITNESS,
+                expected_namespace_id=NAMESPACE,
+                expected_namespace_generation=GENERATION,
+            )
+            self.assertEqual(
+                verified_after_restart.head_record_digest,
+                floor_2.record_digest,
+            )
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=3)
 
 
 if __name__ == "__main__":
