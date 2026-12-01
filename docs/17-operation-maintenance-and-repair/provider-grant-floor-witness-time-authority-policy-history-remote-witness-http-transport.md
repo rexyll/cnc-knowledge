@@ -44,3 +44,11 @@ Wire response固定为 `receipt_envelope_b64` 与 `record` 两字段；adapter�
 OpenAPI定义mutualTLS security scheme，且所有operations默认强制该scheme。任何请求schema均不包含`principal_id`。本地测试使用127.0.0.1 ThreadingHTTPServer作为wire harness，身份由测试服务端固定映射；该测试不证明真实TLS握手、证书撤销、RBAC或跨主机Root一致性。
 
 **明确非目标：** 未实现HTTP服务端、生产mTLS Gateway、Root Quorum、独立Continuity Anchor、WORM、HSM/KMS或跨故障域部署。不得将本轮标记为生产上线/生产防回滚。
+
+
+## CI验收结果
+
+- 最终测试提交：`ae518481ce8c2e0f0f9e4eb12c6f75dd7c38d5c2`；[Knowledge Quality Run 46551444337](https://github.com/rexyll/cnc-knowledge/actions/runs/46551444337)两个必需Job均completed/success。
+- TAIRHT-001～TAIRHT-012共12项专项测试通过；全库1354 tests / 40 skipped；CH12数值资源测试143/143。
+- Knowledge structure/data quality PASS（0 errors、5 warnings）；strict knowledge lint PASS（0 errors）；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- 本轮仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。测试通过loopback HTTP harness执行；未配置或验证真实客户端/服务端mTLS握手、证书撤销、RBAC、远端Root quorum、独立Continuity或生产灾备。

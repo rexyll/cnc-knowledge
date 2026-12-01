@@ -2146,3 +2146,14 @@
 - **故障处理：** 网络断开、超时、5xx、重定向、超大/损坏POST响应均转为unknown outcome并按原Request ID查询；409冲突不重试。
 - **文档/资源：** OpenAPI JSON存入resouces/17；HTTP映射、安全边界与失败语义存入CH17专题；矩阵ASSET-000125 / TAIRHT-001～012。
 - **验收门槛：** HTTP wire单测、全库测试、CH12与CH17必需CI通过；仅可标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。未部署真实mTLS Gateway或远端Root/Continuity服务。
+
+
+### Round122-TAI-17 — 最终验收记录
+
+- **最终测试提交：** `ae518481ce8c2e0f0f9e4eb12c6f75dd7c38d5c2`；实现提交 `95d0e3c0d45a0f73063f3e838f754ace08062fc1`；HTTP path修复 `8fb1cec6b842f7538144e5ba59077e17b8ff0109`。
+- **CI：** [Knowledge Quality Run 46551444337](https://github.com/rexyll/cnc-knowledge/actions/runs/46551444337)两个必需Job均completed/success。
+- **专项测试：** TAIRHT-001～TAIRHT-012共12项全部通过（HTTP/mTLS配置约束、loopback限制、wire roundtrip、principal不出站、lost/invalid/oversize POST恢复、409映射、Continuity不可用、redirect拒绝、schema拒绝、OpenAPI mutualTLS）。
+- **全库：** 1354 tests / 40 skipped；CH12 143/143；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **质量：** Knowledge structure/data quality PASS（0 errors、5 warnings）；strict knowledge lint PASS（0 errors：22 chapters、229 Markdown、744 internal links、262 entities、240 relationships、428 sources、837 chapter source citations）。
+- **边界：** 仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。测试使用loopback HTTP server，不证明真实mTLS握手、证书撤销、RBAC、远端Root Quorum、独立Continuity、WORM/HSM或跨主机线性一致性。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

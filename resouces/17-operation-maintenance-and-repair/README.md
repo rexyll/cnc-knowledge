@@ -935,3 +935,6 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - [TAIRHT-001～TAIRHT-012](./provider-grant-floor-witness-time-authority-policy-history-remote-witness-http-transport-v1.csv)：TLS配置、loopback HTTP边界、wire roundtrip、身份不伪造、lost POST、schema/响应限制、409/503和重定向。
 - HTTP adapter：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_http_transport.py`。
 - 当前状态：PROPOSED_NOT_APPROVED / NOT_RUN；测试harness仅loopback HTTP，不等于真实mTLS或远端Root/Continuity服务。
+
+
+**ASSET-000125最终验收：** [Knowledge Quality Run 46551444337](https://github.com/rexyll/cnc-knowledge/actions/runs/46551444337)两个必需Job成功；TAIRHT-001～012共12项专项测试通过，全库1354 tests / 40 skipped，CH12 143 tests，CH17离线30/30、failed=0，strict lint 0 errors。OpenAPI JSON与HTTP矩阵全部归档；状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。loopback HTTP测试未验证真实mTLS或生产独立故障域。

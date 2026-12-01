@@ -20,4 +20,4 @@
 
 - [2026-12-01](TaskHistory-2026-12-01.md)：Round 121 Remote Witness API契约与客户端协议参考切片及CI验收。
 
-- [2026-12-01](TaskHistory-2026-12-01.md)：Round 122 Remote Witness HTTP Transport与OpenAPI v1（进行中）。
+- [2026-12-01](TaskHistory-2026-12-01.md)：Round 122 Remote Witness HTTP Transport与OpenAPI v1及CI验收。

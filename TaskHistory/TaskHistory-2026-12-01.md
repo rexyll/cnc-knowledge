@@ -48,3 +48,15 @@
 - **身份约束：** HTTP adapter不发送principal_id；生产Gateway必须由mTLS peer certificate映射principal。Loopback HTTP测试只验证wire适配，不证明真实mTLS。
 - **安全边界：** 未实现服务端、Root Quorum、独立Continuity、WORM、HSM/KMS或生产部署；CI通过后只标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **状态：** IN_PROGRESS；专项测试与Knowledge Quality CI待验收。
+
+
+### Round122-TAI-17 — 最终验收补充
+
+- **测试提交：** `ae518481ce8c2e0f0f9e4eb12c6f75dd7c38d5c2`；Round122实现 `95d0e3c0d45a0f73063f3e838f754ace08062fc1`；修复重复URL拼接 `8fb1cec6b842f7538144e5ba59077e17b8ff0109`。
+- **CI：** [Knowledge Quality Run 46551444337](https://github.com/rexyll/cnc-knowledge/actions/runs/46551444337)两个必需Job均completed/success，最终head SHA与测试提交一致。
+- **专项测试：** TAIRHT-001～TAIRHT-012全部通过。首轮CI发现namespace helper重复拼接base URL，修复后重新验收；另补充重定向拒绝、响应大小上限、GET schema无效等负向测试，避免只登记未验证的矩阵场景。
+- **全库测试：** 1354 tests / 40 skipped。CH12数值资源测试143/143。
+- **质量检查：** 知识结构/数据质量0 errors、5 warnings；strict lint 0 errors（22 chapters、229 Markdown、744 links、262 entities、240 relationships、428 sources、837 chapter source citations）；CH17离线30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **矩阵：** ASSET-000125 / TAIRHT-001～TAIRHT-012均标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **安全边界：** HTTP wire harness仅loopback；HTTPS要求client certificate并由SSLContext加载，但未运行真实mTLS服务端。未部署Root Quorum、独立Continuity、WORM、HSM/KMS、RBAC或跨故障域灾备。
+- **完成结论：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
