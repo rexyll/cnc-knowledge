@@ -22,4 +22,4 @@
 
 - [2026-12-01](TaskHistory-2026-12-01.md)：Round 122 Remote Witness HTTP Transport与OpenAPI v1及CI验收。
 
-- [2026-12-01](TaskHistory-2026-12-01.md)：Round 123 Remote Witness mTLS身份映射与Namespace RBAC参考实现（进行中）。
+- [2026-12-01](TaskHistory-2026-12-01.md)：Round 123 Remote Witness mTLS身份映射与Namespace RBAC参考实现及CI验收。

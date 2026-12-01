@@ -43,3 +43,11 @@ Round122的HTTP客户端能装载client certificate，但没有Gateway实现从T
 - 故意把客户端的本地principal配置成不同名称，服务器仍只能得到证书fingerprint映射的principal。
 
 **限制：** 测试CA、证书与私钥仅在临时目录生成并在测试结束时删除；本轮trust snapshot是内存参考快照，不是持久化Trust Registry。未实现CRL/OCSP自动刷新、短期证书签发、KMS/HSM、SPIFFE工作负载身份、生产API Gateway部署、Root/Continuity跨故障域或生产审批。测试通过只属于LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## CI验收结果
+
+- 最终测试提交：`ae014eebdeef8cdf34d6a83a22be18b58c453a3c`；[Knowledge Quality Run 46553638106](https://github.com/rexyll/cnc-knowledge/actions/runs/46553638106)两个必需Job均completed/success。
+- TAIRMT-001～TAIRMT-012全部矩阵场景覆盖并通过，涉及真实TLS握手、peer fingerprint principal mapping、未知/撤销/不受信客户端、namespace和operation授权，以及端到端Remote Witness receipt。
+- 全库1364 tests / 40 skipped；CH12 143/143；CH17离线30/30、failed=0；知识结构/数据质量0 errors/5 warnings；strict knowledge lint 0 errors。
+- 结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。临时CA和内存trust snapshot没有验证生产PKI、动态撤销、HSM/KMS、独立管理域或生产Gateway。

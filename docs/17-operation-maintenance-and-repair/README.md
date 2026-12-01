@@ -1180,3 +1180,6 @@ Round119外部审计签名检查点本地参考切片已通过Run 46437079901：
 ### Round123-TAI-18 — Remote Witness mTLS Peer Identity Mapping 与 Namespace RBAC
 
 新增 [mTLS Gateway身份映射专题](./provider-grant-floor-witness-time-authority-policy-history-remote-witness-mtls-identity.md) 与 [TAIRMT-001～TAIRMT-012矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-remote-witness-mtls-identity-v1.csv)。使用TLS peer certificate DER fingerprint映射principal，并实施Witness/namespace/operation allowlist；未认证证书和越权operation在进入业务处理前拒绝。当前为临时测试CA与内存trust snapshot参考实现，未部署生产Gateway。
+
+
+**Round123-TAI-18最终CI验收：** [Knowledge Quality Run 46553638106](https://github.com/rexyll/cnc-knowledge/actions/runs/46553638106)最终测试提交为 `ae014eebdeef8cdf34d6a83a22be18b58c453a3c`，两个必需Job成功；TAIRMT-001～012共12项矩阵场景覆盖并通过；全库1364 tests / 40 skipped，CH12 143/143，CH17离线30/30，结构/数据质量0 errors/5 warnings，严格校验0 errors。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；内存trust snapshot不等于生产PKI/Trust Registry。

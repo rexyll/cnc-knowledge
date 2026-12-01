@@ -72,3 +72,15 @@
 - **交付：** mTLS身份映射模块、10项以上专项测试、TAIRMT-001～TAIRMT-012矩阵、CH17专题及资源登记。
 - **边界：** trust snapshot仅为内存参考快照；测试CA/私钥仅存临时目录。无CRL/OCSP动态刷新、SPIFFE、KMS/HSM、生产Trust Registry、生产Gateway、Root/Continuity跨故障域。
 - **状态：** IN_PROGRESS；专项测试与Knowledge Quality CI待验收。
+
+
+### Round123-TAI-18 — 最终验收补充
+
+- **实现提交：** `b66dfd028799a3b62b4b30722f2853f618c03373`；指纹正则修复 `83594882c33cda1ccca51e3697bde620a8ecd143`；TLS测试server shutdown修复 `0b5acebae5bdbb09aa36cca1020edcb917e7cba8`；reader只读状态断言修复 `ae014eebdeef8cdf34d6a83a22be18b58c453a3c`。
+- **CI：** [Knowledge Quality Run 46553638106](https://github.com/rexyll/cnc-knowledge/actions/runs/46553638106)最终head SHA与reader测试修复提交一致；两个必需Job均completed/success。
+- **专项测试：** TAIRMT-001～TAIRMT-012全部矩阵场景覆盖并通过，使用10个专项测试方法组合验证。首轮CI发现fingerprint regex双重转义，随后修复；第二轮暴露TLS失败握手后server循环accept导致shutdown无法结束，改为将握手OSError交回socketserver请求循环；第三轮reader用例去掉“共享backend初始为空”的错误假设，改为验证AdvanceCAS拒绝后head保持不变。
+- **全库测试：** 1364 tests / 40 skipped；CH12 143/143。
+- **质量检查：** 结构/数据质量0 errors、5 warnings；strict lint 0 errors（22 chapters、230 Markdown、748 links、262 entities、240 relationships、428 sources、837 chapter source citations）；CH17离线30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **矩阵：** ASSET-000126 / TAIRMT-001～TAIRMT-012全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **边界：** 临时CA与私钥只在测试临时目录；trust snapshot为内存参考实现；无CRL/OCSP动态撤销、SPIFFE、HSM/KMS、生产Trust Registry、生产Gateway、Root Quorum或独立Continuity故障域。
+- **完成结论：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

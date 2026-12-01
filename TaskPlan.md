@@ -2168,3 +2168,15 @@
 - **安全限制：** 本轮trust snapshot为内存参考实现，不是生产Trust Registry；未实现CRL/OCSP、SPIFFE、KMS/HSM、远端quorum、独立Continuity或生产部署。
 - **交付文档：** CH17 mTLS身份映射专题、TAIRMT-001～012矩阵、ASSET-000126和TaskHistory。
 - **验收门槛：** 全部mTLS专项测试、全库测试、严格知识校验、CH12/CH17 CI通过后标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+### Round123-TAI-18 — 最终验收记录
+
+- **最终测试提交：** `ae014eebdeef8cdf34d6a83a22be18b58c453a3c`；初始实现 `b66dfd028799a3b62b4b30722f2853f618c03373`；mTLS regex修复 `83594882c33cda1ccca51e3697bde620a8ecd143`；TLS测试服务器关闭修复 `0b5acebae5bdbb09aa36cca1020edcb917e7cba8`。
+- **CI：** [Knowledge Quality Run 46553638106](https://github.com/rexyll/cnc-knowledge/actions/runs/46553638106)两个必需Job均completed/success。
+- **专项测试：** TAIRMT-001～TAIRMT-012共12项矩阵场景全部覆盖并通过；10个专项测试方法组合覆盖有效peer证书、无证书、错误CA、未知/撤销证书、namespace scope、reader写拒绝、bad DER、重复fingerprint、服务端CA校验、端到端GetHead/AdvanceCAS/receipt及principal不伪造。
+- **全库：** 1364 tests / 40 skipped；CH12 143/143；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **质量：** Knowledge structure/data quality PASS（0 errors、5 warnings）；strict knowledge lint PASS（0 errors：22 chapters、230 Markdown、748 internal links、262 entities、240 relationships、428 sources、837 chapter source citations）。
+- **边界：** 仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。测试使用临时测试CA与本机TLS服务器；Trust Snapshot仍为内存模型，未实现CRL/OCSP动态刷新、SPIFFE、KMS/HSM、生产Trust Registry或生产Gateway。
+- **CI维护：** 为清理被TLS server shutdown测试死锁占用的旧运行，曾短暂启用main run superseding；本次归档恢复原串行策略 `cancel-in-progress: false`，保留 `timeout-minutes: 15` 作为质量Job时限保护。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

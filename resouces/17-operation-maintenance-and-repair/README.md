@@ -946,3 +946,6 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套模块：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_mtls_identity.py`。
 - 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-remote-witness-mtls-identity.md`。
 - 当前状态：PROPOSED_NOT_APPROVED / NOT_RUN；仅临时测试CA与内存trust snapshot参考实现，非生产PKI/Trust Registry。
+
+
+**ASSET-000126最终验收：** [Knowledge Quality Run 46553638106](https://github.com/rexyll/cnc-knowledge/actions/runs/46553638106)两个必需Job成功；mTLS专项集成、全库1364 tests / 40 skipped、CH12 143/143、CH17离线模拟30/30、strict lint 0 errors。TAIRMT矩阵12个场景均标记为LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；测试使用临时CA，不构成生产PKI或动态证书撤销验证。

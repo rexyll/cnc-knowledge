@@ -287,3 +287,6 @@
 
 
 | provider-grant-floor-witness-time-authority-policy-history-remote-witness-mtls-identity-v1.csv | Remote Witness mTLS身份映射与Namespace RBAC测试矩阵 / ASSET-000126 | 项目原创本地合成TLS集成测试 | 2026-12-01 | 临时测试CA、测试证书和内存principal映射；非生产PKI | CH17 / Round123-TAI-18 / KNOW-000063 | TAIRMT-001～TAIRMT-012覆盖client cert握手、peer DER identity mapping、revocation、namespace/operation RBAC和Round122/121端到端receipt；CI前PROPOSED_NOT_APPROVED / NOT_RUN。 |
+
+
+| provider-grant-floor-witness-time-authority-policy-history-remote-witness-mtls-identity-v1.csv | Remote Witness mTLS身份映射与Namespace RBAC测试矩阵 / ASSET-000126 | 项目原创本地TLS集成测试 | 2026-12-01 | 临时测试CA、证书和内存principal映射；非生产PKI | CH17 / Round123-TAI-18 / KNOW-000063 | TAIRMT-001～TAIRMT-012全部矩阵场景通过Knowledge Quality Run 46553638106 / commit ae014eebdeef8cdf34d6a83a22be18b58c453a3c；全库1364 tests/40 skipped，CH12 143，CH17离线30/30，结构/数据质量0 errors/5 warnings，strict lint 0 errors。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。 |
