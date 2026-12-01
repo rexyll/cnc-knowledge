@@ -182,9 +182,10 @@ class DurableRemoteWitnessTrustRegistryTests(unittest.TestCase):
         self.assertEqual(self.registry.trust_revision, 2)
 
     def test_rotation_allows_bounded_overlap_then_revokes_old_certificate(self):
-        self._register()
+        registered = self._register()
+        old_fingerprint = registered.certificate_sha256
         rotated = self.registry.rotate_certificate(
-            self.registry.snapshot().bindings[0].certificate_sha256,
+            old_fingerprint,
             self.cert_b,
             actor_principal_id="trust-admin",
             expected_trust_revision=2,
@@ -195,7 +196,6 @@ class DurableRemoteWitnessTrustRegistryTests(unittest.TestCase):
         self.assertEqual(self._authenticate().principal_id, "remote-client-A")
         new_principal = self._authenticate(self.cert_b)
         self.assertEqual(new_principal.principal_id, "remote-client-A")
-        old_fingerprint = self.registry.snapshot().bindings[0].certificate_sha256
         self.assertEqual(self.registry.get_binding_status(old_fingerprint), "ACTIVE")
         finalized = self.registry.finalize_rotation(
             old_fingerprint,
@@ -337,6 +337,7 @@ class DurableRemoteWitnessTrustRegistryTests(unittest.TestCase):
             ))
             with self.assertRaisesRegex(RemoteWitnessMtlsAuthenticationError, error):
                 self._authenticate(now=now, status_provider=provider)
+        self.registry.status_cache.invalidate(fingerprint)
         with self.assertRaisesRegex(RemoteWitnessMtlsAuthenticationError, "CERTIFICATE_STATUS_UNAVAILABLE"):
             self._authenticate(
                 now=now,
