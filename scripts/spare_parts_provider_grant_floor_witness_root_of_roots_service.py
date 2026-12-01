@@ -158,6 +158,18 @@ class VerifiedRootOfRootsReceipt:
     request_digest: str | None
 
 
+@dataclass(frozen=True)
+class VerifiedRootOfRootsRecordReceipt:
+    """Verified sequence-addressed historical record and the signed current service head."""
+
+    witness_id: str
+    namespace_id: str
+    namespace_generation: str
+    external_sequence: int
+    record: Mapping[str, Any]
+    head: Mapping[str, Any]
+
+
 class RootOfRootsService(Protocol):
     """Transport-neutral API expected from an independent production service."""
 
@@ -167,6 +179,9 @@ class RootOfRootsService(Protocol):
     def get_request(
         self, witness_id: str, namespace_id: str, request_id: str,
         request_digest: str, nonce: str,
+    ) -> dict[str, Any]: ...
+    def get_record(
+        self, witness_id: str, namespace_id: str, external_sequence: int, nonce: str
     ) -> dict[str, Any]: ...
     def get_record(
         self, witness_id: str, namespace_id: str, external_sequence: int, nonce: str
@@ -354,7 +369,7 @@ def _normalise_receipt_body(value: Any) -> dict[str, Any]:
     if receipt["request_digest"] is not None:
         _digest(receipt["request_digest"], "request_digest")
     _nonce(receipt["nonce"])
-    if receipt["outcome"] not in {"COMMITTED", "HEAD", "NOT_FOUND", "NOT_INITIALIZED"}:
+    if receipt["outcome"] not in {"COMMITTED", "HEAD", "NOT_FOUND", "NOT_INITIALIZED", "RECORD"}:
         raise RootOfRootsIntegrityError("unsupported Root-of-Roots receipt outcome")
     for field in ("record", "head"):
         if receipt[field] is not None:
@@ -675,6 +690,43 @@ def _validate_external_head(
         raise RootOfRootsRollback("ROOT_OF_ROOTS_RESPONSE_SKIPS_EXTERNAL_FLOOR")
 
 
+def _validate_external_head_not_below_floor(
+    head: Mapping[str, Any] | None,
+    floor: RootOfRootsExternalFloor,
+    pin: RootOfRootsTrustPin,
+    witness_id: str,
+    namespace_id: str,
+    namespace_generation: str,
+) -> None:
+    """Validate a current head while allowing it to be ahead of the local floor.
+
+    This is used only by a signed GET_HEAD operation followed by sequence-addressed
+    GetRecord calls. The client must verify and advance every intermediate record;
+    this helper does not authorize a floor jump.
+    """
+    if head is None:
+        if floor.external_sequence != 0:
+            raise RootOfRootsRollback("ROOT_OF_ROOTS_HEAD_MISSING_BELOW_EXTERNAL_FLOOR")
+        return
+    record = _normalise_record(head)
+    if (record["service_id"], record["service_epoch"], record["cluster_id"]) != (
+        pin.service_id, pin.service_epoch, pin.cluster_id
+    ):
+        raise RootOfRootsIntegrityError("Root-of-Roots head service identity differs from trust pin")
+    if (record["witness_id"], record["namespace_id"], record["namespace_generation"]) != (
+        witness_id, namespace_id, namespace_generation
+    ):
+        raise RootOfRootsIntegrityError("Root-of-Roots head namespace/generation differs from query")
+    if record["external_sequence"] < floor.external_sequence:
+        raise RootOfRootsRollback("ROOT_OF_ROOTS_RESPONSE_BELOW_EXTERNAL_FLOOR")
+    if record["external_sequence"] == floor.external_sequence and (
+        record["record_digest"] != floor.record_digest
+        or record["checkpoint_position"] != floor.checkpoint_position
+        or record["checkpoint_digest"] != floor.checkpoint_digest
+    ):
+        raise RootOfRootsRollback("ROOT_OF_ROOTS_SAME_SEQUENCE_FORK")
+
+
 def verify_root_of_roots_receipt(
     receipt_value: Mapping[str, Any] | bytes | str,
     pin: RootOfRootsTrustPin,
@@ -687,6 +739,7 @@ def verify_root_of_roots_receipt(
     expected_namespace_generation: str,
     expected_request_id: str | None = None,
     expected_request_digest: str | None = None,
+    allow_head_ahead: bool = False,
 ) -> VerifiedRootOfRootsReceipt:
     """Verify a signed service response against out-of-band identity and floor pins."""
     if isinstance(receipt_value, (bytes, str)):
@@ -732,10 +785,17 @@ def verify_root_of_roots_receipt(
         raise RootOfRootsIntegrityError("Root-of-Roots receipt signature is invalid") from exc
 
     head = body["head"]
-    _validate_external_head(
-        head, floor, pin, body["witness_id"], body["namespace_id"],
-        _identity(expected_namespace_generation, "expected_namespace_generation"),
-    )
+    generation = _identity(expected_namespace_generation, "expected_namespace_generation")
+    if allow_head_ahead:
+        if expected_operation != "GET_HEAD":
+            raise RootOfRootsIntegrityError("allow_head_ahead is valid only for GET_HEAD")
+        _validate_external_head_not_below_floor(
+            head, floor, pin, body["witness_id"], body["namespace_id"], generation
+        )
+    else:
+        _validate_external_head(
+            head, floor, pin, body["witness_id"], body["namespace_id"], generation
+        )
     record = body["record"]
     if body["operation"] in {"INITIALIZE", "ADVANCE_CAS"}:
         if body["outcome"] != "COMMITTED" or record is None or head is None:
@@ -779,6 +839,111 @@ def verify_root_of_roots_receipt(
     )
 
 
+def verify_root_of_roots_record_receipt(
+    receipt_value: Mapping[str, Any] | bytes | str,
+    pin: RootOfRootsTrustPin,
+    floor: RootOfRootsExternalFloor,
+    *,
+    expected_nonce: str,
+    expected_witness_id: str,
+    expected_namespace_id: str,
+    expected_namespace_generation: str,
+    expected_external_sequence: int,
+) -> VerifiedRootOfRootsRecordReceipt:
+    """Verify a signed GetRecord response for exactly the next historical record.
+
+    The service head may be several records ahead. That does not authorize a
+    sequence jump: the target record must be floor+1 and must extend all four
+    floor fields. Callers must repeat this verification for every next sequence.
+    """
+    if isinstance(receipt_value, (bytes, str)):
+        receipt = _decode_object(receipt_value, "Root-of-Roots GetRecord receipt")
+    elif isinstance(receipt_value, Mapping):
+        receipt = dict(receipt_value)
+    else:
+        raise RootOfRootsIntegrityError("Root-of-Roots GetRecord receipt must be an object")
+    if set(receipt) != _RECEIPT_FIELDS:
+        raise RootOfRootsIntegrityError("Root-of-Roots GetRecord receipt fields mismatch")
+    signature_text = receipt.pop("signature_base64")
+    body = _normalise_receipt_body(receipt)
+    expected_sequence = _integer(expected_external_sequence, "expected_external_sequence", 1)
+    witness_id = _identity(expected_witness_id, "expected_witness_id")
+    namespace_id = _namespace(expected_namespace_id)
+    generation = _identity(expected_namespace_generation, "expected_namespace_generation")
+    if (
+        body["service_id"], body["service_epoch"], body["cluster_id"],
+        body["key_id"], body["trust_revision"],
+    ) != (
+        pin.service_id, pin.service_epoch, pin.cluster_id, pin.key_id, pin.trust_revision
+    ):
+        raise RootOfRootsIntegrityError("Root-of-Roots service identity/epoch/key/trust pin mismatch")
+    if body["operation"] != "GET_RECORD" or body["outcome"] != "RECORD":
+        raise RootOfRootsIntegrityError("Root-of-Roots receipt is not a successful GET_RECORD")
+    if (body["witness_id"], body["namespace_id"]) != (witness_id, namespace_id):
+        raise RootOfRootsIntegrityError("Root-of-Roots GetRecord namespace mismatch")
+    if body["request_id"] is not None or body["request_digest"] is not None:
+        raise RootOfRootsIntegrityError("GET_RECORD must not carry mutation request identity")
+    if body["nonce"] != _nonce(expected_nonce):
+        raise RootOfRootsIntegrityError("Root-of-Roots GetRecord nonce mismatch")
+    if not isinstance(signature_text, str):
+        raise RootOfRootsIntegrityError("Root-of-Roots GetRecord signature must be base64 text")
+    try:
+        signature = base64.b64decode(signature_text, validate=True)
+        if len(signature) != 64 or base64.b64encode(signature).decode("ascii") != signature_text:
+            raise ValueError("noncanonical signature")
+        Ed25519PublicKey.from_public_bytes(pin.public_key).verify(
+            signature, _receipt_signature_input(body)
+        )
+    except (InvalidSignature, ValueError) as exc:
+        raise RootOfRootsIntegrityError("Root-of-Roots GetRecord signature is invalid") from exc
+
+    target_value = body["record"]
+    head_value = body["head"]
+    if not isinstance(target_value, Mapping) or not isinstance(head_value, Mapping):
+        raise RootOfRootsIntegrityError("GET_RECORD response must include both target record and current head")
+    target = _normalise_record(target_value)
+    head = _normalise_record(head_value)
+    if (
+        target["service_id"], target["service_epoch"], target["cluster_id"],
+        target["witness_id"], target["namespace_id"], target["namespace_generation"],
+    ) != (
+        pin.service_id, pin.service_epoch, pin.cluster_id,
+        witness_id, namespace_id, generation,
+    ):
+        raise RootOfRootsIntegrityError("GET_RECORD target record identity/scope mismatch")
+    if target["external_sequence"] != expected_sequence:
+        raise RootOfRootsIntegrityError("GET_RECORD returned a different external sequence")
+    if (
+        target["external_sequence"] != floor.external_sequence + 1
+        or target["checkpoint_position"] != floor.checkpoint_position + 1
+        or target["previous_record_digest"] != floor.record_digest
+        or target["previous_checkpoint_digest"] != floor.checkpoint_digest
+    ):
+        raise RootOfRootsRollback("GET_RECORD target does not extend the current external floor")
+    if (
+        head["service_id"], head["service_epoch"], head["cluster_id"],
+        head["witness_id"], head["namespace_id"], head["namespace_generation"],
+    ) != (
+        pin.service_id, pin.service_epoch, pin.cluster_id,
+        witness_id, namespace_id, generation,
+    ):
+        raise RootOfRootsIntegrityError("GET_RECORD current head identity/scope mismatch")
+    if head["external_sequence"] < target["external_sequence"]:
+        raise RootOfRootsIntegrityError("GET_RECORD target is ahead of the signed current head")
+    if head["external_sequence"] == target["external_sequence"] and head["record_digest"] != target["record_digest"]:
+        raise RootOfRootsIntegrityError("GET_RECORD target and current head fork at the same sequence")
+    return VerifiedRootOfRootsRecordReceipt(
+        witness_id=witness_id,
+        namespace_id=namespace_id,
+        namespace_generation=generation,
+        external_sequence=target["external_sequence"],
+        record=target,
+        head=head,
+    )
+
+
+
+
 __all__ = [
     "InMemoryRootOfRootsService",
     "RootOfRootsConflict",
@@ -790,6 +955,8 @@ __all__ = [
     "RootOfRootsTrustPin",
     "RootOfRootsUnavailable",
     "VerifiedRootOfRootsReceipt",
+    "VerifiedRootOfRootsRecordReceipt",
     "root_of_roots_request_digest",
     "verify_root_of_roots_receipt",
+    "verify_root_of_roots_record_receipt",
 ]
