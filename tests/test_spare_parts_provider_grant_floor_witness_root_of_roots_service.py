@@ -484,6 +484,53 @@ class RootOfRootsServiceTests(unittest.TestCase):
                 expected_namespace_generation=GENERATION)
 
 
+    def test_get_record_returns_signed_historical_record_and_current_head(self):
+        from scripts.spare_parts_provider_grant_floor_witness_external_floor_authority import (
+            verify_root_of_roots_record_receipt,
+        )
+        self._ensure_certificate_2()
+        request = self._advance_request("root-get-record-head-2", "9" * 64)
+        second = self.service.advance_cas(request)
+        receipt = self.service.get_record(WITNESS, NAMESPACE, 1, "a" * 64)
+        self.assertEqual(receipt["operation"], "GET_RECORD")
+        self.assertEqual(receipt["outcome"], "RECORD")
+        self.assertEqual(receipt["record"]["external_sequence"], 1)
+        self.assertEqual(receipt["head"]["external_sequence"], 2)
+        evidence = verify_root_of_roots_record_receipt(
+            receipt,
+            self.pin,
+            self.floor_zero,
+            expected_nonce="a" * 64,
+            expected_witness_id=WITNESS,
+            expected_namespace_id=NAMESPACE,
+            expected_namespace_generation=GENERATION,
+            expected_external_sequence=1,
+        )
+        self.assertEqual(evidence.record["record_digest"], self.floor_1.record_digest)
+        self.assertEqual(evidence.head["record_digest"], second["record"]["record_digest"])
+
+    def test_get_record_requires_exact_successor_of_supplied_floor(self):
+        from scripts.spare_parts_provider_grant_floor_witness_external_floor_authority import (
+            verify_root_of_roots_record_receipt,
+        )
+        receipt = self.service.get_record(WITNESS, NAMESPACE, 1, "b" * 64)
+        with self.assertRaisesRegex(RootOfRootsError, "DOES_NOT_EXTEND"):
+            verify_root_of_roots_record_receipt(
+                receipt,
+                self.pin,
+                self.floor_1,
+                expected_nonce="b" * 64,
+                expected_witness_id=WITNESS,
+                expected_namespace_id=NAMESPACE,
+                expected_namespace_generation=GENERATION,
+                expected_external_sequence=1,
+            )
+
+    def test_get_record_rejects_missing_sequence(self):
+        with self.assertRaisesRegex(RootOfRootsConflict, "RECORD_NOT_FOUND"):
+            self.service.get_record(WITNESS, NAMESPACE, 2, "c" * 64)
+
+
 class SQLiteRootOfRootsServiceTests(RootOfRootsServiceTests):
     """Run the protocol suite against a restart-persistent SQLite adapter."""
 
