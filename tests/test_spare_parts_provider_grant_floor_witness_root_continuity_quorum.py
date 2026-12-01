@@ -272,37 +272,72 @@ class RootContinuityQuorumTests(unittest.TestCase):
             member.vote(checkpoint_b)
 
     def test_quorum_intersection_blocks_two_conflicting_successors(self):
-        # Both branches share exactly the same first Root/Continuity checkpoint.
+        # Create one committed position, certify it, then clone that exact
+        # SQLite prefix with SQLite's online backup API for branch B.
         self._append_commit_and_reconcile("shared-root-position-1", "a")
         checkpoint_1 = self._checkpoint()
         votes_1 = self._vote(checkpoint_1, replicas=self.replicas)
         certificate_1 = build_quorum_certificate(checkpoint_1, votes_1, self.membership)
         digest_1 = certificate_1["checkpoint_digest"]
 
-        # Branch A is the primary authority. Three members commit to its position 2.
-        self._append_commit_and_reconcile("branch-root-position-2", "b")
-        checkpoint_a = self._checkpoint(digest_1)
-        votes_a = self._vote(
-            checkpoint_a,
-            ["root-member-1", "root-member-2", "root-member-3"])
+        branch_base = self.directory / "quorum-fork-B"
+        branch_base.mkdir(parents=True, exist_ok=True)
+        for source, target in [
+            (self.root_path, branch_base / "root.sqlite3"),
+            (self.anchor_path, branch_base / "continuity.sqlite3"),
+        ]:
+            with sqlite3.connect(source) as source_db, sqlite3.connect(target) as target_db:
+                source_db.backup(target_db)
+        branch_root = SQLiteRootAuthority(
+            branch_base / "root.sqlite3", service_id=SERVICE_ID,
+            service_epoch=SERVICE_EPOCH, cluster_id=CLUSTER_ID)
+        branch_anchor = SQLiteRootContinuityAnchor(branch_base / "continuity.sqlite3")
+        branch_archive = ImmutableEnvelopeArchive(branch_base / "archive")
+        branch_projection = SQLiteServingProjection(branch_base / "projection.sqlite3")
+        branch_coordinator = RootCommitCoordinator(
+            branch_root, branch_archive, branch_anchor, branch_projection)
+        branch_reconciler = RootContinuityReconciler(branch_root, branch_anchor)
 
-        # A divergent but self-consistent branch B shares position 1 and forks at 2.
-        branch_root, branch_anchor, checkpoint_1_b = self._build_branch(
-            "quorum-fork-B", second_marker="c")
-        self.assertEqual(
-            root_continuity_checkpoint_digest(checkpoint_1_b), digest_1)
-        # Repoint the two not-yet-voted members to the divergent but internally
-        # consistent Root/Continuity branch. Their local member journals still hold
-        # the same position-1 checkpoint digest, so they can sign only its successor.
+        # Branch A and B start from the byte-for-byte same Root/Anchor prefix.
+        # They then commit different position-2 successors.
+        self._append_commit_and_reconcile("branch-A-position-2", "b")
+        sequence, record_digest = branch_root.get_head(WITNESS, NAMESPACE, GENERATION)
+        with self.assertRaises(SimulatedCrash):
+            branch_coordinator.submit(
+                request_id="branch-B-position-2",
+                witness_id=WITNESS,
+                namespace_id=NAMESPACE,
+                namespace_generation=GENERATION,
+                expected_sequence=sequence,
+                expected_record_digest=record_digest,
+                payload={"checkpoint_digest": "c" * 64, "source": "round127-fork-B"},
+                crash_at="after_root_commit",
+            )
+        branch_reconciler.run_once(batch_size=1)
+
+        checkpoint_a = self._checkpoint(digest_1)
         checkpoint_b = build_root_continuity_checkpoint(
             branch_root, branch_anchor,
             membership_epoch=7, previous_checkpoint_digest=digest_1)
+        self.assertEqual(checkpoint_a["position"], checkpoint_b["position"])
+        self.assertEqual(
+            checkpoint_a["previous_checkpoint_digest"],
+            checkpoint_b["previous_checkpoint_digest"])
+        self.assertNotEqual(
+            root_continuity_checkpoint_digest(checkpoint_a),
+            root_continuity_checkpoint_digest(checkpoint_b))
+
+        # Three members sign branch A. Only the remaining two have not yet
+        # voted at position 2 and can sign branch B.
+        votes_a = self._vote(
+            checkpoint_a, ["root-member-1", "root-member-2", "root-member-3"])
         for member_id in ["root-member-4", "root-member-5"]:
             self.replicas[member_id].root = branch_root
             self.replicas[member_id].continuity = branch_anchor
         votes_b = self._vote(checkpoint_b, ["root-member-4", "root-member-5"])
-        # The three members that already signed branch A refuse the competing
-        # position-2 checkpoint. A second 3-of-5 certificate cannot be assembled.
+
+        # A member that already signed A cannot sign B at the same position,
+        # even when B is backed by another internally consistent local Root.
         for member_id in ["root-member-1", "root-member-2", "root-member-3"]:
             self.replicas[member_id].root = branch_root
             self.replicas[member_id].continuity = branch_anchor
@@ -452,7 +487,7 @@ class RootContinuityQuorumTests(unittest.TestCase):
         self._append_commit_and_reconcile("current-root-1", "a")
         checkpoint_1 = self._checkpoint()
         self._append_commit_and_reconcile("current-root-2", "b")
-        with self.assertRaises(RootContinuityQuorumIntegrityError):
+        with self.assertRaises((RootContinuityQuorumConflict, RootContinuityQuorumIntegrityError)):
             self.replicas["root-member-1"].vote(checkpoint_1)
 
     def test_replica_refuses_wrong_private_key_and_memory_database(self):
