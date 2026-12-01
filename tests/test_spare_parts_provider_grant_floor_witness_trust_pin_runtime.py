@@ -155,19 +155,34 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
         inner = self.registry
 
         class TamperedRegistry:
+            def __init__(self, mutation):
+                self.mutation = mutation
+
             def get_active_service_pin_snapshot(self, *, trusted_now_utc):
                 result = inner.get_active_service_pin_snapshot(
                     trusted_now_utc=trusted_now_utc
                 )
-                result["service_pins"]["ROOT_OF_ROOTS"]["public_key_sha256"] = "f" * 64
+                pin = result["service_pins"]["ROOT_OF_ROOTS"]
+                if self.mutation == "fingerprint":
+                    pin["public_key_sha256"] = "f" * 64
+                elif self.mutation == "malformed_base64":
+                    pin["public_key_base64"] = "not base64!"
+                else:
+                    pin["public_key_base64"] = base64.b64encode(b"short").decode("ascii")
                 return result
 
-        consumer = TrustPinBundleRuntimeConsumer(
-            TamperedRegistry(),
-            expected_scope=SCOPE,
-        )
-        with self.assertRaisesRegex(TrustPinBundleIntegrityError, "fingerprint mismatch"):
-            consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+        for mutation, expected in (
+            ("fingerprint", "fingerprint mismatch"),
+            ("malformed_base64", "base64 is invalid"),
+            ("wrong_length", "canonical 32-byte Ed25519 data"),
+        ):
+            with self.subTest(mutation=mutation):
+                consumer = TrustPinBundleRuntimeConsumer(
+                    TamperedRegistry(mutation),
+                    expected_scope=SCOPE,
+                )
+                with self.assertRaisesRegex(TrustPinBundleIntegrityError, expected):
+                    consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
 
     def test_snapshot_and_operation_context_fail_closed_after_expiry(self):
         self._installed_bootstrap()
