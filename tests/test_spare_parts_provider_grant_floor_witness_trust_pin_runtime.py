@@ -20,18 +20,17 @@ from scripts.spare_parts_provider_grant_floor_witness_external_floor_authority i
 from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_service import (
     RootOfRootsTrustPin,
 )
-from test_spare_parts_provider_grant_floor_witness_external_trust_pin_bundle import (
-    OfflineTrustPinBundleTests,
-    TRUSTED_NOW,
-    SCOPE,
-    _private,
-    _service_pin,
-)
+import test_spare_parts_provider_grant_floor_witness_external_trust_pin_bundle as otr_fixture
+
+TRUSTED_NOW = otr_fixture.TRUSTED_NOW
+SCOPE = otr_fixture.SCOPE
+_private = otr_fixture._private
+_service_pin = otr_fixture._service_pin
 
 
 class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
     def setUp(self):
-        self.fixture = OfflineTrustPinBundleTests()
+        self.fixture = otr_fixture.OfflineTrustPinBundleTests()
         self.fixture.setUp()
         self.registry = self.fixture.registry
         self.consumer = TrustPinBundleRuntimeConsumer(
