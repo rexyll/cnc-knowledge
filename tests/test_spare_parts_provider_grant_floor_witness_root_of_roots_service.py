@@ -4,6 +4,7 @@ import base64
 import copy
 import hashlib
 import sqlite3
+import shutil
 import tempfile
 import threading
 import unittest
@@ -34,11 +35,15 @@ from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_service impo
     InMemoryRootOfRootsService,
     RootOfRootsConflict,
     RootOfRootsExternalFloor,
+    RootOfRootsError,
     RootOfRootsIntegrityError,
     RootOfRootsRollback,
     RootOfRootsTrustPin,
     root_of_roots_request_digest,
     verify_root_of_roots_receipt,
+)
+from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_service_sqlite import (
+    SQLiteRootOfRootsService,
 )
 
 SERVICE_ID = "round128-root-of-roots"
@@ -480,3 +485,238 @@ class RootOfRootsServiceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SQLiteRootOfRootsServiceTests(RootOfRootsServiceTests):
+    """Run the protocol suite against a restart-persistent SQLite adapter."""
+
+    def setUp(self):
+        self._sqlite_service_count = 0
+        super().setUp()
+
+    def _new_sqlite_service(
+        self,
+        database,
+        *,
+        service_id=SERVICE_ID,
+        service_key=None,
+        membership=None,
+    ):
+        return SQLiteRootOfRootsService(
+            database,
+            service_id=service_id,
+            service_epoch=SERVICE_EPOCH,
+            cluster_id=CLUSTER_ID,
+            key_id=KEY_ID,
+            trust_revision=TRUST_REVISION,
+            signing_key=service_key or self.service_key,
+            membership=membership or self.membership,
+        )
+
+    def _make_service(self, snapshot=None):
+        if snapshot is not None:
+            raise AssertionError("SQLite rollback is tested with a real database snapshot")
+        self._sqlite_service_count += 1
+        database = self.directory / f"root-of-roots-{self._sqlite_service_count}.sqlite3"
+        service = self._new_sqlite_service(database)
+        if self._sqlite_service_count == 1:
+            self.main_database = database
+        return service
+
+    @unittest.skip("The parent test injects an in-memory-only snapshot; SQLite rollback is tested below.")
+    def test_service_state_rollback_with_same_signing_key_is_rejected_by_external_floor(self):
+        pass
+
+    def test_reopen_restores_head_and_exact_signed_idempotency_receipt(self):
+        reopened = self._new_sqlite_service(self.main_database)
+        self.assertEqual(reopened.initialize(self.request_1), self.init_receipt)
+        receipt = reopened.get_head(WITNESS, NAMESPACE, "a" * 64)
+        verified = verify_root_of_roots_receipt(
+            receipt,
+            self.pin,
+            self.floor_1,
+            expected_nonce="a" * 64,
+            expected_operation="GET_HEAD",
+            expected_witness_id=WITNESS,
+            expected_namespace_id=NAMESPACE,
+            expected_namespace_generation=GENERATION,
+        )
+        self.assertEqual(verified.head_record_digest, self.floor_1.record_digest)
+
+    def test_get_request_recovers_committed_result_after_service_restart(self):
+        self._ensure_certificate_2()
+        request = self._advance_request("sqlite-restart-recovery", "b" * 64)
+        committed = self.service.advance_cas(request)
+        request_digest = root_of_roots_request_digest(request)
+        reopened = self._new_sqlite_service(self.main_database)
+        recovered = reopened.get_request(
+            WITNESS, NAMESPACE, request["request_id"], request_digest, "c" * 64
+        )
+        verified = verify_root_of_roots_receipt(
+            recovered,
+            self.pin,
+            RootOfRootsExternalFloor.from_record(committed["record"]),
+            expected_nonce="c" * 64,
+            expected_operation="GET_REQUEST",
+            expected_witness_id=WITNESS,
+            expected_namespace_id=NAMESPACE,
+            expected_namespace_generation=GENERATION,
+            expected_request_id=request["request_id"],
+            expected_request_digest=request_digest,
+        )
+        self.assertEqual(verified.record_digest, committed["record"]["record_digest"])
+
+    def test_two_service_instances_have_one_transactional_cas_winner(self):
+        self._ensure_certificate_2()
+        second = self._new_sqlite_service(self.main_database)
+        request_a = self._advance_request("sqlite-race-a", "d" * 64)
+        request_b = self._advance_request("sqlite-race-b", "e" * 64)
+        barrier = threading.Barrier(3)
+
+        def apply(service, request):
+            barrier.wait()
+            try:
+                return ("ok", service.advance_cas(request))
+            except RootOfRootsConflict:
+                return ("conflict", None)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first_future = pool.submit(apply, self.service, request_a)
+            second_future = pool.submit(apply, second, request_b)
+            barrier.wait()
+            outcomes = [first_future.result(timeout=10), second_future.result(timeout=10)]
+        self.assertEqual(sorted(item[0] for item in outcomes), ["conflict", "ok"])
+        head = second.get_head(WITNESS, NAMESPACE, "f" * 64)
+        self.assertEqual(head["head"]["external_sequence"], 2)
+
+    def test_sqlite_database_must_be_file_backed(self):
+        with self.assertRaisesRegex(RootOfRootsError, "PERSISTENT_DATABASE_REQUIRED"):
+            self._new_sqlite_service(":memory:")
+
+    def test_service_identity_or_signing_key_drift_is_rejected(self):
+        with self.assertRaisesRegex(RootOfRootsIntegrityError, "PIN_MISMATCH"):
+            self._new_sqlite_service(self.main_database, service_id="different-service")
+        changed_key = Ed25519PrivateKey.from_private_bytes(
+            hashlib.sha256(b"changed-root-of-roots-service-key").digest()
+        )
+        with self.assertRaisesRegex(RootOfRootsIntegrityError, "PIN_MISMATCH"):
+            self._new_sqlite_service(self.main_database, service_key=changed_key)
+
+    def test_quorum_membership_drift_is_rejected(self):
+        changed_members = dict(self.membership.member_public_keys)
+        changed_members["root-member-1"] = _raw_public(_member_private("changed-member-1"))
+        changed = RootContinuityQuorumMembership(
+            membership_epoch=self.membership.membership_epoch,
+            member_public_keys=changed_members,
+            threshold=self.membership.threshold,
+        )
+        with self.assertRaisesRegex(RootOfRootsIntegrityError, "PIN_MISMATCH"):
+            self._new_sqlite_service(self.main_database, membership=changed)
+
+    def test_missing_configuration_row_cannot_be_reinitialized_over_existing_data(self):
+        db = sqlite3.connect(self.main_database)
+        try:
+            db.execute("DELETE FROM root_of_roots_service_config WHERE singleton=1")
+            db.commit()
+        finally:
+            db.close()
+        with self.assertRaisesRegex(RootOfRootsIntegrityError, "CONFIG_MISSING"):
+            self._new_sqlite_service(self.main_database)
+
+    def test_persisted_record_tampering_fails_closed_on_read(self):
+        db = sqlite3.connect(self.main_database)
+        try:
+            db.execute(
+                """UPDATE root_of_roots_records SET record_json=?
+                WHERE witness_id=? AND namespace_id=? AND external_sequence=1""",
+                (b"{}", WITNESS, NAMESPACE),
+            )
+            db.commit()
+        finally:
+            db.close()
+        reopened = self._new_sqlite_service(self.main_database)
+        with self.assertRaises(RootOfRootsIntegrityError):
+            reopened.get_head(WITNESS, NAMESPACE, "1" * 64)
+
+    def test_persisted_request_and_receipt_tampering_fail_closed(self):
+        for column in ("request_json", "receipt_json"):
+            with self.subTest(column=column):
+                database = self.directory / f"tampered-{column}.sqlite3"
+                shutil.copyfile(self.main_database, database)
+                for suffix in ("-wal", "-shm"):
+                    source_sidecar = Path(str(self.main_database) + suffix)
+                    target_sidecar = Path(str(database) + suffix)
+                    if source_sidecar.exists():
+                        shutil.copyfile(source_sidecar, target_sidecar)
+                db = sqlite3.connect(database)
+                try:
+                    db.execute(
+                        f"""UPDATE root_of_roots_requests SET {column}=?
+                        WHERE witness_id=? AND namespace_id=? AND external_sequence=1""",
+                        (b"{}", WITNESS, NAMESPACE),
+                    )
+                    db.commit()
+                finally:
+                    db.close()
+                reopened = self._new_sqlite_service(database)
+                with self.assertRaises(RootOfRootsIntegrityError):
+                    reopened.get_head(WITNESS, NAMESPACE, "2" * 64)
+
+    def test_head_metadata_tampering_fails_closed(self):
+        db = sqlite3.connect(self.main_database)
+        try:
+            db.execute(
+                """UPDATE root_of_roots_heads SET record_digest=?
+                WHERE witness_id=? AND namespace_id=?""",
+                ("f" * 64, WITNESS, NAMESPACE),
+            )
+            db.commit()
+        finally:
+            db.close()
+        reopened = self._new_sqlite_service(self.main_database)
+        with self.assertRaisesRegex(RootOfRootsIntegrityError, "HEAD_MISMATCH"):
+            reopened.get_head(WITNESS, NAMESPACE, "3" * 64)
+
+    def test_database_common_snapshot_rollback_requires_out_of_band_floor(self):
+        backup = self.directory / "root-of-roots-position-1.sqlite3"
+        source = sqlite3.connect(self.main_database)
+        destination = sqlite3.connect(backup)
+        try:
+            source.backup(destination)
+        finally:
+            destination.close()
+            source.close()
+
+        self._ensure_certificate_2()
+        request_2 = self._advance_request("sqlite-advance-before-rollback", "7" * 64)
+        receipt_2 = self.service.advance_cas(request_2)
+        floor_2 = RootOfRootsExternalFloor.from_record(receipt_2["record"])
+
+        for suffix in ("-wal", "-shm"):
+            sidecar = Path(str(self.main_database) + suffix)
+            if sidecar.exists():
+                sidecar.unlink()
+        shutil.copyfile(backup, self.main_database)
+        rolled_back = self._new_sqlite_service(self.main_database)
+        stale_signed_head = rolled_back.get_head(WITNESS, NAMESPACE, "8" * 64)
+        verify_root_of_roots_receipt(
+            stale_signed_head,
+            self.pin,
+            self.floor_1,
+            expected_nonce="8" * 64,
+            expected_operation="GET_HEAD",
+            expected_witness_id=WITNESS,
+            expected_namespace_id=NAMESPACE,
+            expected_namespace_generation=GENERATION,
+        )
+        with self.assertRaisesRegex(RootOfRootsRollback, "BELOW_EXTERNAL_FLOOR"):
+            verify_root_of_roots_receipt(
+                stale_signed_head,
+                self.pin,
+                floor_2,
+                expected_nonce="8" * 64,
+                expected_operation="GET_HEAD",
+                expected_witness_id=WITNESS,
+                expected_namespace_id=NAMESPACE,
+                expected_namespace_generation=GENERATION,
+            )
