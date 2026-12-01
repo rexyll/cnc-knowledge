@@ -2445,3 +2445,16 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **全库与质量门禁：** 1400 tests passed / 40 skipped；CH12数值资源143/143；知识结构/数据质量0 errors、5 warnings；strict knowledge lint 0 errors；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - **资源状态：** ASSET-000128 / TAIMHG-001～012全数标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；已归档专题、CSV、README、ASSET-INDEX、实体登记与TaskHistory。
 - **安全边界：** 只验证本地TLS和SQLite参考注册表；注入Witness service仍是单进程Fake。没有真实CRL/OCSP responder、域外Trust Registry、生产Gateway、WORM、Root quorum、独立Continuity故障域或HSM/KMS。
+
+## 6.12 Round126-TAI-21 — Durable External Trust Registry 与签名快照同步（计划）
+
+- **问题：** Round105 ExternalTrustRegistry仍是InMemory实现；Round106 SQLite Anchor adapter依赖调用方注入该volatile registry，重启时需外部重建完全相同的信任状态。Round124 SQLite mTLS Client Trust Registry管理的是客户端证书principal，不等价于Witness Ed25519 attestation signer Trust Registry；两者职责不可混淆。
+- **目标：** 为Round105 Witness signer Trust Registry提供独立于Witness/Anchor数据库的持久化参考适配器；支持完整审计状态恢复、受信发布者签名的snapshot导出/导入、严格revision单调与分叉检测，并将导入后的trust revision通过既有Anchor CAS显式同步后再接受新key。
+- **实现范围：** 新增SQLiteExternalTrustRegistry，保持InMemoryExternalTrustRegistry兼容接口（revision/get_active/get_record/register_initial/rotate/revoke/verify_new_attestation）；持久化public key/fingerprint、key lifecycle、active key、trust revision及hash-linked audit；私钥不落库。新增签名snapshot envelope，使用独立publisher key签名；导入时必须通过域外pin的publisher key验证，拒绝旧revision、同revision不同digest、审计链断裂、状态摘要不符和非前缀历史；安装过程使用BEGIN IMMEDIATE事务。
+- **跨域同步：** snapshot复制只传输完整公开信任状态及审计历史，不自动激活Anchor trust。目标SQLite Anchor必须按namespace使用expected anchor revision/digest调用synchronize_trust，并验证key的activation_anchor_revision正好绑定下一Anchor revision；所有待同步namespace完成之前不得宣称全局切换完成。任何Root/Anchor不可用或revision不一致时继续拒绝新key。
+- **验证范围：** 初始注册/重启恢复、双签轮换、签名错误、key ID不可复用、单向撤销、revision CAS并发单赢家、审计/公钥状态篡改、签名snapshot验签、publisher pin错误、旧snapshot回滚、同revision分叉、合法前缀增量同步、非前缀导入拒绝、复制后Anchor trust CAS同步、同步前后旧/新key授权边界。
+- **交付物：** `scripts/spare_parts_provider_grant_floor_witness_external_trust_registry_sqlite.py`、专项unittest、`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-registry-snapshot-v1.csv`（14项场景）、专题文档、CH17/资源README、ASSET-INDEX、TaskPlan与TaskHistory更新。
+- **验收标准：** registry重开后完整恢复；审计链和state digest每次读取/写入均验证；snapshot只能由独立pin的发布者公钥验签；导入只能推进revision且历史必须为本地可信前缀；同revision必须精确同digest；Anchor仅在显式CAS同步后更新trust revision/key；全部专项、全库Knowledge Quality、CH12 143项和strict lint通过。
+- **生产与隔离边界：** 这是单机SQLite + 文件/字节snapshot的持久化/复制参考模型。多个本地数据库文件不构成独立管理域、物理故障域、quorum或跨主机linearizability；publisher签名私钥由测试/部署调用方外置传入，本轮不实现HSM/KMS/发布者认证、mTLS snapshot transport、双人身份验证、在线多副本共识或灾备演练。externally pinned minimum trust revision必须来自独立控制面；与snapshot/数据库共同回滚时不可检测。
+- **依赖：** Round105 InMemoryExternalTrustRegistry/ExternalWitnessAnchor；Round106 SQLite Anchor persistence；Round116 External Monotonic Anchor Contract；Round124 Client Certificate Trust Registry职责边界。
+- **状态：** IN_PROGRESS；先新增持久化/快照同步参考适配器，再做跨数据库Anchor trust revision同步测试。
