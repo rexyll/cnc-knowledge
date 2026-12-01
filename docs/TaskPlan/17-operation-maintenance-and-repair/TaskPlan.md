@@ -2584,3 +2584,25 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **验收结果：** Final: both required CI jobs completed/success; repository unit suite 1503 tests / 41 skipped (1462 passed); CH12 numerical resource job success; CH17 offline simulation 30/30 with 0 failures, external_connections=NO and writes=NO; knowledge structure/data quality 0 errors / 5 warnings; strict knowledge lint 0 errors. ETROS-001～ETROS-019 all covered and passed. Status LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION.
 - **失败修正记录：** 首次补强覆盖的Run 46665481832仅因链缺口测试期望错误码与实际fail-closed错误码不一致而失败；修正为断言实际错误码，并将GetRequest恢复验证放到服务重启之后。最终Run 46665910561通过。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## 6.17 Round131-TAI-26 — Independently Custodied Root-of-Roots External Floor Authority
+
+- **问题与背景：** Round128～Round130已形成Root-of-Roots quorum checkpoint、签名receipt、mTLS HTTPS transport和可重启SQLite服务。客户端反回滚验证仍由调用方传入普通\`RootOfRootsExternalFloor\`四字段对象；该对象的来源、独立持久化、恢复与幂等更新协议尚未形成可测试的服务边界。若该floor只保存在Root-of-Roots数据库、同机配置或同一备份域，服务与floor共同回滚时，旧状态仍可能被接受。
+- **目标：** 定义一个独立于Root-of-Roots业务服务的External Floor Authority协议，并提供明确标记为\`local_only\`的SQLite参考实现和客户端协调器。Root-of-Roots写成功后，客户端必须先验签并对照当前floor，再以CAS将新record推进到External Floor Authority；服务提交结果未知时用同一request identity恢复，禁止盲目重放。
+- **基线：** main HEAD在Round130最终验证之后；只在\`main\`操作，不创建新分支。
+- **协议与数据模型：**
+  1. 新增\`RootOfRootsExternalFloorAuthority\` Protocol，至少提供\`initialize_floor\`、\`advance_floor_cas\`、\`get_floor\`、\`get_request\`四操作；scope固定绑定witness ID、业务namespace和namespace generation。
+  2. External Floor Authority独立拥有service ID/epoch、cluster ID、signing key ID、trust revision和Ed25519 receipt signing key；客户端另行持有该Authority trust pin。该pin不得从Authority数据库、Root-of-Roots数据库或普通备份中自动学习。
+  3. Authority配置同时固定Root-of-Roots service trust pin。推进floor时必须验证来源receipt的签名、service identity、operation、nonce、request ID/digest、业务namespace/generation、record与当前head绑定；拒绝未签名record或仅由调用者声称的digest。
+  4. Floor状态保存external sequence、record digest、checkpoint position和checkpoint digest四字段。Bootstrap必须显式expected-absent且四字段为zero；后续推进必须从当前四字段恰好前进一步，前驱record/checkpoint digest必须一致，不允许跳跃、分叉或倒退。
+  5. Authority为每个推进请求保存规范请求、request digest和原始签名receipt；相同request exact replay返回同一receipt，不同payload/nonce复用request ID拒绝。提供GetRequest以恢复floor更新响应丢失后的提交结果。
+  6. Authority每次响应签发nonce-bound Ed25519 receipt，绑定Authority身份/epoch/cluster/key/trust revision、namespace/generation、请求身份以及floor四字段；客户端必须使用out-of-band pin验签。
+  7. 客户端协调器执行：读取并验Authority当前floor → 使用该floor验证Root-of-Roots签名receipt → 将可验证的record推进Authority → 校验Authority签名推进receipt → 返回已确认的双层提交结果。unknown outcome只用原request ID/digest查询恢复；不自动重放任何mutation。
+  8. 定义恢复顺序：Root-of-Roots服务先提交但floor未更新时允许通过原request/GetHead重建推进请求；floor已更新而Root-of-Roots服务回滚时必须拒绝旧head；同一主机的双数据库共同回滚仍不能被本地参考实现自证。
+- **实现范围：** 新增\`scripts/spare_parts_provider_grant_floor_witness_external_floor_authority.py\`与客户端协调器；使用文件型SQLite参考存储，启用WAL/FULL synchronous/foreign keys/busy timeout/事务CAS，固定Authority和Root-of-Roots trust pin；本轮不实现生产云KMS/HSM、远端共识或公网mTLS服务端。
+- **专项验证矩阵：** ASSET-000134 / ETFA-001～ETFA-020，覆盖expected-absent bootstrap、Root service receipt验签、Authority receipt验签、四字段CAS、namespace/generation隔离、服务/Authority trust pin漂移、精确幂等、request ID冲突、unknown outcome GetRequest、Root commit后floor补推进、Root数据库旧快照回滚被新floor拒绝、两Authority实例竞争单赢家、receipt/request/floor链篡改、缺口/分叉/跳跃/旧值、Authority自身共同快照回滚盲区及客户端fail-closed协调。
+- **交付物：** External Floor Authority Protocol/SQLite参考模块、客户端协调器、专项unittest、\`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority-v1.csv\`、专题设计文档、KNOW/ASSET/REL结构化记录，并同步本章README、资源README/ASSET-INDEX、ENTITY-REGISTRY和当日TaskHistory。
+- **验收标准：** ETFA-001～ETFA-020全部有可重复测试证据；Root-of-Roots receipt未验签或namespace/generation不匹配不得推进floor；CAS必须恰好前进一步；重启和unknown outcome可恢复且不重复提交；独立floor保持较新时能够拒绝Root服务旧快照；Authority自身共同回滚限制被测试并明确标注；全库Knowledge Quality、CH12数值资源与strict lint全部通过。
+- **安全与生产边界：** 两个SQLite文件、两个本地进程或两把不同软件密钥不构成真正独立故障域。此轮只验证接口契约、CAS、验签与恢复路径；真正独立防回滚仍要求Authority部署在不同管理/存储/备份故障域，Authority trust pin由独立渠道配置，必要时由TPM/HSM/KMS/WORM/透明日志及独立管理员/恢复流程保护。Authority若与其唯一trust pin共同回滚，仍需要更高层可信根；不得将local-only参考测试标为生产认证。
+- **状态：** IN_PROGRESS。
