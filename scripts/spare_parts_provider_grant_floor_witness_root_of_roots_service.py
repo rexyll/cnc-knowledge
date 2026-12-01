@@ -46,6 +46,7 @@ _RECORD_DOMAIN = b"cnc-root-of-roots-record-v1\x00"
 _RECEIPT_DOMAIN = b"cnc-root-of-roots-receipt-v1\x00"
 _ZERO = "0" * 64
 _ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
+_NAMESPACE_RE = re.compile(r"/cnc/migration/isolated/[A-Za-z0-9][A-Za-z0-9._-]{0,63}/\Z")
 _DIGEST_RE = re.compile(r"[0-9a-f]{64}\Z")
 _NONCE_RE = re.compile(r"[0-9a-f]{64}\Z")
 _REQUEST_FIELDS = frozenset({
@@ -175,6 +176,12 @@ def _identity(value: Any, field: str) -> str:
     return value
 
 
+def _namespace(value: Any) -> str:
+    if not isinstance(value, str) or len(value) > 192 or not _NAMESPACE_RE.fullmatch(value):
+        raise RootOfRootsError("namespace_id must be an isolated migration namespace")
+    return value
+
+
 def _integer(value: Any, field: str, minimum: int = 0) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < minimum or value > (1 << 63) - 1:
         raise RootOfRootsError(f"{field} must be a bounded integer")
@@ -237,7 +244,7 @@ def _normalise_record(value: Any) -> dict[str, Any]:
     if record["format"] != _RECORD_FORMAT:
         raise RootOfRootsIntegrityError("unsupported Root-of-Roots record format")
     _identity(record["witness_id"], "witness_id")
-    _identity(record["namespace_id"], "namespace_id")
+    _namespace(record["namespace_id"])
     _identity(record["namespace_generation"], "namespace_generation")
     _identity(record["service_id"], "service_id")
     _integer(record["service_epoch"], "service_epoch", 1)
@@ -270,7 +277,7 @@ def _normalise_request(value: Any, operation: str) -> dict[str, Any]:
     if request["format"] != _REQUEST_FORMAT or request["operation"] != operation:
         raise RootOfRootsIntegrityError("Root-of-Roots request format/operation mismatch")
     _identity(request["witness_id"], "witness_id")
-    _identity(request["namespace_id"], "namespace_id")
+    _namespace(request["namespace_id"])
     _identity(request["namespace_generation"], "namespace_generation")
     _identity(request["request_id"], "request_id")
     _nonce(request["nonce"])
@@ -338,7 +345,7 @@ def _normalise_receipt_body(value: Any) -> dict[str, Any]:
     if receipt["operation"] not in {"INITIALIZE", "ADVANCE_CAS", "GET_HEAD", "GET_REQUEST"}:
         raise RootOfRootsIntegrityError("unsupported Root-of-Roots operation")
     _identity(receipt["witness_id"], "witness_id")
-    _identity(receipt["namespace_id"], "namespace_id")
+    _namespace(receipt["namespace_id"])
     if receipt["request_id"] is not None:
         _identity(receipt["request_id"], "request_id")
     if receipt["request_digest"] is not None:
@@ -532,7 +539,7 @@ class InMemoryRootOfRootsService:
 
     def get_head(self, witness_id: str, namespace_id: str, nonce: str) -> dict[str, Any]:
         witness_id = _identity(witness_id, "witness_id")
-        namespace_id = _identity(namespace_id, "namespace_id")
+        namespace_id = _namespace(namespace_id)
         nonce = _nonce(nonce)
         with self._lock:
             head = self._head((witness_id, namespace_id))
@@ -654,7 +661,7 @@ def verify_root_of_roots_receipt(
         raise RootOfRootsIntegrityError("Root-of-Roots operation mismatch")
     if (body["witness_id"], body["namespace_id"]) != (
         _identity(expected_witness_id, "expected_witness_id"),
-        _identity(expected_namespace_id, "expected_namespace_id"),
+        _namespace(expected_namespace_id),
     ):
         raise RootOfRootsIntegrityError("Root-of-Roots namespace response mismatch")
     if body["nonce"] != _nonce(expected_nonce):
