@@ -63,7 +63,7 @@ def _make_ca():
             x509.KeyUsage(
                 digital_signature=True, content_commitment=False, key_encipherment=True,
                 data_encipherment=False, key_agreement=False, key_cert_sign=True,
-                crl_sign=True, encipher_only=False, decipher_only=False,
+                crl_sign=True, encipher_only=None, decipher_only=None,
             ),
             critical=True,
         )
@@ -91,7 +91,7 @@ def _make_leaf(ca_key, ca_cert, common_name, *, server=False):
             x509.KeyUsage(
                 digital_signature=True, content_commitment=False, key_encipherment=True,
                 data_encipherment=False, key_agreement=False, key_cert_sign=False,
-                crl_sign=False, encipher_only=False, decipher_only=False,
+                crl_sign=False, encipher_only=None, decipher_only=None,
             ),
             critical=True,
         )
@@ -280,11 +280,7 @@ class DurableMtlsHTTPGatewayTests(unittest.TestCase):
         self.assertEqual(sum(self.service.calls.values()), 0)
 
     def test_newly_registered_certificate_is_visible_without_gateway_restart(self):
-        _, reader_cert = _make_leaf(self.ca_key, self.ca_cert, "gateway-reader")
-        reader_cert_path, reader_key_path = _write_pair(
-            self.directory, "reader", self.client_key.__class__.generate() if False else
-            _make_leaf(self.ca_key, self.ca_cert, "unused")[0], reader_cert)
-        # Re-write the pair with the key corresponding to reader_cert.
+        # The new identity is registered after the Gateway has started.
         reader_key, reader_cert = _make_leaf(self.ca_key, self.ca_cert, "gateway-reader")
         reader_cert_path, reader_key_path = _write_pair(
             self.directory, "reader-valid", reader_key, reader_cert)
