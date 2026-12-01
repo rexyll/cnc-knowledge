@@ -514,7 +514,7 @@ class RootOfRootsServiceTests(unittest.TestCase):
             verify_root_of_roots_record_receipt,
         )
         receipt = self.service.get_record(WITNESS, NAMESPACE, 1, "b" * 64)
-        with self.assertRaisesRegex(RootOfRootsError, "DOES_NOT_EXTEND"):
+        with self.assertRaisesRegex(RootOfRootsError, "does not extend"):
             verify_root_of_roots_record_receipt(
                 receipt,
                 self.pin,
