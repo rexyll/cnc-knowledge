@@ -2435,4 +2435,13 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - 新增 `tests/test_spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_mtls_http_gateway.py`：使用临时本地CA/服务端/客户端证书，通过loopback真实TLS连接验证端到端路径。专项场景关联ASSET-000128 / TAIMHG-001～012，矩阵暂未标记通过。
 - Gateway拒绝principal类伪造header/body、重复query/JSON key、未知字段、超限body和非HTTPS listener；认证/授权及Registry完整性异常均在调用Witness service前失败。无Trust Registry管理HTTP接口。
 - 本地Registry仍是SQLite单管理/备份域；CRL/OCSP Provider仅在显式注入时调用，本轮没有真实Responder/证据Provider；注入的Witness service仍是Round121单进程Fake。
-- **状态：** IMPLEMENTATION_IN_PROGRESS / CI_VALIDATION_PENDING / NOT_PRODUCTION_VALIDATED；不可因本地TLS连接成功而称为生产mTLS Gateway。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；不可因本地TLS连接成功而称为生产mTLS Gateway。
+
+
+### Round125-TAI-20 — 最终验收
+
+- **CI：** [Knowledge Quality Run 46623958320](https://github.com/rexyll/cnc-knowledge/actions/runs/46623958320)，head `a0c35924b3dc0505d02ea0aedfa1795bbd1cdd79`；两个必需Job均completed/success。
+- **Gateway专项测试：** 18/18测试方法通过，覆盖TAIMHG-001～TAIMHG-012共12项场景，包括真实TLS/CERT_REQUIRED、未知/撤销/禁用及动态新增证书、Witness/namespace/operation scope、header/body身份伪造、path/query/JSON严格解析、body/Transfer-Encoding限制、unknown POST恢复和Registry完整性失败关闭。
+- **全库与质量门禁：** 1400 tests passed / 40 skipped；CH12数值资源143/143；知识结构/数据质量0 errors、5 warnings；strict knowledge lint 0 errors；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **资源状态：** ASSET-000128 / TAIMHG-001～012全数标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；已归档专题、CSV、README、ASSET-INDEX、实体登记与TaskHistory。
+- **安全边界：** 只验证本地TLS和SQLite参考注册表；注入Witness service仍是单进程Fake。没有真实CRL/OCSP responder、域外Trust Registry、生产Gateway、WORM、Root quorum、独立Continuity故障域或HSM/KMS。

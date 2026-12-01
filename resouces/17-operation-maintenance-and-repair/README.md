@@ -964,4 +964,4 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - [TAIMHG-001～TAIMHG-012](./provider-grant-floor-witness-time-authority-policy-history-remote-witness-mtls-http-gateway-v1.csv)：真实本地TLS握手、peer leaf DER到SQLite持久化Trust Registry授权、每请求revision刷新、namespace/operation拒绝、身份伪造字段拒绝、严格path/query/JSON、请求体上限、unknown POST恢复与Registry完整性失败关闭。
 - 配套模块：`scripts/spare_parts_provider_grant_floor_witness_time_authority_policy_history_remote_witness_mtls_http_gateway.py`。
 - 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-history-remote-witness-mtls-http-gateway.md`。
-- 当前状态：实现和测试已添加，等待Knowledge Quality CI；矩阵所有项目暂为NOT_RUN。仅限本地临时CA与SQLite参考环境，不构成生产PKI、远端quorum或生产Gateway验证。
+- 最终验收：Knowledge Quality Run 46623958320两个必需Job均成功；TAIMHG-001～012共12项矩阵场景通过，由18项专项测试方法覆盖。全库1400 tests / 40 skipped，CH12 143/143，知识结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。所有行标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。仅限本地临时CA与SQLite参考环境，不构成生产PKI、远端quorum或生产Gateway验证。

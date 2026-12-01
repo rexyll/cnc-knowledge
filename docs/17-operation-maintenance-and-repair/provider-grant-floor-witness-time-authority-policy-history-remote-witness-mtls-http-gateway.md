@@ -1,7 +1,7 @@
 # Remote Witness mTLS HTTP Gateway 服务端参考实现
 
 **任务：** Round125-TAI-20  
-**状态：** IMPLEMENTATION_IN_PROGRESS / CI_VALIDATION_PENDING / NOT_PRODUCTION_VALIDATED
+**状态：** LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION
 
 ## 1. 目标与实现边界
 
@@ -74,3 +74,10 @@ Gateway拒绝常见principal类伪造请求头，也要求POST使用精确schema
 - 需要生产使用时，必须另行完成威胁建模、密钥托管、双人管理、独立故障域、容量与DoS控制、可观测性、备份恢复演练、证书状态服务、部署加固和正式安全评审；本地CI不能替代这些工作。
 
 因此，所有本轮结果最多标记为`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+
+
+## 8. 最终验收记录
+
+Knowledge Quality Run [46623958320](https://github.com/rexyll/cnc-knowledge/actions/runs/46623958320) 的两个必需Job均completed/success。全库单元测试1400 passed / 40 skipped；CH12数值资源测试143/143；知识结构/数据质量检查0 errors、5 warnings；严格知识校验0 errors；CH17离线模拟30/30、failed=0、external_connections=NO、writes=NO。Gateway专项测试共18个测试方法通过，覆盖TAIMHG-001～012十二个矩阵场景。
+
+该结果只证明本地临时CA、loopback TLS listener、SQLite注册表与注入Fake的组合通过自动化测试。它不构成生产部署、独立信任域或生产PKI安全评估。

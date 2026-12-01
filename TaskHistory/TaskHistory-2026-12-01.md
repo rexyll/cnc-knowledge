@@ -116,3 +116,12 @@
 - **测试与资源：** 新增真实本地TLS临时CA集成测试及ASSET-000128 / TAIMHG-001～TAIMHG-012矩阵；测试和矩阵尚待CI验收，当前场景均NOT_RUN。
 - **实现提交：** Gateway模块 `03437f6786fc229176ceabf0f49a920ec529151d`；测试初版 `171693e7d27ce2136c77a4e163b9c82fbc91e44a`；路径/错误处理修复 `dc08defcfa81343086b9708ec704ae1fe259e8fd`；测试证书fixture修复 `1bec748a6bfb7fa44344c0a52a2503906cd3c9af`；mTLS错误类型导入修复 `3ccf3e8c9cf4022a630f6c53735598aad5dfbf6e`；CSV矩阵 `357bb8fd82b54ad412788627155cf8127a88f5e2`；专题文档 `e6948da73302472ce897f5504238b217dafd19bf`。
 - **当前边界：** 已写入文档和测试设计，但尚无CI结果，不能将任何测试矩阵标记为PASS。临时证书私钥只在测试临时目录；SQLite与备份仍为同一故障/管理域；无真实CRL/OCSP responder、Root quorum、独立Continuity/WORM、HSM/KMS或生产部署。
+
+
+### Round125-TAI-20 — 最终验收补充
+
+- **测试修复：** 首轮运行发现两个测试断言问题：TLS配置错误消息正则不匹配；unknown outcome恢复后测试又显式查询一次，GetRequest调用计数应为2。修复提交 `dd181cd4a0c71bb2c84bf1bd3142ad8b6434f6af` 的CI通过；随后补充无客户端证书、disabled证书即时拒绝与Transfer-Encoding拒绝三项测试，提交 `3c3ceeb52debf78289ba51f3b37a045c500f8a27` 验收通过。
+- **资源/边界修复：** CSV列宽校验修复提交 `651f1d521784aeeb04b846fb7eb4de323a98c919`；TaskPlan澄清外部CRL/OCSP Provider仅显式注入时启用、当前没有真实Provider，提交 `a0c35924b3dc0505d02ea0aedfa1795bbd1cdd79`。
+- **最终CI：** [Knowledge Quality Run 46623958320](https://github.com/rexyll/cnc-knowledge/actions/runs/46623958320)，两个必需Job completed/success；全库1400 tests / 40 skipped，Gateway专项18个测试方法通过；CH12 143/143；结构/数据质量0 errors/5 warnings；strict lint 0 errors；CH17离线30/30，failed=0，external_connections=NO，writes=NO。
+- **矩阵结论：** ASSET-000128 / TAIMHG-001～TAIMHG-012共12项场景均标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **最终状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。没有真实CRL/OCSP responder、生产Root/Continuity quorum、跨管理域Registry、WORM、HSM/KMS或生产服务部署；SQLite与备份仍在相同管理/恢复域。
