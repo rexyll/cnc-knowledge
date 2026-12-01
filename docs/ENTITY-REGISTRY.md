@@ -156,4 +156,4 @@
 - ASSET-000133 — Root-of-Roots SQLite持久化服务专项验收矩阵v1（CH17；ETROS-001～ETROS-019共19项本地合成场景；非生产远端共识或独立防回滚证明）。
 
 - KNOW-000070 — Root-of-Roots独立外部高水位托管协议与客户端协调器（CH17，Round131-TAI-26；协议设计阶段，Authority实现与验收尚未开始）。
-- ASSET-000134 — Root-of-Roots External Floor Authority协议验收矩阵v1（CH17；ETFA-001～ETFA-021共21项计划场景，当前NOT_RUN）。
+- ASSET-000134 — Root-of-Roots External Floor Authority协议验收矩阵v1（CH17；ETFA-001～ETFA-022共22项计划场景，当前NOT_RUN）。
