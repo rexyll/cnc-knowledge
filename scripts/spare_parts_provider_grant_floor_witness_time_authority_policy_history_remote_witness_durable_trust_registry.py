@@ -32,7 +32,7 @@ from scripts.spare_parts_provider_grant_floor_witness_time_authority_policy_hist
 
 
 _ALLOWED_OPERATIONS = frozenset({
-    "GET_HEAD", "INITIALIZE", "ADVANCE_CAS", "GET_REQUEST",
+    "GET_HEAD", "INITIALIZE", "ADVANCE_CAS", "GET_REQUEST", "GET_RECORD",
     "GET_AUDIT", "GET_TRUST_STATUS",
 })
 _ALLOWED_STATUSES = frozenset({"ACTIVE", "ROTATING", "REVOKED", "DISABLED"})
