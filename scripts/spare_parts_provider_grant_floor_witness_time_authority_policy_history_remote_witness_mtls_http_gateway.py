@@ -184,6 +184,8 @@ def create_remote_witness_mtls_http_gateway_server(
                 self.close_connection = True
 
         def _error(self, status: int, code: str) -> None:
+            if status in {400, 401, 403, 413, 500, 503}:
+                self.close_connection = True
             self._send(status, {"error": {"code": code}})
 
         def _reject_spoofed_identity_headers(self) -> None:
@@ -211,7 +213,7 @@ def create_remote_witness_mtls_http_gateway_server(
             parsed = urlsplit(self.path)
             if parsed.scheme or parsed.netloc or parsed.fragment:
                 raise RemoteWitnessHTTPGatewayError("REQUEST_TARGET_INVALID")
-            if not parsed.path.startswith(namespace_prefix):
+            if parsed.path != namespace_prefix and not parsed.path.startswith(namespace_prefix + "/"):
                 return parsed, None
             suffix = parsed.path[len(namespace_prefix):]
             return parsed, suffix
