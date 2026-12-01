@@ -8,7 +8,7 @@
     "External Floor Authority",
     "Root-of-Roots floor custodian"
   ],
-  "description": "定义独立于Root-of-Roots业务服务的External Floor Authority协议、双trust pin、四字段floor CAS、签名回执、幂等恢复和按sequence读取历史record的floor catch-up协调流程；当前为设计阶段，尚未实现与验收。",
+  "description": "External Floor Authority参考协议与local-only SQLite实现，提供双trust pin、Root来源receipt和Authority receipt验签、四字段事务CAS、持久化幂等、unknown-outcome恢复、按sequence读取GetRecord和逐条floor catch-up协调器。通过本地合成CI，不构成独立生产故障域或生产防回滚认证。",
   "primary_chapter": "CH17",
   "related_chapters": [
     "CH17"
@@ -32,7 +32,7 @@
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-12-01T22:31:00+08:00",
-  "updated_at": "2026-12-01T22:31:00+08:00",
+  "updated_at": "2026-12-01T23:10:00+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -43,12 +43,23 @@
     "implementation_path": "scripts/spare_parts_provider_grant_floor_witness_external_floor_authority.py",
     "test_file": "tests/test_spare_parts_provider_grant_floor_witness_external_floor_authority.py",
     "matrix_scenario_count": 22,
-    "planning_status": "IN_PROGRESS",
-    "implementation_status": "NOT_STARTED",
+    "planning_status": "DONE",
+    "implementation_status": "LOCAL_SYNTHETIC_TEST_PASS",
     "synthetic_only": true,
     "independent_failure_domain_deployed": false,
     "production_anti_rollback": false,
-    "sequence_addressed_get_record": true
+    "sequence_addressed_get_record": true,
+    "test_scenario_count": 26,
+    "ci_run_id": 46673635867,
+    "ci_head_sha": "52d6e7da1aba9b4fe1d3ac217f00e6e37898b7fc",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46673635867",
+    "ci_status": "completed/success",
+    "repository_test_count": 1558,
+    "repository_test_skipped": 41,
+    "ch17_offline_simulated": 30,
+    "ch17_offline_failed": 0,
+    "strict_knowledge_lint": "PASS_0_ERRORS",
+    "knowledge_quality": "PASS_0_ERRORS_5_WARNINGS"
   },
-  "notes": "本条目和矩阵仅定义下一阶段协议与本地参考实现范围。两个SQLite文件、不同进程或软件密钥不是独立故障域；真正防回滚仍要求独立管理/存储/备份域及out-of-band trust pin。当前21项场景均NOT_RUN。"
+  "notes": "Authority实现只以独立软件身份和本地SQLite数据库演示服务边界。SQLite/WAL/普通备份共同回滚、Authority自身与唯一trust pin共同回滚仍无法由本机自行发现；真正生产防回滚需要不同管理/存储/备份故障域和更高层out-of-band可信根。"
 }
