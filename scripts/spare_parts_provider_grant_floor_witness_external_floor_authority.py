@@ -367,6 +367,7 @@ def _root_receipt_source(
             expected_namespace_generation=namespace_generation,
             expected_request_id=request_id,
             expected_request_digest=request_digest,
+            allow_head_ahead=(operation == "GET_REQUEST"),
         )
     except (RootOfRootsError, RootOfRootsRollback) as exc:
         raise ExternalFloorAuthorityIntegrityError("Root-of-Roots source receipt verification failed") from exc
@@ -1389,6 +1390,7 @@ class RootOfRootsExternalFloorCoordinator:
         )
         results: list[VerifiedExternalFloorAuthorityReceipt] = []
         observed_head_sequence = floor.external_sequence
+        observed_head_digest = floor.record_digest
 
         while len(results) < max_records:
             next_sequence = floor.external_sequence + 1
@@ -1400,14 +1402,14 @@ class RootOfRootsExternalFloorCoordinator:
                     secrets.token_hex(32),
                 )
             except RootOfRootsConflict as exc:
-                # A valid same/empty head means the floor is already caught up.
-                # A head below the externally retained floor is a rollback.
+                # A missing next record is a successful catch-up only when the
+                # signed current head is exactly the floor already retained here.
                 head_nonce = secrets.token_hex(32)
                 try:
                     head_receipt = self.root_service.get_head(
                         witness_id, namespace_id, head_nonce
                     )
-                    verify_root_of_roots_receipt(
+                    verified_head = verify_root_of_roots_receipt(
                         head_receipt,
                         self.root_pin,
                         floor,
@@ -1416,8 +1418,29 @@ class RootOfRootsExternalFloorCoordinator:
                         expected_witness_id=witness_id,
                         expected_namespace_id=namespace_id,
                         expected_namespace_generation=generation,
+                        allow_head_ahead=True,
                     )
+                    if verified_head.external_sequence < floor.external_sequence:
+                        raise ExternalFloorAuthorityRollback(
+                            "ROOT_OF_ROOTS_SERVICE_BELOW_EXTERNAL_FLOOR"
+                        )
+                    if verified_head.external_sequence > floor.external_sequence:
+                        raise ExternalFloorAuthorityIntegrityError(
+                            "GetRecord is missing even though the signed head claims later records"
+                        )
+                    if (
+                        verified_head.external_sequence < observed_head_sequence
+                        or (
+                            verified_head.external_sequence == observed_head_sequence
+                            and verified_head.head_record_digest != observed_head_digest
+                        )
+                    ):
+                        raise ExternalFloorAuthorityRollback(
+                            "ROOT_OF_ROOTS_HEAD_REGRESSED_DURING_CATCH_UP"
+                        )
                     return results
+                except ExternalFloorAuthorityRollback:
+                    raise
                 except RootOfRootsRollback as rollback:
                     raise ExternalFloorAuthorityRollback(
                         "ROOT_OF_ROOTS_SERVICE_BELOW_EXTERNAL_FLOOR"
@@ -1441,9 +1464,15 @@ class RootOfRootsExternalFloorCoordinator:
                 expected_namespace_generation=generation,
                 expected_external_sequence=next_sequence,
             )
-            observed_head_sequence = max(
-                observed_head_sequence, evidence.head["external_sequence"]
-            )
+            evidence_head_sequence = evidence.head["external_sequence"]
+            evidence_head_digest = evidence.head["record_digest"]
+            if evidence_head_sequence < observed_head_sequence or (
+                evidence_head_sequence == observed_head_sequence
+                and evidence_head_digest != observed_head_digest
+            ):
+                raise ExternalFloorAuthorityRollback("ROOT_OF_ROOTS_HEAD_REGRESSED_OR_FORKED_DURING_CATCH_UP")
+            observed_head_sequence = evidence_head_sequence
+            observed_head_digest = evidence_head_digest
             record = evidence.record
             authority_request_id = (
                 f"{prefix}-{next_sequence}-{record['record_digest'][:24]}"
