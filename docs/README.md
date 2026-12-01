@@ -109,3 +109,4 @@
 - [CRL/OCSP冲突裁决与隔离规则](17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-crl-ocsp-conflict-adjudication.md)
 - [Root CA密钥失陷事件与历史Token追溯重评](17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-root-compromise-historical-replay.md)
 - [Time Authority历史TrustPolicySnapshot防篡改与防回滚](17-operation-maintenance-and-repair/provider-grant-floor-witness-time-authority-policy-snapshot-history-and-anti-rollback.md)
+- [Root-of-Roots SQLite持久化服务参考适配器](17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-sqlite.md)
