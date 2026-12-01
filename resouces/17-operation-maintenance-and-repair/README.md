@@ -1019,3 +1019,11 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority.md`；实现：`scripts/spare_parts_provider_grant_floor_witness_external_floor_authority.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_external_floor_authority.py`（27项专项用例）。
 - **最终验收：** [Knowledge Quality Run 46675469645](https://github.com/rexyll/cnc-knowledge/actions/runs/46675469645)，head `b36c7e2d3a8a66391abb2f110a4af27c5aede9de`；全库1559 tests / 41 skipped；CH12数值Job成功；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 - **边界：** External Floor Authority是local-only SQLite参考服务，不代表独立管理、存储、备份故障域或生产防回滚认证；Authority和其唯一trust pin共同回滚仍需要更高层out-of-band可信根。
+
+
+## ASSET-000135 — Offline Trust Root / TrustPinBundle协议验收矩阵（2026-12-01）
+
+- `provider-grant-floor-witness-external-trust-pin-bundle-v1.csv`：项目原创22项ETTB计划场景，覆盖OTR bootstrap阈值、签名成员唯一性、canonical digest、bundle sequence/fork、双服务scope、trusted UTC、服务key/epoch轮换、紧急撤销、OTR root-set双阈值轮换和SQLite回滚边界。
+- 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-pin-bundle.md`；计划见CH17 TaskPlan 6.18。
+- **状态：** PROPOSED_NOT_APPROVED / NOT_RUN；本轮只完成协议设计与验收规划，未实现OTR verifier或registry。
+- **边界：** 本地SQLite与软件密钥不构成独立管理员/硬件故障域；OTR root quorum及唯一bootstrap pin共同回滚仍需更高层out-of-band recovery root。
