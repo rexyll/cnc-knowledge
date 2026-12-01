@@ -170,6 +170,19 @@ def _floor_from_value(value: Any) -> RootOfRootsExternalFloor:
         raise ExternalFloorAuthorityIntegrityError("invalid External Floor value") from exc
 
 
+
+def _canonical_object(raw: bytes, field: str) -> dict[str, Any]:
+    """Decode a persisted JSON object and require its canonical RFC 8785 encoding."""
+    try:
+        value = _decode_object(raw, field)
+        if _canonical(value) != raw:
+            raise ExternalFloorAuthorityIntegrityError(f"{field} is not canonical JSON")
+        return value
+    except (RootOfRootsError, TypeError, ValueError) as exc:
+        raise ExternalFloorAuthorityIntegrityError(f"{field} is not valid canonical JSON") from exc
+
+
+
 def external_floor_authority_request_digest(request: Mapping[str, Any]) -> str:
     return hashlib.sha256(_REQUEST_DOMAIN + _canonical(dict(request))).hexdigest()
 
@@ -293,7 +306,7 @@ def verify_root_of_roots_record_receipt(
         or record["previous_record_digest"] != floor.record_digest
         or record["previous_checkpoint_digest"] != floor.checkpoint_digest
     ):
-        raise ExternalFloorAuthorityRollback("ROOT_RECORD_DOES_NOT_EXTEND_CURRENT_EXTERNAL_FLOOR")
+        raise RootOfRootsRollback("ROOT_RECORD_DOES_NOT_EXTEND_CURRENT_EXTERNAL_FLOOR")
     for candidate in (record, head):
         if (
             candidate["service_id"], candidate["service_epoch"], candidate["cluster_id"]
