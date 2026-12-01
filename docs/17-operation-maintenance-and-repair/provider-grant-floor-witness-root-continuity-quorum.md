@@ -1,7 +1,7 @@
 # Root Continuity 3-of-5 Quorum Certificate 与域外高水位验证
 
 **任务：** Round127-TAI-22  
-**状态：** IMPLEMENTATION_IN_PROGRESS / CI_VALIDATION_PENDING / NOT_PRODUCTION_VALIDATION  
+**状态：** LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION  
 **资产：** ASSET-000130 / KNOW-000066
 
 ## 1. 目标和边界
@@ -101,3 +101,12 @@ Quorum certificate证明配置成员对一个具体checkpoint签过名；单凭�
 生产部署还需要：跨区域真实节点和独立管理域；Raft/Paxos或等效线性一致共识实现；成员准入/移除和membership epoch轮换；mTLS身份与最小权限；独立管理员、密钥、备份及恢复权限；HSM/KMS；WORM或透明日志；外部floor的独立单调存储；真实网络分区、节点替换、灾备恢复与密钥失陷演练。
 
 在这些证据出现以前，不能声称已经具备生产quorum、Root-of-Roots、跨故障域防回滚或零RPO。
+
+
+## 9. 最终验收
+
+Knowledge Quality Run [46650290707](https://github.com/rexyll/cnc-knowledge/actions/runs/46650290707)的两个必需Job均completed/success。16/16专项测试方法通过，ETQ-001～ETQ-016共16项矩阵场景覆盖；全库1434 tests / 40 skipped；CH12 143/143；知识结构/数据质量0 errors、5 warnings；strict knowledge lint 0 errors；CH17离线模拟30/30、failed=0、external_connections=NO、writes=NO。
+
+专项分叉测试将同一已提交Root/Continuity position-1前缀通过SQLite在线backup复制为两个本地分支，再写入不同position-2 successor。分支A的三个成员持久签名后，分支B只有另外两个成员可以签名，不能形成第二张3-of-5证书。另以独立有效签名的同位置fork证书验证external floor拒绝。
+
+以上结果仅验证本地合成模型：没有真实Raft/Paxos、跨节点网络通信、跨区域/独立管理域、WORM、HSM/KMS或外部floor服务。多成员数据库与密钥达到阈值后共同回滚/失陷仍可能重建竞争证书，生产防协同回滚需更高层独立Root-of-Roots或透明日志/WORM等控制。
