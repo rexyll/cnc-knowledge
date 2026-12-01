@@ -2498,3 +2498,23 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **CI：** [Knowledge Quality Run 46650290707](https://github.com/rexyll/cnc-knowledge/actions/runs/46650290707)，head `b42fd90125dffffa519354cd6de09b0af0109182`，两个必需Job均completed/success；全库1434 tests / 40 skipped；CH12 143/143；知识结构/数据质量0 errors、5 warnings；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
 - **资源：** ASSET-000130 / ETQ-001～ETQ-016全部标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；专题、CSV、CH17/资源README、ASSET-INDEX、ENTITY-REGISTRY和TaskHistory已同步。
 - **安全边界：** 本地SQLite投票日志、测试密钥不是生产独立信任域；没有真实Raft/Paxos、网络成员通信、跨区域节点、独立管理员/备份域、WORM、HSM/KMS或独立floor服务。成员数据库/密钥达阈值共同回滚仍可能产生竞争证书；抗协同回滚仍依赖更高层独立Root-of-Roots或可信floor。
+
+## 6.14 Round128-TAI-23 — Root-of-Roots 外部高水位服务接口与签名回执（计划）
+
+- **问题：** Round127已提供Root/Continuity双链checkpoint及3-of-5 quorum certificate，但minimum checkpoint position/digest仍由调用方带外注入；Round108虽定义独立Monotonicity Witness远端服务，Round116仍为本地Root/Continuity参考模型，两者尚未形成清晰的Root-of-Roots API切片。仅验证Root quorum certificate不能证明证书是最新的；一个保留合法签名密钥、却把服务自身状态回滚的Root-of-Roots仍可能签署旧head。
+- **目标：** 定义一个独立服务的Root-of-Roots Monotonic High-Water接口，专门持久化Round127 quorum-certified checkpoint head。接口使用独立服务身份/epoch/cluster与Ed25519签名回执，提供显式Initialize、AdvanceCAS、GetHead、GetRequest；每个资源命名空间单调推进外部服务序列，并保存checkpoint position/digest、quorum certificate digest、前驱记录digest及request-id outcome。
+- **实现范围：**
+  1. 新增`scripts/spare_parts_provider_grant_floor_witness_root_of_roots_service.py`，定义RootOfRootsTrustPin、RootOfRootsExternalFloor、typed errors、transport-neutral Protocol、canonical request/record/receipt和离线receipt verifier。
+  2. `InMemoryRootOfRootsService`仅作为本地conformance fake；固定service ID/epoch/cluster/key ID/trust revision/membership pin。该fake不能被描述为remote service或独立故障域。
+  3. Initialize必须显式expected-absent，仅接受checkpoint position 1及zero predecessor；AdvanceCAS要求expected external sequence + record digest双字段CAS，且Root checkpoint position必须恰好+1，previous checkpoint digest必须等于当前外部floor。
+  4. 每次写入先验Round127 quorum certificate，再原子记录外部sequence、Root checkpoint position/digest、certificate digest、membership epoch、previous record digest及request-id outcome；同request ID+同canonical request精确重放，payload/nonce变化则拒绝ID复用。
+  5. Ed25519签名回执绑定service identity/epoch/cluster/key/trust revision、resource namespace、operation、request ID/digest、caller nonce、expected head、new external record/head及checkpoint certificate digest。GetHead/GetRequest读取响应也必须nonce绑定和签名。
+  6. `verify_root_of_roots_receipt`从带外RootOfRootsTrustPin和RootOfRootsExternalFloor验证服务签名、nonce、request、record链、epoch和高水位；只接受floor精确read-back或直接后继。若同一服务数据库与密钥一起回滚，旧响应即使签名正确也因其sequence/record digest低于带外floor而拒绝。
+  7. 为服务本身的共同回滚建立明确终端边界：真正的minimum Root-of-Roots floor必须由服务数据库/备份之外的HSM单调计数器、独立透明日志witness或独立治理服务保存；本轮只定义和测试消费该pin的接口，不实现物理硬件/外部生产服务。
+- **不在本轮范围：** 不部署网络服务、不实现Raft/Paxos、不连接HSM/KMS/WORM/透明日志、不建立真实管理员/备份隔离域、不变更Production Unified schema-v2、不接入业务Restore/Cutover、不声明RPO/RTO。
+- **验证范围：** 显式bootstrap/expected-absent；quorum certificate缺失/无效/旧证书拒绝；服务序列CAS单赢家；checkpoint跳号/同位置fork/错误前驱拒绝；request-id exact replay与payload/nonce冲突；签名回执服务身份/key/epoch/trust revision/nonce绑定；GetHead/GetRequest签名查询；服务状态恢复到旧快照但保留原签名key时，带外external floor拒绝旧回执；floor缺失或服务身份/epoch不匹配时fail-closed；未知提交结果按原request-id读取恢复。
+- **交付物：** Root-of-Roots服务协议/本地reference fake模块、专项unittest、`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-service-v1.csv`（18项场景）、专题文档、CH17/资源README、ASSET-INDEX、ENTITY-REGISTRY、TaskPlan与TaskHistory。
+- **验收标准：** 18项场景均通过；所有变更响应的Ed25519签名可在固定带外pin下验证且绑定请求nonce；双字段CAS对并发单赢家；证书序列严格单调；恢复后的旧签名响应在带外floor下被拒绝；全库Knowledge Quality、CH12 143项和strict lint通过。
+- **安全与生产边界：** 本地fake以进程内字典存储状态，重启会丢失；其功能只验证协议契约。即使未来服务使用共识集群，其签名也不自动证明新鲜度；如果Root-of-Roots及其唯一高水位证据共同回滚，仍无法检测。生产部署必须将service quorum、服务签名key、trust metadata、backup/restore operator和ultimate floor分域，终端floor保存在独立WORM/透明日志多witness或硬件单调根中，并完成真实网络分区、共同回滚、密钥失陷和恢复演练。
+- **依赖：** Round108 Monotonicity Witness Service Protocol；Round116 External Monotonic Anchor Contract / 本地Root-Continuity Reference Model；Round127 Root Continuity Quorum Certificate。
+- **状态：** IN_PROGRESS；先登记本计划，再实现接口、receipt verifier、local fake及18项专项测试。
