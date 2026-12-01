@@ -189,3 +189,19 @@
 - **边界：** 临时本地CA/leaf、SQLite Trust Registry和注入service test double只证明本地transport conformance；本轮仅HTTP/1.1，无HTTP/2、真实生产PKI/CRL/OCSP、SPIFFE、HSM/KMS、WORM、远端共识或独立管理/备份域。没有接入Production Unified schema-v2，无业务写入。
 - **Unknown outcome追加测试：** 测试double先保存AdvanceCAS原请求，再模拟响应返回前ConnectionError；Gateway将mutation结果映射为504，客户端没有自动重试；客户端使用原request ID和原request digest并携带新nonce执行GetRequest，读取到原COMMITTED结果。ETRM-015覆盖该流程。
 - **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round130-TAI-25 — SQLite Durable Root-of-Roots Service Reference Adapter
+
+- **登记时间：** 2026-12-01T22:21:00+08:00（Asia/Shanghai）。
+- **基线与分支：** 从Round129已验收的main继续；全程只操作`main`，未创建分支。
+- **目标：** 将Round128进程内Root-of-Roots协议fake升级为可重启恢复的单机SQLite参考服务，并注入Round129 mTLS HTTPS Gateway；保持既有请求、record、receipt、Ed25519签名和external floor协议不变。
+- **核心实现：** 新增`scripts/spare_parts_provider_grant_floor_witness_root_of_roots_service_sqlite.py`。服务配置固定service identity/epoch/cluster/key/trust revision、公钥指纹和quorum membership摘要；持久化record链、规范请求、原始签名receipt与head。Initialize/AdvanceCAS在`BEGIN IMMEDIATE`事务中执行四字段CAS、quorum certificate验证、record/receipt/idempotency原子写入；读路径从SQLite重载并验完整record/request/receipt链。
+- **错误关闭与并发：** SQLite连接、WAL/PRAGMA、锁等待、schema与持久化证据异常fail-closed；双实例竞争只有一个CAS赢家。拒绝内存DB和URI路径、trust/membership漂移、配置行缺失、链缺口和record/request/receipt/head篡改。
+- **新增专项验证：** ETROS-001～ETROS-018全部通过。新增四字段CAS、generation绑定、链缺口、SQLite writer-lock timeout、多实例CAS、服务重启幂等恢复、common snapshot rollback的带外floor拒旧，以及真实loopback TLS/mTLS Gateway四操作集成；服务重启后经HTTPS GetHead和GetRequest恢复原结果。
+- **实现/测试提交：** service adapter `39e4572aef5d38cb1e42056072fbdb1d062ab4e1`；初始化硬化 `5a9772b9f2d572e1add91cc24589badba6755756`；专项测试 `c3708000caafe82eb6f8dc852d6a30ded1549e73`、`7f0fdbbf26e6dc09573163bc85777a3272a18902`、`8d3bee8eb44cdfe0a22db069c1adce269a44a72e`、`087c49bc3fc079391ed7f371a86e59ccf892dc8f`；WAL/SQLite错误映射修正 `4c0ba59fdddbd368f4828d260f73f35994c16093`。
+- **设计与资源：** 新增`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-sqlite.md`、`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-sqlite-v1.csv`、ASSET-000133、KNOW-000069和REL-000241；更新CH17 TaskPlan/README、资源README/ASSET-INDEX、ENTITY-REGISTRY。
+- **中间失败透明记录：** Run 46663848074曾在早期测试导入阶段失败；Run 46665481832因链缺口测试期望错误码与实现实际错误码不一致而失败。修正断言为`CHAIN_OR_REQUEST_GAP`，并补充服务重启后HTTPS GetRequest恢复验证。未隐藏失败运行。
+- **最终CI：** [Knowledge Quality Run 46665910561](https://github.com/rexyll/cnc-knowledge/actions/runs/46665910561)，head `087c49bc3fc079391ed7f371a86e59ccf892dc8f`；两个必需Job均completed/success；全库1503 tests / 41 skipped（1462 passed）；CH12数值资源测试Job success；知识结构/数据质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
+- **生产差距：** SQLite及WAL/普通备份仍在一个回滚域；共同恢复为内部一致旧快照时，本机服务不能自行检测。仍需把RootOfRootsExternalFloor置于服务数据库和普通备份之外的独立域。没有真实跨主机quorum、Raft/Paxos、WORM、生产PKI、HSM/KMS或生产机床连接，未接入Production Unified schema-v2，无业务写操作。
+- **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
