@@ -49,7 +49,9 @@ def _authority_key():
 
 class ExternalFloorAuthorityTests(unittest.TestCase):
     def setUp(self):
-        self.root_fixture = RootOfRootsServiceTests()
+        self.root_fixture = RootOfRootsServiceTests(
+            "test_initialize_requires_explicit_expected_absent_and_records_checkpoint"
+        )
         self.root_fixture.setUp()
         self.directory = self.root_fixture.directory
         self.root_pin = self.root_fixture.pin
