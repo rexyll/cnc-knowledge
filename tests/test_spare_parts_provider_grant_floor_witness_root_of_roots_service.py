@@ -485,7 +485,7 @@ class RootOfRootsServiceTests(unittest.TestCase):
 
 
     def test_get_record_returns_signed_historical_record_and_current_head(self):
-        from scripts.spare_parts_provider_grant_floor_witness_external_floor_authority import (
+        from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_service import (
             verify_root_of_roots_record_receipt,
         )
         self._ensure_certificate_2()
@@ -510,7 +510,7 @@ class RootOfRootsServiceTests(unittest.TestCase):
         self.assertEqual(evidence.head["record_digest"], second["record"]["record_digest"])
 
     def test_get_record_requires_exact_successor_of_supplied_floor(self):
-        from scripts.spare_parts_provider_grant_floor_witness_external_floor_authority import (
+        from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_service import (
             verify_root_of_roots_record_receipt,
         )
         receipt = self.service.get_record(WITNESS, NAMESPACE, 1, "b" * 64)
