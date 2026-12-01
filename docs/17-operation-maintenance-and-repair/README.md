@@ -1229,7 +1229,7 @@ Root quorum certificate现绑定witness ID、namespace和namespace generation；
 
 服务端逐请求从TLS socket读取peer certificate，并通过Round124 SQLite Trust Registry授权；registry route namespace alias与真实业务namespace/generation分开绑定。测试覆盖动态注册/撤销、scope授权、strict parsing和拒绝伪造身份。
 
-**最终验收：** [Knowledge Quality Run 46659881443](https://github.com/rexyll/cnc-knowledge/actions/runs/46658972865)两个必需Job成功；15/15专项测试方法通过，ETRM-001～ETRM-015共14项场景覆盖；全库1468 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+**最终验收：** [Knowledge Quality Run 46659881443](https://github.com/rexyll/cnc-knowledge/actions/runs/46659881443)两个必需Job成功；15/15专项测试方法通过，ETRM-001～ETRM-015共15项场景覆盖；全库1468 tests / 40 skipped，CH12 143/143，结构/数据质量0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。结果仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 **边界：** 临时CA/leaf、SQLite Trust Registry和注入Root-of-Roots service test double仅验证本地mTLS transport；仅HTTP/1.1，无生产PKI、HTTP/2、远端共识、HSM/KMS/WORM或独立管理/备份故障域。
 
