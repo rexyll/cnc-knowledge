@@ -1,0 +1,60 @@
+{
+  "entity_id": "ASSET-000135",
+  "entity_type": "asset_file",
+  "canonical_name": "Offline Trust Root与双服务TrustPinBundle验收矩阵v1",
+  "english_name": "Offline Trust Root and dual-service TrustPinBundle conformance matrix v1",
+  "aliases": [
+    "ETTB-001～ETTB-022",
+    "TrustPinBundle test matrix",
+    "ASSET-000135"
+  ],
+  "description": "22项项目原创协议验收场景定义，覆盖OTR bootstrap阈值、唯一签名成员计票、canonical bundle digest、双服务scope、正常key rotation、epoch变化、紧急撤销、旧key防重激活、UTC有效窗、root-set双阈值迁移和SQLite恢复/共同回滚边界。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "测试矩阵"
+  ],
+  "tags": [
+    "CH17",
+    "Round132-TAI-27",
+    "OTR",
+    "TrustPinBundle",
+    "ETTB",
+    "Test Matrix",
+    "Trust Rotation"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-01T23:42:00+08:00",
+  "updated_at": "2026-12-01T23:42:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "file_path": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-pin-bundle-v1.csv",
+    "file_name": "provider-grant-floor-witness-external-trust-pin-bundle-v1.csv",
+    "media_type": "data",
+    "mime_type": "text/csv",
+    "license_status": "project_original",
+    "chapter_owner": "CH17",
+    "related_knowledge_id": "KNOW-000071",
+    "generated_on": "2026-12-01",
+    "version": "1.0",
+    "authoring_method": "Project-authored local synthetic conformance scenario planning",
+    "scenario_count": 22,
+    "approval_status": "PROPOSED_NOT_APPROVED",
+    "execution_status": "NOT_RUN",
+    "synthetic_only": true,
+    "production_validation": false,
+    "sha256": null,
+    "file_size": null
+  },
+  "notes": "该矩阵仅为Round132协议设计阶段的验收场景，不代表OTR签发服务、生产离线签名仪式或独立管理员/硬件故障域已实现。当前22项均NOT_RUN。"
+}
