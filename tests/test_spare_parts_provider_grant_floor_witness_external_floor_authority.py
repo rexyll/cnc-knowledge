@@ -858,5 +858,29 @@ class ExternalFloorAuthorityTests(unittest.TestCase):
 
 
 
+    def test_source_receipt_cannot_be_reused_for_another_namespace_or_generation(self):
+        # Reusing a correctly signed Root receipt under another valid namespace
+        # or generation must be rejected before any floor row is committed.
+        for field, value in (
+            ("namespace_id", "/cnc/migration/isolated/round131-other/"),
+            ("namespace_generation", "different-namespace-generation"),
+        ):
+            with self.subTest(field=field):
+                request = self._request(
+                    "INITIALIZE_FLOOR",
+                    f"round131-scope-mismatch-{field}",
+                    "f" * 64,
+                    self.root_fixture.init_receipt,
+                )
+                request[field] = value
+                with self.assertRaises(ExternalFloorAuthorityIntegrityError):
+                    self.authority.initialize_floor(request)
+
+        unchanged = self.authority.get_floor(
+            WITNESS, NAMESPACE, "namespace-generation-128", "e" * 64
+        )
+        self.assertEqual(unchanged["floor"]["external_sequence"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
