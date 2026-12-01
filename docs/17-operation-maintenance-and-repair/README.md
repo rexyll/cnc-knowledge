@@ -1239,8 +1239,8 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 
 ## Round130-TAI-25 — SQLite Durable Root-of-Roots Service Reference Adapter
 
-新增 [Root-of-Roots SQLite持久化服务专题](./provider-grant-floor-witness-root-of-roots-sqlite.md) 与 [ETROS-001～ETROS-018验收矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-sqlite-v1.csv)。实现模块 `scripts/spare_parts_provider_grant_floor_witness_root_of_roots_service_sqlite.py` 提供文件型SQLite持久化Root-of-Roots服务，保留Round128协议字段和签名回执，并可注入Round129 mTLS HTTPS Gateway。
+新增 [Root-of-Roots SQLite持久化服务专题](./provider-grant-floor-witness-root-of-roots-sqlite.md) 与 [ETROS-001～ETROS-019验收矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-root-of-roots-sqlite-v1.csv)。实现模块 `scripts/spare_parts_provider_grant_floor_witness_root_of_roots_service_sqlite.py` 提供文件型SQLite持久化Root-of-Roots服务，保留Round128协议字段和签名回执，并可注入Round129 mTLS HTTPS Gateway。
 
-**最终验收：** [Knowledge Quality Run 46665910561](https://github.com/rexyll/cnc-knowledge/actions/runs/46665910561)两个必需Job均completed/success；ETROS-001～ETROS-018全部覆盖并通过；全库1503 tests / 41 skipped（1462 passed）；CH12数值资源测试Job成功；知识结构/数据质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+**最终验收：** [Knowledge Quality Run 46665910561](https://github.com/rexyll/cnc-knowledge/actions/runs/46665910561)两个必需Job均completed/success；ETROS-001～ETROS-019全部覆盖并通过；全库1503 tests / 41 skipped（1462 passed）；CH12数值资源测试Job成功；知识结构/数据质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 **边界：** SQLite数据库、WAL与其普通快照仍属于同一回滚域；共同恢复为内部一致旧快照时，本地服务无法自行发现回滚，仍需独立保存的Root-of-RootsExternalFloor。该适配器不是远端共识/WORM/生产单调锚。
