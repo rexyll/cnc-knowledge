@@ -37,7 +37,7 @@ WITNESS = "round129-witness"
 BUSINESS_NAMESPACE = "/cnc/migration/isolated/round129/"
 NAMESPACE_GENERATION = "round129-generation"
 REGISTRY_NAMESPACE = "root-of-roots-round129"
-OPERATIONS = {"INITIALIZE", "ADVANCE_CAS", "GET_HEAD", "GET_REQUEST"}
+OPERATIONS = {"INITIALIZE", "ADVANCE_CAS", "GET_HEAD", "GET_REQUEST", "GET_RECORD"}
 
 
 def _make_ca():
@@ -116,7 +116,7 @@ def _write_pair(directory: Path, stem: str, key, cert):
 
 class _RootOfRootsService:
     def __init__(self):
-        self.calls = {"initialize": 0, "advance_cas": 0, "get_head": 0, "get_request": 0}
+        self.calls = {"initialize": 0, "advance_cas": 0, "get_head": 0, "get_request": 0, "get_record": 0}
         self.failure = None
         self.last_request = None
         self.requests = {}
@@ -160,6 +160,19 @@ class _RootOfRootsService:
             "request_digest": request_digest, "nonce": nonce,
             "outcome": "COMMITTED" if request is not None else "NOT_FOUND",
             "record": request,
+        }
+
+    def get_record(self, witness_id, namespace_id, external_sequence, nonce):
+        self._count("get_record")
+        return {
+            "operation": "GET_RECORD",
+            "outcome": "RECORD",
+            "witness_id": witness_id,
+            "namespace_id": namespace_id,
+            "external_sequence": external_sequence,
+            "nonce": nonce,
+            "record": {"external_sequence": external_sequence},
+            "head": {"external_sequence": external_sequence + 1},
         }
 
 
@@ -419,6 +432,16 @@ class RootOfRootsMtlsHTTPTests(unittest.TestCase):
             cert_path=self.client_cert_path, key_path=self.client_key_path)
         self.assertEqual(status, 400)
         self.assertEqual(self.service.calls["advance_cas"], 0)
+
+
+    def test_get_record_route_and_transport_are_scoped_and_authorized(self):
+        response = self.transport.get_record(
+            WITNESS, BUSINESS_NAMESPACE, 4, "7" * 64
+        )
+        self.assertEqual(response["operation"], "GET_RECORD")
+        self.assertEqual(response["external_sequence"], 4)
+        self.assertEqual(self.service.calls["get_record"], 1)
+        self.assertEqual(self.service.calls["get_head"], 0)
 
     def test_lost_advance_response_is_resolved_by_original_request_id(self):
         request = self._request()
