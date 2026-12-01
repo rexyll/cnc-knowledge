@@ -146,3 +146,4 @@
 - KNOW-000062 — Time Authority生产部署架构、Provider准入与信任域治理（CH17）。
 
 - KNOW-000063 — Time Authority TSA证书撤销证据与历史信任验证（CH17，Round111-TAI-05；REV-001～REV-030共30/30类本地合成场景已验收；外部WORM/独立Anchor/HSM/KMS及生产隔离未部署，均为非生产验证）。
+- KNOW-000064 — Remote Witness持久化mTLS HTTP Gateway服务端集成参考（CH17，Round125-TAI-20；本地真实TLS握手 + SQLite Durable Trust Registry动态授权；NOT_PRODUCTION_VALIDATION）。
