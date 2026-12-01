@@ -211,14 +211,14 @@ class OfflineTrustPinBundleTests(unittest.TestCase):
             timeout=timeout,
         )
 
-    def _first_bundle(self, *, signers=None, **kwargs):
+    def _first_bundle(self, *, signers=None, root_pin=None, authority_pin=None, **kwargs):
         return _bundle(
             sequence=1,
             previous_digest=ZERO,
             root_set_revision=self.root_set.root_set_revision,
             signers=signers or self.otr_keys,
-            root_pin=self.root_pin,
-            authority_pin=self.authority_pin,
+            root_pin=root_pin or self.root_pin,
+            authority_pin=authority_pin or self.authority_pin,
             **kwargs,
         )
 
