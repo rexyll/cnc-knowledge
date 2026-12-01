@@ -215,12 +215,12 @@
 - **计划：** 新增独立External Floor Authority Protocol、local-only SQLite conformance adapter和客户端协调器。推进floor前验证Root-of-Roots原始签名receipt、service trust pin、request identity、namespace/generation和四字段前驱；Authority自身另有独立service trust pin与nonce-bound Ed25519 receipt。
 - **安全边界：** 两个SQLite文件、不同进程或软件密钥本身不等于独立故障域；共同快照回滚和Authority trust pin共同回滚的限制必须明确测试，生产仍需独立管理/存储/备份域。
 - **规划提交：** \`cc1347594a8ce6a192ba1ec930e181594898ba41\`；详见CH17 TaskPlan 6.17 / Round131-TAI-26。
-- **状态：** IN_PROGRESS；已完成协议专题、ETFA-001～ETFA-022矩阵、实现模块和专项测试；最终CI见Run 46673635867。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；已完成协议专题、ETFA-001～ETFA-022矩阵、实现模块和27项专项测试。
 
 
-- **Round131补充交付（计划/设计）：** 新增专题`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority.md`、22项ETFA矩阵`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority-v1.csv`、KNOW-000070、ASSET-000134和REL-000242；更新CH17 README、资源README/ASSET-INDEX和ENTITY-REGISTRY。ETFA-001～ETFA-022已逐项映射自动化测试并通过最终Knowledge Quality CI；状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **Round131补充交付（实现/验收）：** 新增专题`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority.md`、22项ETFA矩阵`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-floor-authority-v1.csv`、KNOW-000070、ASSET-000134和REL-000242；更新CH17 README、资源README/ASSET-INDEX和ENTITY-REGISTRY。ETFA-001～ETFA-022已逐项映射自动化测试并通过最终Knowledge Quality CI；状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **关键协议设计点：** Root服务head可能领先External Floor Authority多个record；floor catch-up必须依据签名record evidence逐条推进，不得把最新head一次性写入floor。仅GetRequest不足以让恢复者找到其他写入者的中间request ID，因此Round131已新增按external_sequence读取并由Root服务签名的GetRecord接口、record evidence verifier与mTLS GET_RECORD scope；目标record与当前service head分离，逐条CAS验证前驱record/checkpoint digest，ETFA-022通过。
-- **当前状态：** Round130已DONE并通过最终HEAD质量CI；Round131-TAI-26 IN_PROGRESS，Authority API、SQLite local-only adapter和客户端协调器已实现并通过本地合成CI。
+- **当前状态：** Round130与Round131-TAI-26均DONE；Round131为LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 
 ## Round131-TAI-26 — External Floor Authority实施与本地合成验收完成
@@ -230,11 +230,11 @@
 - **客户端协调：** `RootOfRootsExternalFloorCoordinator`双重验证Root来源receipt和Authority commit receipt；Authority mutation响应未知时用相同request ID/digest执行GetRequest，不自动重试；catch-up通过Root GetRecord按sequence读取，逐条验证并推进floor+1，不需要知道其他写入者request ID，不把当前head直接复制为floor。
 - **Root service扩展：** `scripts/spare_parts_provider_grant_floor_witness_root_of_roots_service.py`新增GetRecord签名证据及独立record verifier；SQLite service适配器提供持久化GetRecord；`scripts/spare_parts_provider_grant_floor_witness_root_of_roots_mtls_http.py`提供GET /records/{external_sequence}与独立GET_RECORD mTLS权限。
 - **专项测试：** `tests/test_spare_parts_provider_grant_floor_witness_external_floor_authority.py` 27项专项用例（含ETFA-005 namespace/generation跨域复用拒绝）；另有Root GetRecord签名校验与mTLS路由/transport scope用例。覆盖bootstrap、签名和trust pin、四字段CAS、幂等、restart、unknown outcome、写锁超时、双实例并发、篡改、Root rollback、Authority/common snapshot rollback盲区及多record catch-up。
-- **最终CI：** [Knowledge Quality Run 46674403460](https://github.com/rexyll/cnc-knowledge/actions/runs/46673635867)，head `6a8b197f3a8570b2e01451f2378b2e7e45c058d3`；两个必需Job均completed/success；全库1559 tests / 41 skipped；CH12数值资源Job success；知识结构/数据质量0 errors / 5 warnings；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
+- **最终CI：** [Knowledge Quality Run 46675469645](https://github.com/rexyll/cnc-knowledge/actions/runs/46675469645)，head `b36c7e2d3a8a66391abb2f110a4af27c5aede9de`；两个必需Job均completed/success；全库1559 tests / 41 skipped；CH12数值资源Job success；知识结构/数据质量0 errors / 5 warnings；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
 - **验收矩阵：** ASSET-000134 / ETFA-001～ETFA-022全部具有自动化测试映射，结果LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
-- **中间失败透明记录：** 早期CI曾暴露GetRecord证据错误映射、GET_REQUEST期间service head ahead校验和Root record verifier边界问题；修正后最终Run 46673635867通过。中间失败/取消运行不计入成功证据。
+- **中间失败透明记录：** 早期CI曾暴露GetRecord证据错误映射、GET_REQUEST期间service head ahead校验和Root record verifier边界问题；修正后最终Run 46675469645通过。中间失败/取消运行不计入成功证据。
 - **生产限制：** 本地两个SQLite数据库/软件密钥不构成独立管理、存储或备份故障域；Authority与唯一trust pin共同回滚仍需更高层out-of-band可信根。未实现远端共识、WORM、TPM/HSM/KMS、生产PKI或真正独立管理员/备份域；未接入Production Unified schema-v2，无生产机床业务写操作。
 - **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 
-- **最终复核补充：** 增加ETFA-005直接测试，证明Root来源receipt不可跨namespace或namespace generation复用，拒绝后floor不发生变化。最终Knowledge Quality Run 46674403460 / head `6a8b197f3a8570b2e01451f2378b2e7e45c058d3`：两项必需Job均success；全库1559 tests / 41 skipped；CH12数值资源Job成功；CH17离线30/30、failed=0、external_connections=NO、writes=NO；结构质量0 errors/5 warnings；strict lint 0 errors。ETFA-001～ETFA-022逐项测试映射均PASS。
+- **最终复核补充：** 增加ETFA-005直接测试，证明Root来源receipt不可跨namespace或namespace generation复用，拒绝后floor不发生变化。最终Knowledge Quality Run 46675469645 / head `b36c7e2d3a8a66391abb2f110a4af27c5aede9de`：两项必需Job均success；全库1559 tests / 41 skipped；CH12数值资源Job成功；CH17离线30/30、failed=0、external_connections=NO、writes=NO；结构质量0 errors/5 warnings；strict lint 0 errors。ETFA-001～ETFA-022逐项测试映射均PASS。
