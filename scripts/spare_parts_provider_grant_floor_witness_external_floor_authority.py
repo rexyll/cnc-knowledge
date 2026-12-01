@@ -41,7 +41,7 @@ from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_service impo
     _raw_public_key,
     _receipt_signature_input,
     verify_root_of_roots_receipt,
-    verify_root_of_roots_record_receipt,
+    verify_root_of_roots_record_receipt as _verify_root_of_roots_record_receipt,
 )
 
 
@@ -180,6 +180,37 @@ def _canonical_object(raw: bytes, field: str) -> dict[str, Any]:
         return value
     except (RootOfRootsError, TypeError, ValueError) as exc:
         raise ExternalFloorAuthorityIntegrityError(f"{field} is not valid canonical JSON") from exc
+
+
+
+
+def verify_root_of_roots_record_receipt(
+    receipt_value: Mapping[str, Any] | bytes | str,
+    pin: RootOfRootsTrustPin,
+    floor: RootOfRootsExternalFloor,
+    *,
+    expected_nonce: str,
+    expected_witness_id: str,
+    expected_namespace_id: str,
+    expected_namespace_generation: str,
+    expected_external_sequence: int,
+):
+    """Authority-facing verifier maps Root protocol failures to Authority integrity errors."""
+    try:
+        return _verify_root_of_roots_record_receipt(
+            receipt_value,
+            pin,
+            floor,
+            expected_nonce=expected_nonce,
+            expected_witness_id=expected_witness_id,
+            expected_namespace_id=expected_namespace_id,
+            expected_namespace_generation=expected_namespace_generation,
+            expected_external_sequence=expected_external_sequence,
+        )
+    except RootOfRootsError as exc:
+        raise ExternalFloorAuthorityIntegrityError(
+            "Root-of-Roots GetRecord evidence verification failed"
+        ) from exc
 
 
 
