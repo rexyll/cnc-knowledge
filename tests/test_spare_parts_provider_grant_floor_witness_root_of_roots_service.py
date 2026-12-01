@@ -273,12 +273,19 @@ class RootOfRootsServiceTests(unittest.TestCase):
                 "signature_base64": base64.b64encode(signature).decode("ascii"),
             })
         certificate = build_quorum_certificate(checkpoint, votes, self.membership)
-        request = dict(self.request_1)
-        request["request_id"] = "namespace-mismatch-certificate"
-        request["nonce"] = "9" * 64
-        request["certificate"] = certificate
+        request = self._request(
+            "ADVANCE_CAS",
+            "namespace-mismatch-certificate",
+            "9" * 64,
+            certificate,
+            self.floor_1.external_sequence,
+            self.floor_1.record_digest,
+            self.floor_1.checkpoint_position,
+            self.floor_1.checkpoint_digest,
+            False,
+        )
         with self.assertRaisesRegex(RootOfRootsIntegrityError, "namespace/generation"):
-            self.service.initialize(request)
+            self.service.advance_cas(request)
 
     def test_two_of_five_certificate_is_not_accepted(self):
         from scripts.spare_parts_provider_grant_floor_witness_root_continuity_quorum import (
