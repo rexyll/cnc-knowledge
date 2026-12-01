@@ -8,7 +8,7 @@
     "TrustPinBundle test matrix",
     "ASSET-000135"
   ],
-  "description": "22项项目原创协议验收场景定义，覆盖OTR bootstrap阈值、唯一签名成员计票、canonical bundle digest、双服务scope、正常key rotation、epoch变化、紧急撤销、旧key防重激活、UTC有效窗、root-set双阈值迁移和SQLite恢复/共同回滚边界。",
+  "description": "22项Offline Trust Root / 双服务TrustPinBundle本地合成验收场景，全部逐项映射至39项专项unittest并通过Knowledge Quality CI；覆盖OTR阈值、签名/规范摘要、双服务scope、key轮换/撤销、UTC有效窗、root-set双阈值迁移、SQLite重放/篡改/并发及共同快照回滚边界。",
   "primary_chapter": "CH17",
   "related_chapters": [
     "CH17"
@@ -32,7 +32,7 @@
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-12-01T23:42:00+08:00",
-  "updated_at": "2026-12-01T23:42:00+08:00",
+  "updated_at": "2026-12-01T23:58:00+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -47,14 +47,25 @@
     "related_knowledge_id": "KNOW-000071",
     "generated_on": "2026-12-01",
     "version": "1.0",
-    "authoring_method": "Project-authored local synthetic conformance scenario planning",
+    "authoring_method": "Project-authored local synthetic conformance scenarios with automated unittest coverage",
     "scenario_count": 22,
-    "approval_status": "PROPOSED_NOT_APPROVED",
-    "execution_status": "NOT_RUN",
+    "approval_status": "NOT_PRODUCTION_APPROVED",
+    "execution_status": "LOCAL_SYNTHETIC_TEST_PASS",
     "synthetic_only": true,
     "production_validation": false,
     "sha256": null,
-    "file_size": null
+    "file_size": null,
+    "authority_test_count": 39,
+    "ci_run_id": 46680930690,
+    "ci_head_sha": "6bf8f5b6deeea1b01b3d9adfc25ea4c54ae960f3",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46680930690",
+    "ci_status": "completed/success",
+    "repository_test_count": 1598,
+    "repository_test_skipped": 41,
+    "ch17_offline_simulated": 30,
+    "ch17_offline_failed": 0,
+    "strict_knowledge_lint": "PASS_0_ERRORS",
+    "knowledge_quality": "PASS_0_ERRORS_5_WARNINGS"
   },
-  "notes": "该矩阵仅为Round132协议设计阶段的验收场景，不代表OTR签发服务、生产离线签名仪式或独立管理员/硬件故障域已实现。当前22项均NOT_RUN。"
+  "notes": "ETTB-001～ETTB-022全部有测试方法映射并通过本地合成CI；不是企业正式批准、生产PKI认证、独立管理员/硬件故障域证明或终极anti-rollback保证。OTR quorum与唯一bootstrap root set共同回滚需要更高层恢复根。"
 }
