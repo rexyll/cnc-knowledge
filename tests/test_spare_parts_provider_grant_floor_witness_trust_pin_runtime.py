@@ -194,7 +194,6 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
         context = self.consumer.build_operation_context(
             object(),
             object(),
-            trusted_now_utc=TRUSTED_NOW,
         )
         self.assertIsInstance(context.snapshot, RuntimeTrustPinSnapshot)
         self.assertIsInstance(context.snapshot.root_of_roots_pin, RootOfRootsTrustPin)
@@ -283,22 +282,29 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
 
     def test_snapshot_and_operation_context_fail_closed_after_expiry(self):
         self._installed_bootstrap()
-        context = self.consumer.build_operation_context(
-            object(), object(), trusted_now_utc=TRUSTED_NOW
-        )
+        context = self.consumer.build_operation_context(object(), object())
+        self.time_provider.current_time = "2026-12-02T11:00:00Z"
+        coordinator = context._coordinator
         with self.assertRaisesRegex(TrustPinBundleIntegrityError, "expired"):
-            context.assert_usable(trusted_now_utc="2026-12-02T11:00:00Z")
+            context.advance_from_root_receipt(
+                {"format": "root-receipt-v1"},
+                authority_request_id="expired-snapshot-advance",
+                authority_nonce="a" * 64,
+                floor_read_nonce="b" * 64,
+                authority_recovery_nonce="c" * 64,
+            )
+        coordinator.advance_from_root_receipt.assert_not_called()
         with self.assertRaisesRegex(TrustPinBundleIntegrityError, "expired"):
-            self.consumer.load_snapshot(trusted_now_utc="2026-12-02T11:00:00Z")
+            self.consumer.load_snapshot()
 
     def test_bundle_rotation_changes_both_pins_as_one_new_context_and_preserves_old_snapshot(self):
         first = self._installed_bootstrap()
         old_context = self.consumer.build_operation_context(
-            object(), object(), trusted_now_utc=TRUSTED_NOW
+            object(), object()
         )
         new_root, new_authority, _ = self._rotate_both_service_pins(first)
         new_context = self.consumer.build_operation_context(
-            object(), object(), trusted_now_utc=TRUSTED_NOW
+            object(), object()
         )
 
         self.assertEqual(old_context.snapshot.bundle_sequence, 1)
@@ -467,10 +473,9 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
 
     def test_runtime_consumer_rejects_a_bundle_before_not_before(self):
         self._installed_bootstrap()
+        self.time_provider.current_time = "2026-12-01T10:59:59Z"
         with self.assertRaisesRegex(TrustPinBundleIntegrityError, "not yet valid"):
-            self.consumer.load_snapshot(
-                trusted_now_utc="2026-12-01T10:59:59Z"
-            )
+            self.consumer.load_snapshot()
 
     def test_new_runtime_context_after_emergency_revocation_excludes_old_service_key(self):
         first = self._installed_bootstrap()
@@ -493,7 +498,7 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
         self.fixture._install(self.registry, emergency_bundle)
 
         context = self.consumer.build_operation_context(
-            object(), object(), trusted_now_utc=TRUSTED_NOW
+            object(), object()
         )
         self.assertEqual(context.snapshot.bundle_sequence, 2)
         self.assertEqual(context.snapshot.root_of_roots_pin.key_id, "root-key-emergency")
@@ -610,8 +615,7 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
             try:
                 result = self.registry.install_bundle(
                     bundle,
-                    trusted_now_utc=TRUSTED_NOW,
-                    expected_event_sequence=expected_sequence,
+                        expected_event_sequence=expected_sequence,
                     expected_event_digest=expected_digest,
                 )
                 return ("INSTALLED", result)
@@ -654,23 +658,60 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
         self.assertIn(final_pair, expected_pairs - {("root-key-1", "floor-key-1", 1)})
 
 
-    def test_guarded_context_requires_explicit_trusted_utc_for_all_public_entrypoints(self):
-        self.assertIn("trusted_now_utc", inspect.signature(
-            TrustPinBundleRuntimeOperationContext.advance_from_root_receipt
-        ).parameters)
-        self.assertIn("trusted_now_utc", inspect.signature(
-            TrustPinBundleRuntimeOperationContext.recover_and_advance_from_root_request
-        ).parameters)
-        self.assertIn("trusted_now_utc", inspect.signature(
-            TrustPinBundleRuntimeOperationContext.catch_up_from_root_service
-        ).parameters)
-        for method in (
-            TrustPinBundleRuntimeOperationContext.advance_from_root_receipt,
-            TrustPinBundleRuntimeOperationContext.recover_and_advance_from_root_request,
-            TrustPinBundleRuntimeOperationContext.catch_up_from_root_service,
+    def test_guarded_context_fetches_fresh_signed_evidence_for_each_entrypoint(self):
+        self._installed_bootstrap()
+        coordinator = Mock()
+        with patch(
+            "scripts.spare_parts_provider_grant_floor_witness_trust_pin_runtime."
+            "RootOfRootsExternalFloorAuthorityCoordinator",
+            return_value=coordinator,
         ):
-            parameter = inspect.signature(method).parameters["trusted_now_utc"]
-            self.assertEqual(parameter.default, inspect.Parameter.empty)
+            context = self.consumer.build_operation_context(object(), object())
+
+        for method in (
+            context.advance_from_root_receipt,
+            context.recover_and_advance_from_root_request,
+            context.catch_up_from_root_service,
+        ):
+            self.assertNotIn("trusted_now_utc", inspect.signature(method).parameters)
+
+        baseline = len(self.time_provider.requests)
+        context.advance_from_root_receipt(
+            {"format": "root-receipt-v1"},
+            authority_request_id="fresh-time-advance",
+            authority_nonce="4" * 64,
+            floor_read_nonce="5" * 64,
+            authority_recovery_nonce="6" * 64,
+        )
+        context.recover_and_advance_from_root_request(
+            witness_id="time-witness",
+            namespace_id="time-namespace",
+            namespace_generation="time-generation",
+            root_request_id="root-request-time",
+            root_request_digest="a" * 64,
+            root_recovery_nonce="b" * 64,
+            authority_request_id="fresh-time-recover",
+            authority_nonce="c" * 64,
+            floor_read_nonce="d" * 64,
+            authority_recovery_nonce="e" * 64,
+        )
+        context.catch_up_from_root_service(
+            witness_id="time-witness",
+            namespace_id="time-namespace",
+            namespace_generation="time-generation",
+            floor_read_nonce="f" * 64,
+        )
+        new_requests = self.time_provider.requests[baseline:]
+        self.assertEqual(len(new_requests), 3)
+        self.assertEqual(
+            [x["audience"] for x in new_requests],
+            ["ROOT_FLOOR_ADVANCE", "ROOT_FLOOR_RECOVER", "ROOT_FLOOR_CATCH_UP"],
+        )
+        self.assertEqual(len({x["nonce"] for x in new_requests}), 3)
+        self.assertEqual(len({x["request_id"] for x in new_requests}), 3)
+        coordinator.advance_from_root_receipt.assert_called_once()
+        coordinator.recover_and_advance_from_root_request.assert_called_once()
+        coordinator.catch_up_from_root_service.assert_called_once()
 
     def test_expired_context_blocks_all_three_operations_before_coordinator_side_effects(self):
         self._installed_bootstrap()
@@ -681,9 +722,9 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
             return_value=coordinator,
         ):
             context = self.consumer.build_operation_context(
-                object(), object(), trusted_now_utc=TRUSTED_NOW
+                object(), object()
             )
-        expired = "2026-12-02T11:00:00Z"
+        self.time_provider.current_time = "2026-12-02T11:00:00Z"
         with self.assertRaisesRegex(TrustPinBundleIntegrityError, "expired"):
             context.advance_from_root_receipt(
                 {"format": "root-receipt"},
@@ -691,7 +732,6 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
                 authority_nonce="a" * 64,
                 floor_read_nonce="b" * 64,
                 authority_recovery_nonce="c" * 64,
-                trusted_now_utc=expired,
             )
         with self.assertRaisesRegex(TrustPinBundleIntegrityError, "expired"):
             context.recover_and_advance_from_root_request(
@@ -730,7 +770,7 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
             return_value=coordinator,
         ):
             context = self.consumer.build_operation_context(
-                object(), object(), trusted_now_utc=TRUSTED_NOW
+                object(), object()
             )
         receipt = {"format": "root-receipt-v1"}
         actual = context.advance_from_root_receipt(
@@ -760,17 +800,16 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
             return_value=coordinator,
         ):
             context = self.consumer.build_operation_context(
-                object(), object(), trusted_now_utc=TRUSTED_NOW
+                object(), object()
             )
-        invalid = "2026-12-01T12:00:00+00:00"
-        with self.assertRaisesRegex(TrustPinBundleIntegrityError, "canonical UTC"):
+        self.time_provider.current_time = "2026-12-01T12:00:00+00:00"
+        with self.assertRaisesRegex(TrustedTimeEvidenceIntegrityError, "canonical UTC"):
             context.advance_from_root_receipt(
                 {"format": "root-receipt-v1"},
                 authority_request_id="guarded-invalid-time",
                 authority_nonce="7" * 64,
                 floor_read_nonce="8" * 64,
                 authority_recovery_nonce="9" * 64,
-                trusted_now_utc=invalid,
             )
         coordinator.advance_from_root_receipt.assert_not_called()
 
@@ -783,7 +822,7 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
             return_value=coordinator,
         ):
             old_context = self.consumer.build_operation_context(
-                object(), object(), trusted_now_utc=TRUSTED_NOW
+                object(), object()
             )
         old_digest = old_context.snapshot.snapshot_digest
         self._rotate_both_service_pins(first)
@@ -793,13 +832,13 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
         self.assertEqual(old_context.snapshot.external_floor_authority_pin.key_id, "floor-key-1")
         self.assertEqual(fresh.root_of_roots_pin.key_id, "root-key-2")
         self.assertEqual(fresh.external_floor_authority_pin.key_id, "floor-key-2")
+        self.time_provider.current_time = "2026-12-02T11:00:00Z"
         with self.assertRaisesRegex(TrustPinBundleIntegrityError, "expired"):
             old_context.catch_up_from_root_service(
                 witness_id="witness-guard",
                 namespace_id="runtime-namespace",
                 namespace_generation="generation-guard",
                 floor_read_nonce="a" * 64,
-                trusted_now_utc="2026-12-02T11:00:00Z",
             )
         coordinator.catch_up_from_root_service.assert_not_called()
 
@@ -812,7 +851,7 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
             return_value=coordinator,
         ):
             context = self.consumer.build_operation_context(
-                object(), object(), trusted_now_utc=TRUSTED_NOW
+                object(), object()
             )
         self.assertFalse(hasattr(context, "coordinator"))
         self.assertFalse(hasattr(context, "get_head"))
