@@ -8,7 +8,7 @@
     "TrustPin runtime consumer matrix",
     "ASSET-000136"
   ],
-  "description": "18项本地合成验收场景，覆盖单事务双服务pin读取、Root/Authority typed pin转换、Base64与fingerprint、scope/sequence/digest绑定、trusted UTC、rotation原子观察、coordinator context、restart/tamper和fail-closed边界。",
+  "description": "18项项目原创本地合成验收场景，全部有逐项自动化测试映射并通过Knowledge Quality CI；覆盖单事务双服务pin读取、typed conversion、Base64/fingerprint、scope与metadata digest、not-before/expiry、rotation原子观察、emergency revocation、restart/tamper、无fallback与双bundle并发CAS/read。",
   "primary_chapter": "CH17",
   "related_chapters": [
     "CH17"
@@ -30,7 +30,7 @@
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-12-02T00:15:00+08:00",
-  "updated_at": "2026-12-02T00:15:00+08:00",
+  "updated_at": "2026-12-02T00:00:00+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -45,14 +45,25 @@
     "related_knowledge_id": "KNOW-000072",
     "generated_on": "2026-12-02",
     "version": "1.0",
-    "authoring_method": "Project-authored runtime trust consumer conformance planning",
+    "authoring_method": "Project-authored local synthetic conformance scenarios with automated unittest coverage",
     "scenario_count": 18,
-    "approval_status": "PROPOSED_NOT_APPROVED",
-    "execution_status": "NOT_RUN",
+    "approval_status": "NOT_PRODUCTION_APPROVED",
+    "execution_status": "LOCAL_SYNTHETIC_TEST_PASS",
     "synthetic_only": true,
     "production_validation": false,
     "sha256": null,
-    "file_size": null
+    "file_size": null,
+    "ci_run_id": 46885637763,
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46885637763",
+    "ci_head_sha": "40b5fd1e57094d77f84a18aa38b063a00f3e79e1",
+    "ci_status": "completed/success",
+    "repository_test_count": 1619,
+    "repository_test_skipped": 41,
+    "ch12_resource_job": "completed/success",
+    "ch17_offline_simulated": 30,
+    "ch17_offline_failed": 0,
+    "strict_knowledge_lint": "PASS_0_ERRORS",
+    "knowledge_quality": "PASS_0_ERRORS_5_WARNINGS"
   },
-  "notes": "Round133设计阶段矩阵；所有场景当前NOT_RUN，不代表代码实现或测试通过。"
+  "notes": "ETRC-001～ETRC-018均有独立自动化测试映射并通过本地合成CI；这不是企业正式批准、生产PKI或独立硬件/管理员/备份故障域证明。"
 }
