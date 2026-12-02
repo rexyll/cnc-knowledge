@@ -1,7 +1,7 @@
 # TrustPinBundle运行时operation context有效期强制门禁
 
 **任务：** Round134-TAI-29  
-**状态：** IN_PROGRESS（计划和验收矩阵已建立）  
+**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION  
 **实体：** KNOW-000073 / ASSET-000137 / REL-000245  
 **依赖：** Round131 External Floor Authority coordinator；Round132 Offline Trust Root与TrustPinBundle；Round133 RuntimeTrustPinSnapshot。
 
@@ -62,8 +62,22 @@ OperationContext对外提供三个与Round131 coordinator对应的入口：
 - 新context能够读取新pair；
 - 任意属性/方法不允许透传至内部coordinator。
 
-矩阵中的每项场景须绑定具体测试方法和CI head。当前所有ETRG场景均为NOT_RUN。
+矩阵中的每项场景均绑定具体测试方法。最终验收：[Knowledge Quality Run 46888013779](https://github.com/rexyll/cnc-knowledge/actions/runs/46888013779)，head `8f6ec3a04c3568f31b6dc46ac49574d8c9c9fe6b`；两个必需Job success；全库1625 tests / 41 skipped；CH12数值资源Job success；知识结构/数据质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。ETRG-001～ETRG-018全部为LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 ## 6. 生产边界
 
 Python私有属性不是进程隔离或防恶意代码机制。本设计避免正常应用调用路径绕过有效期检查，但生产trusted UTC必须来自独立可信时间源；还需要独立OTR bootstrap、硬件密钥治理、部署级授权和审计。local-only测试不能认证生产PKI、HSM/KMS/WORM或独立管理员故障域。
+
+
+## 7. 最终实现和验证
+
+- **API：** OperationContext不再公开raw coordinator；内部coordinator保存在私有字段`_coordinator`。仅提供advance、recover、catch-up三个显式guarded入口。
+- **强制时间：** 每个公共入口都将canonical `trusted_now_utc`列为required keyword-only参数。方法先执行captured snapshot的`assert_usable`，成功后才委派给内部coordinator。
+- **零副作用：** expired、not-before或非法UTC在Root/Authority调用之前拒绝；没有系统时钟、snapshot装载时间或服务端响应fallback。
+- **captured pair：** 一次顶层操作使用启动时captured snapshot；bundle rotation后不会在运行中间单侧更新pin。后续顶层操作须重新加载context。
+- **专项测试：** runtime测试文件24项独立测试方法，ETRG-001～ETRG-018逐项映射；新增测试验证三入口过期零副作用、显式参数、有效时间一次委派、UTC格式及raw coordinator不暴露。
+- **最终CI：** [Knowledge Quality Run 46888013779](https://github.com/rexyll/cnc-knowledge/actions/runs/46888013779)：全库1625 tests / 41 skipped；两个必需Job success；CH12 success；knowledge structure/data quality 0 errors / 5 warnings；strict lint 0 errors；CH17 offline 30/30。
+
+## 8. 安全边界
+
+本轮是正常Python应用路径的误用防护，私有字段不是抵御恶意Python代码、反射/调试器或进程内存篡改的安全隔离。系统调用方仍必须提供独立可信UTC；生产需部署可信时间源、OTR独立bootstrap root、硬件密钥治理、部署级权限与审计。不得将local-only验证描述为生产信任根认证。
