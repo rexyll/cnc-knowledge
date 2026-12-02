@@ -8,7 +8,7 @@
     "RuntimeTrustPinSnapshot",
     "TrustPinBundle Runtime Consumer"
   ],
-  "description": "把同一个已验证TrustPinBundle中的Root-of-Roots与External Floor Authority service pins在单个SQLite只读snapshot中原子读取、强类型转换并构建Round131 coordinator operation context；每个顶层操作使用显式trusted UTC重新加载。",
+  "description": "把同一已验证TrustPinBundle中的Root-of-Roots与External Floor Authority service pins通过单次SQLite只读snapshot原子读取、强类型转换并构建Round131 coordinator operation context。包含不可变RuntimeTrustPinSnapshot、scope/expiry验证、Base64和fingerprint复核及fail-closed错误处理；18项专项测试和全库CI通过，非生产独立信任故障域认证。",
   "primary_chapter": "CH17",
   "related_chapters": [
     "CH17"
@@ -31,7 +31,7 @@
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-12-02T00:15:00+08:00",
-  "updated_at": "2026-12-02T00:15:00+08:00",
+  "updated_at": "2026-12-02T00:00:00+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -43,11 +43,23 @@
     "runtime_implementation": "scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py",
     "test_file": "tests/test_spare_parts_provider_grant_floor_witness_trust_pin_runtime.py",
     "matrix_scenario_count": 18,
-    "planning_status": "IN_PROGRESS",
-    "implementation_status": "NOT_STARTED",
+    "planning_status": "DONE",
+    "implementation_status": "LOCAL_SYNTHETIC_TEST_PASS",
     "synthetic_only": true,
     "production_pki": false,
-    "independent_failure_domain_deployed": false
+    "independent_failure_domain_deployed": false,
+    "test_scenario_count": 18,
+    "ci_run_id": 46885637763,
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46885637763",
+    "ci_head_sha": "40b5fd1e57094d77f84a18aa38b063a00f3e79e1",
+    "ci_status": "completed/success",
+    "repository_test_count": 1619,
+    "repository_test_skipped": 41,
+    "ch12_resource_job": "completed/success",
+    "ch17_offline_simulated": 30,
+    "ch17_offline_failed": 0,
+    "strict_knowledge_lint": "PASS_0_ERRORS",
+    "knowledge_quality": "PASS_0_ERRORS_5_WARNINGS"
   },
-  "notes": "运行时pin对必须来自同一个已验证bundle snapshot；expired/not-yet-valid fail-closed。SQLite事务只保证本地一致性，不提供WORM/远端共识或独立管理员/硬件故障域。"
+  "notes": "ETRC-001～ETRC-018全部有逐项测试映射并通过local synthetic CI。SQLite单事务只保证本机registry内部一致性；OTR私钥离线分持、独立硬件/管理员/备份故障域和可信时间源未部署，不是生产PKI/HSM/KMS或独立anti-rollback认证。"
 }
