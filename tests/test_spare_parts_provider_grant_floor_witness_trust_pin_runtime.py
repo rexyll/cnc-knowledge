@@ -239,7 +239,10 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
         consumer = TrustPinBundleRuntimeConsumer(
             self.registry,
             expected_scope={"system_id": "another-system", "environment": "synthetic"},
-        , trusted_time_client=self.time_client)
+            trusted_time_client=self._new_time_client(
+                scope={"system_id": "another-system", "environment": "synthetic"}
+            ),
+        )
         with self.assertRaisesRegex(TrustPinBundleIntegrityError, "scope"):
             consumer.load_snapshot()
 
@@ -273,7 +276,8 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
                 consumer = TrustPinBundleRuntimeConsumer(
                     TamperedRegistry(mutation),
                     expected_scope=SCOPE,
-                , trusted_time_client=self.time_client)
+                    trusted_time_client=self.time_client,
+                )
                 with self.assertRaisesRegex(TrustPinBundleIntegrityError, expected):
                     consumer.load_snapshot()
 
@@ -424,7 +428,8 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
         consumer = TrustPinBundleRuntimeConsumer(
             MissingAuthorityRegistry(),
             expected_scope=SCOPE,
-        , trusted_time_client=self.time_client)
+            trusted_time_client=self.time_client,
+        )
         with self.assertRaisesRegex(TrustPinBundleIntegrityError, "both distinct service roles"):
             consumer.load_snapshot()
 
