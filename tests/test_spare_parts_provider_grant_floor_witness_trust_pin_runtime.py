@@ -5,10 +5,14 @@ import hashlib
 import inspect
 import sqlite3
 import threading
+from datetime import datetime, timedelta, timezone
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import FrozenInstanceError
 from unittest.mock import Mock, patch
+
+import rfc8785
+from cryptography.hazmat.primitives import serialization
 
 from scripts.spare_parts_provider_grant_floor_witness_external_trust_pin_bundle import (
     TrustPinBundleConflict,
@@ -26,6 +30,11 @@ from scripts.spare_parts_provider_grant_floor_witness_external_floor_authority i
 from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_service import (
     RootOfRootsTrustPin,
 )
+from scripts.spare_parts_provider_grant_floor_witness_trusted_time import (
+    TrustedTimeAuthorityTrustPin,
+    TrustedTimeEvidenceClient,
+    TrustedTimeEvidenceIntegrityError,
+)
 import test_spare_parts_provider_grant_floor_witness_external_trust_pin_bundle as otr_fixture
 
 TRUSTED_NOW = otr_fixture.TRUSTED_NOW
@@ -35,14 +44,91 @@ _service_pin = otr_fixture._service_pin
 _revocation = otr_fixture._revocation
 
 
+_TIME_EVIDENCE_DOMAIN = b"cnc-trusted-time-evidence-v1\x00"
+
+
+class _LocalSignedTimeProvider:
+    """Deterministic test-only signer; never used as a production time source."""
+
+    def __init__(self, signing_key):
+        self.signing_key = signing_key
+        self.current_time = TRUSTED_NOW
+        self.sequence = 0
+        self.requests = []
+        self.unavailable = False
+
+    def get_time_evidence(self, challenge):
+        if self.unavailable:
+            raise RuntimeError("simulated time authority outage")
+        self.requests.append(dict(challenge))
+        self.sequence += 1
+        try:
+            trusted = datetime.strptime(
+                self.current_time, "%Y-%m-%dT%H:%M:%SZ"
+            ).replace(tzinfo=timezone.utc)
+            valid_until = (trusted + timedelta(seconds=20)).strftime(
+                "%Y-%m-%dT%H:%M:%SZ"
+            )
+        except (TypeError, ValueError):
+            valid_until = "2026-12-01T12:00:20Z"
+        scope = challenge["scope"]
+        body = {
+            "format": "cnc-trusted-time-evidence-v1",
+            "authority_id": "round135-time-authority",
+            "authority_epoch": 1,
+            "cluster_id": "round135-time-cluster",
+            "key_id": "time-key-1",
+            "trust_revision": 1,
+            "request_id": challenge["request_id"],
+            "nonce": challenge["nonce"],
+            "system_id": scope["system_id"],
+            "environment": scope["environment"],
+            "audience": challenge["audience"],
+            "trusted_now_utc": self.current_time,
+            "valid_until_utc": valid_until,
+            "sequence": self.sequence,
+        }
+        import base64
+        signature = self.signing_key.sign(
+            _TIME_EVIDENCE_DOMAIN + rfc8785.dumps(body)
+        )
+        return {
+            **body,
+            "signature_base64": base64.b64encode(signature).decode("ascii"),
+        }
+
+
 class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
     def setUp(self):
         self.fixture = otr_fixture.OfflineTrustPinBundleTests()
         self.fixture.setUp()
         self.registry = self.fixture.registry
+        self.time_private_key = _private("round135-time-authority-signing-key")
+        raw_time_public_key = self.time_private_key.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        )
+        self.time_pin = TrustedTimeAuthorityTrustPin(
+            authority_id="round135-time-authority",
+            authority_epoch=1,
+            cluster_id="round135-time-cluster",
+            key_id="time-key-1",
+            trust_revision=1,
+            public_key=raw_time_public_key,
+        )
+        self.time_provider = _LocalSignedTimeProvider(self.time_private_key)
+        self.time_client = self._new_time_client()
         self.consumer = TrustPinBundleRuntimeConsumer(
             self.registry,
             expected_scope=SCOPE,
+            trusted_time_client=self.time_client,
+        )
+
+    def _new_time_client(self, scope=SCOPE):
+        return TrustedTimeEvidenceClient(
+            self.time_provider,
+            self.time_pin,
+            expected_scope=scope,
+            maximum_validity_seconds=30,
         )
 
     def tearDown(self):
