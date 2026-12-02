@@ -25,6 +25,11 @@ from scripts.spare_parts_provider_grant_floor_witness_trusted_time_issuer import
     TrustedTimeIssuerIntegrityError,
     TrustedTimeIssuerUnavailable,
 )
+from scripts.spare_parts_provider_grant_floor_witness_trusted_utc_source_attestation import (
+    TrustedUtcSourceChallenge,
+    TrustedUtcSourceTrustPin,
+    sign_trusted_utc_source_attestation,
+)
 
 
 AUTHORITY_ID = "round136-time-issuer"
@@ -52,31 +57,50 @@ class DeterministicTrustedUtcSource:
     def __init__(
         self,
         *,
+        trust_pin,
+        signing_key,
         trusted_now=TRUSTED_NOW,
         valid_until=SOURCE_VALID_UNTIL,
-        source_id=SOURCE_ID,
         quality=QUALITY,
+        source_id=None,
     ):
+        self.trust_pin = trust_pin
+        self.signing_key = signing_key
         self.trusted_now = trusted_now
         self.valid_until = valid_until
-        self.source_id = source_id
         self.quality = quality
+        self.source_id = source_id or trust_pin.source_id
         self.calls = 0
         self.unavailable = False
+        self.sequence_override = None
+        self.sequence_delta = 1
+        self._sequence = 0
         self._lock = threading.Lock()
 
     def get_trusted_time(self, challenge):
         with self._lock:
             self.calls += 1
+            if self.sequence_override is None:
+                self._sequence += self.sequence_delta
+                sequence = self._sequence
+            else:
+                sequence = self.sequence_override
         if self.unavailable:
             raise RuntimeError("trusted UTC source unavailable")
-        return {
-            "source_id": self.source_id,
-            "quality_level": self.quality,
-            "trusted_now_utc": self.trusted_now,
-            "valid_until_utc": self.valid_until,
-        }
-
+        parsed = TrustedUtcSourceChallenge.from_wire(challenge)
+        if self.source_id != self.trust_pin.source_id:
+            # This fixture can still sign an identity different from the pinned
+            # source only when the test supplies a matching alternate trust pin.
+            raise RuntimeError("fixture source identity differs from its trust pin")
+        return sign_trusted_utc_source_attestation(
+            parsed,
+            trust_pin=self.trust_pin,
+            signing_key=self.signing_key,
+            source_sequence=sequence,
+            quality_level=self.quality,
+            trusted_now_utc=self.trusted_now,
+            valid_until_utc=self.valid_until,
+        )
 
 class TrustedTimeIssuerTests(unittest.TestCase):
     def setUp(self):
@@ -84,7 +108,20 @@ class TrustedTimeIssuerTests(unittest.TestCase):
         self.directory = Path(self.temp.name)
         self.database = self.directory / "trusted-time-issuer.sqlite3"
         self.private_key = _key()
-        self.source = DeterministicTrustedUtcSource()
+        self.source_private_key = _key("round137-deterministic-source-key")
+        self.source_trust_pin = TrustedUtcSourceTrustPin(
+            source_id=SOURCE_ID,
+            authority_id="round137-source-authority",
+            authority_epoch=1,
+            cluster_id="round137-source-cluster",
+            key_id="round137-source-key",
+            trust_revision=1,
+            public_key=_public_bytes(self.source_private_key),
+        )
+        self.source = DeterministicTrustedUtcSource(
+            trust_pin=self.source_trust_pin,
+            signing_key=self.source_private_key,
+        )
         self.issuer = self._new_issuer(self.database)
 
     def tearDown(self):
@@ -96,6 +133,7 @@ class TrustedTimeIssuerTests(unittest.TestCase):
         *,
         key=None,
         source=None,
+        source_trust_pin=None,
         authority_id=AUTHORITY_ID,
         allowed_source_ids=None,
         allowed_quality_levels=None,
@@ -111,6 +149,7 @@ class TrustedTimeIssuerTests(unittest.TestCase):
             trust_revision=1,
             signing_key=key or self.private_key,
             trusted_utc_source=source or self.source,
+            source_trust_pin=source_trust_pin or self.source_trust_pin,
             allowed_source_ids=allowed_source_ids or {SOURCE_ID},
             allowed_quality_levels=allowed_quality_levels or {QUALITY},
             maximum_validity_seconds=maximum_validity_seconds,
@@ -205,7 +244,9 @@ class TrustedTimeIssuerTests(unittest.TestCase):
 
     def test_noncanonical_source_utc_is_rejected(self):
         bad_source = DeterministicTrustedUtcSource(
-            trusted_now="2026-12-02T12:00:00+00:00"
+            trust_pin=self.source_trust_pin,
+            signing_key=self.source_private_key,
+            trusted_now="2026-12-02T12:00:00+00:00",
         )
         issuer = self._new_issuer(
             self.directory / "bad-canonical.sqlite3", source=bad_source
@@ -226,16 +267,34 @@ class TrustedTimeIssuerTests(unittest.TestCase):
         self.assertEqual(issuer.get_sequence_for_test_only(), 0)
 
     def test_source_id_must_be_allowlisted(self):
-        bad_source = DeterministicTrustedUtcSource(source_id="unknown-clock")
+        alternate_pin = TrustedUtcSourceTrustPin(
+            source_id="unknown-clock",
+            authority_id="round137-source-authority",
+            authority_epoch=1,
+            cluster_id="round137-source-cluster",
+            key_id="round137-source-key",
+            trust_revision=1,
+            public_key=_public_bytes(self.source_private_key),
+        )
+        bad_source = DeterministicTrustedUtcSource(
+            trust_pin=alternate_pin,
+            signing_key=self.source_private_key,
+        )
         issuer = self._new_issuer(
-            self.directory / "unknown-source.sqlite3", source=bad_source
+            self.directory / "unknown-source.sqlite3",
+            source=bad_source,
+            source_trust_pin=alternate_pin,
         )
         with self.assertRaisesRegex(TrustedTimeIssuerIntegrityError, "NOT_ALLOWLISTED"):
             issuer.get_time_evidence(self._challenge())
         self.assertEqual(issuer.get_sequence_for_test_only(), 0)
 
     def test_source_quality_must_satisfy_issuer_policy(self):
-        low_quality = DeterministicTrustedUtcSource(quality="HOLDOVER")
+        low_quality = DeterministicTrustedUtcSource(
+            trust_pin=self.source_trust_pin,
+            signing_key=self.source_private_key,
+            quality="HOLDOVER",
+        )
         issuer = self._new_issuer(
             self.directory / "low-quality.sqlite3",
             source=low_quality,
@@ -426,6 +485,112 @@ class TrustedTimeIssuerTests(unittest.TestCase):
         )
         with self.assertRaises(TrustedTimeEvidenceReplayError):
             verifier.verify(first, v1challenge)
+
+
+    def test_source_sequence_is_persisted_and_rejects_duplicate_after_restart(self):
+        first = self.issuer.get_time_evidence(self._challenge("source-sequence-1", "1" * 64))
+        self.assertEqual(self.issuer.get_source_sequence_for_test_only(), 1)
+        reopened = self._new_issuer(self.database)
+        reopened.trusted_utc_source.sequence_override = 1
+        with self.assertRaisesRegex(TrustedTimeIssuerConflict, "SOURCE_SEQUENCE_DUPLICATE_OR_REGRESSED"):
+            reopened.get_time_evidence(self._challenge("source-sequence-2", "2" * 64))
+        self.assertEqual(reopened.get_sequence_for_test_only(), 1)
+        self.assertEqual(reopened.get_source_sequence_for_test_only(), 1)
+
+    def test_source_sequence_regression_does_not_allocate_issuer_sequence(self):
+        self.issuer.get_time_evidence(self._challenge("source-sequence-high", "3" * 64))
+        self.source.sequence_override = 1
+        with self.assertRaisesRegex(TrustedTimeIssuerConflict, "SOURCE_SEQUENCE_DUPLICATE_OR_REGRESSED"):
+            self.issuer.get_time_evidence(self._challenge("source-sequence-low", "4" * 64))
+        self.assertEqual(self.issuer.get_sequence_for_test_only(), 1)
+        self.assertEqual(self.issuer.get_source_sequence_for_test_only(), 1)
+
+    def test_persisted_source_attestation_tampering_fails_closed_on_restart(self):
+        self.issuer.get_time_evidence(self._challenge("source-attestation-tamper", "5" * 64))
+        db = sqlite3.connect(self.database)
+        try:
+            row = db.execute(
+                "SELECT event_json FROM trusted_time_issuer_events WHERE sequence=1"
+            ).fetchone()
+            import json
+            event = json.loads(bytes(row[0]).decode("utf-8"))
+            event["source_attestation"]["trusted_now_utc"] = "2026-12-02T12:00:01Z"
+            import rfc8785
+            db.execute(
+                "UPDATE trusted_time_issuer_events SET event_json=? WHERE sequence=1",
+                (rfc8785.dumps(event),),
+            )
+            db.commit()
+        finally:
+            db.close()
+        with self.assertRaises(TrustedTimeIssuerIntegrityError):
+            self._new_issuer(self.database)
+
+    def test_source_trust_pin_drift_is_rejected_on_restart(self):
+        self.issuer.get_time_evidence(self._challenge("source-pin-drift", "6" * 64))
+        changed_key = _key("round137-changed-source-key")
+        changed_pin = TrustedUtcSourceTrustPin(
+            source_id=SOURCE_ID,
+            authority_id="round137-source-authority",
+            authority_epoch=1,
+            cluster_id="round137-source-cluster",
+            key_id="round137-source-key",
+            trust_revision=1,
+            public_key=_public_bytes(changed_key),
+        )
+        with self.assertRaisesRegex(TrustedTimeIssuerIntegrityError, "CONFIG_PIN_MISMATCH"):
+            self._new_issuer(
+                self.database,
+                source_trust_pin=changed_pin,
+            )
+
+    def test_round136_v1_database_requires_explicit_rebootstrap(self):
+        legacy = self.directory / "trusted-time-issuer-v1.sqlite3"
+        db = sqlite3.connect(legacy)
+        try:
+            db.executescript(
+                """
+                CREATE TABLE trusted_time_issuer_config(
+                    singleton INTEGER PRIMARY KEY,
+                    authority_id TEXT, authority_epoch INTEGER, cluster_id TEXT,
+                    key_id TEXT, trust_revision INTEGER, public_key_sha256 TEXT,
+                    allowed_source_ids_json BLOB, allowed_quality_levels_json BLOB,
+                    maximum_validity_seconds INTEGER
+                );
+                CREATE TABLE trusted_time_issuer_events(
+                    sequence INTEGER PRIMARY KEY, request_id TEXT UNIQUE, nonce TEXT UNIQUE,
+                    request_digest TEXT, event_json BLOB, event_digest TEXT
+                );
+                CREATE TABLE trusted_time_issuer_head(
+                    singleton INTEGER PRIMARY KEY, sequence INTEGER, event_digest TEXT
+                );
+                PRAGMA user_version=1;
+                """
+            )
+        finally:
+            db.close()
+        with self.assertRaisesRegex(
+            TrustedTimeIssuerIntegrityError,
+            "LEGACY_SCHEMA_V1_REQUIRES_EXPLICIT_REBOOTSTRAP",
+        ):
+            self._new_issuer(legacy)
+
+    def test_source_attestation_is_bound_to_client_scope_and_audience(self):
+        source = self.issuer.get_time_evidence(self._challenge(
+            "source-scope-binding", "7" * 64,
+            system_id="cnc-cell-round136",
+            environment="synthetic",
+            audience="RUNTIME_TRUST_SNAPSHOT_LOAD",
+        ))
+        self._verify(source)
+        with self.assertRaises(TrustedTimeIssuerConflict):
+            self.issuer.get_time_evidence(self._challenge(
+                "source-scope-binding", "7" * 64,
+                system_id="other-cell",
+                environment="synthetic",
+                audience="RUNTIME_TRUST_SNAPSHOT_LOAD",
+            ))
+        self.assertEqual(self.issuer.get_sequence_for_test_only(), 1)
 
 
 if __name__ == "__main__":
