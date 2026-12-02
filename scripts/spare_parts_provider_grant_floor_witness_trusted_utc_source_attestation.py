@@ -69,6 +69,7 @@ _BODY_FIELDS = {
     "system_id",
     "environment",
     "audience",
+    "maximum_validity_seconds",
     "source_sequence",
     "quality_level",
     "trusted_now_utc",
@@ -341,6 +342,7 @@ def verify_trusted_utc_source_attestation(
         challenge.source_request_id, challenge.source_nonce,
         challenge.client_request_id, challenge.client_nonce,
         challenge.system_id, challenge.environment, challenge.audience,
+        challenge.maximum_validity_seconds,
     )
     response_challenge_tuple = (
         body["issuer_id"], body["issuer_epoch"], body["issuer_cluster_id"],
@@ -348,6 +350,7 @@ def verify_trusted_utc_source_attestation(
         body["source_request_id"], body["source_nonce"],
         body["client_request_id"], body["client_nonce"],
         body["system_id"], body["environment"], body["audience"],
+        body["maximum_validity_seconds"],
     )
     if response_challenge_tuple != expected_challenge_tuple:
         raise TrustedUtcSourceAttestationError("SOURCE_ATTESTATION_CHALLENGE_MISMATCH")
@@ -438,6 +441,7 @@ def sign_trusted_utc_source_attestation(
         "system_id": challenge.system_id,
         "environment": challenge.environment,
         "audience": challenge.audience,
+        "maximum_validity_seconds": challenge.maximum_validity_seconds,
         "source_sequence": _integer(source_sequence, "source_sequence"),
         "quality_level": _identity(quality_level, "quality_level"),
         "trusted_now_utc": trusted_now_utc,
