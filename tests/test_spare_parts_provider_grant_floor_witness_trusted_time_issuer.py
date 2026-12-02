@@ -243,15 +243,22 @@ class TrustedTimeIssuerTests(unittest.TestCase):
         self.assertEqual(response["trusted_now_utc"], TRUSTED_NOW)
 
     def test_noncanonical_source_utc_is_rejected(self):
-        bad_source = DeterministicTrustedUtcSource(
-            trust_pin=self.source_trust_pin,
-            signing_key=self.source_private_key,
-            trusted_now="2026-12-02T12:00:00+00:00",
-        )
+        class NoncanonicalUtcResponse:
+            def __init__(self, signed_source):
+                self.signed_source = signed_source
+
+            def get_trusted_time(self, challenge):
+                response = self.signed_source.get_trusted_time(challenge)
+                response["trusted_now_utc"] = "2026-12-02T12:00:00+00:00"
+                return response
+
+        bad_source = NoncanonicalUtcResponse(self.source)
         issuer = self._new_issuer(
             self.directory / "bad-canonical.sqlite3", source=bad_source
         )
-        with self.assertRaises(TrustedTimeIssuerIntegrityError):
+        with self.assertRaisesRegex(
+            TrustedTimeIssuerIntegrityError, "TRUSTED_NOW_UTC_NOT_CANONICAL_UTC"
+        ):
             issuer.get_time_evidence(self._challenge())
         self.assertEqual(issuer.get_sequence_for_test_only(), 0)
 
@@ -264,7 +271,7 @@ class TrustedTimeIssuerTests(unittest.TestCase):
         issuer = self._new_issuer(
             self.directory / "expired-source.sqlite3", source=bad_source
         )
-        with self.assertRaisesRegex(TrustedTimeIssuerIntegrityError, "EXPIRED"):
+        with self.assertRaisesRegex(TrustedTimeIssuerIntegrityError, "SOURCE_VALIDITY_WINDOW_INVALID"):
             issuer.get_time_evidence(self._challenge())
         self.assertEqual(issuer.get_sequence_for_test_only(), 0)
 
@@ -302,7 +309,7 @@ class TrustedTimeIssuerTests(unittest.TestCase):
             source=low_quality,
             allowed_quality_levels={"SYNCHRONIZED"},
         )
-        with self.assertRaisesRegex(TrustedTimeIssuerIntegrityError, "QUALITY_NOT_ALLOWED"):
+        with self.assertRaisesRegex(TrustedTimeIssuerIntegrityError, "SOURCE_QUALITY_NOT_ALLOWED"):
             issuer.get_time_evidence(self._challenge())
         self.assertEqual(issuer.get_sequence_for_test_only(), 0)
 
@@ -405,7 +412,7 @@ class TrustedTimeIssuerTests(unittest.TestCase):
             db.commit()
         finally:
             db.close()
-        with self.assertRaisesRegex(TrustedTimeIssuerIntegrityError, "HEAD_MISMATCH"):
+        with self.assertRaisesRegex(TrustedTimeIssuerIntegrityError, "HEAD_OR_SOURCE_SEQUENCE_MISMATCH"):
             self.issuer.get_sequence_for_test_only()
 
     def test_missing_configuration_cannot_be_reinitialized_over_existing_events(self):
