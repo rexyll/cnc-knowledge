@@ -160,3 +160,6 @@
 
 - KNOW-000071 — Offline Trust Root与双服务TrustPinBundle引导、轮换及撤销协议（CH17，Round132-TAI-27；OTR阈值签名、双service pin bundle、normal/emergency rotation、root-set双阈值、可信UTC、双service ID/签名公钥分离、过期active pin fail-closed读取、local-only SQLite registry；LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，42项专项测试通过Run 46682301487）。
 - ASSET-000135 — Offline Trust Root与双服务TrustPinBundle验收矩阵v1（CH17；ETTB-001～ETTB-022共22项本地合成场景，42项专项测试有逐项覆盖并通过Knowledge Quality Run 46682301487；非生产PKI/独立故障域证明）。
+
+- KNOW-000072 — TrustPinBundle运行时双服务pin原子消费器（CH17，Round133-TAI-28；同一SQLite snapshot构建Root/Authority typed pin pair和coordinator context；18项专项测试通过，DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
+- ASSET-000136 — TrustPinBundle运行时双服务pin原子消费验收矩阵v1（CH17；ETRC-001～ETRC-018共18项逐项自动化测试映射通过Knowledge Quality Run 46885637763；非生产独立故障域认证）。
