@@ -1,7 +1,7 @@
 # TrustedUtcSource独立签名证据与持久化Sequence防重放
 
 **任务：** Round137-TAI-32  
-**状态：** IN_PROGRESS（协议与验收规划阶段）  
+**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION  
 **资产：** ASSET-000140 / KNOW-000076  
 **上游：** Round135 challenge-bound Trusted Time Evidence；Round136 SQLite Issuer、mTLS HTTPS Provider与Runtime Consumer集成。
 
@@ -54,10 +54,21 @@ Source pin缺失、identity/key/revision不匹配、签名错误、非canonical 
 
 Source签名只证明受信key对本次challenge声明了时间与质量字段；不证明source物理时钟真实。若source key和物理时间源被攻陷，客户端nonce并不能修复时钟正确性。
 
-## 6. 验收矩阵
+## 6. 验收矩阵与最终结果
 
-ETSA-001～ETSA-020覆盖source trust pin、challenge、nonce、scope/audience、签名、canonical UTC、quality/TTL、source sequence high-water、replay、并发事务、历史签名校验、v1 DB fail-closed和共同快照回滚边界。当前所有ETSA场景为NOT_RUN；Round137实现和CI完成前不得标为通过。
+ETSA-001～ETSA-020共20项均已映射至具体自动化测试方法，并通过 [Knowledge Quality Run 46909624193](https://github.com/rexyll/cnc-knowledge/actions/runs/46909624193) / HEAD `d695edafb1b2c0326652efbba9a2881b671e4e24`。本轮包含14项独立source attestation verifier测试、29项SQLite Issuer测试和14项mTLS/Runtime测试，共57个测试方法。全库1703 tests / 41 skipped；CH12数值资源Job成功；结构质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。矩阵状态为LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 ## 7. 生产限制
 
 本轮计划的signed source fixture与软件Ed25519 key仅用于local-only protocol conformance。生产仍需独立运营的可信时间source、硬件保护签名key、密钥轮换/撤销、独立网络/管理/备份域、source clock drift监测、审计和higher-level out-of-band time root。未经生产验证，不得将本地验收描述为可信UTC生产认证。
+
+
+## 8. 实现结构与最终验收
+
+- **Source trust pin：** TrustedUtcSourceTrustPin固定source ID、authority identity/epoch、cluster、key ID、trust revision和32-byte Ed25519 public key。Issuer配置保存pin digest，不从source response、Issuer DB或mTLS peer自动学习source key。
+- **Source challenge：** 每个新client challenge生成独立source request ID与256-bit nonce，并绑定Issuer identity、client request ID/nonce、system、environment、audience和maximum validity。
+- **双层签名：** source先用自身Ed25519 key签署canonical source attestation；Issuer验证后才签署外层TrustedTimeEvidence。source evidence原文和digest保存在Issuer event中。
+- **Sequence与事务：** source sequence和Issuer evidence sequence分属不同计数域。Source sequence允许跳号但必须严格大于持久化high-water；duplicate/regression在Issuer sequence分配前拒绝。source high-water、Issuer sequence、event、outer response和head在单一BEGIN IMMEDIATE事务中提交。
+- **兼容策略：** schema v2明确拒绝Round136 user_version=1数据库；未签名旧事件只能legacy-unattested归档，不能追溯补签。新数据库必须由外部控制面重新bootstrap source pin和sequence floor。
+- **最终CI：** [Knowledge Quality Run 46909624193](https://github.com/rexyll/cnc-knowledge/actions/runs/46909624193)；1703 tests / 41 skipped；两个必需Job completed/success；CH12 success；knowledge structure/data quality 0 errors / 5 warnings；strict lint 0 errors；CH17 offline 30/30。
+- **限制：** deterministic source fixture只证明签名与协议绑定，不证明物理UTC正确；本轮没有真实PTP/GPS/认证NTP、生产PKI、HSM/KMS或独立时间故障域。
