@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import sqlite3
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import FrozenInstanceError
 
 from scripts.spare_parts_provider_grant_floor_witness_external_trust_pin_bundle import (
+    TrustPinBundleConflict,
     TrustPinBundleIntegrityError,
+    TrustPinBundleUnavailable,
 )
 from scripts.spare_parts_provider_grant_floor_witness_trust_pin_runtime import (
     RuntimeTrustPinSnapshot,
@@ -408,6 +411,152 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
             base64.b64decode(self.fixture.root_pin["public_key_base64"]),
         )
         self.assertEqual(context.snapshot.external_floor_authority_pin.key_id, "floor-key-1")
+
+
+    def test_runtime_snapshot_rejects_tampered_bundle_and_root_metadata(self):
+        self._installed_bootstrap()
+        snapshot = self.consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+        mutations = (
+            {"bundle_sequence": 2},
+            {"bundle_digest": "f" * 64},
+            {"root_set_revision": snapshot.root_set_revision + 1},
+            {"root_set_digest": "e" * 64},
+            {"system_id": "another-system"},
+            {"environment": "production"},
+        )
+        for changed in mutations:
+            with self.subTest(changed=changed):
+                with self.assertRaisesRegex(TrustPinBundleIntegrityError, "snapshot digest mismatch"):
+                    RuntimeTrustPinSnapshot(
+                        **{
+                            **snapshot.__dict__,
+                            **changed,
+                        }
+                    )
+
+    def test_corrupt_or_unavailable_registry_fails_closed_without_audit_fallback(self):
+        self._installed_bootstrap()
+
+        class UnavailableRegistry:
+            def get_active_service_pin_snapshot(self, *, trusted_now_utc):
+                raise TrustPinBundleUnavailable("simulated registry outage")
+
+            def get_state(self):
+                raise AssertionError("runtime consumer must never use audit state as fallback")
+
+        unavailable = TrustPinBundleRuntimeConsumer(
+            UnavailableRegistry(),
+            expected_scope=SCOPE,
+        )
+        with self.assertRaises(TrustPinBundleUnavailable):
+            unavailable.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+
+        # Corrupt a replayed event after dropping the local append-only trigger.
+        db = sqlite3.connect(self.fixture.database)
+        try:
+            db.execute("DROP TRIGGER otr_events_no_update")
+            db.execute(
+                "UPDATE otr_registry_events SET event_json=? WHERE event_sequence=1",
+                (b"{}",),
+            )
+            db.commit()
+        finally:
+            db.close()
+        with self.assertRaises(TrustPinBundleIntegrityError):
+            self.consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+
+    def test_two_bundle_installers_race_on_one_registry_head_while_runtime_readers_observe_atomic_pairs(self):
+        first = self._installed_bootstrap()
+        state = self.registry.get_state()
+        expected_sequence = state["event_sequence"]
+        expected_digest = state["event_digest"]
+
+        root_a = _service_pin(
+            "ROOT_OF_ROOTS", service_id="round132-root-service",
+            cluster_id="round132-root-cluster", epoch=1,
+            key_id="root-key-race-a", trust_revision=2,
+            key=_private("round133-race-a-root"),
+        )
+        authority_a = _service_pin(
+            "EXTERNAL_FLOOR_AUTHORITY", service_id="round132-floor-authority",
+            cluster_id="round132-floor-cluster", epoch=1,
+            key_id="floor-key-race-a", trust_revision=2,
+            key=_private("round133-race-a-authority"),
+        )
+        root_b = _service_pin(
+            "ROOT_OF_ROOTS", service_id="round132-root-service",
+            cluster_id="round132-root-cluster", epoch=1,
+            key_id="root-key-race-b", trust_revision=2,
+            key=_private("round133-race-b-root"),
+        )
+        authority_b = _service_pin(
+            "EXTERNAL_FLOOR_AUTHORITY", service_id="round132-floor-authority",
+            cluster_id="round132-floor-cluster", epoch=1,
+            key_id="floor-key-race-b", trust_revision=2,
+            key=_private("round133-race-b-authority"),
+        )
+        bundle_a = self.fixture._rotation_bundle(
+            first, root_pin=root_a, authority_pin=authority_a
+        )
+        bundle_b = self.fixture._rotation_bundle(
+            first, root_pin=root_b, authority_pin=authority_b
+        )
+        barrier = threading.Barrier(3)
+        writer_done = threading.Event()
+
+        expected_pairs = {
+            ("root-key-1", "floor-key-1", 1),
+            ("root-key-race-a", "floor-key-race-a", 2),
+            ("root-key-race-b", "floor-key-race-b", 2),
+        }
+
+        def install(bundle):
+            barrier.wait()
+            try:
+                result = self.registry.install_bundle(
+                    bundle,
+                    trusted_now_utc=TRUSTED_NOW,
+                    expected_event_sequence=expected_sequence,
+                    expected_event_digest=expected_digest,
+                )
+                return ("INSTALLED", result)
+            except TrustPinBundleConflict:
+                return ("CONFLICT", None)
+
+        def observe():
+            observations = []
+            barrier.wait()
+            for _ in range(24):
+                raw = self.registry.get_active_service_pin_snapshot(
+                    trusted_now_utc=TRUSTED_NOW
+                )
+                observations.append((
+                    raw["service_pins"]["ROOT_OF_ROOTS"]["key_id"],
+                    raw["service_pins"]["EXTERNAL_FLOOR_AUTHORITY"]["key_id"],
+                    raw["bundle_sequence"],
+                ))
+            writer_done.set()
+            return observations
+
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            fa = pool.submit(install, bundle_a)
+            fb = pool.submit(install, bundle_b)
+            reader = pool.submit(observe)
+            outcomes = [fa.result(timeout=10), fb.result(timeout=10)]
+            observations = reader.result(timeout=10)
+
+        self.assertEqual(sorted(x[0] for x in outcomes), ["CONFLICT", "INSTALLED"])
+        self.assertTrue(observations)
+        self.assertTrue(set(observations).issubset(expected_pairs))
+        final = self.registry.get_active_service_pin_snapshot(
+            trusted_now_utc=TRUSTED_NOW
+        )
+        final_pair = (
+            final["service_pins"]["ROOT_OF_ROOTS"]["key_id"],
+            final["service_pins"]["EXTERNAL_FLOOR_AUTHORITY"]["key_id"],
+            final["bundle_sequence"],
+        )
+        self.assertIn(final_pair, expected_pairs - {("root-key-1", "floor-key-1", 1)})
 
 
 if __name__ == "__main__":
