@@ -166,3 +166,6 @@
 
 - KNOW-000073 — TrustPinBundle运行时operation context有效期强制门禁（CH17，Round134-TAI-29；计划将可选有效期检查升级为advance/recover/catch-up入口强制guard，当前IN_PROGRESS）。
 - ASSET-000137 — TrustPinBundle运行时operation context有效期门禁验收矩阵v1（CH17；ETRG-001～ETRG-018共18项计划场景，当前NOT_RUN）。
+
+- KNOW-000073 — TrustPinBundle运行时operation context有效期强制门禁（CH17，Round134-TAI-29；三个coordinator入口强制trusted UTC与expiry guard，ETRG 18项映射通过，DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
+- ASSET-000137 — TrustPinBundle运行时operation context有效期门禁验收矩阵v1（CH17；ETRG-001～ETRG-018共18项逐项自动化测试映射通过Knowledge Quality Run 46888013779；非恶意代码隔离/生产PKI认证）。
