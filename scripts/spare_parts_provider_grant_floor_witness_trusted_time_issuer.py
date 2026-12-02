@@ -30,6 +30,14 @@ from scripts.spare_parts_provider_grant_floor_witness_trusted_time import (
     _parse_utc,
     _signature_input,
 )
+from scripts.spare_parts_provider_grant_floor_witness_trusted_utc_source_attestation import (
+    TrustedUtcSourceAttestationError,
+    TrustedUtcSourceChallenge,
+    TrustedUtcSourceTrustPin,
+    VerifiedTrustedUtcSourceEvidence,
+    create_trusted_utc_source_challenge,
+    verify_trusted_utc_source_attestation,
+)
 
 
 _TIME_DOMAIN = b"cnc-trusted-time-evidence-v1\x00"
@@ -40,9 +48,6 @@ _ZERO_DIGEST = "0" * 64
 _CHALLENGE_FIELDS = {
     "format", "request_id", "nonce", "scope", "audience",
     "maximum_validity_seconds",
-}
-_SOURCE_FIELDS = {
-    "source_id", "quality_level", "trusted_now_utc", "valid_until_utc",
 }
 _ID_FIELDS = ("authority_id", "cluster_id", "key_id")
 
@@ -64,23 +69,16 @@ class TrustedTimeIssuerUnavailable(TrustedTimeIssuerError):
 
 
 class TrustedUtcSource(Protocol):
-    """Externally managed source of trusted UTC and source-quality metadata.
+    """Externally managed source returning its own signed, challenge-bound attestation.
 
     Implementations must not derive trusted UTC from an untrusted caller timestamp.
-    The issuer passes the signed client challenge to permit source-side audit/scope.
+    The issuer supplies a fresh source challenge binding its identity and the client
+    request. A plain source metadata Mapping is not accepted as authenticated time.
     """
 
     def get_trusted_time(
         self, challenge: Mapping[str, Any]
     ) -> Mapping[str, Any]: ...
-
-
-@dataclass(frozen=True)
-class VerifiedTrustedUtcSourceEvidence:
-    source_id: str
-    quality_level: str
-    trusted_now_utc: str
-    valid_until_utc: str
 
 
 def _identity(value: Any, field: str) -> str:
@@ -171,6 +169,7 @@ class SQLiteTrustedTimeEvidenceIssuer:
         trust_revision: int,
         signing_key: Ed25519PrivateKey,
         trusted_utc_source: TrustedUtcSource,
+        source_trust_pin: TrustedUtcSourceTrustPin,
         allowed_source_ids: set[str] | frozenset[str],
         allowed_quality_levels: set[str] | frozenset[str] = frozenset({"SYNCHRONIZED"}),
         maximum_validity_seconds: int = 30,
@@ -180,6 +179,8 @@ class SQLiteTrustedTimeEvidenceIssuer:
             raise TrustedTimeIssuerIntegrityError("Ed25519_PRIVATE_KEY_REQUIRED")
         if not callable(getattr(trusted_utc_source, "get_trusted_time", None)):
             raise TrustedTimeIssuerIntegrityError("TRUSTED_UTC_SOURCE_REQUIRED")
+        if not isinstance(source_trust_pin, TrustedUtcSourceTrustPin):
+            raise TrustedTimeIssuerIntegrityError("TRUSTED_UTC_SOURCE_TRUST_PIN_REQUIRED")
         if not isinstance(allowed_source_ids, (set, frozenset)) or not allowed_source_ids:
             raise TrustedTimeIssuerIntegrityError("ALLOWED_SOURCE_IDS_REQUIRED")
         if not isinstance(allowed_quality_levels, (set, frozenset)) or not allowed_quality_levels:
@@ -201,6 +202,7 @@ class SQLiteTrustedTimeEvidenceIssuer:
         self.trust_revision = _integer(trust_revision, "trust_revision")
         self.signing_key = signing_key
         self.trusted_utc_source = trusted_utc_source
+        self.source_trust_pin = source_trust_pin
         self.allowed_source_ids = frozenset(
             _identity(item, "allowed_source_id") for item in allowed_source_ids
         )
@@ -245,6 +247,7 @@ class SQLiteTrustedTimeEvidenceIssuer:
             _canonical({"source_ids": sorted(self.allowed_source_ids)}),
             _canonical({"quality_levels": sorted(self.allowed_quality_levels)}),
             self.maximum_validity_seconds,
+            self.source_trust_pin.pin_digest,
         )
 
     def _connect(self) -> sqlite3.Connection:
@@ -270,8 +273,14 @@ class SQLiteTrustedTimeEvidenceIssuer:
                 raise TrustedTimeIssuerUnavailable("TRUSTED_TIME_ISSUER_WAL_REQUIRED")
             db.execute("BEGIN IMMEDIATE")
             version = int(db.execute("PRAGMA user_version").fetchone()[0])
-            if version not in (0, 1):
-                raise TrustedTimeIssuerIntegrityError("TRUSTED_TIME_ISSUER_SCHEMA_VERSION_UNSUPPORTED")
+            if version == 1:
+                raise TrustedTimeIssuerIntegrityError(
+                    "TRUSTED_TIME_ISSUER_LEGACY_SCHEMA_V1_REQUIRES_EXPLICIT_REBOOTSTRAP"
+                )
+            if version not in (0, 2):
+                raise TrustedTimeIssuerIntegrityError(
+                    "TRUSTED_TIME_ISSUER_SCHEMA_VERSION_UNSUPPORTED"
+                )
             db.execute(
                 """CREATE TABLE IF NOT EXISTS trusted_time_issuer_config(
                     singleton INTEGER PRIMARY KEY CHECK(singleton=1),
@@ -283,7 +292,8 @@ class SQLiteTrustedTimeEvidenceIssuer:
                     public_key_sha256 TEXT NOT NULL,
                     allowed_source_ids_json BLOB NOT NULL,
                     allowed_quality_levels_json BLOB NOT NULL,
-                    maximum_validity_seconds INTEGER NOT NULL
+                    maximum_validity_seconds INTEGER NOT NULL,
+                    source_trust_pin_sha256 TEXT NOT NULL
                 )"""
             )
             db.execute(
@@ -300,15 +310,19 @@ class SQLiteTrustedTimeEvidenceIssuer:
                 """CREATE TABLE IF NOT EXISTS trusted_time_issuer_head(
                     singleton INTEGER PRIMARY KEY CHECK(singleton=1),
                     sequence INTEGER NOT NULL CHECK(sequence>=0),
-                    event_digest TEXT NOT NULL
+                    event_digest TEXT NOT NULL,
+                    source_sequence INTEGER NOT NULL CHECK(source_sequence>=0),
+                    source_attestation_digest TEXT NOT NULL
                 )"""
             )
             db.execute(
-                "INSERT OR IGNORE INTO trusted_time_issuer_head(singleton,sequence,event_digest) VALUES(1,0,?)",
-                (_ZERO_DIGEST,),
+                """INSERT OR IGNORE INTO trusted_time_issuer_head
+                (singleton,sequence,event_digest,source_sequence,source_attestation_digest)
+                VALUES(1,0,?,?,?)""",
+                (_ZERO_DIGEST, 0, _ZERO_DIGEST),
             )
             if version == 0:
-                db.execute("PRAGMA user_version=1")
+                db.execute("PRAGMA user_version=2")
             db.execute("COMMIT")
         except sqlite3.Error as exc:
             if db.in_transaction:
@@ -337,6 +351,7 @@ class SQLiteTrustedTimeEvidenceIssuer:
             bytes(row["allowed_source_ids_json"]),
             bytes(row["allowed_quality_levels_json"]),
             int(row["maximum_validity_seconds"]),
+            str(row["source_trust_pin_sha256"]),
         )
         if actual != self._configuration():
             raise TrustedTimeIssuerIntegrityError("TRUSTED_TIME_ISSUER_CONFIG_PIN_MISMATCH")
@@ -353,9 +368,13 @@ class SQLiteTrustedTimeEvidenceIssuer:
                     db.execute("SELECT COUNT(*) FROM trusted_time_issuer_events").fetchone()[0]
                 )
                 head = db.execute(
-                    "SELECT sequence,event_digest FROM trusted_time_issuer_head WHERE singleton=1"
+                    "SELECT sequence,event_digest,source_sequence,source_attestation_digest FROM trusted_time_issuer_head WHERE singleton=1"
                 ).fetchone()
-                if event_count or head is None or int(head["sequence"]) != 0:
+                if (
+                    event_count or head is None or int(head["sequence"]) != 0
+                    or int(head["source_sequence"]) != 0
+                    or str(head["source_attestation_digest"]) != _ZERO_DIGEST
+                ):
                     raise TrustedTimeIssuerIntegrityError(
                         "TRUSTED_TIME_ISSUER_CONFIG_MISSING_WITH_EXISTING_STATE"
                     )
@@ -363,8 +382,9 @@ class SQLiteTrustedTimeEvidenceIssuer:
                     """INSERT INTO trusted_time_issuer_config(
                         singleton,authority_id,authority_epoch,cluster_id,key_id,
                         trust_revision,public_key_sha256,allowed_source_ids_json,
-                        allowed_quality_levels_json,maximum_validity_seconds
-                    ) VALUES(1,?,?,?,?,?,?,?,?,?)""",
+                        allowed_quality_levels_json,maximum_validity_seconds,
+                        source_trust_pin_sha256
+                    ) VALUES(1,?,?,?,?,?,?,?,?,?,?)""",
                     self._configuration(),
                 )
             else:
@@ -382,57 +402,137 @@ class SQLiteTrustedTimeEvidenceIssuer:
         finally:
             db.close()
 
+    def _make_source_challenge(
+        self, challenge: TrustedTimeChallenge
+    ) -> TrustedUtcSourceChallenge:
+        return create_trusted_utc_source_challenge(
+            trust_pin=self.source_trust_pin,
+            issuer_id=self.authority_id,
+            issuer_epoch=self.authority_epoch,
+            issuer_cluster_id=self.cluster_id,
+            issuer_key_id=self.key_id,
+            issuer_trust_revision=self.trust_revision,
+            client_request_id=challenge.request_id,
+            client_nonce=challenge.nonce,
+            system_id=challenge.system_id,
+            environment=challenge.environment,
+            audience=challenge.audience,
+            maximum_validity_seconds=challenge.maximum_validity_seconds,
+        )
+
     def _normalise_source_evidence(
         self,
         value: Mapping[str, Any],
         challenge: TrustedTimeChallenge,
+        source_challenge: TrustedUtcSourceChallenge,
     ) -> VerifiedTrustedUtcSourceEvidence:
-        if not isinstance(value, Mapping) or set(value) != _SOURCE_FIELDS:
-            raise TrustedTimeIssuerIntegrityError("TRUSTED_UTC_SOURCE_EVIDENCE_FIELDS_MISMATCH")
-        source_id = _identity(value["source_id"], "source_id")
-        quality = _identity(value["quality_level"], "quality_level")
-        if source_id not in self.allowed_source_ids:
-            raise TrustedTimeIssuerIntegrityError("TRUSTED_UTC_SOURCE_NOT_ALLOWLISTED")
-        if quality not in self.allowed_quality_levels:
-            raise TrustedTimeIssuerIntegrityError("TRUSTED_UTC_SOURCE_QUALITY_NOT_ALLOWED")
+        if not isinstance(value, Mapping):
+            raise TrustedTimeIssuerIntegrityError(
+                "TRUSTED_UTC_SOURCE_SIGNED_ATTESTATION_REQUIRED"
+            )
+        if source_challenge.source_id != self.source_trust_pin.source_id:
+            raise TrustedTimeIssuerIntegrityError(
+                "TRUSTED_UTC_SOURCE_CHALLENGE_SOURCE_ID_MISMATCH"
+            )
+        if (
+            source_challenge.issuer_id,
+            source_challenge.issuer_epoch,
+            source_challenge.issuer_cluster_id,
+            source_challenge.issuer_key_id,
+            source_challenge.issuer_trust_revision,
+            source_challenge.client_request_id,
+            source_challenge.client_nonce,
+            source_challenge.system_id,
+            source_challenge.environment,
+            source_challenge.audience,
+            source_challenge.maximum_validity_seconds,
+        ) != (
+            self.authority_id,
+            self.authority_epoch,
+            self.cluster_id,
+            self.key_id,
+            self.trust_revision,
+            challenge.request_id,
+            challenge.nonce,
+            challenge.system_id,
+            challenge.environment,
+            challenge.audience,
+            challenge.maximum_validity_seconds,
+        ):
+            raise TrustedTimeIssuerIntegrityError(
+                "TRUSTED_UTC_SOURCE_CHALLENGE_CLIENT_BINDING_INVALID"
+            )
         try:
-            trusted = _parse_utc(value["trusted_now_utc"], "trusted_now_utc")
-            source_valid_until = _parse_utc(value["valid_until_utc"], "valid_until_utc")
-        except Exception as exc:
-            raise TrustedTimeIssuerIntegrityError("TRUSTED_UTC_SOURCE_TIME_INVALID") from exc
-        max_window = min(
+            verified = verify_trusted_utc_source_attestation(
+                value,
+                self.source_trust_pin,
+                source_challenge,
+                allowed_quality_levels=self.allowed_quality_levels,
+            )
+        except TrustedUtcSourceAttestationError as exc:
+            raise TrustedTimeIssuerIntegrityError(
+                "TRUSTED_UTC_SOURCE_ATTESTATION_INVALID"
+            ) from exc
+        if verified.source_id not in self.allowed_source_ids:
+            raise TrustedTimeIssuerIntegrityError(
+                "TRUSTED_UTC_SOURCE_NOT_ALLOWLISTED"
+            )
+        return verified
+
+    def _effective_source_valid_until(
+        self,
+        source: VerifiedTrustedUtcSourceEvidence,
+        challenge: TrustedTimeChallenge,
+    ) -> str:
+        trusted = _parse_utc(source.trusted_now_utc, "trusted_now_utc")
+        source_valid_until = _parse_utc(source.valid_until_utc, "valid_until_utc")
+        maximum_window = min(
             self.maximum_validity_seconds,
             challenge.maximum_validity_seconds,
         )
-        source_window = (source_valid_until - trusted).total_seconds()
-        if source_window <= 0:
-            raise TrustedTimeIssuerIntegrityError("TRUSTED_UTC_SOURCE_EVIDENCE_EXPIRED")
-        effective_valid_until = min(
+        if source_valid_until <= trusted:
+            raise TrustedTimeIssuerIntegrityError(
+                "TRUSTED_UTC_SOURCE_EVIDENCE_EXPIRED"
+            )
+        effective = min(
             source_valid_until,
-            trusted + timedelta(seconds=max_window),
+            trusted + timedelta(seconds=maximum_window),
         )
-        if effective_valid_until <= trusted:
-            raise TrustedTimeIssuerIntegrityError("TRUSTED_UTC_SOURCE_VALIDITY_WINDOW_INVALID")
-        return VerifiedTrustedUtcSourceEvidence(
-            source_id=source_id,
-            quality_level=quality,
-            trusted_now_utc=value["trusted_now_utc"],
-            valid_until_utc=effective_valid_until.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        )
+        if effective <= trusted:
+            raise TrustedTimeIssuerIntegrityError(
+                "TRUSTED_UTC_SOURCE_VALIDITY_WINDOW_INVALID"
+            )
+        return effective.strftime("%Y-%m-%dT%H:%M:%SZ")
 
     def _verify_persisted_source_and_response(
         self,
         challenge: TrustedTimeChallenge,
-        source: Mapping[str, Any],
+        source_challenge_value: Mapping[str, Any],
+        source_attestation: Mapping[str, Any],
         response: Mapping[str, Any],
         expected_sequence: int,
-    ) -> None:
-        source_evidence = self._normalise_source_evidence(source, challenge)
+    ) -> VerifiedTrustedUtcSourceEvidence:
+        try:
+            source_challenge = TrustedUtcSourceChallenge.from_wire(
+                source_challenge_value
+            )
+        except TrustedUtcSourceAttestationError as exc:
+            raise TrustedTimeIssuerIntegrityError(
+                "TRUSTED_TIME_ISSUER_PERSISTED_SOURCE_CHALLENGE_INVALID"
+            ) from exc
+        source_evidence = self._normalise_source_evidence(
+            source_attestation, challenge, source_challenge
+        )
+        expected_valid_until = self._effective_source_valid_until(
+            source_evidence, challenge
+        )
         if (
             response.get("trusted_now_utc") != source_evidence.trusted_now_utc
-            or response.get("valid_until_utc") != source_evidence.valid_until_utc
+            or response.get("valid_until_utc") != expected_valid_until
         ):
-            raise TrustedTimeIssuerIntegrityError("TRUSTED_TIME_ISSUER_RESPONSE_SOURCE_BINDING_INVALID")
+            raise TrustedTimeIssuerIntegrityError(
+                "TRUSTED_TIME_ISSUER_RESPONSE_SOURCE_BINDING_INVALID"
+            )
         verifier = TrustedTimeEvidenceVerifier(
             self.trust_pin,
             expected_scope={
@@ -444,38 +544,66 @@ class SQLiteTrustedTimeEvidenceIssuer:
         try:
             verified = verifier.verify(response, challenge)
         except TrustedTimeEvidenceIntegrityError as exc:
-            raise TrustedTimeIssuerIntegrityError("TRUSTED_TIME_ISSUER_PERSISTED_RESPONSE_INVALID") from exc
+            raise TrustedTimeIssuerIntegrityError(
+                "TRUSTED_TIME_ISSUER_PERSISTED_RESPONSE_INVALID"
+            ) from exc
         if verified.sequence != expected_sequence:
-            raise TrustedTimeIssuerIntegrityError("TRUSTED_TIME_ISSUER_SEQUENCE_BINDING_INVALID")
+            raise TrustedTimeIssuerIntegrityError(
+                "TRUSTED_TIME_ISSUER_SEQUENCE_BINDING_INVALID"
+            )
+        return source_evidence
 
-    def _refresh_and_validate_history(self, db: sqlite3.Connection) -> None:
+    def _refresh_and_validate_history(
+        self, db: sqlite3.Connection
+    ) -> tuple[int, str]:
         rows = db.execute(
             "SELECT * FROM trusted_time_issuer_events ORDER BY sequence"
         ).fetchall()
-        previous_digest = _ZERO_DIGEST
+        previous_event_digest = _ZERO_DIGEST
+        previous_source_sequence = 0
+        previous_source_attestation_digest = _ZERO_DIGEST
         requests: set[str] = set()
-        nonces: set[str] = set()
+        client_nonces: set[str] = set()
+        source_request_ids: set[str] = set()
+        source_nonces: set[str] = set()
+
         for expected_sequence, row in enumerate(rows, 1):
             event_raw = bytes(row["event_json"])
-            event = _decode_canonical_object(event_raw, "trusted time issuer event")
+            event = _decode_canonical_object(
+                event_raw, "trusted time issuer event"
+            )
             expected_fields = {
                 "sequence", "request_id", "nonce", "request_digest",
-                "challenge", "source_evidence", "response", "previous_event_digest",
+                "challenge", "source_challenge", "source_sequence",
+                "source_attestation", "source_attestation_digest", "response",
+                "previous_source_attestation_digest", "previous_event_digest",
             }
             if set(event) != expected_fields:
-                raise TrustedTimeIssuerIntegrityError("TRUSTED_TIME_ISSUER_EVENT_FIELDS_MISMATCH")
+                raise TrustedTimeIssuerIntegrityError(
+                    "TRUSTED_TIME_ISSUER_EVENT_FIELDS_MISMATCH"
+                )
             if (
                 int(row["sequence"]) != expected_sequence
                 or event["sequence"] != expected_sequence
                 or str(row["request_id"]) != event["request_id"]
                 or str(row["nonce"]) != event["nonce"]
                 or str(row["request_digest"]) != event["request_digest"]
-                or event["previous_event_digest"] != previous_digest
+                or event["previous_event_digest"] != previous_event_digest
+                or event["previous_source_attestation_digest"]
+                    != previous_source_attestation_digest
             ):
-                raise TrustedTimeIssuerIntegrityError("TRUSTED_TIME_ISSUER_EVENT_CHAIN_INVALID")
-            digest = hashlib.sha256(_EVENT_DOMAIN + _canonical(event)).hexdigest()
-            if str(row["event_digest"]) != digest:
-                raise TrustedTimeIssuerIntegrityError("TRUSTED_TIME_ISSUER_EVENT_DIGEST_MISMATCH")
+                raise TrustedTimeIssuerIntegrityError(
+                    "TRUSTED_TIME_ISSUER_EVENT_CHAIN_INVALID"
+                )
+
+            event_digest = hashlib.sha256(
+                _EVENT_DOMAIN + _canonical(event)
+            ).hexdigest()
+            if str(row["event_digest"]) != event_digest:
+                raise TrustedTimeIssuerIntegrityError(
+                    "TRUSTED_TIME_ISSUER_EVENT_DIGEST_MISMATCH"
+                )
+
             challenge = _challenge_from_wire(event["challenge"])
             request_digest = _request_digest(challenge)
             if (
@@ -483,26 +611,78 @@ class SQLiteTrustedTimeEvidenceIssuer:
                 or event["nonce"] != challenge.nonce
                 or event["request_digest"] != request_digest
                 or challenge.request_id in requests
-                or challenge.nonce in nonces
+                or challenge.nonce in client_nonces
             ):
-                raise TrustedTimeIssuerIntegrityError("TRUSTED_TIME_ISSUER_EVENT_REQUEST_BINDING_INVALID")
-            if not isinstance(event["source_evidence"], Mapping) or not isinstance(event["response"], Mapping):
-                raise TrustedTimeIssuerIntegrityError("TRUSTED_TIME_ISSUER_EVENT_EVIDENCE_INVALID")
-            self._verify_persisted_source_and_response(
+                raise TrustedTimeIssuerIntegrityError(
+                    "TRUSTED_TIME_ISSUER_EVENT_REQUEST_BINDING_INVALID"
+                )
+            if (
+                not isinstance(event["source_challenge"], Mapping)
+                or not isinstance(event["source_attestation"], Mapping)
+                or not isinstance(event["response"], Mapping)
+            ):
+                raise TrustedTimeIssuerIntegrityError(
+                    "TRUSTED_TIME_ISSUER_EVENT_EVIDENCE_INVALID"
+                )
+            try:
+                source_challenge = TrustedUtcSourceChallenge.from_wire(
+                    event["source_challenge"]
+                )
+            except TrustedUtcSourceAttestationError as exc:
+                raise TrustedTimeIssuerIntegrityError(
+                    "TRUSTED_TIME_ISSUER_PERSISTED_SOURCE_CHALLENGE_INVALID"
+                ) from exc
+            if (
+                source_challenge.source_request_id in source_request_ids
+                or source_challenge.source_nonce in source_nonces
+            ):
+                raise TrustedTimeIssuerIntegrityError(
+                    "TRUSTED_TIME_ISSUER_SOURCE_CHALLENGE_REUSED"
+                )
+
+            verified_source = self._verify_persisted_source_and_response(
                 challenge,
-                event["source_evidence"],
+                event["source_challenge"],
+                event["source_attestation"],
                 event["response"],
                 expected_sequence,
             )
+            if (
+                event["source_sequence"] != verified_source.source_sequence
+                or verified_source.source_sequence <= previous_source_sequence
+            ):
+                raise TrustedTimeIssuerIntegrityError(
+                    "TRUSTED_TIME_ISSUER_SOURCE_SEQUENCE_NOT_MONOTONIC"
+                )
+            if event["source_attestation_digest"] != verified_source.evidence_digest:
+                raise TrustedTimeIssuerIntegrityError(
+                    "TRUSTED_TIME_ISSUER_SOURCE_ATTESTATION_DIGEST_MISMATCH"
+                )
+
             requests.add(challenge.request_id)
-            nonces.add(challenge.nonce)
-            previous_digest = digest
+            client_nonces.add(challenge.nonce)
+            source_request_ids.add(source_challenge.source_request_id)
+            source_nonces.add(source_challenge.source_nonce)
+            previous_event_digest = event_digest
+            previous_source_sequence = verified_source.source_sequence
+            previous_source_attestation_digest = verified_source.evidence_digest
 
         head = db.execute(
-            "SELECT sequence,event_digest FROM trusted_time_issuer_head WHERE singleton=1"
+            """SELECT sequence,event_digest,source_sequence,source_attestation_digest
+            FROM trusted_time_issuer_head WHERE singleton=1"""
         ).fetchone()
-        if head is None or int(head["sequence"]) != len(rows) or str(head["event_digest"]) != previous_digest:
-            raise TrustedTimeIssuerIntegrityError("TRUSTED_TIME_ISSUER_HEAD_MISMATCH")
+        if (
+            head is None
+            or int(head["sequence"]) != len(rows)
+            or str(head["event_digest"]) != previous_event_digest
+            or int(head["source_sequence"]) != previous_source_sequence
+            or str(head["source_attestation_digest"])
+                != previous_source_attestation_digest
+        ):
+            raise TrustedTimeIssuerIntegrityError(
+                "TRUSTED_TIME_ISSUER_HEAD_OR_SOURCE_SEQUENCE_MISMATCH"
+            )
+        return previous_source_sequence, previous_source_attestation_digest
 
     def _existing_response(
         self,
@@ -530,7 +710,7 @@ class SQLiteTrustedTimeEvidenceIssuer:
         return None
 
     def get_time_evidence(self, challenge_value: Mapping[str, Any]) -> dict[str, Any]:
-        """Issue or exactly replay one signed evidence response for a client challenge."""
+        """Issue or exactly replay a response backed by a pinned source attestation."""
         challenge = _challenge_from_wire(challenge_value)
         challenge_wire = challenge.to_wire()
         request_digest = _request_digest(challenge)
@@ -548,7 +728,9 @@ class SQLiteTrustedTimeEvidenceIssuer:
             except sqlite3.Error as exc:
                 if db.in_transaction:
                     db.execute("ROLLBACK")
-                raise TrustedTimeIssuerUnavailable("TRUSTED_TIME_ISSUER_SQLITE_UNAVAILABLE") from exc
+                raise TrustedTimeIssuerUnavailable(
+                    "TRUSTED_TIME_ISSUER_SQLITE_UNAVAILABLE"
+                ) from exc
             except Exception:
                 if db.in_transaction:
                     db.execute("ROLLBACK")
@@ -556,30 +738,49 @@ class SQLiteTrustedTimeEvidenceIssuer:
             finally:
                 db.close()
 
-        # The only source of trusted UTC is the explicitly injected provider.
-        # No system wall-clock APIs are used by this issuer.
+        source_challenge = self._make_source_challenge(challenge)
+        source_challenge_wire = source_challenge.to_wire()
         try:
-            raw_source = self.trusted_utc_source.get_trusted_time(challenge_wire)
+            raw_source_attestation = self.trusted_utc_source.get_trusted_time(
+                source_challenge_wire
+            )
         except Exception as exc:
-            raise TrustedTimeIssuerUnavailable("TRUSTED_UTC_SOURCE_UNAVAILABLE") from exc
-        source = self._normalise_source_evidence(raw_source, challenge)
+            raise TrustedTimeIssuerUnavailable(
+                "TRUSTED_UTC_SOURCE_UNAVAILABLE"
+            ) from exc
+        source_evidence = self._normalise_source_evidence(
+            raw_source_attestation, challenge, source_challenge
+        )
+        source_valid_until = self._effective_source_valid_until(
+            source_evidence, challenge
+        )
 
         with self._lock:
             db = self._connect()
             try:
                 db.execute("BEGIN IMMEDIATE")
                 self._assert_configuration(db)
-                self._refresh_and_validate_history(db)
+                previous_source_sequence, previous_source_attestation_digest = (
+                    self._refresh_and_validate_history(db)
+                )
                 existing = self._existing_response(db, challenge, request_digest)
                 if existing is not None:
                     db.execute("COMMIT")
                     return existing
 
+                if source_evidence.source_sequence <= previous_source_sequence:
+                    raise TrustedTimeIssuerConflict(
+                        "TRUSTED_UTC_SOURCE_SEQUENCE_DUPLICATE_OR_REGRESSED"
+                    )
+
                 head = db.execute(
-                    "SELECT sequence,event_digest FROM trusted_time_issuer_head WHERE singleton=1"
+                    """SELECT sequence,event_digest,source_sequence,source_attestation_digest
+                    FROM trusted_time_issuer_head WHERE singleton=1"""
                 ).fetchone()
                 if head is None:
-                    raise TrustedTimeIssuerIntegrityError("TRUSTED_TIME_ISSUER_HEAD_MISSING")
+                    raise TrustedTimeIssuerIntegrityError(
+                        "TRUSTED_TIME_ISSUER_HEAD_MISSING"
+                    )
                 sequence = int(head["sequence"]) + 1
                 body = {
                     "format": _EVIDENCE_FORMAT,
@@ -593,8 +794,8 @@ class SQLiteTrustedTimeEvidenceIssuer:
                     "system_id": challenge.system_id,
                     "environment": challenge.environment,
                     "audience": challenge.audience,
-                    "trusted_now_utc": source.trusted_now_utc,
-                    "valid_until_utc": source.valid_until_utc,
+                    "trusted_now_utc": source_evidence.trusted_now_utc,
+                    "valid_until_utc": source_valid_until,
                     "sequence": sequence,
                 }
                 signature = self.signing_key.sign(_signature_input(body))
@@ -602,46 +803,70 @@ class SQLiteTrustedTimeEvidenceIssuer:
                     **body,
                     "signature_base64": base64.b64encode(signature).decode("ascii"),
                 }
-                self._verify_persisted_source_and_response(
+
+                verified_source = self._verify_persisted_source_and_response(
                     challenge,
-                    raw_source,
+                    source_challenge_wire,
+                    raw_source_attestation,
                     response,
                     sequence,
                 )
+                source_attestation_digest = verified_source.evidence_digest
                 event = {
                     "sequence": sequence,
                     "request_id": challenge.request_id,
                     "nonce": challenge.nonce,
                     "request_digest": request_digest,
                     "challenge": challenge_wire,
-                    "source_evidence": dict(raw_source),
+                    "source_challenge": source_challenge_wire,
+                    "source_sequence": verified_source.source_sequence,
+                    "source_attestation": dict(raw_source_attestation),
+                    "source_attestation_digest": source_attestation_digest,
                     "response": response,
+                    "previous_source_attestation_digest": previous_source_attestation_digest,
                     "previous_event_digest": str(head["event_digest"]),
                 }
-                event_digest = hashlib.sha256(_EVENT_DOMAIN + _canonical(event)).hexdigest()
+                event_digest = hashlib.sha256(
+                    _EVENT_DOMAIN + _canonical(event)
+                ).hexdigest()
                 db.execute(
                     """INSERT INTO trusted_time_issuer_events(
                         sequence,request_id,nonce,request_digest,event_json,event_digest
                     ) VALUES(?,?,?,?,?,?)""",
                     (
-                        sequence, challenge.request_id, challenge.nonce, request_digest,
-                        _canonical(event), event_digest,
+                        sequence,
+                        challenge.request_id,
+                        challenge.nonce,
+                        request_digest,
+                        _canonical(event),
+                        event_digest,
                     ),
                 )
                 db.execute(
-                    "UPDATE trusted_time_issuer_head SET sequence=?,event_digest=? WHERE singleton=1",
-                    (sequence, event_digest),
+                    """UPDATE trusted_time_issuer_head
+                    SET sequence=?,event_digest=?,source_sequence=?,source_attestation_digest=?
+                    WHERE singleton=1""",
+                    (
+                        sequence,
+                        event_digest,
+                        verified_source.source_sequence,
+                        source_attestation_digest,
+                    ),
                 )
                 db.execute("COMMIT")
                 return response
             except sqlite3.IntegrityError as exc:
                 if db.in_transaction:
                     db.execute("ROLLBACK")
-                raise TrustedTimeIssuerConflict("TRUSTED_TIME_ISSUER_REQUEST_OR_NONCE_CONFLICT") from exc
+                raise TrustedTimeIssuerConflict(
+                    "TRUSTED_TIME_ISSUER_REQUEST_OR_NONCE_CONFLICT"
+                ) from exc
             except sqlite3.Error as exc:
                 if db.in_transaction:
                     db.execute("ROLLBACK")
-                raise TrustedTimeIssuerUnavailable("TRUSTED_TIME_ISSUER_SQLITE_UNAVAILABLE") from exc
+                raise TrustedTimeIssuerUnavailable(
+                    "TRUSTED_TIME_ISSUER_SQLITE_UNAVAILABLE"
+                ) from exc
             except Exception:
                 if db.in_transaction:
                     db.execute("ROLLBACK")
@@ -672,6 +897,31 @@ class SQLiteTrustedTimeEvidenceIssuer:
             db.close()
 
 
+    def get_source_sequence_for_test_only(self) -> int:
+        db = self._connect()
+        try:
+            db.execute("BEGIN")
+            self._assert_configuration(db)
+            self._refresh_and_validate_history(db)
+            row = db.execute(
+                "SELECT source_sequence FROM trusted_time_issuer_head WHERE singleton=1"
+            ).fetchone()
+            db.execute("COMMIT")
+            return int(row["source_sequence"])
+        except sqlite3.Error as exc:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise TrustedTimeIssuerUnavailable(
+                "TRUSTED_TIME_ISSUER_SQLITE_UNAVAILABLE"
+            ) from exc
+        except Exception:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise
+        finally:
+            db.close()
+
+
 __all__ = [
     "SQLiteTrustedTimeEvidenceIssuer",
     "TrustedTimeIssuerConflict",
@@ -680,4 +930,6 @@ __all__ = [
     "TrustedTimeIssuerUnavailable",
     "TrustedUtcSource",
     "VerifiedTrustedUtcSourceEvidence",
+    "TrustedUtcSourceTrustPin",
+    "TrustedUtcSourceChallenge",
 ]
