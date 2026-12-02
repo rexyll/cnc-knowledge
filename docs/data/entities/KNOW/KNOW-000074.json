@@ -1,0 +1,54 @@
+{
+  "entity_id": "KNOW-000074",
+  "entity_type": "knowledge_article",
+  "canonical_name": "Runtime TrustPinBundle的Challenge-Bound签名可信时间证据",
+  "english_name": "Challenge-bound signed trusted time evidence for runtime trust",
+  "aliases": [
+    "Round135-TAI-30",
+    "TrustedTimeEvidence",
+    "TrustedTimeAuthority"
+  ],
+  "description": "为RuntimeTrustPinSnapshot和guarded operation context引入独立预置的Trusted Time Authority pin、nonce/request/scope/audience绑定的Ed25519签名UTC回执、短有效窗与fresh evidence校验；当前为协议设计阶段。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "Trusted Time Evidence"
+  ],
+  "tags": [
+    "CH17",
+    "Round135-TAI-30",
+    "Trusted Time",
+    "Time Attestation",
+    "Ed25519",
+    "Nonce",
+    "Runtime Guard"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-02T00:00:00+08:00",
+  "updated_at": "2026-12-02T00:00:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-time-evidence.md",
+    "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-time-evidence-v1.csv",
+    "implementation_path": "scripts/spare_parts_provider_grant_floor_witness_trusted_time.py",
+    "runtime_integration": "scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py",
+    "test_file": "tests/test_spare_parts_provider_grant_floor_witness_trusted_time.py",
+    "matrix_scenario_count": 20,
+    "planning_status": "IN_PROGRESS",
+    "implementation_status": "NOT_STARTED",
+    "synthetic_only": true,
+    "production_time_authority": false,
+    "independent_time_root": false
+  },
+  "notes": "签名回执证明受信time authority对本次challenge声明了某一时间，不证明authority物理时钟真实正确。权威及其私钥、唯一trust pin和序号存储共同失陷/回滚仍需要更高层独立时间根；本地synthetic provider不等于生产可信时间源。"
+}
