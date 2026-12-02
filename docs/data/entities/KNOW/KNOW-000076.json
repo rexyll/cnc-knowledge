@@ -1,0 +1,54 @@
+{
+  "entity_id": "KNOW-000076",
+  "entity_type": "knowledge_article",
+  "canonical_name": "TrustedUtcSource独立签名证据与持久化Sequence防重放",
+  "english_name": "Signed TrustedUtcSource attestation and persistent source sequence anti-replay",
+  "aliases": [
+    "Round137-TAI-32",
+    "TrustedUtcSourceTrustPin",
+    "Signed source time attestation"
+  ],
+  "description": "定义上游TrustedUtcSource的独立Ed25519 trust pin、challenge-bound签名时间证据与持久化source sequence高水位，使Round136 Issuer在签发外层TrustedTimeEvidence之前先独立认证来源声明；当前为协议设计阶段。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "Trusted Time Source Attestation"
+  ],
+  "tags": [
+    "CH17",
+    "Round137-TAI-32",
+    "Trusted Time",
+    "TrustedUtcSource",
+    "Ed25519",
+    "Source Attestation",
+    "Sequence Anti-Replay"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-02T22:20:00+08:00",
+  "updated_at": "2026-12-02T22:20:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-attestation.md",
+    "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-attestation-v1.csv",
+    "planned_implementation": "scripts/spare_parts_provider_grant_floor_witness_trusted_utc_source_attestation.py",
+    "planned_issuer_update": "scripts/spare_parts_provider_grant_floor_witness_trusted_time_issuer.py",
+    "planned_test_file": "tests/test_spare_parts_provider_grant_floor_witness_trusted_utc_source_attestation.py",
+    "matrix_scenario_count": 20,
+    "planning_status": "IN_PROGRESS",
+    "implementation_status": "NOT_STARTED",
+    "synthetic_only": true,
+    "production_time_source": false,
+    "independent_time_root": false
+  },
+  "notes": "Round137计划将上游时间来源从plain Mapping升级为独立pin保护的Ed25519 challenge-bound attestation，并持久化source sequence high-water。签名不证明source物理时钟真实；source/issuer/唯一pin共同回滚仍需更高层独立时间根。当前ETSA场景全部NOT_RUN。"
+}
