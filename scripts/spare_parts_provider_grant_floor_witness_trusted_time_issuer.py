@@ -471,7 +471,7 @@ class SQLiteTrustedTimeEvidenceIssuer:
             )
         except TrustedUtcSourceAttestationError as exc:
             raise TrustedTimeIssuerIntegrityError(
-                "TRUSTED_UTC_SOURCE_ATTESTATION_INVALID"
+                f"TRUSTED_UTC_SOURCE_ATTESTATION_INVALID:{exc}"
             ) from exc
         if verified.source_id not in self.allowed_source_ids:
             raise TrustedTimeIssuerIntegrityError(
