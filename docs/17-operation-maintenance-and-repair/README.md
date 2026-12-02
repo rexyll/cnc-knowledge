@@ -1298,6 +1298,15 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 
 新增 [Trusted Time Evidence持久化Issuer与mTLS HTTPS Provider专题](./provider-grant-floor-witness-trusted-time-issuer.md) 和 [ETTI-001～ETTI-020验收矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-time-issuer-v1.csv)。实现`SQLiteTrustedTimeEvidenceIssuer`与`HTTPSTrustedTimeEvidenceProvider`：时间仅来自注入的`TrustedUtcSource`；SQLite事务分配持久sequence并保存幂等challenge、签名response和事件链；mTLS通过TLS证书链验证与叶证书fingerprint映射授权，并绑定system/environment/audience。
 
-**最终验收：** [Knowledge Quality Run 46900821498](https://github.com/rexyll/cnc-knowledge/actions/runs/46900821498)，head `c523e1853b0d29600f69771c77c517f737765166`；全库1681 tests / 41 skipped；CH12数值Job success；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。ETTI-001～ETTI-020全部逐项映射，状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+**最终验收：** [Knowledge Quality Run 46902174636](https://github.com/rexyll/cnc-knowledge/actions/runs/46902174636)，head `0ad5ad0628b9a75eaad4974fbc4ccdaa287b6403`；全库1681 tests / 41 skipped；CH12数值Job success；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。ETTI-001～ETTI-020全部逐项映射，状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 
 **边界：** local-only SQLite与loopback临时CA不证明真实PTP/GPS/认证NTP、生产PKI、HSM/KMS或独立故障域；Issuer及时间source共同回滚仍需要更高层独立sequence/time root。
+
+
+## Round137-TAI-32 — Signed TrustedUtcSource Attestation and Persistent Source Sequence Guard
+
+新增 [TrustedUtcSource独立签名证据专题](./provider-grant-floor-witness-trusted-utc-source-attestation.md) 与 [ETSA-001～ETSA-020计划矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-attestation-v1.csv)。Round136 Issuer目前只验证注入Mapping的source ID/quality；Round137计划增加独立source trust pin、Ed25519 challenge-bound source attestation和持久source sequence high-water，使Issuer在分配自身sequence前先验证上游来源证据。
+
+**状态：** 设计/计划阶段，20项ETSA场景全部NOT_RUN。Round136 v1数据库不得静默升级；未签名历史只能标记legacy-unattested并走显式legacy archive/rebootstrap。
+
+**边界：** source signature不证明物理时钟正确；生产仍需独立可信时间源、硬件保护key及更高层time root。
