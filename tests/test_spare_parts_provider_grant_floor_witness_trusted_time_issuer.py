@@ -195,6 +195,10 @@ class TrustedTimeIssuerTests(unittest.TestCase):
         with patch(
             "scripts.spare_parts_provider_grant_floor_witness_trusted_time_issuer.datetime",
             WallClockForbidden,
+            create=True,
+        ), patch(
+            "time.time",
+            side_effect=AssertionError("issuer attempted to use the host wall clock"),
         ):
             response = self.issuer.get_time_evidence(self._challenge())
         self.assertEqual(response["trusted_now_utc"], TRUSTED_NOW)
