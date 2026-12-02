@@ -2698,7 +2698,7 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 
 ## 6.21 Round135-TAI-30 — Challenge-Bound Signed Trusted Time Evidence for Runtime Trust
 
-- **问题与背景：** Round134已强制每个顶层runtime操作显式传入canonical\`trusted_now_utc\`，并在Root/Authority dispatch前检查bundle not-before/expiry。但该UTC仍是普通调用方字符串；API无法证明它来自可信时间源、是否为本次操作新取得、是否绑定当前system/environment与operation，也无法拒绝旧回执重放。调用方可以误传缓存时间或错误时间源，使expiry guard失去时效保证。
+- **问题与背景：** Round134的expiry guard仍依赖普通UTC输入，无法证明其来源、新鲜度或scope。Round135将其升级为受独立pin保护、nonce/request/scope/audience绑定的签名时间证据。
 - **目标：** 将RuntimeTrustPinSnapshot装载和Round134三个guarded coordinator入口的时间输入升级为challenge-bound签名TrustedTimeEvidence。每次新context和每次顶层操作均请求一份新的、nonce绑定的时间回执；使用独立预置的TrustedTimeAuthorityTrustPin验签，获得VerifiedTrustedTimeEvidence后才执行not-before/expiry检查。
 - **独立信任前提：** Trusted Time Authority的Ed25519公钥由部署/OTR之外的显式bootstrap配置或独立签名pin record预置；不得从Root-of-Roots、External Floor Authority、registry当前service pin或时间回执本身自动学习。Round135不把时间权威私钥写入仓库，也不把其公钥TOFU。
 - **证据协议：**
@@ -2715,4 +2715,29 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **交付物：** \`scripts/spare_parts_provider_grant_floor_witness_trusted_time.py\`；更新\`scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py\`；专项unittest；\`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-time-evidence-v1.csv\`；专题文档；KNOW-000074/ASSET-000138/REL-000246；同步CH17 README、资源README、ASSET-INDEX、ENTITY-REGISTRY、TaskPlan和TaskHistory。
 - **验收标准：** ETTA-001～ETTA-020每项具有可重复测试；三guarded入口和snapshot装载均只消费nonce/scope/audience匹配的签名证据；无系统时间和缓存字符串回退；每次顶层操作取得新nonce/新request；time authority失败时Root/Authority副作用为0；sequence回退与过期/超窗口证据拒绝；全库Knowledge Quality、CH12数值资源和strict lint通过。
 - **生产与时间根边界：** 签名回执证明“该时间authority对本次challenge声明了这个时间”，不独立证明authority时钟真实正确。若authority、私钥、其自身时源或唯一trust pin被攻陷/回滚，需要更高层独立时间根与人工恢复。生产须部署真正独立时间源、硬件保护签名key、独立网络/管理/备份故障域、时间漂移监测、审计和故障切换；local-only测试不代表生产时间可信认证。
-- **状态：** IN_PROGRESS。
+- **实现与集成：** 新增`scripts/spare_parts_provider_grant_floor_witness_trusted_time.py`中的`TrustedTimeAuthorityTrustPin`、`TrustedTimeChallenge`、`TrustedTimeEvidenceProvider`、`TrustedTimeEvidenceVerifier`和`TrustedTimeEvidenceClient`。更新`scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py`：snapshot load和advance/recover/catch-up三个guarded入口均必须取得fresh signed evidence；不接收raw UTC，不访问host wall clock，不使用旧证据fallback。
+- **专项测试：** 新增20项协议测试`tests/test_spare_parts_provider_grant_floor_witness_trusted_time.py`；Runtime Context测试文件现有25项测试。ETTA-001～ETTA-020逐项映射方法全部通过。
+- **最终代码CI：** [Knowledge Quality Run 46894746608](https://github.com/rexyll/cnc-knowledge/actions/runs/46894746608)，head `630b71ed790e4d8e4de057f6dff9235fcd117895`；两个必需Job completed/success；全库1646 tests / 41 skipped；CH12数值资源Job success；知识结构/数据质量0 errors / 5 warnings；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
+- **中间失败透明记录：** 初次协议测试中一项断言将scope检查错误地期待为签名检查；修正为按实际fail-closed顺序先检查challenge scope，再检查签名tamper。Runtime fixture已迁移到签名time client，并新增provider unavailable时三入口零coordinator副作用测试。失败运行不计入通过证据。
+- **生产与时间根边界：** 本轮不证明真实time authority物理时钟正确。Sequence high-water仅为verifier实例内状态，不构成持久化anti-rollback；生产仍需独立时间源、硬件保护密钥、独立管理/网络/备份域、漂移监测和更高层out-of-band time root。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## 6.22 Round136-TAI-31 — Durable mTLS Trusted Time Evidence Issuer and Persistent Sequence Registry
+
+- **问题与背景：** Round135已实现客户端challenge、Ed25519回执验证和fresh evidence guard，但当前只有Provider Protocol与测试fixture。尚无具备mTLS客户端身份授权、持久化sequence、防nonce重放和trusted UTC source适配边界的Issuer参考服务。
+- **目标：** 新增明确标记为\`local_only\`的Trusted Time Evidence Issuer参考服务和mTLS transport adapter。Issuer必须从显式注入的\`TrustedUtcSource\`读取时间；不允许调用系统墙上时钟生成trusted time。
+- **协议与实现范围：**
+  1. 新增\`TrustedUtcSource\` Protocol，返回canonical UTC和来源质量metadata；source outage、格式错误、过期或质量等级不满足policy时fail-closed。
+  2. 新增\`SQLiteTrustedTimeEvidenceIssuer\`，固定issuer identity/epoch/cluster/key ID/trust revision/public-key fingerprint；私钥只通过注入对象使用，不写入数据库或仓库。
+  3. 使用SQLite WAL、FULL synchronous、foreign keys、busy timeout与\`BEGIN IMMEDIATE\`原子分配sequence、保存challenge request/nonce digest与签名response；启动和读取时验证event chain/head。
+  4. 明确request/nonce幂等：相同challenge exact replay返回相同原始签名response；request ID改nonce或nonce跨request ID复用则拒绝。
+  5. mTLS HTTPS Adapter验证client certificate fingerprint、issuer/subject映射、system/environment/audience授权和operation scope；不信任header/body自报身份。
+  6. Runtime Client通过HTTP Provider实现\`TrustedTimeEvidenceProvider\`；服务不可用或证书scope错误时不调用Root/Authority。
+  7. 时间只能来自注入TrustedUtcSource；不得用datetime.now/time.time、未经认证NTP响应或调用方提交timestamp作为fallback。
+  8. 明确数据库/WAL/普通备份共同回滚时，本机Issuer无法自证sequence未回退；仍需域外sequence floor或hardware monotonic root。
+- **专项矩阵：** ASSET-000139 / ETTI-001～ETTI-020，覆盖source injection、no wall clock、canonical UTC、source freshness/quality、issuer pin、request/nonce replay、persistent sequence、multi-instance CAS、SQLite restart/tamper/lock、mTLS client identity、certificate rotation/revocation、scope/audience授权、TLS peer validation、HTTP error mapping、unknown outcome、共同快照回滚盲区与client zero-side-effect。
+- **交付物：** \`scripts/spare_parts_provider_grant_floor_witness_trusted_time_issuer.py\`、mTLS Provider Adapter、unittest、\`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-time-issuer-v1.csv\`、专题文档、KNOW-000075/ASSET-000139/REL-000247；同步CH17 README、资源README、ASSET-INDEX、ENTITY-REGISTRY和TaskHistory。
+- **验收标准：** ETTI-001～ETTI-020逐项有测试方法；所有签名时间来自TrustedUtcSource；无host wall clock fallback；sequence重启后单调；request/nonce replay精确恢复或拒绝；TLS客户端未授权、证书撤销、scope错配和issuer不可用均fail-closed；全库Knowledge Quality、CH12数值资源与strict lint通过。
+- **安全与生产边界：** 本轮仍是local-only issuer与loopback mTLS参考实现，不声称真实PTP/GPS/认证NTP、HSM/KMS、生产CA、跨机HA或独立故障域已部署。时间source物理正确性、Issuer DB共同快照回滚和issuer key compromise仍依赖更高层独立可信根。
+- **状态：** IN_PROGRESS（先完善接口/矩阵，再进入实现）。
