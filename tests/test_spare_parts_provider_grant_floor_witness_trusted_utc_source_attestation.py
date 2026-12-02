@@ -107,17 +107,29 @@ class TrustedUtcSourceAttestationTests(unittest.TestCase):
             evidence.source_sequence = 18
 
     def test_wrong_source_identity_or_trust_revision_is_rejected(self):
-        wrong_identity = TrustedUtcSourceTrustPin(
-            source_id="different-source",
-            authority_id=self.pin.authority_id,
-            authority_epoch=self.pin.authority_epoch,
-            cluster_id=self.pin.cluster_id,
-            key_id=self.pin.key_id,
-            trust_revision=self.pin.trust_revision,
-            public_key=self.pin.public_key,
+        changed_values = (
+            {"source_id": "different-source"},
+            {"authority_id": "different-authority"},
+            {"authority_epoch": self.pin.authority_epoch + 1},
+            {"cluster_id": "different-cluster"},
+            {"key_id": "different-key"},
+            {"trust_revision": self.pin.trust_revision + 1},
         )
-        with self.assertRaisesRegex(TrustedUtcSourceAttestationError, "TRUST_PIN_MISMATCH"):
-            self._verify(pin=wrong_identity)
+        for change in changed_values:
+            with self.subTest(change=change):
+                pin_values = {
+                    "source_id": self.pin.source_id,
+                    "authority_id": self.pin.authority_id,
+                    "authority_epoch": self.pin.authority_epoch,
+                    "cluster_id": self.pin.cluster_id,
+                    "key_id": self.pin.key_id,
+                    "trust_revision": self.pin.trust_revision,
+                    "public_key": self.pin.public_key,
+                }
+                pin_values.update(change)
+                changed_pin = TrustedUtcSourceTrustPin(**pin_values)
+                with self.assertRaisesRegex(TrustedUtcSourceAttestationError, "TRUST_PIN_MISMATCH"):
+                    self._verify(pin=changed_pin)
 
     def test_changed_pinned_public_key_rejects_attestation_signature(self):
         wrong_key_pin = TrustedUtcSourceTrustPin(
@@ -184,6 +196,11 @@ class TrustedUtcSourceAttestationTests(unittest.TestCase):
         for values in (
             {"audience": "ROOT_FLOOR_ADVANCE"},
             {"maximum_validity_seconds": 10},
+            {"issuer_id": "different-issuer"},
+            {"issuer_epoch": 2},
+            {"issuer_cluster_id": "different-issuer-cluster"},
+            {"issuer_key_id": "different-issuer-key"},
+            {"issuer_trust_revision": 5},
         ):
             with self.subTest(values=values):
                 with self.assertRaisesRegex(TrustedUtcSourceAttestationError, "CHALLENGE_MISMATCH"):
