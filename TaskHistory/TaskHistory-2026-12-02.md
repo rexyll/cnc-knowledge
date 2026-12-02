@@ -61,7 +61,18 @@
 - **专项测试：** Issuer 21项 + mTLS/Runtime 14项，共35项。ETTI-001～ETTI-020全部逐项映射自动化测试，覆盖source injection/no wall-clock、canonical UTC/quality/TTL、pin、幂等/replay、persistent sequence、multi-instance CAS、SQLite restart/tamper/lock/common snapshot rollback、mTLS identity/scope/audience/certificate rotation/revocation、TLS peer validation、HTTP error mapping和Runtime零副作用。
 - **实现/测试文件：** `scripts/spare_parts_provider_grant_floor_witness_trusted_time_issuer.py`；`scripts/spare_parts_provider_grant_floor_witness_trusted_time_mtls_http.py`；`tests/test_spare_parts_provider_grant_floor_witness_trusted_time_issuer.py`；`tests/test_spare_parts_provider_grant_floor_witness_trusted_time_mtls_http.py`。
 - **专题与数据：** 新增`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-time-issuer.md`、`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-time-issuer-v1.csv`、KNOW-000075、ASSET-000139与REL-000247；更新CH17 TaskPlan、章节README、资源README/ASSET-INDEX和ENTITY-REGISTRY。
-- **最终CI：** [Knowledge Quality Run 46900821498](https://github.com/rexyll/cnc-knowledge/actions/runs/46900821498)，head `c523e1853b0d29600f69771c77c517f737765166`；两个必需Job completed/success；全库1681 tests / 41 skipped；CH12 numerical resource job success；knowledge structure/data quality 0 errors / 5 warnings；strict knowledge lint 0 errors；CH17 offline simulation 30/30、failed=0、external_connections=NO、writes=NO。
-- **中间失败透明记录：** Run 46898873677因mTLS test import多一个`S`失败；Run 46900294952在修复类名后因缺少`Ed25519PrivateKey` import而12项fixture报错；Run 46900723332使用该import修复之前的checkout，14项fixture仍报相同错误。已依次修正，最终Run 46900821498所有测试和两个必需Job通过；失败运行未计为通过证据。
+- **最终CI：** [Knowledge Quality Run 46902174636](https://github.com/rexyll/cnc-knowledge/actions/runs/46902174636)，head `0ad5ad0628b9a75eaad4974fbc4ccdaa287b6403`；两个必需Job completed/success；全库1681 tests / 41 skipped；CH12 numerical resource job success；knowledge structure/data quality 0 errors / 5 warnings；strict knowledge lint 0 errors；CH17 offline simulation 30/30、failed=0、external_connections=NO、writes=NO。
+- **中间失败透明记录：** Run 46898873677因mTLS test import多一个`S`失败；Run 46900294952在修复类名后因缺少`Ed25519PrivateKey` import而12项fixture报错；Run 46900723332使用该import修复之前的checkout，14项fixture仍报相同错误。已依次修正，最终Run 46902174636所有测试和两个必需Job通过；失败运行未计为通过证据。
 - **生产边界：** 本地SQLite/WAL/普通备份共同回滚不能自证sequence未回退；deterministic TrustedUtcSource不证明物理时钟正确；loopback临时CA不构成生产PKI。未部署PTP/GPS/认证NTP、HSM/KMS/WORM、跨机HA或独立管理员/网络/备份故障域；没有生产机床连接或业务写操作。
 - **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round137-TAI-32 — Signed TrustedUtcSource Attestation and Persistent Source Sequence Guard（计划启动）
+
+- **基线与分支：** Round136已在main最终HEAD `0ad5ad0628b9a75eaad4974fbc4ccdaa287b6403`通过完整质量CI（Run 46902174636）；本轮继续只在`main`操作，不创建分支。
+- **Round136最终证据对齐：** Round136 TaskPlan、专题、ETTI矩阵和KNOW/ASSET实体统一引用Run 46902174636 / head `0ad5ad0628b9a75eaad4974fbc4ccdaa287b6403`；全库1681 tests/41 skipped，CH12 success，结构0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。
+- **问题：** Round136 Issuer接收注入式TrustedUtcSource返回的plain Mapping，并只验证source ID/quality allowlist与时间格式；Issuer外层签名不能独立证明上游source确实对本次challenge声明该时间，也没有source public-key pin或持久source sequence anti-replay。
+- **计划：** 新增TrustedUtcSourceTrustPin、fresh source challenge和Ed25519 challenge-bound attestation；Issuer验证source identity/key/trust revision、client request/nonce、source challenge nonce、system/environment/audience、canonical UTC/quality/TTL及source sequence；通过后才在同一SQLite事务里分配Issuer sequence并保存双层证据。
+- **兼容边界：** Round136 v1历史event没有上游source签名，不能追溯补签或自动升级；Round137计划提升schema version，旧库必须fail-closed并走legacy archive/rebootstrap，重新pin新的service epoch/revision。
+- **专题与资源：** 新增`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-attestation.md`、ETSA-001～ETSA-020矩阵`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-attestation-v1.csv`、KNOW-000076、ASSET-000140和REL-000248；更新CH17 README、资源README/ASSET-INDEX及ENTITY-REGISTRY。
+- **当前状态：** IN_PROGRESS；当前只完成任务规划和协议设计，ETSA-001～ETSA-020全部NOT_RUN。下一步实现source evidence verifier、source sequence持久化与Issuer v2 integration。
