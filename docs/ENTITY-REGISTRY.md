@@ -176,5 +176,5 @@
 - KNOW-000075 — Trusted Time Evidence持久化Issuer与mTLS HTTPS Provider（CH17，Round136-TAI-31；注入式TrustedUtcSource、SQLite持久sequence、request/nonce幂等、mTLS fingerprint身份授权、Runtime HTTPS集成；35项专项测试通过Knowledge Quality Run 46902174636；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，非生产可信UTC认证）。
 - ASSET-000139 — Trusted Time Evidence Issuer与mTLS Provider验收矩阵v1（CH17；ETTI-001～ETTI-020共20项逐项测试映射通过Knowledge Quality Run 46902174636；本地合成参考测试，不代表生产PKI/独立时间根/独立故障域）。
 
-- KNOW-000076 — TrustedUtcSource独立签名证据与持久化Sequence防重放（CH17，Round137-TAI-32；独立source pin、Ed25519 challenge attestation与source sequence high-water计划，尚未实现）。
-- ASSET-000140 — TrustedUtcSource独立签名证据与Source Sequence验收矩阵v1（CH17；ETSA-001～ETSA-020共20项计划场景，当前NOT_RUN）。
+- KNOW-000076 — TrustedUtcSource独立签名证据与持久化Sequence防重放（CH17，Round137-TAI-32；独立source pin、Ed25519 challenge attestation、SQLite source sequence high-water及Round136 Issuer v2集成；57项专项测试方法通过Knowledge Quality Run 46909624193；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，非生产可信UTC认证）。
+- ASSET-000140 — TrustedUtcSource独立签名证据与Source Sequence验收矩阵v1（CH17；ETSA-001～ETSA-020共20项本地合成场景，逐项测试映射通过Knowledge Quality Run 46909624193；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，不构成生产时间根证明）。

@@ -1071,7 +1071,7 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 ## ASSET-000140 — TrustedUtcSource独立签名证据与Source Sequence验收矩阵（2026-12-02）
 
-- `provider-grant-floor-witness-trusted-utc-source-attestation-v1.csv`：项目原创20项Round137计划场景，覆盖source trust pin、challenge/request/nonce/scope/audience绑定、Ed25519签名、canonical UTC/quality/TTL、持久source sequence、replay/并发、历史证据篡改、旧v1数据库拒绝静默升级和共同快照回滚。
-- 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-attestation.md`；计划见CH17 TaskPlan 6.23。
-- **状态：** PROPOSED_NOT_APPROVED / NOT_RUN；source attestation实现尚未开始。
-- **边界：** 签名证明受信key对challenge作出时间声明，不证明source物理时钟真实；生产仍需独立时间根。
+- `provider-grant-floor-witness-trusted-utc-source-attestation-v1.csv`：项目原创20项ETSA场景，全部逐项映射自动化测试并通过本地合成CI。
+- 配套实现：`scripts/spare_parts_provider_grant_floor_witness_trusted_utc_source_attestation.py`、`scripts/spare_parts_provider_grant_floor_witness_trusted_time_issuer.py`；测试：14项source verifier、29项SQLite Issuer、14项mTLS/Runtime，共57个测试方法。
+- 最终验收：[Knowledge Quality Run 46909624193](https://github.com/rexyll/cnc-knowledge/actions/runs/46909624193)，head `d695edafb1b2c0326652efbba9a2881b671e4e24`；全库1703 tests / 41 skipped；CH12成功；knowledge quality 0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。ETSA-001～ETSA-020全部通过，状态 `DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+- 边界：本地deterministic source签名证明受信key对challenge作出声明，不证明source物理时钟真实；不是生产可信UTC认证，也没有独立时间故障域。

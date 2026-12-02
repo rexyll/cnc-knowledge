@@ -1305,8 +1305,8 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 
 ## Round137-TAI-32 — Signed TrustedUtcSource Attestation and Persistent Source Sequence Guard
 
-新增 [TrustedUtcSource独立签名证据专题](./provider-grant-floor-witness-trusted-utc-source-attestation.md) 与 [ETSA-001～ETSA-020计划矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-attestation-v1.csv)。Round136 Issuer目前只验证注入Mapping的source ID/quality；Round137计划增加独立source trust pin、Ed25519 challenge-bound source attestation和持久source sequence high-water，使Issuer在分配自身sequence前先验证上游来源证据。
+新增 [TrustedUtcSource独立签名证据专题](./provider-grant-floor-witness-trusted-utc-source-attestation.md) 与 [ETSA-001～ETSA-020验收矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-attestation-v1.csv)。实现模块提供独立source trust pin、fresh challenge-bound Ed25519 source attestation与持久source sequence high-water；SQLite Issuer先验证来源证据，再以事务分配Issuer sequence，并保存双层签名及event chain。Round136 v1未签名历史必须显式legacy archive/rebootstrap，禁止静默升级或追溯补签。
 
-**状态：** 设计/计划阶段，20项ETSA场景全部NOT_RUN。Round136 v1数据库不得静默升级；未签名历史只能标记legacy-unattested并走显式legacy archive/rebootstrap。
+**最终验收：** [Knowledge Quality Run 46909624193](https://github.com/rexyll/cnc-knowledge/actions/runs/46909624193)，head `d695edafb1b2c0326652efbba9a2881b671e4e24`；两个必需Job success；全库1703 tests / 41 skipped；CH12成功；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。ETSA-001～ETSA-020全部逐项映射测试并通过；57个Round137专项测试方法。状态 `DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 
-**边界：** source signature不证明物理时钟正确；生产仍需独立可信时间源、硬件保护key及更高层time root。
+**边界：** local-only deterministic signed source和SQLite测试证明协议/持久化行为，不证明source物理时钟真实，不构成生产可信UTC认证；未部署真实PTP/GPS/认证NTP、生产PKI、HSM/KMS/WORM或独立时间故障域。

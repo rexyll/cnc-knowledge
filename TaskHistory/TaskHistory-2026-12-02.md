@@ -67,7 +67,7 @@
 - **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 
-## Round137-TAI-32 — Signed TrustedUtcSource Attestation and Persistent Source Sequence Guard（计划启动）
+## Round137-TAI-32 — Signed TrustedUtcSource Attestation and Persistent Source Sequence Guard（初始计划记录，已完成；见下方结项）
 
 - **基线与分支：** Round136已在main最终HEAD `0ad5ad0628b9a75eaad4974fbc4ccdaa287b6403`通过完整质量CI（Run 46902174636）；本轮继续只在`main`操作，不创建分支。
 - **Round136最终证据对齐：** Round136 TaskPlan、专题、ETTI矩阵和KNOW/ASSET实体统一引用Run 46902174636 / head `0ad5ad0628b9a75eaad4974fbc4ccdaa287b6403`；全库1681 tests/41 skipped，CH12 success，结构0 errors/5 warnings，strict lint 0 errors，CH17离线30/30。
@@ -75,4 +75,17 @@
 - **计划：** 新增TrustedUtcSourceTrustPin、fresh source challenge和Ed25519 challenge-bound attestation；Issuer验证source identity/key/trust revision、client request/nonce、source challenge nonce、system/environment/audience、canonical UTC/quality/TTL及source sequence；通过后才在同一SQLite事务里分配Issuer sequence并保存双层证据。
 - **兼容边界：** Round136 v1历史event没有上游source签名，不能追溯补签或自动升级；Round137计划提升schema version，旧库必须fail-closed并走legacy archive/rebootstrap，重新pin新的service epoch/revision。
 - **专题与资源：** 新增`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-attestation.md`、ETSA-001～ETSA-020矩阵`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-attestation-v1.csv`、KNOW-000076、ASSET-000140和REL-000248；更新CH17 README、资源README/ASSET-INDEX及ENTITY-REGISTRY。
-- **当前状态：** IN_PROGRESS；当前只完成任务规划和协议设计，ETSA-001～ETSA-020全部NOT_RUN。下一步实现source evidence verifier、source sequence持久化与Issuer v2 integration。
+- **历史阶段说明：** 此处记录为Round137启动时的计划状态；随后已完成实现、测试、矩阵验收和全库CI，最终结项见下方记录。
+
+
+## Round137-TAI-32 — Signed TrustedUtcSource Attestation实施与本地合成验收完成
+
+- **基线与分支：** 从Round136已验收的main继续；整个Round137只在main操作，未创建分支。
+- **实现：** 新增`scripts/spare_parts_provider_grant_floor_witness_trusted_utc_source_attestation.py`，实现冻结的source trust pin、fresh source challenge、RFC8785 canonical Ed25519 source attestation签名/验证与local-only deterministic source fixture。升级`scripts/spare_parts_provider_grant_floor_witness_trusted_time_issuer.py`，source pin digest固定进Issuer config，来源attestation签名验证与source sequence严格递增检查发生在Issuer sequence分配之前；source sequence high-water、Issuer sequence、source attestation、outer signed response、event chain/head在同一SQLite BEGIN IMMEDIATE事务中持久化。
+- **兼容与防重放：** schema v2明确拒绝Round136 user_version=1数据库，旧无来源签名的history不得补签或升级为authenticated；必须legacy-unattested归档并由外部控制面rebootstrap。Source sequence允许跳号，但duplicate/回退拒绝；精确client challenge replay返回原始签名Issuer响应，不再次调用source。
+- **专项测试：** 29项Issuer测试 + 14项mTLS/Runtime测试 + 14项直接source-attestation verifier测试，共57个测试方法。覆盖source identity/key/epoch/cluster/trust revision pin、issuer challenge identity、client request/nonce/scope/audience、canonical Base64/UTC、quality/TTL、source sequence前跳/重复/回退/restart、精确replay、多实例CAS、历史source evidence及high-water篡改、v1 DB fail-closed和mTLS证书/Runtime零副作用。
+- **验收矩阵：** ASSET-000140 / ETSA-001～ETSA-020全部逐项映射测试方法，20/20通过；状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **最终CI：** [Knowledge Quality Run 46909624193](https://github.com/rexyll/cnc-knowledge/actions/runs/46909624193)，HEAD `d695edafb1b2c0326652efbba9a2881b671e4e24`；两个必需Job均completed/success；全库1703 tests / 41 skipped；CH12 numerical resource job success；knowledge structure/data quality 0 errors / 5 warnings；strict knowledge lint 0 errors；CH17 offline 30/30、failed=0、external_connections=NO、writes=NO。
+- **中间失败透明记录：** Run 46905555362、46905763892暴露source trust pin及serialization未同步至旧fixtures；Run 46908070484仍使用plain mapping mTLS fixture/缺少source pin；Runs 46908295536与46908710204来自较早checkout，出现旧错误码断言及noncanonical UTC fixture在签名阶段提前失败。已将fixture迁移至签名source，修复serialization import、保留底层verifier错误码，并用篡改签名后的source evidence验证noncanonical UTC拒绝。中间失败/取消run不作为通过证据，最终以Run 46909624193为准。
+- **生产与时间根边界：** local-only deterministic source和SQLite Issuer仅验证协议、签名绑定、sequence high-water及本地持久化。Source signature证明受信key对本次challenge声明了时间/质量，不证明source物理时钟真实；未部署真实PTP/GPS/认证NTP、生产PKI、HSM/KMS、WORM、远端quorum、独立管理/网络/备份故障域或更高层独立时间root。无机床现场连接或业务写操作。
+- **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
