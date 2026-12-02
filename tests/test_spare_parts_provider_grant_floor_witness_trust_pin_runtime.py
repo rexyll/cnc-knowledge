@@ -760,7 +760,6 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
                 namespace_id="namespace-guard",
                 namespace_generation="generation-guard",
                 floor_read_nonce="3" * 64,
-                trusted_now_utc=expired,
             )
         coordinator.advance_from_root_receipt.assert_not_called()
         coordinator.recover_and_advance_from_root_request.assert_not_called()
@@ -786,7 +785,6 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
             authority_nonce="4" * 64,
             floor_read_nonce="5" * 64,
             authority_recovery_nonce="6" * 64,
-            trusted_now_utc=TRUSTED_NOW,
         )
         self.assertIs(actual, expected)
         coordinator.advance_from_root_receipt.assert_called_once_with(
