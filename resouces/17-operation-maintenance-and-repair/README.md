@@ -1035,3 +1035,11 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-pin-runtime.md`；实现：`scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_trust_pin_runtime.py`（18项独立测试方法）。
 - **最终验收：** [Knowledge Quality Run 46885637763](https://github.com/rexyll/cnc-knowledge/actions/runs/46885637763)，head `40b5fd1e57094d77f84a18aa38b063a00f3e79e1`；全库1619 tests / 41 skipped；CH12 job success；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。ETRC-001～ETRC-018逐项映射全部通过，状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 - **边界：** local-only SQLite runtime registry不构成生产PKI或独立故障域；OTR私钥分持、独立硬件/管理员/备份域和可信时间源未部署。
+
+
+## ASSET-000137 — TrustPinBundle运行时operation context有效期门禁验收矩阵（2026-12-02）
+
+- `provider-grant-floor-witness-trust-runtime-guard-v1.csv`：项目原创18项计划场景，覆盖raw coordinator不暴露、三类顶层入口显式trusted UTC、过期拒绝、零服务副作用、无系统时钟fallback和rotation期间captured pair固定。
+- 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-runtime-guard.md`；计划见CH17 TaskPlan 6.20。
+- **状态：** PROPOSED_NOT_APPROVED / NOT_RUN；尚未实现Round134 guarded facade。
+- **边界：** Python私有属性不是恶意代码隔离；生产仍需独立可信时间源、OTR bootstrap root和部署级授权/审计。
