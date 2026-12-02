@@ -1065,5 +1065,13 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 - `provider-grant-floor-witness-trusted-time-issuer-v1.csv`：项目原创20项ETTI场景，覆盖TrustedUtcSource注入、无host wall-clock fallback、canonical UTC/quality/TTL、issuer trust pin、request/nonce幂等、持久sequence、多实例CAS、SQLite tamper/lock/rollback、mTLS证书身份/轮换/撤销、scope/audience、TLS peer验证、HTTP错误映射及Runtime零副作用。
 - 配套实现：`scripts/spare_parts_provider_grant_floor_witness_trusted_time_issuer.py`、`scripts/spare_parts_provider_grant_floor_witness_trusted_time_mtls_http.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_trusted_time_issuer.py`（21项）与`tests/test_spare_parts_provider_grant_floor_witness_trusted_time_mtls_http.py`（14项）。
-- **最终验收：** [Knowledge Quality Run 46900821498](https://github.com/rexyll/cnc-knowledge/actions/runs/46900821498)，head `c523e1853b0d29600f69771c77c517f737765166`；两个必需Job success；全库1681 tests / 41 skipped；CH12成功；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。ETTI-001～ETTI-020逐项测试映射通过，状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+- **最终验收：** [Knowledge Quality Run 46902174636](https://github.com/rexyll/cnc-knowledge/actions/runs/46902174636)，head `0ad5ad0628b9a75eaad4974fbc4ccdaa287b6403`；两个必需Job success；全库1681 tests / 41 skipped；CH12成功；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。ETTI-001～ETTI-020逐项测试映射通过，状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 - **边界：** 本地SQLite/loopback mTLS/deterministic source是合成参考实现；不证明真实时间源物理正确、生产CA/HSM/KMS或独立管理/存储/备份故障域。共同快照回滚仍需要域外sequence floor。
+
+
+## ASSET-000140 — TrustedUtcSource独立签名证据与Source Sequence验收矩阵（2026-12-02）
+
+- `provider-grant-floor-witness-trusted-utc-source-attestation-v1.csv`：项目原创20项Round137计划场景，覆盖source trust pin、challenge/request/nonce/scope/audience绑定、Ed25519签名、canonical UTC/quality/TTL、持久source sequence、replay/并发、历史证据篡改、旧v1数据库拒绝静默升级和共同快照回滚。
+- 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-attestation.md`；计划见CH17 TaskPlan 6.23。
+- **状态：** PROPOSED_NOT_APPROVED / NOT_RUN；source attestation实现尚未开始。
+- **边界：** 签名证明受信key对challenge作出时间声明，不证明source物理时钟真实；生产仍需独立时间根。
