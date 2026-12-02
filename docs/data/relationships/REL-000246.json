@@ -1,0 +1,20 @@
+{
+  "relation_id": "REL-000246",
+  "subject_id": "KNOW-000074",
+  "predicate": "HAS_ASSET",
+  "object_id": "ASSET-000138",
+  "qualifiers": {
+    "asset_role": "round135_trusted_time_evidence_conformance_matrix",
+    "article_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-time-evidence.md",
+    "version": "1.0",
+    "scope": "20项计划中的local-only challenge-bound trusted time evidence场景；当前NOT_RUN"
+  },
+  "source_ids": [],
+  "verification_status": "verified",
+  "confidence": "high",
+  "valid_from": null,
+  "valid_to": null,
+  "created_at": "2026-12-02T00:00:00+08:00",
+  "updated_at": "2026-12-02T00:00:00+08:00",
+  "notes": "项目原创Round135 signed trusted time protocol design与ETTA验收矩阵关联。"
+}
