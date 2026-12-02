@@ -109,7 +109,7 @@ class TrustedUtcSourceSequenceWitnessTests(unittest.TestCase):
             issuer or self.issuer,
             witness or self.witness,
             witness_id="round138-source-sequence-witness",
-            namespace_id="cnc-cell-round138/synthetic",
+            namespace_id="cnc-cell-round138.synthetic",
         )
 
     def _challenge(self, request_id="round138-request-1", nonce="a" * 64):
@@ -153,7 +153,7 @@ class TrustedUtcSourceSequenceWitnessTests(unittest.TestCase):
         self.assertEqual(self.source.calls, 0)
         self.assertIsNone(self.witness.read(
             "round138-source-sequence-witness",
-            "cnc-cell-round138/synthetic",
+            "cnc-cell-round138.synthetic",
         ))
 
     def test_issuer_checkpoint_exposes_verified_genesis_and_identity_pins(self):
@@ -202,7 +202,7 @@ class TrustedUtcSourceSequenceWitnessTests(unittest.TestCase):
             self._bootstrap()
         self.assertIsNone(self.witness.read(
             "round138-source-sequence-witness",
-            "cnc-cell-round138/synthetic",
+            "cnc-cell-round138.synthetic",
         ))
 
     def test_first_issuance_is_returned_only_after_checkpoint_acknowledgement(self):
@@ -211,7 +211,7 @@ class TrustedUtcSourceSequenceWitnessTests(unittest.TestCase):
         self._verify_response(response, 1)
         record = self.witness.read(
             "round138-source-sequence-witness",
-            "cnc-cell-round138/synthetic",
+            "cnc-cell-round138.synthetic",
         )
         self.assertEqual(record.sequence, 2)
         self.assertEqual(record.operation, "ADVANCE")
@@ -232,7 +232,7 @@ class TrustedUtcSourceSequenceWitnessTests(unittest.TestCase):
         first = self.anchored.get_time_evidence(challenge)
         record = self.witness.read(
             "round138-source-sequence-witness",
-            "cnc-cell-round138/synthetic",
+            "cnc-cell-round138.synthetic",
         )
         source_calls = self.source.calls
         replay = self.anchored.get_time_evidence(challenge)
@@ -250,7 +250,7 @@ class TrustedUtcSourceSequenceWitnessTests(unittest.TestCase):
         self._verify_response(second, 2)
         record = self.witness.read(
             "round138-source-sequence-witness",
-            "cnc-cell-round138/synthetic",
+            "cnc-cell-round138.synthetic",
         )
         self.assertEqual(record.sequence, 3)
         self.assertEqual(record.checkpoint.issuer_sequence, 2)
@@ -274,7 +274,7 @@ class TrustedUtcSourceSequenceWitnessTests(unittest.TestCase):
         self.assertEqual(
             self.witness.read(
                 "round138-source-sequence-witness",
-                "cnc-cell-round138/synthetic",
+                "cnc-cell-round138.synthetic",
             ).sequence,
             1,
         )
@@ -285,7 +285,7 @@ class TrustedUtcSourceSequenceWitnessTests(unittest.TestCase):
         self.assertEqual(
             self.witness.read(
                 "round138-source-sequence-witness",
-                "cnc-cell-round138/synthetic",
+                "cnc-cell-round138.synthetic",
             ).sequence,
             2,
         )
@@ -299,7 +299,7 @@ class TrustedUtcSourceSequenceWitnessTests(unittest.TestCase):
         calls_before_retry = self.source.calls
         witnessed = self.witness.read(
             "round138-source-sequence-witness",
-            "cnc-cell-round138/synthetic",
+            "cnc-cell-round138.synthetic",
         )
         self.assertEqual(witnessed.checkpoint.issuer_sequence, 1)
         response = self.anchored.get_time_evidence(challenge)
@@ -321,7 +321,7 @@ class TrustedUtcSourceSequenceWitnessTests(unittest.TestCase):
         self._verify_response(response, 2)
         record = self.witness.read(
             "round138-source-sequence-witness",
-            "cnc-cell-round138/synthetic",
+            "cnc-cell-round138.synthetic",
         )
         self.assertEqual(record.sequence, 3)
         self.assertEqual(record.checkpoint.issuer_sequence, 2)
@@ -418,7 +418,7 @@ class TrustedUtcSourceSequenceWitnessTests(unittest.TestCase):
         self.assertEqual(
             self.witness.read(
                 "round138-source-sequence-witness",
-                "cnc-cell-round138/synthetic",
+                "cnc-cell-round138.synthetic",
             ).checkpoint.issuer_sequence,
             1,
         )
