@@ -1,0 +1,59 @@
+{
+  "entity_id": "ASSET-000137",
+  "entity_type": "asset_file",
+  "canonical_name": "TrustPinBundle运行时operation context有效期门禁验收矩阵v1",
+  "english_name": "TrustPinBundle runtime operation context expiry-guard conformance matrix v1",
+  "aliases": [
+    "ETRG-001～ETRG-018",
+    "Runtime operation guard matrix",
+    "ASSET-000137"
+  ],
+  "description": "18项计划中的本地合成验收场景，覆盖raw coordinator隐藏、显式trusted UTC、advance/recover/catch-up三入口过期前置拒绝、无系统时钟fallback、零副作用、snapshot captured pair固定和rotation后新context刷新。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "测试矩阵"
+  ],
+  "tags": [
+    "CH17",
+    "Round134-TAI-29",
+    "ETRG",
+    "Runtime Context",
+    "Expiry Guard",
+    "Test Matrix"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-02T00:00:00+08:00",
+  "updated_at": "2026-12-02T00:00:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "file_path": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-runtime-guard-v1.csv",
+    "file_name": "provider-grant-floor-witness-trust-runtime-guard-v1.csv",
+    "media_type": "data",
+    "mime_type": "text/csv",
+    "license_status": "project_original",
+    "chapter_owner": "CH17",
+    "related_knowledge_id": "KNOW-000073",
+    "generated_on": "2026-12-02",
+    "version": "1.0",
+    "authoring_method": "Project-authored runtime lifecycle conformance planning",
+    "scenario_count": 18,
+    "approval_status": "PROPOSED_NOT_APPROVED",
+    "execution_status": "NOT_RUN",
+    "synthetic_only": true,
+    "production_validation": false,
+    "sha256": null,
+    "file_size": null
+  },
+  "notes": "Round134计划阶段矩阵；18项场景当前NOT_RUN，不能作为实现或测试通过证据。"
+}
