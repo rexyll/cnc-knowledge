@@ -10,11 +10,11 @@
     "scope": "18项Round138 ETSW checkpoint witness场景；local-only synthetic，非生产anti-rollback"
   },
   "source_ids": [],
-  "verification_status": "in_review",
-  "confidence": "medium",
+  "verification_status": "verified",
+  "confidence": "high",
   "valid_from": null,
   "valid_to": null,
   "created_at": "2026-12-02T23:24:00+08:00",
-  "updated_at": "2026-12-02T23:44:00+08:00",
-  "notes": "Round138 TrustedUtcSource序列外部checkpoint witness专题与ETSW验收矩阵关联。当前只包括local in-memory synthetic fake，不证明远端独立故障域或生产anti-rollback。"
+  "updated_at": "2026-12-02T23:47:00+08:00",
+  "notes": "Round138 TrustedUtcSource序列外部checkpoint witness专题与ETSW验收矩阵关联。当前只包括local in-memory synthetic fake，不证明远端独立故障域或生产anti-rollback。 Link and matrix scope cross-checked against local synthetic CI Run 46917820298; this does not verify production Witness independence."
 }

@@ -31,7 +31,7 @@
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-12-02T23:24:00+08:00",
-  "updated_at": "2026-12-02T23:44:00+08:00",
+  "updated_at": "2026-12-02T23:47:00+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -49,9 +49,16 @@
     "authoring_method": "Project-authored protocol conformance matrix with automated local synthetic test mappings",
     "scenario_count": 18,
     "approval_status": "NOT_PRODUCTION_APPROVED",
-    "execution_status": "NOT_RUN",
+    "execution_status": "LOCAL_SYNTHETIC_TEST_PASS",
     "synthetic_only": true,
-    "production_validation": false
+    "production_validation": false,
+    "dedicated_test_method_count": 22,
+    "ci_run_id": 46917820298,
+    "ci_head_sha": "83ec967c10e74d7b5627f58fe8fa49c9280117b9",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46917820298",
+    "ci_status": "completed/success",
+    "knowledge_quality": "PASS_0_ERRORS_5_WARNINGS",
+    "strict_knowledge_lint": "PASS_0_ERRORS"
   },
   "notes": "ETSW场景将在本地合成测试中逐项执行；InMemory witness fake不构成生产独立时间根、远端耐久性或共同快照回滚抗性证明。"
 }
