@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import base64
 import hashlib
 import unittest
 from dataclasses import FrozenInstanceError
@@ -192,7 +191,7 @@ class TrustedUtcSourceAttestationTests(unittest.TestCase):
 
     def test_quality_must_be_in_the_explicit_allowlist(self):
         with self.assertRaisesRegex(TrustedUtcSourceAttestationError, "QUALITY_NOT_ALLOWED"):
-            self._verify(allowed=frozenset({"SYNCHRONIZED"}))
+            self._verify(allowed=frozenset({"HOLDOVER"}))
 
     def test_source_validity_window_must_be_positive_and_within_challenge_limit(self):
         expired = self._sign(valid_until=TRUSTED_NOW)
