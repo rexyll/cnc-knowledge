@@ -10,11 +10,11 @@
     "scope": "20项Round139 ETSR SQLite durable witness与mTLS远程服务场景；local SQLite/loopback mTLS only"
   },
   "source_ids": [],
-  "verification_status": "in_review",
-  "confidence": "medium",
+  "verification_status": "verified",
+  "confidence": "high",
   "valid_from": null,
   "valid_to": null,
   "created_at": "2026-12-02T23:58:00+08:00",
-  "updated_at": "2026-12-02T23:58:00+08:00",
-  "notes": "Round139 TrustedUtcSource sequence Witness持久化服务专题与ETSR验收矩阵关联。验证边界仅限本地SQLite与loopback mTLS，不构成生产独立故障域或anti-rollback验证。"
+  "updated_at": "2026-12-03T00:15:00+08:00",
+  "notes": "Round139 TrustedUtcSource sequence Witness持久化服务专题与ETSR验收矩阵关联。验证边界仅限本地SQLite与loopback mTLS，不构成生产独立故障域或anti-rollback验证。 Link and matrix scope cross-checked against local synthetic CI Run 46922825096; production Witness independence and anti-rollback were not validated."
 }

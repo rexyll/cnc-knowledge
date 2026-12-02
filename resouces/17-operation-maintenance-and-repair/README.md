@@ -1090,5 +1090,6 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 - provider-grant-floor-witness-trusted-utc-source-sequence-witness-service-v1.csv：项目原创20项ETSR场景，覆盖SQLite WAL/FULL/schema pin、restart、append-only链、CAS并发、unknown outcome幂等恢复、mTLS身份/namespace/operation授权、Ed25519 nonce-bound receipt及Anchored remote integration。
 - 配套专题：docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-sequence-witness-service.md；计划见CH17 TaskPlan 6.25。
-- 状态：IN_PROGRESS / NOT_RUN；矩阵逐项测试与CI验收待完成。
+- 最终验收：[Knowledge Quality Run 46922825096](https://github.com/rexyll/cnc-knowledge/actions/runs/46922825096)，head f3d8b74ca605236544705f147db80b63725c138f；37个专项测试方法覆盖ETSR-001～ETSR-020；全库1762 tests / 41 skipped；CH12成功；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。
+- 状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - 边界：仅local SQLite + loopback mTLS，不证明真正独立主机、管理员/备份故障域或生产anti-rollback。

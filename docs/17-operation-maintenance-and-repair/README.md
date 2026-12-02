@@ -1329,4 +1329,6 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 
 **范围限制：** 这是本地SQLite存储与loopback mTLS合成参考实现；没有验证真实独立主机、独立管理员/存储/备份域、生产HSM/KMS、WORM或Witness自身回滚保护。
 
-**状态：** 实施与测试进行中；ETSR矩阵验收待CI。
+**最终验收：** [Knowledge Quality Run 46922825096](https://github.com/rexyll/cnc-knowledge/actions/runs/46922825096)，head f3d8b74ca605236544705f147db80b63725c138f；全库1762 tests / 41 skipped；37个Round139专项测试方法覆盖ETSR-001～ETSR-020；CH12成功；knowledge quality 0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
+
+**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

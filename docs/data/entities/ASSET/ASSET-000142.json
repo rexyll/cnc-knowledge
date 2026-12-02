@@ -32,7 +32,7 @@
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-12-02T23:58:00+08:00",
-  "updated_at": "2026-12-02T23:58:00+08:00",
+  "updated_at": "2026-12-03T00:15:00+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -51,9 +51,17 @@
     "scenario_count": 20,
     "dedicated_test_method_count": 37,
     "approval_status": "NOT_PRODUCTION_APPROVED",
-    "execution_status": "NOT_RUN",
+    "execution_status": "LOCAL_SYNTHETIC_TEST_PASS",
     "synthetic_only": true,
-    "production_validation": false
+    "production_validation": false,
+    "ci_run_id": 46922825096,
+    "ci_head_sha": "f3d8b74ca605236544705f147db80b63725c138f",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46922825096",
+    "ci_status": "completed/success",
+    "knowledge_quality": "PASS_0_ERRORS_5_WARNINGS",
+    "strict_knowledge_lint": "PASS_0_ERRORS",
+    "ch17_offline_simulated": 30,
+    "ch17_offline_failed": 0
   },
-  "notes": "ETSR覆盖本地SQLite持久化与loopback mTLS参考实现；不验证远端独立管理员/备份/存储故障域、生产CA/HSM/KMS/WORM或Witness自身anti-rollback。"
+  "notes": "ETSR覆盖本地SQLite持久化与loopback mTLS参考实现；不验证远端独立管理员/备份/存储故障域、生产CA/HSM/KMS/WORM或Witness自身anti-rollback。 ETSR-001～ETSR-020 passed in local SQLite/loopback mTLS synthetic CI only; no production independent fault-domain validation."
 }

@@ -122,3 +122,13 @@
 - **交付物：** Round139服务实现及测试、专题文档、CSV、KNOW-000078/ASSET-000142/REL-000250及章节/资源/任务索引更新。
 - **安全边界：** 当前本地SQLite + loopback mTLS只验证参考协议；不等于生产远端独立服务或Witness自身anti-rollback。
 - **状态：** IN_PROGRESS；实现、测试、CI与结项记录待完成。
+
+
+## Round139-TAI-34 — Durable SQLite and mTLS Remote TrustedUtcSource Sequence Witness（结项记录）
+
+- **实现提交：** f3d8b74ca605236544705f147db80b63725c138f（服务实现、SQLite持久化层、mTLS远程client/server、37项专项测试、ETSR矩阵和章节知识资产）。
+- **最终CI：** [Knowledge Quality Run 46922825096](https://github.com/rexyll/cnc-knowledge/actions/runs/46922825096)，验证代码head f3d8b74ca605236544705f147db80b63725c138f；两个必需Job均completed/success；全库1762 tests / 41 skipped；CH12 numerical resource job success；knowledge structure/data quality 0 errors / 5 warnings；strict knowledge lint 0 errors；CH17 offline simulation 30/30、failed=0、external_connections=NO、writes=NO。
+- **专项测试：** 37个Round139测试方法通过，覆盖ETSR-001～ETSR-020全部场景映射：WAL/FULL/schema/application pin、SQLite process restart、append-only records/requests/config、full chain/head/request-index revalidation、explicit Genesis、multi-namespace、exact request replay/payload conflict、BEGIN IMMEDIATE CAS、cross-instance concurrent single-winner、commit-response unknown outcome recovery、signer/Witness identity drift、mTLS peer certificate authorization、namespace/operation allowlist、identity-header denial、POST-only route、Ed25519 pinned nonce-bound receipt、TLS server-chain validation和Round138 Anchored Issuer remote integration。
+- **实现与接口：** 新增SQLiteTrustedUtcSourceSequenceCheckpointWitness，将Witness config、namespace heads、append-only records和request index写入文件数据库；WAL/FULL/foreign keys/busy timeout；同一个SQLite文件内跨实例通过BEGIN IMMEDIATE串行化CAS。新增HTTPS/mTLS service，按客户端leaf certificate fingerprint授权Witness ID/namespace/operation；response签发Ed25519 nonce-bound receipt；HTTPSTrustedUtcSourceSequenceCheckpointWitness校验server TLS chain/hostname与out-of-band pinned witness public key，并实现Round138 Protocol。
+- **安全与生产边界：** 仅在本地CI验证SQLite与loopback mTLS。SQLite单文件锁/CAS不是多机共识；未部署真实独立Witness主机、独立管理员/网络/备份域、生产CA、HSM/KMS、WORM或Witness自身更高层rollback root。receipt签名也不证明source物理UTC正确。生产部署必须执行独立存储/身份/备份设计与恢复演练。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

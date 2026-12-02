@@ -2812,4 +2812,6 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **交付物：** 新增scripts/spare_parts_provider_grant_floor_witness_trusted_utc_source_sequence_witness_service.py与专项unittest；专题文档、ETSR matrix、KNOW-000078/ASSET-000142/REL-000250；更新CH17 TaskPlan、README、资源README/ASSET-INDEX、ENTITY-REGISTRY和当日TaskHistory。
 - **验收标准：** 20项ETSR场景全部逐项映射可重复测试；数据库重启后sequence/head/request receipt连续；cross-instance CAS恰好一个winner；commit-after-response-loss可按原request重放；记录/索引/head篡改fail-closed；未授权mTLS身份、namespace或operation在任何state mutation前拒绝；错误Witness key pin/response nonce/receipt signature拒绝；Round138 wrapper通过远程client成功完成bootstrap+issue+Witness CAS；全库Knowledge Quality、CH12资源和strict lint通过。
 - **生产边界：** 本轮验证local SQLite与loopback mTLS，不代表真实独立主机/管理/存储/备份故障域。SQLite只支持单文件的本地锁/CAS语义；禁止假设共享网络文件系统等价于分布式共识。生产部署仍需要独立主机、独立管理员/网络/备份、服务端安全存储、HSM/KMS、WORM、监控、恢复演练和Witness自身更高层回滚根；source signature仍不证明物理UTC正确。
-- **当前状态：** IN_PROGRESS；实现、ETSR测试与CI验收待完成。
+- **专项测试：** 37个Round139测试方法覆盖ETSR-001～ETSR-020全部场景映射；全库1762 tests / 41 skipped。
+- **最终CI：** [Knowledge Quality Run 46922825096](https://github.com/rexyll/cnc-knowledge/actions/runs/46922825096)，代码head f3d8b74ca605236544705f147db80b63725c138f；两个必需Job completed/success；CH12 numerical resource job success；knowledge structure/data quality 0 errors / 5 warnings；strict knowledge lint 0 errors；CH17 offline 30/30、failed=0、external_connections=NO、writes=NO。
+- **结项状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。SQLite + loopback mTLS未验证生产独立故障域或Witness自身anti-rollback。
