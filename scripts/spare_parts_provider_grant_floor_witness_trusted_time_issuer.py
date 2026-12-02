@@ -922,6 +922,90 @@ class SQLiteTrustedTimeEvidenceIssuer:
             db.close()
 
 
+    def get_authenticated_checkpoint(self) -> dict[str, Any]:
+        """Return the fully re-verified issuer/source head for an external checkpoint witness.
+
+        Digests and identity fields are derived from the pinned configuration and
+        the latest persisted event after the complete history has been validated.
+        No private signing material or unverified database head is exposed.
+        """
+        db = self._connect()
+        try:
+            db.execute("BEGIN")
+            self._assert_configuration(db)
+            self._refresh_and_validate_history(db)
+            head = db.execute(
+                """SELECT sequence,event_digest,source_sequence,source_attestation_digest
+                FROM trusted_time_issuer_head WHERE singleton=1"""
+            ).fetchone()
+            if head is None:
+                raise TrustedTimeIssuerIntegrityError(
+                    "TRUSTED_TIME_ISSUER_HEAD_MISSING"
+                )
+            issuer_sequence = int(head["sequence"])
+            if issuer_sequence:
+                latest = db.execute(
+                    "SELECT event_json FROM trusted_time_issuer_events WHERE sequence=?",
+                    (issuer_sequence,),
+                ).fetchone()
+                if latest is None:
+                    raise TrustedTimeIssuerIntegrityError(
+                        "TRUSTED_TIME_ISSUER_LATEST_EVENT_MISSING"
+                    )
+                event = _decode_canonical_object(
+                    bytes(latest["event_json"]), "trusted time issuer event"
+                )
+                issuer_previous_event_digest = str(event["previous_event_digest"])
+                source_previous_attestation_digest = str(
+                    event["previous_source_attestation_digest"]
+                )
+            else:
+                issuer_previous_event_digest = _ZERO_DIGEST
+                source_previous_attestation_digest = _ZERO_DIGEST
+            result = {
+                "authority_id": self.authority_id,
+                "authority_epoch": self.authority_epoch,
+                "cluster_id": self.cluster_id,
+                "key_id": self.key_id,
+                "trust_revision": self.trust_revision,
+                "issuer_public_key_sha256": hashlib.sha256(
+                    self.trust_pin.public_key
+                ).hexdigest(),
+                "source_id": self.source_trust_pin.source_id,
+                "source_authority_id": self.source_trust_pin.authority_id,
+                "source_authority_epoch": self.source_trust_pin.authority_epoch,
+                "source_cluster_id": self.source_trust_pin.cluster_id,
+                "source_key_id": self.source_trust_pin.key_id,
+                "source_trust_revision": self.source_trust_pin.trust_revision,
+                "source_public_key_sha256": self.source_trust_pin.public_key_sha256,
+                "source_pin_sha256": self.source_trust_pin.pin_digest,
+                "issuer_sequence": issuer_sequence,
+                "issuer_event_digest": str(head["event_digest"]),
+                "issuer_previous_event_digest": issuer_previous_event_digest,
+                "source_sequence": int(head["source_sequence"]),
+                "source_attestation_digest": str(
+                    head["source_attestation_digest"]
+                ),
+                "source_previous_attestation_digest": (
+                    source_previous_attestation_digest
+                ),
+            }
+            db.execute("COMMIT")
+            return result
+        except sqlite3.Error as exc:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise TrustedTimeIssuerUnavailable(
+                "TRUSTED_TIME_ISSUER_SQLITE_UNAVAILABLE"
+            ) from exc
+        except Exception:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise
+        finally:
+            db.close()
+
+
 __all__ = [
     "SQLiteTrustedTimeEvidenceIssuer",
     "TrustedTimeIssuerConflict",

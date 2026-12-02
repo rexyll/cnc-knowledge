@@ -1,0 +1,56 @@
+{
+  "entity_id": "KNOW-000077",
+  "entity_type": "knowledge_article",
+  "canonical_name": "TrustedUtcSource序列外部高水位Checkpoint Witness",
+  "english_name": "External checkpoint witness for TrustedUtcSource sequence high-water",
+  "aliases": [
+    "Round138-TAI-33",
+    "TrustedUtcSourceSequenceCheckpointWitness",
+    "AnchoredTrustedTimeEvidenceIssuer"
+  ],
+  "description": "在Round137签名TrustedUtcSource和SQLite Issuer sequence基础上，定义单独注入的checkpoint witness协议，以Witness自身单调CAS链锚定Issuer/source双链检查点；本轮仅提供local in-memory synthetic fake，不构成生产anti-rollback。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "Trusted Time Source Sequence Witness"
+  ],
+  "tags": [
+    "CH17",
+    "Round138-TAI-33",
+    "Trusted Time",
+    "TrustedUtcSource",
+    "Checkpoint Witness",
+    "CAS",
+    "Anti-Rollback"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-02T23:24:00+08:00",
+  "updated_at": "2026-12-02T23:24:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-sequence-witness.md",
+    "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-sequence-witness-v1.csv",
+    "witness_implementation": "scripts/spare_parts_provider_grant_floor_witness_trusted_utc_source_sequence_witness.py",
+    "issuer_implementation": "scripts/spare_parts_provider_grant_floor_witness_trusted_time_issuer.py",
+    "test_file": "tests/test_spare_parts_provider_grant_floor_witness_trusted_utc_source_sequence_witness.py",
+    "matrix_scenario_count": 18,
+    "planning_status": "IN_PROGRESS",
+    "implementation_status": "IN_PROGRESS",
+    "synthetic_only": true,
+    "production_witness": false,
+    "production_anti_rollback": false,
+    "independent_fault_domain": false,
+    "production_validation": false
+  },
+  "notes": "InMemoryTrustedUtcSourceSequenceCheckpointWitness是local-only fake，不能证明独立持久性或跨主机线性一致CAS。生产需要独立运行的durable witness、服务端认证receipt、独立管理/网络/备份故障域和更高层恢复根。"
+}

@@ -178,3 +178,6 @@
 
 - KNOW-000076 — TrustedUtcSource独立签名证据与持久化Sequence防重放（CH17，Round137-TAI-32；独立source pin、Ed25519 challenge attestation、SQLite source sequence high-water及Round136 Issuer v2集成；57项专项测试方法通过Knowledge Quality Run 46909624193；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，非生产可信UTC认证）。
 - ASSET-000140 — TrustedUtcSource独立签名证据与Source Sequence验收矩阵v1（CH17；ETSA-001～ETSA-020共20项本地合成场景，逐项测试映射通过Knowledge Quality Run 46909624193；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，不构成生产时间根证明）。
+
+- KNOW-000077 — TrustedUtcSource序列外部高水位Checkpoint Witness（CH17，Round138-TAI-33；Issuer authenticated checkpoint、独立Witness sequence/CAS、双链前驱绑定和anchored issuer facade；当前实施中，local-only synthetic，不构成生产anti-rollback）。
+- ASSET-000141 — TrustedUtcSource序列外部Checkpoint Witness验收矩阵v1（CH17；ETSW-001～ETSW-018共18项测试场景，CI验收待完成；local-only synthetic，不代表远端Witness独立故障域）。

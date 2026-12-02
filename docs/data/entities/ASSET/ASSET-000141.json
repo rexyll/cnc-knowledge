@@ -1,0 +1,57 @@
+{
+  "entity_id": "ASSET-000141",
+  "entity_type": "asset_file",
+  "canonical_name": "TrustedUtcSource序列外部Checkpoint Witness验收矩阵v1",
+  "english_name": "TrustedUtcSource sequence external checkpoint witness conformance matrix v1",
+  "aliases": [
+    "ETSW-001～ETSW-018",
+    "TrustedUtcSource sequence witness matrix",
+    "ASSET-000141"
+  ],
+  "description": "18项项目原创ETSW验收场景，覆盖显式Genesis bootstrap、Issuer/source双链checkpoint、独立Witness sequence/CAS、exact replay、unknown outcome恢复、single pending event catch-up和common snapshot rollback检测；local-only synthetic，不构成生产anti-rollback。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "测试矩阵"
+  ],
+  "tags": [
+    "CH17",
+    "Round138-TAI-33",
+    "ETSW",
+    "TrustedUtcSource",
+    "Checkpoint Witness",
+    "Test Matrix"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-02T23:24:00+08:00",
+  "updated_at": "2026-12-02T23:24:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "file_path": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-sequence-witness-v1.csv",
+    "file_name": "provider-grant-floor-witness-trusted-utc-source-sequence-witness-v1.csv",
+    "media_type": "data",
+    "mime_type": "text/csv",
+    "license_status": "project_original",
+    "chapter_owner": "CH17",
+    "related_knowledge_id": "KNOW-000077",
+    "generated_on": "2026-12-02",
+    "version": "1.0",
+    "authoring_method": "Project-authored protocol conformance matrix with automated local synthetic test mappings",
+    "scenario_count": 18,
+    "approval_status": "NOT_PRODUCTION_APPROVED",
+    "execution_status": "NOT_RUN",
+    "synthetic_only": true,
+    "production_validation": false
+  },
+  "notes": "ETSW场景将在本地合成测试中逐项执行；InMemory witness fake不构成生产独立时间根、远端耐久性或共同快照回滚抗性证明。"
+}

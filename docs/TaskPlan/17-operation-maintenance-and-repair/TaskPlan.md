@@ -2778,3 +2778,20 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **中间失败透明记录：** Runs 46905555362与46905763892暴露旧Issuer/mTLS fixture未注入required source trust pin、source private key和serialization import；Run 46908070484仍使用plain mapping mTLS fixture/缺少source pin；Runs 46908295536与46908710204来自较早checkout，出现旧错误码断言及noncanonical UTC fixture在签名阶段提前失败。已将fixture迁移至签名source，修复serialization import、保留底层verifier错误码，并用篡改签名后的source evidence验证noncanonical UTC拒绝。中间失败/取消run不作为验收证据，最终以Run 46909624193为准。
 - **生产与时间根边界：** 本地deterministic source fixture、SQLite Issuer和loopback mTLS仅为合成验证。Source signature证明受信key对本次challenge声明了时间/质量，不证明source物理时钟真实；未部署真实PTP/GPS/认证NTP、生产CA、HSM/KMS、WORM、远端HA或独立管理员/网络/备份故障域。Round136 v1未签名历史不能补签或自动转换；生产需要独立运营的可信时间源、硬件保护密钥、独立source sequence root和正式迁移流程。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## 6.24 Round138-TAI-33 — TrustedUtcSource Sequence External Checkpoint Witness
+
+- **问题与背景：** Round137已将source attestation及source sequence high-water与Issuer事件链写入单一SQLite事务，但数据库/WAL/普通备份共同回滚后，本地仍可能呈现内部一致的旧历史。仅靠同一恢复域无法证明其仍是最新状态。
+- **目标：** 定义独立注入的TrustedUtcSourceSequenceCheckpointWitness契约，将Issuer/source身份pin、Issuer sequence/event摘要、source sequence/attestation摘要及两条前驱digest锚定到Witness自己的单调记录链；只有Witness确认最新checkpoint后才向调用方返回Trusted Time Evidence。
+- **基线与分支：** 从Round137文档归档提交 659c46e090b85c59443815638b3a3c54e909d271 的main继续；只在main工作，不创建分支。
+- **检查点：** 新增冻结的TrustedUtcSourceSequenceCheckpoint，包含Witness ID/namespace、Issuer identity/key/trust revision、公钥fingerprint、source identity/key/trust revision/public-key fingerprint/source pin digest、Issuer sequence/event digest/predecessor和source sequence/attestation digest/predecessor。Genesis必须明确为双sequence=0及全零digest。
+- **Witness契约：** read、显式Genesis-only initialize、以expected witness sequence + record digest进行CAS的advance。Witness记录使用独立domain separator/RFC8785摘要、独立sequence/previous record digest及稳定request ID；同ID同payload幂等，冲突payload拒绝。
+- **Issuer集成：** 新增只读get_authenticated_checkpoint()，每次导出前完整重验Issuer事件、source attestation、配置pin和head；不暴露签名私钥。新增AnchoredTrustedTimeEvidenceIssuer，执行preflight → existing issuer operation → postflight witness CAS；未bootstrap/不可用/回滚/fork/多事件pending均fail-closed。
+- **恢复语义：** 允许自动补齐恰好一个、前驱digest完全匹配的本地pending event；若Witness advance响应丢失，按稳定request ID恢复；精确client replay返回原Issuer response，不重复source读取。多个未锚事件、fork、身份变化不得自动推断或修复，转人工reconciliation。
+- **实现范围：** 新增scripts/spare_parts_provider_grant_floor_witness_trusted_utc_source_sequence_witness.py和专项unittest；Round138仅提供InMemoryTrustedUtcSourceSequenceCheckpointWitness local-only fake与transport-neutral Protocol，不实现真正远端HTTPS/mTLS服务。
+- **矩阵：** ASSET-000141 / ETSW-001～ETSW-018，覆盖显式bootstrap、禁止TOFU、身份pin、双前驱digest、CAS、source sequence单调、ack-before-return、exact replay、提交前/后unknown outcome、单事件pending recovery、Witness outage零副作用、共同快照回滚、多事件gap、篡改、request id幂等和schema fail-closed。
+- **交付物：** 新增Round138专题、resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-sequence-witness-v1.csv、KNOW-000077/ASSET-000141/REL-000249；更新Issuer只读checkpoint API、CH17 TaskPlan、章README、资源README/ASSET-INDEX、ENTITY-REGISTRY和当日TaskHistory。
+- **验收标准：** 18项ETSW场景逐项映射自动化测试；Witness未bootstrap/不可用时source调用数与Issuer sequence不变；本地回滚到Witness旧checkpoint之前必须拒绝；一事件pending可按原请求/稳定Witness request恢复；Witness响应丢失后exact retry不重复发起source；多事件gap/fork/身份变化拒绝自动修复；全库Knowledge Quality、CH12数值资源和strict lint通过。
+- **安全与生产边界：** 本地InMemory fake不持久、不独立、不具备跨进程/跨主机线性一致性；本轮不构成生产anti-rollback。生产需另外部署在独立管理、网络、存储和备份域的durable linearizable Witness，并提供服务端认证receipt、最小权限、WORM/审计、HSM/KMS/独立恢复根及故障演练。Source signature仍不证明物理时钟正确。
+- **当前状态：** IN_PROGRESS；代码、测试和CI验收待完成。

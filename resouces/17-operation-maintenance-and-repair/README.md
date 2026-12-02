@@ -1075,3 +1075,11 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套实现：`scripts/spare_parts_provider_grant_floor_witness_trusted_utc_source_attestation.py`、`scripts/spare_parts_provider_grant_floor_witness_trusted_time_issuer.py`；测试：14项source verifier、29项SQLite Issuer、14项mTLS/Runtime，共57个测试方法。
 - 最终验收：[Knowledge Quality Run 46909624193](https://github.com/rexyll/cnc-knowledge/actions/runs/46909624193)，head `d695edafb1b2c0326652efbba9a2881b671e4e24`；全库1703 tests / 41 skipped；CH12成功；knowledge quality 0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。ETSA-001～ETSA-020全部通过，状态 `DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 - 边界：本地deterministic source签名证明受信key对challenge作出声明，不证明source物理时钟真实；不是生产可信UTC认证，也没有独立时间故障域。
+
+
+## ASSET-000141 — TrustedUtcSource序列外部Checkpoint Witness验收矩阵（2026-12-02）
+
+- provider-grant-floor-witness-trusted-utc-source-sequence-witness-v1.csv：项目原创18项ETSW场景，覆盖explicit genesis bootstrap、checkpoint identity、dual predecessor binding、Witness CAS、exact replay、unknown outcome recovery、single-pending catch-up和common snapshot rollback。
+- 配套专题：docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-sequence-witness.md；计划见CH17 TaskPlan 6.24。
+- 状态：IN_PROGRESS / NOT_RUN；矩阵逐项测试与CI验收待完成。
+- 边界：只含local in-memory synthetic fake；不证明远端Witness的持久化、独立管理/备份故障域或生产anti-rollback。

@@ -1310,3 +1310,12 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 **最终验收：** [Knowledge Quality Run 46909624193](https://github.com/rexyll/cnc-knowledge/actions/runs/46909624193)，head `d695edafb1b2c0326652efbba9a2881b671e4e24`；两个必需Job success；全库1703 tests / 41 skipped；CH12成功；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。ETSA-001～ETSA-020全部逐项映射测试并通过；57个Round137专项测试方法。状态 `DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 
 **边界：** local-only deterministic signed source和SQLite测试证明协议/持久化行为，不证明source物理时钟真实，不构成生产可信UTC认证；未部署真实PTP/GPS/认证NTP、生产PKI、HSM/KMS/WORM或独立时间故障域。
+
+
+## Round138-TAI-33 — TrustedUtcSource Sequence External Checkpoint Witness
+
+新增 [TrustedUtcSource序列外部高水位见证专题](./provider-grant-floor-witness-trusted-utc-source-sequence-witness.md) 和 [ETSW-001～ETSW-018计划矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-sequence-witness-v1.csv)。Round137的SQLite Issuer本地事件链存在共同快照回滚边界；Round138新增typed checkpoint、只读authenticated checkpoint export、独立Witness Protocol与anchored issuer wrapper。Wrapper在Witness bootstrap、状态校验及CAS成功后才返回时间证据，并对单事件pending恢复和响应丢失提供幂等处理。
+
+**范围限制：** 当前仅实现InMemory local-only synthetic witness，不是远端独立服务；生产独立性、耐久性、线性一致CAS、认证receipt和独立恢复根均未验证。
+
+**状态：** 实施与测试进行中；ETSW矩阵验收待CI。

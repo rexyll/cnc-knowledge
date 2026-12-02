@@ -89,3 +89,14 @@
 - **中间失败透明记录：** Run 46905555362、46905763892暴露source trust pin及serialization未同步至旧fixtures；Run 46908070484仍使用plain mapping mTLS fixture/缺少source pin；Runs 46908295536与46908710204来自较早checkout，出现旧错误码断言及noncanonical UTC fixture在签名阶段提前失败。已将fixture迁移至签名source，修复serialization import、保留底层verifier错误码，并用篡改签名后的source evidence验证noncanonical UTC拒绝。中间失败/取消run不作为通过证据，最终以Run 46909624193为准。
 - **生产与时间根边界：** local-only deterministic source和SQLite Issuer仅验证协议、签名绑定、sequence high-water及本地持久化。Source signature证明受信key对本次challenge声明了时间/质量，不证明source物理时钟真实；未部署真实PTP/GPS/认证NTP、生产PKI、HSM/KMS、WORM、远端quorum、独立管理/网络/备份故障域或更高层独立时间root。无机床现场连接或业务写操作。
 - **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round138-TAI-33 — TrustedUtcSource Sequence External Checkpoint Witness（启动记录）
+
+- **基线与分支：** Round137文档归档提交659c46e090b85c59443815638b3a3c54e909d271；本轮仅在main工作，不创建分支。
+- **缺口：** Round137 Issuer把source sequence high-water、Issuer sequence、source attestation与event head存入同一SQLite恢复域。若数据库/WAL/普通备份共同回滚到内部一致的旧快照，本地历史无法证明仍为最新。
+- **目标：** 新增独立TrustedUtcSourceSequenceCheckpointWitness Protocol、显式Genesis bootstrap、双链checkpoint、Witness自己的单调CAS record chain及AnchoredTrustedTimeEvidenceIssuer；只有Witness确认checkpoint后才向调用方返回签名时间证据。
+- **恢复策略：** 精确client replay返回原response；本地恰好领先一个且双前驱digest匹配时允许稳定request ID catch-up；多事件gap、fork、身份改变和本地落后于Witness均fail-closed并要求人工核对。
+- **交付物：** Round138实现与测试、ETSW-001～ETSW-018、专题文档、KNOW-000077/ASSET-000141/REL-000249及各索引更新。
+- **边界：** 本轮仅实现local in-memory synthetic Witness fake，不实现远端持久化、mTLS、独立管理员/备份故障域或生产anti-rollback；所有验收须标记NOT_PRODUCTION_VALIDATION。
+- **状态：** IN_PROGRESS；代码、测试、CI及结项证据待完成。
