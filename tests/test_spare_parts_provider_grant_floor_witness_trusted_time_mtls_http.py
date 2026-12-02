@@ -140,7 +140,7 @@ def _write_pair(directory: Path, stem: str, key, cert):
     return cert_path, key_path
 
 
-class TrustedTimeMtlsHTTPTestsunittest.TestCase):
+class TrustedTimeMtlsHTTPTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.directory = Path(self.temp.name)
