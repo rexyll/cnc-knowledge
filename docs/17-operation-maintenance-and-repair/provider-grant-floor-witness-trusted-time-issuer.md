@@ -104,7 +104,7 @@ GET、PUT、DELETE、PATCH返回405；未知路径返回404。服务端限制请
 
 资源矩阵为ETTI-001～ETTI-020，逐项映射到35项专项测试（Issuer 21项、mTLS/Runtime 14项）。场景覆盖source injection、禁止host wall clock、canonical UTC、source quality/allowlist/TTL、issuer pin、request/nonce幂等、sequence restart、multi-instance CAS、SQLite path/config/tamper/lock/common rollback、mTLS身份/证书生命周期/scope/audience、TLS peer验证、HTTP error mapping和Runtime零副作用。
 
-**最终验收：** [Knowledge Quality Run 46900821498](https://github.com/rexyll/cnc-knowledge/actions/runs/46900821498)，head \`c523e1853b0d29600f69771c77c517f737765166\`；两个必需Job均completed/success；全库1681 tests / 41 skipped；CH12数值资源Job success；知识结构/数据质量0 errors / 5 warnings；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。ETTI-001～ETTI-020全部逐项映射到自动化测试。
+**最终验收：** [Knowledge Quality Run 46902174636](https://github.com/rexyll/cnc-knowledge/actions/runs/46902174636)，head \`0ad5ad0628b9a75eaad4974fbc4ccdaa287b6403\`；两个必需Job均completed/success；全库1681 tests / 41 skipped；CH12数值资源Job success；知识结构/数据质量0 errors / 5 warnings；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。ETTI-001～ETTI-020全部逐项映射到自动化测试。
 
 ## 6. 生产限制
 
