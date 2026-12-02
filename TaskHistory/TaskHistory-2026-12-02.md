@@ -13,3 +13,13 @@
 - **交付物：** Round133专题\`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-pin-runtime.md\`、矩阵CSV、KNOW-000072/ASSET-000136/REL-000244，更新CH17 TaskPlan 6.19、章节README、资源README、ASSET-INDEX及ENTITY-REGISTRY。
 - **生产限制：** 本轮证明本机SQLite registry事务与运行时pin对组装的一致性，不证明OTR成员私钥已分持到独立管理员、硬件或备份故障域。未部署生产PKI、远端共识、WORM、TPM/HSM/KMS或独立可信时间源。不得将local-only验证视为生产信任根认证。
 - **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round134-TAI-29 — Expiry-Enforced Runtime Operation Context（计划启动）
+
+- **基线与分支：** Round133已通过最终HEAD CI；继续只在`main`工作，不创建新分支。
+- **问题：** Round133的`TrustPinBundleRuntimeOperationContext`仍公开raw coordinator，并要求调用方可选调用`assert_usable(trusted_now_utc)`。缓存context可能在bundle expiry之后被直接用于新顶层操作。
+- **计划：** 隐藏raw coordinator，提供advance_from_root_receipt、recover_and_advance_from_root_request和catch_up_from_root_service三个guarded facade入口；每个入口必须显式接收canonical trusted UTC，并在内部coordinator调用之前检查snapshot not-before/expiry。expired context不得产生Root/Authority副作用；操作开始后仍使用captured immutable pin pair完成该顶层调用。
+- **资源：** 新增专题`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-runtime-guard.md`、ETRG-001～ETRG-018矩阵`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-runtime-guard-v1.csv`、KNOW-000073、ASSET-000137与REL-000245；更新CH17 README、资源README/ASSET-INDEX和ENTITY-REGISTRY。
+- **生产边界：** Python私有字段不是防恶意代码或进程内存篡改的安全边界；调用方必须注入独立trusted UTC。ETRG场景当前全部NOT_RUN。
+- **状态：** IN_PROGRESS；下一步实现guarded facade并补齐18项测试。
