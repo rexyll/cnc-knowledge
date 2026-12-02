@@ -282,9 +282,14 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
 
     def test_snapshot_and_operation_context_fail_closed_after_expiry(self):
         self._installed_bootstrap()
-        context = self.consumer.build_operation_context(object(), object())
+        coordinator = Mock()
+        with patch(
+            "scripts.spare_parts_provider_grant_floor_witness_trust_pin_runtime."
+            "RootOfRootsExternalFloorAuthorityCoordinator",
+            return_value=coordinator,
+        ):
+            context = self.consumer.build_operation_context(object(), object())
         self.time_provider.current_time = "2026-12-02T11:00:00Z"
-        coordinator = context._coordinator
         with self.assertRaisesRegex(TrustPinBundleIntegrityError, "expired"):
             context.advance_from_root_receipt(
                 {"format": "root-receipt-v1"},
@@ -617,6 +622,7 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
             try:
                 result = self.registry.install_bundle(
                     bundle,
+                    trusted_now_utc=TRUSTED_NOW,
                     expected_event_sequence=expected_sequence,
                     expected_event_digest=expected_digest,
                 )
@@ -747,7 +753,6 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
                 authority_nonce="f" * 64,
                 floor_read_nonce="1" * 64,
                 authority_recovery_nonce="2" * 64,
-                trusted_now_utc=expired,
             )
         with self.assertRaisesRegex(TrustPinBundleIntegrityError, "expired"):
             context.catch_up_from_root_service(
