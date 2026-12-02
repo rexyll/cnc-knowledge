@@ -36,3 +36,16 @@
 - **中间失败透明记录：** 首次新API测试出现两个fixture NameError（缺少OperationContext测试导入、未定义NAMESPACE fixture）；修正后Run 46888013779通过。早期仅包含实现、尚未同步旧测试的run也失败于旧测试访问已删除的公开coordinator属性，不作为通过证据。
 - **生产与安全边界：** Python私有字段/guarded facade只约束正常应用API路径，不是防御恶意Python、反射/调试器或进程内存篡改的隔离机制。trusted UTC仍需由调用方从独立可信时间源提供；未部署生产时间权威、PKI/HSM/KMS、独立OTR管理员/硬件/备份故障域。此轮不构成生产PKI或独立防回滚认证。
 - **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round135-TAI-30 — Challenge-Bound Signed Trusted Time Evidence实施与本地合成验收完成
+
+- **基线与分支：** 从Round134已验收的main继续；本轮始终只操作`main`，未创建分支。
+- **实现模块：** 新增`scripts/spare_parts_provider_grant_floor_witness_trusted_time.py`，包含`TrustedTimeAuthorityTrustPin`、`TrustedTimeChallenge`、`TrustedTimeEvidenceProvider`、`TrustedTimeEvidenceVerifier`与`TrustedTimeEvidenceClient`。独立time pin必须显式预置；每次调用生成fresh request ID和256-bit nonce，签名证据绑定authority identity、system/environment、audience、canonical UTC、valid-until与sequence。
+- **Runtime集成：** 更新`scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py`。snapshot loading与advance/recover/catch-up三入口均获取fresh challenge-bound evidence；不接受raw UTC，不使用host wall-clock或缓存时间fallback。time provider outage、签名/nonce/scope/audience错误、非canonical UTC、sequence回退与expired context均在coordinator dispatch前fail-closed。
+- **专项测试：** `tests/test_spare_parts_provider_grant_floor_witness_trusted_time.py`新增20项直接协议测试；`tests/test_spare_parts_provider_grant_floor_witness_trust_pin_runtime.py`包含25项Runtime Context测试，增加provider outage时三入口零coordinator副作用测试。
+- **验收矩阵：** ASSET-000138 / ETTA-001～ETTA-020全部逐项映射到测试方法并通过；状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **最终代码CI：** [Knowledge Quality Run 46894746608](https://github.com/rexyll/cnc-knowledge/actions/runs/46894746608)，head `630b71ed790e4d8e4de057f6dff9235fcd117895`；两个必需Job completed/success；全库1646 tests / 41 skipped；CH12 numerical resource job success；knowledge structure/data quality 0 errors / 5 warnings；strict knowledge lint 0 errors；CH17 offline simulation 30/30、failed=0、external_connections=NO、writes=NO。
+- **中间失败透明记录：** 初次协议测试中一项断言将scope检查错误地期待为签名检查；修正为按实际fail-closed顺序先检查challenge scope，再检查签名tamper。Runtime fixture已迁移到签名time client，并新增provider unavailable时三入口零coordinator副作用测试。失败运行不计入通过证据。
+- **生产与时间根边界：** 本轮只证明协议和本地synthetic provider/client的签名验证行为，不证明真实time authority物理时钟正确。Sequence high-water仅在单个verifier实例内，不构成持久化anti-rollback。生产需独立时间源、硬件保护签名key、独立网络/管理/备份域、漂移监测、审计与故障切换；time authority、私钥和唯一trust pin共同失陷仍需更高层独立时间根。
+- **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
