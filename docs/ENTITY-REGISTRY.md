@@ -169,3 +169,6 @@
 
 - KNOW-000073 — TrustPinBundle运行时operation context有效期强制门禁（CH17，Round134-TAI-29；三个coordinator入口强制trusted UTC与expiry guard，ETRG 18项映射通过，DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
 - ASSET-000137 — TrustPinBundle运行时operation context有效期门禁验收矩阵v1（CH17；ETRG-001～ETRG-018共18项逐项自动化测试映射通过Knowledge Quality Run 46888013779；非恶意代码隔离/生产PKI认证）。
+
+- KNOW-000074 — Runtime TrustPinBundle的Challenge-Bound签名可信时间证据（CH17，Round135-TAI-30；独立预置time pin、fresh nonce/request/scope/audience证据、Ed25519验证和Runtime guard；20项协议测试与25项Runtime测试通过Knowledge Quality Run 46894746608；LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，非生产可信UTC认证）。
+- ASSET-000138 — Runtime TrustPinBundle可信时间证据验收矩阵v1（CH17；ETTA-001～ETTA-020共20项逐项映射自动化测试并通过Knowledge Quality Run 46894746608；非生产独立时间根证明）。
