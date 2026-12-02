@@ -229,8 +229,8 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
                 raise AssertionError("runtime consumer must not fall back to get_state")
 
         wrapped = AtomicOnlyRegistry()
-        consumer = TrustPinBundleRuntimeConsumer(wrapped, expected_scope=SCOPE)
-        consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+        consumer = TrustPinBundleRuntimeConsumer(wrapped, expected_scope=SCOPE, trusted_time_client=self.time_client)
+        consumer.load_snapshot()
         self.assertEqual(wrapped.atomic_reads, 1)
         self.assertEqual(wrapped.audit_reads, 0)
 
@@ -239,9 +239,9 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
         consumer = TrustPinBundleRuntimeConsumer(
             self.registry,
             expected_scope={"system_id": "another-system", "environment": "synthetic"},
-        )
+        , trusted_time_client=self.time_client)
         with self.assertRaisesRegex(TrustPinBundleIntegrityError, "scope"):
-            consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+            consumer.load_snapshot()
 
     def test_runtime_consumer_rechecks_base64_and_fingerprint_from_atomic_snapshot(self):
         self._installed_bootstrap()
@@ -273,9 +273,9 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
                 consumer = TrustPinBundleRuntimeConsumer(
                     TamperedRegistry(mutation),
                     expected_scope=SCOPE,
-                )
+                , trusted_time_client=self.time_client)
                 with self.assertRaisesRegex(TrustPinBundleIntegrityError, expected):
-                    consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+                    consumer.load_snapshot()
 
     def test_snapshot_and_operation_context_fail_closed_after_expiry(self):
         self._installed_bootstrap()
@@ -315,7 +315,7 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
 
     def test_runtime_snapshot_is_immutable(self):
         self._installed_bootstrap()
-        snapshot = self.consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+        snapshot = self.consumer.load_snapshot()
         with self.assertRaises(FrozenInstanceError):
             snapshot.bundle_sequence = 7
 
@@ -405,9 +405,9 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
                 consumer = TrustPinBundleRuntimeConsumer(
                     MutatedRegistry(mutation),
                     expected_scope=SCOPE,
-                )
+                , trusted_time_client=self.time_client)
                 with self.assertRaisesRegex(TrustPinBundleIntegrityError, expected):
-                    consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+                    consumer.load_snapshot()
 
     def test_runtime_consumer_requires_exactly_one_pin_for_each_service_role(self):
         self._installed_bootstrap()
@@ -424,16 +424,16 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
         consumer = TrustPinBundleRuntimeConsumer(
             MissingAuthorityRegistry(),
             expected_scope=SCOPE,
-        )
+        , trusted_time_client=self.time_client)
         with self.assertRaisesRegex(TrustPinBundleIntegrityError, "both distinct service roles"):
-            consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+            consumer.load_snapshot()
 
     def test_runtime_snapshot_reconstructs_same_typed_pair_after_registry_restart(self):
         self._installed_bootstrap()
-        first = self.consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+        first = self.consumer.load_snapshot()
         reopened = self.fixture._new_registry()
-        consumer = TrustPinBundleRuntimeConsumer(reopened, expected_scope=SCOPE)
-        after_restart = consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+        consumer = TrustPinBundleRuntimeConsumer(reopened, expected_scope=SCOPE, trusted_time_client=self.time_client)
+        after_restart = consumer.load_snapshot()
         self.assertEqual(first.bundle_sequence, after_restart.bundle_sequence)
         self.assertEqual(first.bundle_digest, after_restart.bundle_digest)
         self.assertEqual(first.snapshot_digest, after_restart.snapshot_digest)
@@ -445,9 +445,9 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
 
     def test_runtime_snapshot_digest_binds_bundle_metadata_and_both_service_pins(self):
         first_bundle = self._installed_bootstrap()
-        first = self.consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+        first = self.consumer.load_snapshot()
         self._rotate_both_service_pins(first_bundle)
-        second = self.consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+        second = self.consumer.load_snapshot()
         self.assertNotEqual(first.snapshot_digest, second.snapshot_digest)
         self.assertNotEqual(first.bundle_digest, second.bundle_digest)
         self.assertNotEqual(
@@ -505,7 +505,7 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
 
     def test_runtime_snapshot_rejects_tampered_bundle_and_root_metadata(self):
         self._installed_bootstrap()
-        snapshot = self.consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+        snapshot = self.consumer.load_snapshot()
         mutations = (
             {"bundle_sequence": 2},
             {"bundle_digest": "f" * 64},
@@ -537,9 +537,9 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
         unavailable = TrustPinBundleRuntimeConsumer(
             UnavailableRegistry(),
             expected_scope=SCOPE,
-        )
+        , trusted_time_client=self.time_client)
         with self.assertRaises(TrustPinBundleUnavailable):
-            unavailable.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+            unavailable.load_snapshot()
 
         # Corrupt a replayed event after dropping the local append-only trigger.
         db = sqlite3.connect(self.fixture.database)
@@ -553,7 +553,7 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
         finally:
             db.close()
         with self.assertRaises(TrustPinBundleIntegrityError):
-            self.consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+            self.consumer.load_snapshot()
 
     def test_two_bundle_installers_race_on_one_registry_head_while_runtime_readers_observe_atomic_pairs(self):
         first = self._installed_bootstrap()
@@ -782,7 +782,7 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
             )
         old_digest = old_context.snapshot.snapshot_digest
         self._rotate_both_service_pins(first)
-        fresh = self.consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+        fresh = self.consumer.load_snapshot()
         self.assertEqual(old_context.snapshot.snapshot_digest, old_digest)
         self.assertEqual(old_context.snapshot.root_of_roots_pin.key_id, "root-key-1")
         self.assertEqual(old_context.snapshot.external_floor_authority_pin.key_id, "floor-key-1")
