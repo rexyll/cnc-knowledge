@@ -244,7 +244,10 @@ def create_trusted_time_mtls_http_server(
             if len(raw) != size:
                 raise TrustedTimeMtlsRemoteError("REQUEST_BODY_TRUNCATED")
             challenge = _strict_json_object(raw)
-            _challenge_from_wire(challenge)
+            try:
+                _challenge_from_wire(challenge)
+            except TrustedTimeIssuerIntegrityError as exc:
+                raise TrustedTimeMtlsRemoteError("CHALLENGE_INVALID") from exc
             return challenge
 
         def _handle_error(self, exc: Exception) -> None:
@@ -313,7 +316,7 @@ def create_trusted_time_mtls_http_server(
     return server
 
 
-class HTTPSSTrustedTimeEvidenceProvider:
+class HTTPSTrustedTimeEvidenceProvider:
     """HTTPS/mTLS client implementing TrustedTimeEvidenceProvider.
 
     The caller must supply a TLS context with CA validation, hostname verification
@@ -404,7 +407,7 @@ class HTTPSSTrustedTimeEvidenceProvider:
 
 
 __all__ = [
-    "HTTPSSTrustedTimeEvidenceProvider",
+    "HTTPSTrustedTimeEvidenceProvider",
     "TrustedTimeMtlsAuthenticationError",
     "TrustedTimeMtlsAuthorizationError",
     "TrustedTimeMtlsClientAuthorizer",
