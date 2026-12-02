@@ -257,7 +257,9 @@ class TrustedTimeIssuerTests(unittest.TestCase):
 
     def test_source_validity_must_be_positive_and_unexpired(self):
         bad_source = DeterministicTrustedUtcSource(
-            valid_until="2026-12-02T12:00:00Z"
+            trust_pin=self.source_trust_pin,
+            signing_key=self.source_private_key,
+            valid_until="2026-12-02T12:00:00Z",
         )
         issuer = self._new_issuer(
             self.directory / "expired-source.sqlite3", source=bad_source
