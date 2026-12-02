@@ -163,3 +163,6 @@
 
 - KNOW-000072 — TrustPinBundle运行时双服务pin原子消费器（CH17，Round133-TAI-28；同一SQLite snapshot构建Root/Authority typed pin pair和coordinator context；18项专项测试通过，DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
 - ASSET-000136 — TrustPinBundle运行时双服务pin原子消费验收矩阵v1（CH17；ETRC-001～ETRC-018共18项逐项自动化测试映射通过Knowledge Quality Run 46885637763；非生产独立故障域认证）。
+
+- KNOW-000073 — TrustPinBundle运行时operation context有效期强制门禁（CH17，Round134-TAI-29；计划将可选有效期检查升级为advance/recover/catch-up入口强制guard，当前IN_PROGRESS）。
+- ASSET-000137 — TrustPinBundle运行时operation context有效期门禁验收矩阵v1（CH17；ETRG-001～ETRG-018共18项计划场景，当前NOT_RUN）。
