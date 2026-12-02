@@ -8,7 +8,7 @@
     "Trusted Time Evidence matrix",
     "ASSET-000138"
   ],
-  "description": "20项计划中的本地合成验收场景，覆盖Trusted Time Authority pin、challenge nonce/request/scope/audience、Ed25519签名、strict Base64/canonical UTC、短有效窗、replay拒绝、sequence单调、每operation fresh evidence、runtime snapshot/guarded facade集成和authority rollback限制。",
+  "description": "20项项目原创本地合成验收场景，覆盖Trusted Time Authority pin、fresh challenge、nonce/request/scope/audience、Ed25519签名、strict Base64、canonical UTC、TTL、replay/sequence、runtime snapshot、三入口fresh evidence和provider outage零副作用；全部有自动化测试映射并通过本地CI。",
   "primary_chapter": "CH17",
   "related_chapters": [
     "CH17"
@@ -31,7 +31,7 @@
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-12-02T00:00:00+08:00",
-  "updated_at": "2026-12-02T00:00:00+08:00",
+  "updated_at": "2026-12-02T21:45:00+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -46,14 +46,27 @@
     "related_knowledge_id": "KNOW-000074",
     "generated_on": "2026-12-02",
     "version": "1.0",
-    "authoring_method": "Project-authored trusted time protocol conformance planning",
+    "authoring_method": "Project-authored local synthetic challenge-bound time evidence tests",
     "scenario_count": 20,
-    "approval_status": "PROPOSED_NOT_APPROVED",
-    "execution_status": "NOT_RUN",
+    "approval_status": "NOT_PRODUCTION_APPROVED",
+    "execution_status": "LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION",
     "synthetic_only": true,
     "production_validation": false,
     "sha256": null,
-    "file_size": null
+    "file_size": null,
+    "protocol_test_count": 20,
+    "runtime_context_test_count": 25,
+    "ci_run_id": 46894746608,
+    "ci_head_sha": "630b71ed790e4d8e4de057f6dff9235fcd117895",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46894746608",
+    "ci_status": "completed/success",
+    "repository_test_count": 1646,
+    "repository_test_skipped": 41,
+    "ch12_resource_job": "completed/success",
+    "knowledge_quality": "PASS_0_ERRORS_5_WARNINGS",
+    "strict_knowledge_lint": "PASS_0_ERRORS",
+    "ch17_offline_simulated": 30,
+    "ch17_offline_failed": 0
   },
-  "notes": "Round135计划阶段矩阵；20项ETTA场景当前NOT_RUN，不代表生产时间权威或时间根部署。"
+  "notes": "ETTA-001～ETTA-020全部逐项映射到可重复测试方法并通过本地合成CI。此状态不是企业正式批准、生产可信UTC认证或独立时间根部署。时间权威私钥、物理时钟或唯一trust pin共同失陷/回滚仍需更高层独立时间根。"
 }
