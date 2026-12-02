@@ -34,6 +34,7 @@ from scripts.spare_parts_provider_grant_floor_witness_trusted_time import (
     TrustedTimeAuthorityTrustPin,
     TrustedTimeEvidenceClient,
     TrustedTimeEvidenceIntegrityError,
+    TrustedTimeEvidenceUnavailable,
 )
 import test_spare_parts_provider_grant_floor_witness_external_trust_pin_bundle as otr_fixture
 
@@ -761,6 +762,53 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
                 namespace_generation="generation-guard",
                 floor_read_nonce="3" * 64,
             )
+        coordinator.advance_from_root_receipt.assert_not_called()
+        coordinator.recover_and_advance_from_root_request.assert_not_called()
+        coordinator.catch_up_from_root_service.assert_not_called()
+
+    def test_time_provider_unavailable_blocks_all_guarded_operations_before_coordinator_dispatch(self):
+        self._installed_bootstrap()
+        coordinator = Mock()
+        with patch(
+            "scripts.spare_parts_provider_grant_floor_witness_trust_pin_runtime."
+            "RootOfRootsExternalFloorAuthorityCoordinator",
+            return_value=coordinator,
+        ):
+            context = self.consumer.build_operation_context(object(), object())
+
+        request_count = len(self.time_provider.requests)
+        self.time_provider.unavailable = True
+
+        with self.assertRaises(TrustedTimeEvidenceUnavailable):
+            context.advance_from_root_receipt(
+                {"format": "root-receipt-v1"},
+                authority_request_id="time-provider-down-advance",
+                authority_nonce="1" * 64,
+                floor_read_nonce="2" * 64,
+                authority_recovery_nonce="3" * 64,
+            )
+        with self.assertRaises(TrustedTimeEvidenceUnavailable):
+            context.recover_and_advance_from_root_request(
+                witness_id="time-witness",
+                namespace_id="time-namespace",
+                namespace_generation="time-generation",
+                root_request_id="time-root-request",
+                root_request_digest="a" * 64,
+                root_recovery_nonce="b" * 64,
+                authority_request_id="time-provider-down-recover",
+                authority_nonce="4" * 64,
+                floor_read_nonce="5" * 64,
+                authority_recovery_nonce="6" * 64,
+            )
+        with self.assertRaises(TrustedTimeEvidenceUnavailable):
+            context.catch_up_from_root_service(
+                witness_id="time-witness",
+                namespace_id="time-namespace",
+                namespace_generation="time-generation",
+                floor_read_nonce="7" * 64,
+            )
+
+        self.assertEqual(len(self.time_provider.requests), request_count)
         coordinator.advance_from_root_receipt.assert_not_called()
         coordinator.recover_and_advance_from_root_request.assert_not_called()
         coordinator.catch_up_from_root_service.assert_not_called()
