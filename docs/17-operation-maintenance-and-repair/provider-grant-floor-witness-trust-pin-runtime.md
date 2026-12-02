@@ -1,7 +1,7 @@
 # TrustPinBundle运行时双服务pin原子消费器
 
 **任务：** Round133-TAI-28  
-**状态：** IN_PROGRESS（协议与验收矩阵已建立）  
+**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION  
 **实体：** KNOW-000072 / ASSET-000136 / REL-000244  
 **依赖：** Round131 External Floor Authority typed trust pin与协调器；Round132 Offline Trust Root、TrustPinBundle和SQLiteTrustPinBundleRegistry。
 
@@ -90,7 +90,7 @@ OperationContext在一个顶层协调调用内保持固定的typed pair。若bun
 
 ## 7. 验收矩阵与当前状态
 
-资源矩阵为ETRC-001～ETRC-018，共18项，覆盖原子snapshot、typed conversion、strict Base64/fingerprint、bundle sequence/digest/root revision/scope绑定、过期/未生效拒绝、双服务ID/key隔离、context构造、rotation期间旧/新完整pair观察、restart/tamper和无fallback。当前18项均为NOT_RUN；实现和CI通过前不得标记通过。
+资源矩阵ETRC-001～ETRC-018共18项，均已映射到18项独立测试方法。最终验收：[Knowledge Quality Run 46885637763](https://github.com/rexyll/cnc-knowledge/actions/runs/46885637763)，head `40b5fd1e57094d77f84a18aa38b063a00f3e79e1`；两个必需Job success；全库1619 tests / 41 skipped；CH12数值资源Job success；知识结构/数据质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。18项矩阵状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 ## 8. 生产边界
 
@@ -99,3 +99,15 @@ OperationContext在一个顶层协调调用内保持固定的typed pair。若bun
 - 操作中途不得单独替换某一服务pin；若要换版本，应结束/中止当前操作并建立新context。
 - 生产仍需独立OTR bootstrap root、离线私钥分持、独立可信时间源、硬件/管理员故障域和恢复演练。
 - 不接入Production Unified schema-v2，不连接真实生产PKI/HSM/KMS，不执行机床业务写操作。
+
+
+## 9. 最终实现与验证
+
+- **Registry API：** `get_active_service_pin_snapshot(trusted_now_utc)`通过一个SQLite只读事务读取current event replay、current bundle、bundle sequence/digest、root-set revision/digest、scope、validity interval和双service pin；不通过两次独立读取拼接版本。
+- **Runtime Consumer：** `TrustPinBundleRuntimeConsumer.load_snapshot`只调用一次原子snapshot API；使用固定expected scope将Root与Authority pin转换为各自强类型；严格验证Base64规范编码、32-byte Ed25519 key、SHA-256 fingerprint、service role及双service identity/key分离。
+- **不可变上下文：** `RuntimeTrustPinSnapshot`冻结保存两类typed pin、bundle/root metadata、scope和有效期，并校验snapshot digest；`build_operation_context`用同一对象的两个typed pin构建Round131 coordinator。旧context在轮换后保持原captured pair，新顶层操作重新获取bundle。
+- **专项用例：** 18项独立测试覆盖ETRC-001～ETRC-018；新增元数据tamper、Registry事件损坏/不可用无fallback、两个不同bundle同时竞争相同event head且runtime reader不观察混合pair。
+- **最终CI：** [Knowledge Quality Run 46885637763](https://github.com/rexyll/cnc-knowledge/actions/runs/46885637763)：全库1619 tests / 41 skipped；两项必需Job success；CH12 numerical resource job success；knowledge structure/data 0 errors / 5 warnings；strict lint 0 errors；CH17 offline 30/30。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+**生产限制：** 该实现证明本机SQLite registry事务和客户端双pin组装的原子性，不证明OTR成员密钥已经分持到独立管理员/硬件/备份故障域。仍需独立bootstrap root set、可信时间源和生产密钥治理。
