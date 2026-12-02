@@ -32,6 +32,10 @@ import test_spare_parts_provider_grant_floor_witness_external_trust_pin_bundle a
 from scripts.spare_parts_provider_grant_floor_witness_trusted_time_issuer import (
     SQLiteTrustedTimeEvidenceIssuer,
 )
+from scripts.spare_parts_provider_grant_floor_witness_trusted_utc_source_attestation import (
+    DeterministicSignedTrustedUtcSource,
+    TrustedUtcSourceTrustPin,
+)
 from scripts.spare_parts_provider_grant_floor_witness_trusted_time_mtls_http import (
     HTTPSTrustedTimeEvidenceProvider,
     TrustedTimeMtlsClientAuthorizer,
@@ -136,24 +140,7 @@ def _write_pair(directory: Path, stem: str, key, cert):
     return cert_path, key_path
 
 
-class DeterministicIssuerSource:
-    def __init__(self):
-        self.calls = 0
-        self.unavailable = False
-
-    def get_trusted_time(self, challenge):
-        self.calls += 1
-        if self.unavailable:
-            raise RuntimeError("injected trusted source is unavailable")
-        return {
-            "source_id": "round136-disciplined-source",
-            "quality_level": "SYNCHRONIZED",
-            "trusted_now_utc": "2026-12-02T12:00:00Z",
-            "valid_until_utc": "2026-12-02T12:00:20Z",
-        }
-
-
-class TrustedTimeMtlsHTTPTests(unittest.TestCase):
+class TrustedTimeMtlsHTTPTestsunittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.directory = Path(self.temp.name)
@@ -185,20 +172,42 @@ class TrustedTimeMtlsHTTPTests(unittest.TestCase):
             self.directory, "rotated", self.rotated_key, self.rotated_cert
         )
 
-        self.source = DeterministicIssuerSource()
         self.issuer_key = Ed25519PrivateKey.from_private_bytes(
-            hashlib.sha256(b"round136-mtls-issuer-key").digest()
+            hashlib.sha256(b"round137-mtls-issuer-key").digest()
+        )
+        self.source_private_key = Ed25519PrivateKey.from_private_bytes(
+            hashlib.sha256(b"round137-mtls-source-key").digest()
+        )
+        self.source_trust_pin = TrustedUtcSourceTrustPin(
+            source_id="round137-disciplined-source",
+            authority_id="round137-source-authority",
+            authority_epoch=1,
+            cluster_id="round137-source-cluster",
+            key_id="round137-source-key",
+            trust_revision=1,
+            public_key=self.source_private_key.public_key().public_bytes(
+                serialization.Encoding.Raw,
+                serialization.PublicFormat.Raw,
+            ),
+        )
+        self.source = DeterministicSignedTrustedUtcSource(
+            self.source_trust_pin,
+            self.source_private_key,
+            trusted_now_utc="2026-12-02T12:00:00Z",
+            valid_until_utc="2026-12-02T12:00:20Z",
+            quality_level="SYNCHRONIZED",
         )
         self.issuer = SQLiteTrustedTimeEvidenceIssuer(
             self.directory / "issuer.sqlite3",
-            authority_id="round136-mtls-issuer",
+            authority_id="round137-mtls-issuer",
             authority_epoch=1,
-            cluster_id="round136-mtls-cluster",
-            key_id="round136-mtls-key",
+            cluster_id="round137-mtls-cluster",
+            key_id="round137-mtls-key",
             trust_revision=1,
             signing_key=self.issuer_key,
             trusted_utc_source=self.source,
-            allowed_source_ids={"round136-disciplined-source"},
+            source_trust_pin=self.source_trust_pin,
+            allowed_source_ids={"round137-disciplined-source"},
             allowed_quality_levels={"SYNCHRONIZED"},
             maximum_validity_seconds=20,
         )
