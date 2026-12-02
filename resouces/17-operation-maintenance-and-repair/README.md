@@ -1059,3 +1059,11 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套模块：`scripts/spare_parts_provider_grant_floor_witness_trusted_time.py`；Runtime集成：`scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py`；协议测试：`tests/test_spare_parts_provider_grant_floor_witness_trusted_time.py`（20项）；Runtime测试：`tests/test_spare_parts_provider_grant_floor_witness_trust_pin_runtime.py`（25项）。
 - **最终验收：** [Knowledge Quality Run 46894746608](https://github.com/rexyll/cnc-knowledge/actions/runs/46894746608)，head `630b71ed790e4d8e4de057f6dff9235fcd117895`；全库1646 tests / 41 skipped；CH12成功；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。ETTA-001～ETTA-020逐项测试映射通过，状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 - **边界：** 本地测试provider/Verifier不等于生产可信UTC。签名只证明受信key对challenge作出声明，不证明物理时钟正确；verifier sequence high-water仅在进程实例内，生产需独立时间源与更高层可信根。
+
+
+## ASSET-000139 — Trusted Time Evidence持久化Issuer与mTLS Provider验收矩阵（2026-12-02）
+
+- `provider-grant-floor-witness-trusted-time-issuer-v1.csv`：项目原创20项ETTI场景，覆盖TrustedUtcSource注入、无host wall-clock fallback、canonical UTC/quality/TTL、issuer trust pin、request/nonce幂等、持久sequence、多实例CAS、SQLite tamper/lock/rollback、mTLS证书身份/轮换/撤销、scope/audience、TLS peer验证、HTTP错误映射及Runtime零副作用。
+- 配套实现：`scripts/spare_parts_provider_grant_floor_witness_trusted_time_issuer.py`、`scripts/spare_parts_provider_grant_floor_witness_trusted_time_mtls_http.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_trusted_time_issuer.py`（21项）与`tests/test_spare_parts_provider_grant_floor_witness_trusted_time_mtls_http.py`（14项）。
+- **最终验收：** [Knowledge Quality Run 46900821498](https://github.com/rexyll/cnc-knowledge/actions/runs/46900821498)，head `c523e1853b0d29600f69771c77c517f737765166`；两个必需Job success；全库1681 tests / 41 skipped；CH12成功；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。ETTI-001～ETTI-020逐项测试映射通过，状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+- **边界：** 本地SQLite/loopback mTLS/deterministic source是合成参考实现；不证明真实时间源物理正确、生产CA/HSM/KMS或独立管理/存储/备份故障域。共同快照回滚仍需要域外sequence floor。

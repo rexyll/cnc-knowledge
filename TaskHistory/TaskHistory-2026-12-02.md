@@ -49,3 +49,19 @@
 - **中间失败透明记录：** 初次协议测试中一项断言将scope检查错误地期待为签名检查；修正为按实际fail-closed顺序先检查challenge scope，再检查签名tamper。Runtime fixture已迁移到签名time client，并新增provider unavailable时三入口零coordinator副作用测试。失败运行不计入通过证据。
 - **生产与时间根边界：** 本轮只证明协议和本地synthetic provider/client的签名验证行为，不证明真实time authority物理时钟正确。Sequence high-water仅在单个verifier实例内，不构成持久化anti-rollback。生产需独立时间源、硬件保护签名key、独立网络/管理/备份域、漂移监测、审计与故障切换；time authority、私钥和唯一trust pin共同失陷仍需更高层独立时间根。
 - **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round136-TAI-31 — Durable mTLS Trusted Time Evidence Issuer实施与本地合成验收完成
+
+- **基线与分支：** 从Round135已验收的main继续；全程只在`main`工作，没有创建新分支。
+- **时间来源边界：** 新增`TrustedUtcSource` Protocol，Issuer只接受显式注入的source evidence（source ID、quality、canonical UTC与valid-until）；无系统墙上时钟、未经认证NTP、调用方时间戳或缓存字符串fallback。
+- **持久Issuer：** 新增`scripts/spare_parts_provider_grant_floor_witness_trusted_time_issuer.py`中的`SQLiteTrustedTimeEvidenceIssuer`。固定authority identity/epoch/cluster/key/trust revision/public-key fingerprint/source allowlist/quality policy；SQLite启用WAL、FULL synchronous、foreign keys、busy timeout；BEGIN IMMEDIATE事务分配sequence并原子存储challenge、nonce、source evidence、Ed25519签名response、event chain与head。精确challenge replay返回原签名response，request ID/nonce冲突拒绝；启动与每次读取/变更重验完整链。
+- **mTLS HTTPS Transport：** 新增`scripts/spare_parts_provider_grant_floor_witness_trusted_time_mtls_http.py`。服务端要求TLS客户端证书并验证CA链；应用层使用叶证书SHA-256 fingerprint匹配client identity，验证system/environment/audience；拒绝伪造身份header，只开放POST `/v1/time/evidence`。客户端要求server CA和hostname验证，不自动重试，提供`HTTPSTrustedTimeEvidenceProvider`实现Round135 Provider Protocol。
+- **Runtime集成：** HTTPS Provider与`TrustedTimeEvidenceClient`、`TrustPinBundleRuntimeConsumer`联通。有效证据可加载双服务runtime snapshot；source/HTTP不可用时context创建fail-closed，Root-of-Roots与External Floor Authority零调用。
+- **专项测试：** Issuer 21项 + mTLS/Runtime 14项，共35项。ETTI-001～ETTI-020全部逐项映射自动化测试，覆盖source injection/no wall-clock、canonical UTC/quality/TTL、pin、幂等/replay、persistent sequence、multi-instance CAS、SQLite restart/tamper/lock/common snapshot rollback、mTLS identity/scope/audience/certificate rotation/revocation、TLS peer validation、HTTP error mapping和Runtime零副作用。
+- **实现/测试文件：** `scripts/spare_parts_provider_grant_floor_witness_trusted_time_issuer.py`；`scripts/spare_parts_provider_grant_floor_witness_trusted_time_mtls_http.py`；`tests/test_spare_parts_provider_grant_floor_witness_trusted_time_issuer.py`；`tests/test_spare_parts_provider_grant_floor_witness_trusted_time_mtls_http.py`。
+- **专题与数据：** 新增`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-time-issuer.md`、`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-time-issuer-v1.csv`、KNOW-000075、ASSET-000139与REL-000247；更新CH17 TaskPlan、章节README、资源README/ASSET-INDEX和ENTITY-REGISTRY。
+- **最终CI：** [Knowledge Quality Run 46900821498](https://github.com/rexyll/cnc-knowledge/actions/runs/46900821498)，head `c523e1853b0d29600f69771c77c517f737765166`；两个必需Job completed/success；全库1681 tests / 41 skipped；CH12 numerical resource job success；knowledge structure/data quality 0 errors / 5 warnings；strict knowledge lint 0 errors；CH17 offline simulation 30/30、failed=0、external_connections=NO、writes=NO。
+- **中间失败透明记录：** Run 46898873677因mTLS test import多一个`S`失败；Run 46900294952在修复类名后因缺少`Ed25519PrivateKey` import而12项fixture报错；Run 46900723332使用该import修复之前的checkout，14项fixture仍报相同错误。已依次修正，最终Run 46900821498所有测试和两个必需Job通过；失败运行未计为通过证据。
+- **生产边界：** 本地SQLite/WAL/普通备份共同回滚不能自证sequence未回退；deterministic TrustedUtcSource不证明物理时钟正确；loopback临时CA不构成生产PKI。未部署PTP/GPS/认证NTP、HSM/KMS/WORM、跨机HA或独立管理员/网络/备份故障域；没有生产机床连接或业务写操作。
+- **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

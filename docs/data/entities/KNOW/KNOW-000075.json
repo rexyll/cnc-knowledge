@@ -1,0 +1,71 @@
+{
+  "entity_id": "KNOW-000075",
+  "entity_type": "knowledge_article",
+  "canonical_name": "Trusted Time Evidence持久化Issuer与mTLS HTTPS Provider",
+  "english_name": "Durable Trusted Time Evidence issuer and mTLS HTTPS provider",
+  "aliases": [
+    "Round136-TAI-31",
+    "SQLiteTrustedTimeEvidenceIssuer",
+    "HTTPSTrustedTimeEvidenceProvider"
+  ],
+  "description": "提供local-only Trusted Time Evidence Issuer、注入式TrustedUtcSource、SQLite持久sequence与幂等事件链、mTLS HTTPS Provider及Runtime Consumer集成；35项专项测试和全库CI通过本地合成验收，不构成生产可信UTC或独立时间根认证。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "Trusted Time Evidence Issuer"
+  ],
+  "tags": [
+    "CH17",
+    "Round136-TAI-31",
+    "Trusted Time",
+    "TrustedUtcSource",
+    "SQLite",
+    "mTLS",
+    "Ed25519",
+    "Sequence",
+    "Runtime Integration"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-02T22:13:00+08:00",
+  "updated_at": "2026-12-02T22:13:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-time-issuer.md",
+    "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-time-issuer-v1.csv",
+    "issuer_implementation": "scripts/spare_parts_provider_grant_floor_witness_trusted_time_issuer.py",
+    "mtls_transport": "scripts/spare_parts_provider_grant_floor_witness_trusted_time_mtls_http.py",
+    "issuer_test_file": "tests/test_spare_parts_provider_grant_floor_witness_trusted_time_issuer.py",
+    "mtls_test_file": "tests/test_spare_parts_provider_grant_floor_witness_trusted_time_mtls_http.py",
+    "matrix_scenario_count": 20,
+    "planning_status": "DONE",
+    "implementation_status": "LOCAL_SYNTHETIC_TEST_PASS",
+    "issuer_test_count": 21,
+    "mtls_runtime_test_count": 14,
+    "synthetic_only": true,
+    "production_time_authority": false,
+    "production_mtls_pki": false,
+    "independent_time_root": false,
+    "ci_run_id": 46900821498,
+    "ci_head_sha": "c523e1853b0d29600f69771c77c517f737765166",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46900821498",
+    "ci_status": "completed/success",
+    "repository_test_count": 1681,
+    "repository_test_skipped": 41,
+    "ch12_resource_job": "completed/success",
+    "knowledge_quality": "PASS_0_ERRORS_5_WARNINGS",
+    "strict_knowledge_lint": "PASS_0_ERRORS",
+    "ch17_offline_simulated": 30,
+    "ch17_offline_failed": 0
+  },
+  "notes": "该条目描述local-only SQLite Issuer与loopback mTLS reference。所有签名时间只来自显式注入的TrustedUtcSource；CI使用deterministic synthetic source，不验证真实PTP/GPS/认证NTP物理时钟。SQLite/WAL/普通备份共同回滚仍需域外sequence floor；mTLS使用临时测试CA，不代表生产PKI/HSM/KMS或独立故障域。"
+}

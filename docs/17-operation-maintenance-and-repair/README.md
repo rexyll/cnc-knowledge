@@ -1292,3 +1292,12 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 **最终验收：** [Knowledge Quality Run 46894746608](https://github.com/rexyll/cnc-knowledge/actions/runs/46894746608)，head `630b71ed790e4d8e4de057f6dff9235fcd117895`；两个必需Job success；全库1646 tests / 41 skipped；CH12 numerical resource job success；知识结构/数据质量0 errors / 5 warnings；strict knowledge lint 0 errors；CH17离线30/30。ETTA-001～ETTA-020全部逐项测试映射通过，状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 
 **限制：** local-only client/protocol测试不证明真实time authority物理时钟正确。Sequence high-water仅为verifier实例内状态；生产仍需独立时间源、硬件保护密钥、独立故障域和更高层out-of-band time root。
+
+
+## Round136-TAI-31 — Durable mTLS Trusted Time Evidence Issuer
+
+新增 [Trusted Time Evidence持久化Issuer与mTLS HTTPS Provider专题](./provider-grant-floor-witness-trusted-time-issuer.md) 和 [ETTI-001～ETTI-020验收矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-time-issuer-v1.csv)。实现`SQLiteTrustedTimeEvidenceIssuer`与`HTTPSTrustedTimeEvidenceProvider`：时间仅来自注入的`TrustedUtcSource`；SQLite事务分配持久sequence并保存幂等challenge、签名response和事件链；mTLS通过TLS证书链验证与叶证书fingerprint映射授权，并绑定system/environment/audience。
+
+**最终验收：** [Knowledge Quality Run 46900821498](https://github.com/rexyll/cnc-knowledge/actions/runs/46900821498)，head `c523e1853b0d29600f69771c77c517f737765166`；全库1681 tests / 41 skipped；CH12数值Job success；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。ETTI-001～ETTI-020全部逐项映射，状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+
+**边界：** local-only SQLite与loopback临时CA不证明真实PTP/GPS/认证NTP、生产PKI、HSM/KMS或独立故障域；Issuer及时间source共同回滚仍需要更高层独立sequence/time root。

@@ -1,0 +1,20 @@
+{
+  "relation_id": "REL-000247",
+  "subject_id": "KNOW-000075",
+  "predicate": "HAS_ASSET",
+  "object_id": "ASSET-000139",
+  "qualifiers": {
+    "asset_role": "round136_trusted_time_issuer_mtls_conformance_matrix",
+    "article_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-time-issuer.md",
+    "version": "1.0",
+    "scope": "20项本地合成ETTI场景，Issuer 21项测试、mTLS/Runtime 14项测试逐项映射；非生产可信时间或PKI认证"
+  },
+  "source_ids": [],
+  "verification_status": "verified",
+  "confidence": "high",
+  "valid_from": null,
+  "valid_to": null,
+  "created_at": "2026-12-02T22:13:00+08:00",
+  "updated_at": "2026-12-02T22:13:00+08:00",
+  "notes": "项目原创Round136 Trusted Time Evidence Issuer与mTLS Provider参考实现及ETTI验收矩阵关联。"
+}
