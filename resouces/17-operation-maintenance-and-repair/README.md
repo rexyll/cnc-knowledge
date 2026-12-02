@@ -1081,5 +1081,6 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 - provider-grant-floor-witness-trusted-utc-source-sequence-witness-v1.csv：项目原创18项ETSW场景，覆盖explicit genesis bootstrap、checkpoint identity、dual predecessor binding、Witness CAS、exact replay、unknown outcome recovery、single-pending catch-up和common snapshot rollback。
 - 配套专题：docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-sequence-witness.md；计划见CH17 TaskPlan 6.24。
-- 状态：IN_PROGRESS / NOT_RUN；矩阵逐项测试与CI验收待完成。
+- 最终验收：[Knowledge Quality Run 46917820298](https://github.com/rexyll/cnc-knowledge/actions/runs/46917820298)，head 83ec967c10e74d7b5627f58fe8fa49c9280117b9；22个专项测试方法逐项覆盖ETSW-001～ETSW-018；全库1725 tests / 41 skipped；CH12成功；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。
+- 状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - 边界：只含local in-memory synthetic fake；不证明远端Witness的持久化、独立管理/备份故障域或生产anti-rollback。

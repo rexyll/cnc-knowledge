@@ -1318,4 +1318,6 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 
 **范围限制：** 当前仅实现InMemory local-only synthetic witness，不是远端独立服务；生产独立性、耐久性、线性一致CAS、认证receipt和独立恢复根均未验证。
 
-**状态：** 实施与测试进行中；ETSW矩阵验收待CI。
+**最终验收：** [Knowledge Quality Run 46917820298](https://github.com/rexyll/cnc-knowledge/actions/runs/46917820298)，head `83ec967c10e74d7b5627f58fe8fa49c9280117b9`；全库1725 tests / 41 skipped；CH12成功；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。22个Round138专项测试方法覆盖ETSW-001～ETSW-018全部矩阵场景。
+
+**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

@@ -2794,4 +2794,6 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **交付物：** 新增Round138专题、resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-sequence-witness-v1.csv、KNOW-000077/ASSET-000141/REL-000249；更新Issuer只读checkpoint API、CH17 TaskPlan、章README、资源README/ASSET-INDEX、ENTITY-REGISTRY和当日TaskHistory。
 - **验收标准：** 18项ETSW场景逐项映射自动化测试；Witness未bootstrap/不可用时source调用数与Issuer sequence不变；本地回滚到Witness旧checkpoint之前必须拒绝；一事件pending可按原请求/稳定Witness request恢复；Witness响应丢失后exact retry不重复发起source；多事件gap/fork/身份变化拒绝自动修复；全库Knowledge Quality、CH12数值资源和strict lint通过。
 - **安全与生产边界：** 本地InMemory fake不持久、不独立、不具备跨进程/跨主机线性一致性；本轮不构成生产anti-rollback。生产需另外部署在独立管理、网络、存储和备份域的durable linearizable Witness，并提供服务端认证receipt、最小权限、WORM/审计、HSM/KMS/独立恢复根及故障演练。Source signature仍不证明物理时钟正确。
-- **当前状态：** IN_PROGRESS；代码、测试和CI验收待完成。
+- **Round138专项测试：** 22个测试方法覆盖ETSW-001～ETSW-018全部场景映射；全库1725 tests / 41 skipped。
+- **最终CI：** [Knowledge Quality Run 46917820298](https://github.com/rexyll/cnc-knowledge/actions/runs/46917820298)，验证head `83ec967c10e74d7b5627f58fe8fa49c9280117b9`；两个必需Job completed/success；CH12 numerical resource job success；knowledge structure/data quality 0 errors / 5 warnings；strict knowledge lint 0 errors；CH17 offline 30/30、failed=0、external_connections=NO、writes=NO。
+- **结项状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。InMemory fake不代表远端Witness独立性、持久化或生产anti-rollback。

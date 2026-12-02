@@ -15,6 +15,6 @@
   "valid_from": null,
   "valid_to": null,
   "created_at": "2026-12-02T23:24:00+08:00",
-  "updated_at": "2026-12-02T23:24:00+08:00",
+  "updated_at": "2026-12-02T23:44:00+08:00",
   "notes": "Round138 TrustedUtcSource序列外部checkpoint witness专题与ETSW验收矩阵关联。当前只包括local in-memory synthetic fake，不证明远端独立故障域或生产anti-rollback。"
 }

@@ -100,3 +100,14 @@
 - **交付物：** Round138实现与测试、ETSW-001～ETSW-018、专题文档、KNOW-000077/ASSET-000141/REL-000249及各索引更新。
 - **边界：** 本轮仅实现local in-memory synthetic Witness fake，不实现远端持久化、mTLS、独立管理员/备份故障域或生产anti-rollback；所有验收须标记NOT_PRODUCTION_VALIDATION。
 - **状态：** IN_PROGRESS；代码、测试、CI及结项证据待完成。
+
+
+## Round138-TAI-33 — TrustedUtcSource Sequence External Checkpoint Witness（结项记录）
+
+- **实现提交：** e0bb3c59644e58f1a5df04c739099e3b3b71e04b（Round138功能、Issuer checkpoint exporter、测试和章节资产）；83ec967c10e74d7b5627f58fe8fa49c9280117b9（修正测试namespace标识符）。
+- **最终CI：** [Knowledge Quality Run 46917820298](https://github.com/rexyll/cnc-knowledge/actions/runs/46917820298)，验证代码head 83ec967c10e74d7b5627f58fe8fa49c9280117b9；两个必需Job均completed/success；全库1725 tests / 41 skipped；CH12 numerical resource job success；knowledge structure/data quality 0 errors / 5 warnings；strict knowledge lint 0 errors；CH17 offline simulation 30/30、failed=0、external_connections=NO、writes=NO。
+- **专项测试：** 22个Round138测试方法通过，覆盖ETSW-001～ETSW-018全部场景映射：explicit zero-state bootstrap、禁止自动TOFU、Issuer/source身份pin、双链previous digest、独立Witness sequence/CAS、source sequence单调、ack-before-return、exact replay、提交前失败与提交后响应丢失、单事件pending恢复、Witness outage零副作用、共同快照回滚、多事件gap人工恢复、篡改拒绝、Issuer完整历史重验、request-ID幂等和checkpoint schema fail-closed。
+- **中间失败透明记录：** Run 46917321878在全库1725测试中出现22个新测试setup errors，根因为fixture namespace使用斜杠而不符合严格identity语法；改为canonical dotted namespace后Run 46917820298全绿。失败run未作为验收证据。
+- **产物：** 新增TrustedUtcSource sequence checkpoint witness Protocol、local-only in-memory fake和AnchoredTrustedTimeEvidenceIssuer；Issuer新增get_authenticated_checkpoint()只读导出；新增18项ETSW矩阵、KNOW-000077、ASSET-000141、REL-000249及章节/资源/任务计划索引。
+- **生产边界：** 本地InMemory fake不是持久化或独立故障域，也不证明跨主机线性一致性。没有部署远端durable witness、独立管理员/网络/备份域、production mTLS/PKI、WORM、HSM/KMS或更高层恢复根。Ed25519 source签名仍不证明物理时钟真实。
+- **结项状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；不连接真实机床，不执行外部业务写入。
