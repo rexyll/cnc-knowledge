@@ -486,17 +486,19 @@ class DeterministicSignedTrustedUtcSource:
         self.quality_level = _identity(quality_level, "quality_level")
         self._sequence = _integer(initial_sequence, "initial_sequence", minimum=0)
         self.unavailable = False
+        self.calls = 0
         self.sequence_override: int | None = None
         self.sequence_delta = 1
         self._lock = __import__("threading").Lock()
 
     def get_trusted_time(self, challenge_value: Mapping[str, Any]) -> dict[str, Any]:
-        if self.unavailable:
-            raise RuntimeError("deterministic trusted UTC source unavailable")
         challenge = TrustedUtcSourceChallenge.from_wire(challenge_value)
         if challenge.source_id != self.trust_pin.source_id:
             raise TrustedUtcSourceAttestationError("SOURCE_CHALLENGE_SOURCE_ID_MISMATCH")
         with self._lock:
+            self.calls += 1
+            if self.unavailable:
+                raise RuntimeError("deterministic trusted UTC source unavailable")
             if self.sequence_override is None:
                 self._sequence += self.sequence_delta
                 sequence = self._sequence
