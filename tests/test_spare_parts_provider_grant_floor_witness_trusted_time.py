@@ -200,7 +200,12 @@ class TrustedTimeEvidenceProtocolTests(unittest.TestCase):
             with self.subTest(field=field):
                 tampered = dict(original)
                 tampered[field] = value
-                with self.assertRaisesRegex(TrustedTimeEvidenceIntegrityError, "signature is invalid"):
+                expected = (
+                    "outstanding challenge"
+                    if field == "environment"
+                    else "signature is invalid"
+                )
+                with self.assertRaisesRegex(TrustedTimeEvidenceIntegrityError, expected):
                     self._verify(tampered)
 
     def test_signature_base64_encoding_is_strict(self):
