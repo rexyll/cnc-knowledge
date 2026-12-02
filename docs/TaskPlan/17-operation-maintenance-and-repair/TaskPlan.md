@@ -2669,3 +2669,22 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **验收矩阵：** ASSET-000136 / ETRC-001～ETRC-018共18项均有逐项测试映射，状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **生产差距：** 本轮只验证local-only SQLite runtime consumer及本地原子读/写语义；没有部署独立OTR管理员/硬件/备份故障域、独立可信时间源、WORM或生产PKI/HSM/KMS。不得将本地测试当作生产信任根认证。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## 6.20 Round134-TAI-29 — Expiry-Enforced Runtime Operation Context and Guarded Coordinator Facade
+
+- **问题与背景：** Round133已提供不可变\`RuntimeTrustPinSnapshot\`，并在\`TrustPinBundleRuntimeOperationContext\`中提供\`assert_usable(trusted_now_utc)\`。但当前context仍将原始Round131 coordinator作为公共属性暴露，且\`assert_usable\`由调用方可选调用。调用方可以在bundle expiry之后直接使用缓存context.coordinator，绕过有效期检查；当前类型边界不能保证每个新的顶层操作都经过snapshot时效验证。
+- **目标：** 删除公开raw coordinator出口，将context改为显式guarded operation facade。所有顶层协调入口必须要求调用方显式传入canonical trusted UTC，并在任何Root/Authority side effect之前自动调用snapshot validity guard。未提供可信时间、时间格式错误、未生效或过期snapshot必须fail-closed。
+- **API范围：**
+  1. \`TrustPinBundleRuntimeOperationContext\`只保留公开的immutable snapshot与受guard保护的操作方法；原始coordinator保存在私有字段，不提供\`coordinator\`属性、通用\`__getattr__\`或raw client accessor。
+  2. 显式提供\`advance_from_root_receipt(..., trusted_now_utc)\`、\`recover_and_advance_from_root_request(..., trusted_now_utc)\`和\`catch_up_from_root_service(..., trusted_now_utc)\`三个顶层入口，参数和返回值保持与Round131 coordinator一致。
+  3. 每个入口必须先执行\`snapshot.assert_usable(trusted_now_utc)\`，再且仅再调用对应的内部coordinator方法。trusted UTC不得使用系统时钟、环境变量、服务响应或上一次snapshot装载值自动代替。
+  4. 任何时间检查失败必须在调用Root/Authority之前返回；不触发HTTP、SQLite mutation、GetRequest、GetRecord或其他副作用。
+  5. 顶层操作开始时捕获的RuntimeTrustPinSnapshot保持不可变；bundle轮换不在操作中途hot-swap一侧pin。操作开始时有效即可使用同一captured pair完成该顶层协调调用；下一次新操作必须重新load context。
+  6. 公开context不允许绕过guard直接访问raw coordinator；兼容性如果需要，只能提供显式deprecated/unsafe内部测试接口，不得出现在公开导出API。
+- **时间语义：** trusted UTC使用Round133 canonical秒级\`YYYY-MM-DDTHH:MM:SSZ\`；每个新顶层方法调用均重新检查not-before/expiry。context创建时有效但到期后调用，必须拒绝。context在有效期内建立的单次操作保留其启动时captured pin pair，不跨bundle rotation动态拼接。
+- **专项验证矩阵：** ASSET-000137 / ETRG-001～ETRG-018，覆盖raw coordinator不暴露、三个入口显式时间参数、三入口有效时间转发、三入口过期前置拒绝、时间格式和边界、无系统时间fallback、无Root/Authority副作用、snapshot pair不可变、bundle轮换时旧context固定pair、新context获得新pair、context复用到期拒绝、guarded facade不提供任意属性转发。
+- **交付物：** 更新\`scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py\`；扩展runtime unittest；新增ETRG CSV矩阵与专题文档；新增KNOW-000073/ASSET-000137/REL-000245；更新CH17 README、资源README、ASSET-INDEX、ENTITY-REGISTRY、TaskPlan和TaskHistory。
+- **验收标准：** ETRG-001～ETRG-018全部具有自动化测试映射；所有协调入口均无法省略trusted UTC；过期/未生效context在任何服务调用前拒绝；无公开raw coordinator出口；旧context不能跨过期继续开启新顶层操作；单次进行中的操作仍使用原captured pair；全库Knowledge Quality、CH12数值资源和strict lint通过。
+- **生产与安全边界：** 本轮只验证Python API生命周期与local synthetic guard，不提供不可绕过的进程内安全边界。调用方仍须从独立可信时间源注入trusted UTC；进程内私有属性不是抵御恶意Python代码/调试器的硬件隔离。生产仍需独立OTR bootstrap root、硬件密钥保护、可信时间、独立管理员/备份域与部署级审计。
+- **状态：** IN_PROGRESS。
