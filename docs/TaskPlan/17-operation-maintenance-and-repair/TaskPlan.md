@@ -2687,4 +2687,10 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **交付物：** 更新\`scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py\`；扩展runtime unittest；新增ETRG CSV矩阵与专题文档；新增KNOW-000073/ASSET-000137/REL-000245；更新CH17 README、资源README、ASSET-INDEX、ENTITY-REGISTRY、TaskPlan和TaskHistory。
 - **验收标准：** ETRG-001～ETRG-018全部具有自动化测试映射；所有协调入口均无法省略trusted UTC；过期/未生效context在任何服务调用前拒绝；无公开raw coordinator出口；旧context不能跨过期继续开启新顶层操作；单次进行中的操作仍使用原captured pair；全库Knowledge Quality、CH12数值资源和strict lint通过。
 - **生产与安全边界：** 本轮只验证Python API生命周期与local synthetic guard，不提供不可绕过的进程内安全边界。调用方仍须从独立可信时间源注入trusted UTC；进程内私有属性不是抵御恶意Python代码/调试器的硬件隔离。生产仍需独立OTR bootstrap root、硬件密钥保护、可信时间、独立管理员/备份域与部署级审计。
-- **状态：** IN_PROGRESS。
+- **实现与测试：** `TrustPinBundleRuntimeOperationContext`不再公开raw coordinator；内部coordinator仅保存在私有`_coordinator`字段。公开提供`advance_from_root_receipt`、`recover_and_advance_from_root_request`、`catch_up_from_root_service`三个guarded方法，均要求调用方显式传入trusted UTC，并在内部coordinator dispatch之前执行`snapshot.assert_usable`。
+- **拒绝语义：** expired/not-before/非canonical UTC在Root/Authority调用前fail-closed；没有系统时钟或缓存时间fallback。每种拒绝路径用spy/mock验证内部coordinator零调用。有效操作只委派一次，参数保持原样；captured snapshot与typed pin pair不可变，bundle rotation不会半途替换pin，新context获取新pair。
+- **专项测试：** runtime测试文件共24项独立测试方法，其中Round134新增6项；覆盖三入口显式时间、三入口过期零副作用、有效参数一次委派、非规范时间拒绝、旧context轮换后保持原pair但不得过期继续开启新操作、raw coordinator/任意属性不公开。ETRG-001～ETRG-018全部有逐项测试映射。
+- **最终CI：** [Knowledge Quality Run 46888013779](https://github.com/rexyll/cnc-knowledge/actions/runs/46888013779)，head `8f6ec3a04c3568f31b6dc46ac49574d8c9c9fe6b`；两个必需Job均completed/success；全库1625 tests / 41 skipped；CH12数值资源Job success；知识结构/数据质量0 errors / 5 warnings；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。
+- **中间失败透明记录：** 第一轮Round134 CI发现两个测试fixture错误：测试未导入`TrustPinBundleRuntimeOperationContext`，以及旧context测试使用未定义的`NAMESPACE`常量。已修正导入和fixture scope；最终Run 46888013779全库测试通过。先前代码-only run因旧测试仍引用已删除的公开`.coordinator`属性而失败，该运行没有作为通过证据。
+- **生产边界：** 本轮强化的是Python正常应用API调用路径，不是抵御恶意Python、反射/调试器或进程内存篡改的安全隔离。trusted UTC仍由调用方从独立可信来源提供；local-only测试不证明生产时间源、PKI、HSM/KMS或独立故障域。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
