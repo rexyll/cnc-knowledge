@@ -1274,3 +1274,12 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 新增 [Runtime operation context有效期强制门禁专题](./provider-grant-floor-witness-trust-runtime-guard.md) 与 [ETRG-001～ETRG-018计划矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-runtime-guard-v1.csv)。本轮计划将Round133的可选`assert_usable`提升为coordinator公共操作入口强制guard，隐藏raw coordinator，并要求每个顶层操作显式携带trusted UTC。当前18项矩阵均为NOT_RUN，尚未进入实现验收。
 
 **边界：** 该guard是Python API正常调用路径的误用防护，不是防御恶意Python代码/调试器的硬件安全边界；trusted UTC仍需由调用方独立提供。
+
+
+## Round134-TAI-29 — Expiry-Enforced Runtime Operation Context
+
+新增 [Runtime operation context有效期强制门禁专题](./provider-grant-floor-witness-trust-runtime-guard.md) 与 [ETRG-001～ETRG-018验收矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-runtime-guard-v1.csv)。实现更新`scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py`，不再公开raw coordinator，并通过advance/recover/catch-up三个guarded operation入口强制传入trusted UTC；有效期检查在内部coordinator dispatch之前执行。
+
+**最终验收：** [Knowledge Quality Run 46888013779](https://github.com/rexyll/cnc-knowledge/actions/runs/46888013779)，head `8f6ec3a04c3568f31b6dc46ac49574d8c9c9fe6b`；两个必需Job success；全库1625 tests / 41 skipped；CH12 job success；知识结构/数据质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。ETRG-001～ETRG-018全部逐项测试映射通过，状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+
+**边界：** 这是Python正常API路径的误用防护，不是恶意Python代码/调试器隔离；trusted UTC仍须由独立可信时间源提供。
