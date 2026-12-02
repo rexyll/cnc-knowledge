@@ -1,7 +1,7 @@
 # Runtime TrustPinBundle的Challenge-Bound签名可信时间证据
 
 **任务：** Round135-TAI-30  
-**状态：** IN_PROGRESS（协议与验收矩阵已建立）  
+**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION  
 **实体：** KNOW-000074 / ASSET-000138 / REL-000246  
 **依赖：** Round132 Offline Trust Root与TrustPinBundle；Round133 RuntimeTrustPinSnapshot；Round134 guarded operation context。
 
@@ -41,7 +41,7 @@ nonce和request ID必须在每次请求新生成。一个挑战的应答只对�
 
 ### 3.2 服务签名回执
 
-拟定字段：
+实际签名证据字段：
 - authority ID/epoch/cluster/key ID/trust revision；
 - request ID与nonce；
 - system/environment scope；
@@ -88,7 +88,7 @@ Challenge nonce证明回执响应了本次新的请求，避免历史响应原�
 
 ## 7. 验收矩阵与状态
 
-资源矩阵ETTA-001～ETTA-020共20项，覆盖pin identity、fresh challenge、nonce/request/scope/audience绑定、Ed25519验签、Base64、canonical UTC、maximum TTL、replay、sequence regression、每operation fresh evidence、authority unavailable、无系统时钟fallback、snapshot/context integration、guarded facade side-effect ordering和time-authority compromise boundary。当前所有ETTA场景均为NOT_RUN。
+资源矩阵ETTA-001～ETTA-020共20项，全部绑定到可重复自动化测试。新增20项协议测试`tests/test_spare_parts_provider_grant_floor_witness_trusted_time.py`；Runtime Context集成测试`tests/test_spare_parts_provider_grant_floor_witness_trust_pin_runtime.py`共25项测试方法。最终验收：[Knowledge Quality Run 46894746608](https://github.com/rexyll/cnc-knowledge/actions/runs/46894746608)，head `630b71ed790e4d8e4de057f6dff9235fcd117895`；两个必需Job completed/success；全库1646 tests / 41 skipped；CH12 numerical resource job success；knowledge structure/data quality 0 errors / 5 warnings；strict knowledge lint 0 errors；CH17 offline simulation 30/30、failed=0、external_connections=NO、writes=NO。ETTA-001～ETTA-020全部LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 ## 8. 生产边界
 
@@ -97,3 +97,16 @@ Challenge nonce证明回执响应了本次新的请求，避免历史响应原�
 - 生产需独立时间源、受保护签名key、独立网络/管理/备份域、时间漂移监测、独立sequence/floor管理、审计及故障切换。
 - Time Authority自身与私钥、唯一trust pin、序号存储共同失陷时需要更高层恢复根。
 - 不接入Production Unified schema-v2，不执行机床业务写操作。
+
+
+## 9. 最终实现与验证结果
+
+- **协议实现：** `TrustedTimeAuthorityTrustPin`、`TrustedTimeChallenge`、`TrustedTimeEvidenceProvider`、`TrustedTimeEvidenceVerifier`与`TrustedTimeEvidenceClient`已实现。时间权威pin必须从独立配置/bootstrap渠道预置；客户端不从Root、External Floor Authority、registry或回执本身学习key。
+- **新鲜challenge：** 每次snapshot加载和每个顶层operation均通过fresh request ID与256-bit nonce请求一次签名回执；证据绑定system/environment/audience，且validity window受本地policy上限约束。
+- **Runtime集成：** Runtime Consumer snapshot load与advance/recover/catch-up三个guarded入口均不接受调用方原始UTC；只消费已验签的`VerifiedTrustedTimeEvidence.trusted_now_utc`。provider不可用、签名/nonce/scope/audience错误、noncanonical UTC、过期context或sequence重复/回退时，在Root/Authority coordinator dispatch前拒绝。没有host wall-clock或旧证据fallback。
+- **专项测试：** 20项协议测试 + 25项Runtime Context测试；覆盖pin、challenge、nonce/request/scope/audience、签名/Base64、公钥长度、UTC、TTL、重放、sequence、fresh evidence、snapshot和三入口副作用顺序、provider outage零副作用。
+- **验收矩阵：** ASSET-000138 / ETTA-001～ETTA-020逐项绑定测试方法，20/20状态`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+- **最终代码CI：** [Knowledge Quality Run 46894746608](https://github.com/rexyll/cnc-knowledge/actions/runs/46894746608)，head `630b71ed790e4d8e4de057f6dff9235fcd117895`；全库1646 tests / 41 skipped；CH12 job success；知识结构/数据质量0 errors / 5 warnings；strict lint 0 errors；CH17 offline 30/30。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+**生产限制：** 这是签名协议与客户端验证的本地合成测试，不是独立可信UTC源。签名只能证明受信key对本次challenge声明了某个时间，不能证明时间权威的物理时钟正确。Sequence high-water当前仅在verifier实例生命周期内维护，不是持久化防回滚。生产需真实独立时间源、受保护签名key、独立管理/网络/备份域、漂移监测、审计与故障切换；时间权威、私钥和唯一trust pin共同失陷仍需要更高层独立时间根。
