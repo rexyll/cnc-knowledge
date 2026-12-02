@@ -1027,3 +1027,11 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-pin-bundle.md`；实现：`scripts/spare_parts_provider_grant_floor_witness_external_trust_pin_bundle.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_external_trust_pin_bundle.py`（42项专项用例）。
 - **最终验收：** [Knowledge Quality Run 46682301487](https://github.com/rexyll/cnc-knowledge/actions/runs/46682301487)，head `24348192afdfa1d4f0b959996b798030105efdc8`；全库1601 tests / 41 skipped；CH12成功；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 - **边界：** OTR私钥没有存于仓库/registry，客户端bootstrap root set由out-of-band预置；Bootstrap verifier强制zero previous digest，双服务service ID/公钥独立，运行时仅通过trusted-UTC accessor返回有效pins；local-only SQLite和签名fixture不构成独立管理员/硬件故障域。OTR quorum与唯一bootstrap root set共同回滚仍需要更高层独立恢复根。
+
+
+## ASSET-000136 — TrustPinBundle运行时双服务pin原子消费验收矩阵（2026-12-02）
+
+- `provider-grant-floor-witness-trust-pin-runtime-v1.csv`：18项项目原创合成场景，覆盖Registry单事务双pin读取、Root/Authority typed conversion、严格Base64/fingerprint、metadata digest、scope/时间有效窗、rotation/revocation、restart/tamper、无fallback和并发bundle CAS/read。
+- 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-pin-runtime.md`；实现：`scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_trust_pin_runtime.py`（18项独立测试方法）。
+- **最终验收：** [Knowledge Quality Run 46885637763](https://github.com/rexyll/cnc-knowledge/actions/runs/46885637763)，head `40b5fd1e57094d77f84a18aa38b063a00f3e79e1`；全库1619 tests / 41 skipped；CH12 job success；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。ETRC-001～ETRC-018逐项映射全部通过，状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+- **边界：** local-only SQLite runtime registry不构成生产PKI或独立故障域；OTR私钥分持、独立硬件/管理员/备份域和可信时间源未部署。
