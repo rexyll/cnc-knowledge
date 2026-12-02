@@ -415,7 +415,8 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
                 consumer = TrustPinBundleRuntimeConsumer(
                     MutatedRegistry(mutation),
                     expected_scope=SCOPE,
-                , trusted_time_client=self.time_client)
+                    trusted_time_client=self.time_client,
+                )
                 with self.assertRaisesRegex(TrustPinBundleIntegrityError, expected):
                     consumer.load_snapshot()
 
@@ -547,7 +548,8 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
         unavailable = TrustPinBundleRuntimeConsumer(
             UnavailableRegistry(),
             expected_scope=SCOPE,
-        , trusted_time_client=self.time_client)
+            trusted_time_client=self.time_client,
+        )
         with self.assertRaises(TrustPinBundleUnavailable):
             unavailable.load_snapshot()
 
@@ -615,7 +617,7 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
             try:
                 result = self.registry.install_bundle(
                     bundle,
-                        expected_event_sequence=expected_sequence,
+                    expected_event_sequence=expected_sequence,
                     expected_event_digest=expected_digest,
                 )
                 return ("INSTALLED", result)
