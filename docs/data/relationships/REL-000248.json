@@ -7,7 +7,7 @@
     "asset_role": "round137_trusted_utc_source_attestation_conformance_matrix",
     "article_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-attestation.md",
     "version": "1.0",
-    "scope": "20项Round137计划本地conformance场景；目前NOT_RUN"
+    "scope": "20项Round137 source-attestation场景，全部具有自动化测试映射并通过Knowledge Quality Run 46909624193；LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION"
   },
   "source_ids": [],
   "verification_status": "verified",
@@ -15,6 +15,6 @@
   "valid_from": null,
   "valid_to": null,
   "created_at": "2026-12-02T22:20:00+08:00",
-  "updated_at": "2026-12-02T22:20:00+08:00",
-  "notes": "项目原创的Round137 TrustedUtcSource source-attestation协议设计与ETSA验收矩阵关联。"
+  "updated_at": "2026-12-02T22:52:00+08:00",
+  "notes": "项目原创的Round137 TrustedUtcSource source-attestation专题与ETSA-001～ETSA-020矩阵关联。验证限于本地合成source与SQLite Issuer，不构成物理UTC或生产可信时间根认证。"
 }

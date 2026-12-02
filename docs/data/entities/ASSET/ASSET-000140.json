@@ -8,7 +8,7 @@
     "TrustedUtcSource attestation matrix",
     "ASSET-000140"
   ],
-  "description": "20项Round137计划场景，覆盖独立source trust pin、challenge/request/nonce/scope/audience签名绑定、Ed25519/Base64、canonical UTC/quality/TTL、source sequence持久高水位、幂等、并发、历史证据篡改、旧v1数据库拒绝升级及共同快照回滚盲区；当前NOT_RUN。",
+  "description": "20项项目原创ETSA验收场景，均绑定具体自动化测试方法并通过Knowledge Quality Run；覆盖source trust pin、challenge/request/nonce/scope/audience、Ed25519/Base64、canonical UTC/quality/TTL、source sequence high-water、replay/并发、历史证据篡改、Round136 v1拒绝升级及共同快照回滚边界。",
   "primary_chapter": "CH17",
   "related_chapters": [
     "CH17"
@@ -31,7 +31,7 @@
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-12-02T22:20:00+08:00",
-  "updated_at": "2026-12-02T22:20:00+08:00",
+  "updated_at": "2026-12-02T22:52:00+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -46,14 +46,29 @@
     "related_knowledge_id": "KNOW-000076",
     "generated_on": "2026-12-02",
     "version": "1.0",
-    "authoring_method": "Project-authored protocol conformance scenario planning",
+    "authoring_method": "Project-authored protocol conformance matrix with automated local synthetic test mappings",
     "scenario_count": 20,
-    "approval_status": "PROPOSED_NOT_APPROVED",
-    "execution_status": "NOT_RUN",
+    "approval_status": "NOT_PRODUCTION_APPROVED",
+    "execution_status": "LOCAL_SYNTHETIC_TEST_PASS",
     "synthetic_only": true,
     "production_validation": false,
     "sha256": null,
-    "file_size": null
+    "file_size": null,
+    "ci_run_id": 46909624193,
+    "ci_head_sha": "d695edafb1b2c0326652efbba9a2881b671e4e24",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46909624193",
+    "ci_status": "completed/success",
+    "repository_test_count": 1703,
+    "repository_test_skipped": 41,
+    "total_round137_test_methods": 57,
+    "issuer_test_methods": 29,
+    "mtls_runtime_test_methods": 14,
+    "direct_verifier_test_methods": 14,
+    "ch12_resource_job": "completed/success",
+    "strict_knowledge_lint": "PASS_0_ERRORS",
+    "knowledge_quality": "PASS_0_ERRORS_5_WARNINGS",
+    "ch17_offline_simulated": 30,
+    "ch17_offline_failed": 0
   },
-  "notes": "该文件为Round137计划验收矩阵，并不代表实现或测试通过；所有ETSA场景均NOT_RUN。"
+  "notes": "ETSA-001～ETSA-020全部有自动化测试映射并通过本地合成CI。该结果不证明source物理时钟真实、不构成生产可信UTC认证或独立时间故障域证明。"
 }
