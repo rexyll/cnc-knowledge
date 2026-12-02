@@ -19,10 +19,15 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 from scripts.spare_parts_provider_grant_floor_witness_trusted_time import (
+    TrustedTimeEvidenceClient,
     TrustedTimeEvidenceUnavailable,
     TrustedTimeEvidenceVerifier,
     create_trusted_time_challenge,
 )
+from scripts.spare_parts_provider_grant_floor_witness_trust_pin_runtime import (
+    TrustPinBundleRuntimeConsumer,
+)
+import test_spare_parts_provider_grant_floor_witness_external_trust_pin_bundle as otr_fixture
 from scripts.spare_parts_provider_grant_floor_witness_trusted_time_issuer import (
     SQLiteTrustedTimeEvidenceIssuer,
 )
@@ -381,6 +386,70 @@ class TrustedTimeMtlsHTTPTests(unittest.TestCase):
         self.source.unavailable = True
         with self.assertRaisesRegex(TrustedTimeMtlsRemoteError, "503:TRUSTED_UTC_SOURCE_UNAVAILABLE"):
             self.provider.get_time_evidence(self._challenge().to_wire())
+        self.assertEqual(self.issuer.get_sequence_for_test_only(), 0)
+
+
+    def _runtime_consumer(self):
+        fixture = otr_fixture.OfflineTrustPinBundleTests()
+        fixture.setUp()
+        self.addCleanup(fixture.tearDown)
+        bundle = fixture._first_bundle(
+            issued_at="2026-12-02T11:00:00Z",
+            not_before="2026-12-02T11:00:00Z",
+            expires_at="2026-12-02T13:00:00Z",
+        )
+        fixture._install(fixture.registry, bundle, now="2026-12-02T12:00:00Z")
+
+        identity = TrustedTimeMtlsClientIdentity(
+            client_id="round136-runtime-client",
+            certificate_fingerprint_sha256=self.client_identity.certificate_fingerprint_sha256,
+            system_id=otr_fixture.SCOPE["system_id"],
+            environment=otr_fixture.SCOPE["environment"],
+            allowed_audiences=frozenset({"RUNTIME_TRUST_SNAPSHOT_LOAD"}),
+        )
+        self.authorizer.replace_identities({
+            identity.certificate_fingerprint_sha256: identity
+        })
+        time_client = TrustedTimeEvidenceClient(
+            self.provider,
+            self.issuer.trust_pin,
+            expected_scope=otr_fixture.SCOPE,
+            maximum_validity_seconds=20,
+        )
+        consumer = TrustPinBundleRuntimeConsumer(
+            fixture.registry,
+            expected_scope=otr_fixture.SCOPE,
+            trusted_time_client=time_client,
+        )
+        return fixture, consumer
+
+    def test_https_provider_integrates_with_runtime_consumer_snapshot_loading(self):
+        fixture, consumer = self._runtime_consumer()
+        snapshot = consumer.load_snapshot()
+        self.assertEqual(snapshot.bundle_sequence, 1)
+        self.assertEqual(snapshot.trusted_now_utc, "2026-12-02T12:00:00Z")
+        self.assertEqual(self.issuer.get_sequence_for_test_only(), 1)
+
+    def test_https_time_provider_outage_blocks_runtime_context_before_root_or_authority_calls(self):
+        _fixture, consumer = self._runtime_consumer()
+        self.source.unavailable = True
+
+        class Spy:
+            def __init__(self):
+                self.calls = 0
+
+            def __getattr__(self, name):
+                def called(*args, **kwargs):
+                    self.calls += 1
+                    raise AssertionError(f"unexpected provider call: {name}")
+                return called
+
+        root_service = Spy()
+        authority = Spy()
+        with self.assertRaises(TrustedTimeEvidenceUnavailable):
+            consumer.build_operation_context(root_service, authority)
+        self.assertEqual(root_service.calls, 0)
+        self.assertEqual(authority.calls, 0)
         self.assertEqual(self.issuer.get_sequence_for_test_only(), 0)
 
 
