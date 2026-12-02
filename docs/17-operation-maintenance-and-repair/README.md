@@ -1258,3 +1258,12 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 新增 [Offline Trust Root / TrustPinBundle协议专题](./provider-grant-floor-witness-external-trust-pin-bundle.md) 与 [ETTB-001～ETTB-022计划矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-external-trust-pin-bundle-v1.csv)。**实现与验收：** 新增`scripts/spare_parts_provider_grant_floor_witness_external_trust_pin_bundle.py`与42项专项unittest；registry仅持有预置OTR公钥、不接收私钥；支持OTR阈值签名、双服务pin原子Bundle、正常key轮换、紧急撤销、旧key防重激活、旧/新root双阈值迁移、trusted UTC、WAL/FULL事件registry、append-only触发器与exact replay；Bootstrap强制zero previous digest，双服务ID/公钥隔离，运行时通过trusted-UTC accessor拒绝过期pin。ETTB-001～ETTB-022全部逐项映射测试并通过[Knowledge Quality Run 46682301487](https://github.com/rexyll/cnc-knowledge/actions/runs/46682301487)（head `24348192afdfa1d4f0b959996b798030105efdc8`）；全库1601 tests / 41 skipped，CH12成功，知识质量0 errors / 5 warnings，strict lint 0 errors，CH17离线30/30。状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 
 **安全边界：** 客户端OTR bootstrap pin必须经独立out-of-band渠道预置；不允许从Root-of-Roots、External Floor Authority或普通SQLite数据库自动学习OTR公钥。两个服务及其软件密钥仍不构成独立管理员/硬件故障域；OTR quorum和唯一bootstrap pin共同失陷时需要更高层人工恢复仪式。
+
+
+## Round133-TAI-28 — Atomic TrustPinBundle Runtime Consumer
+
+新增 [TrustPinBundle运行时双服务pin专题](./provider-grant-floor-witness-trust-pin-runtime.md) 与 [ETRC-001～ETRC-018验收矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-pin-runtime-v1.csv)。实现模块`scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py`，通过Registry单一SQLite只读事务获取同一bundle中的Root-of-Roots和External Floor Authority pin，强类型转换为不可变RuntimeTrustPinSnapshot，并在同一snapshot中构建Round131 coordinator context。
+
+**最终验收：** [Knowledge Quality Run 46885637763](https://github.com/rexyll/cnc-knowledge/actions/runs/46885637763)，head `40b5fd1e57094d77f84a18aa38b063a00f3e79e1`；两个必需Job success；全库1619 tests / 41 skipped；CH12 numerical job success；知识结构/数据质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。ETRC-001～ETRC-018全部逐项测试映射通过。状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+
+**边界：** 本地SQLite原子读取不等于跨主机共识、WORM或独立管理员/硬件/备份故障域；生产仍需独立OTR bootstrap root、私钥离线分持和可信时间源。
