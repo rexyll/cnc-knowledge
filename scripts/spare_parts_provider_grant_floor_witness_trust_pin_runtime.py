@@ -30,6 +30,10 @@ from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_service impo
     RootOfRootsTrustPin,
 )
 
+from scripts.spare_parts_provider_grant_floor_witness_trusted_time import (
+    TrustedTimeEvidenceClient,
+)
+
 
 _RUNTIME_SNAPSHOT_DOMAIN = b"cnc-trust-pin-bundle-runtime-snapshot-v1\x00"
 _ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
@@ -210,21 +214,25 @@ class RuntimeTrustPinSnapshot:
 
 @dataclass(frozen=True)
 class TrustPinBundleRuntimeOperationContext:
-    """Expiry-guarded facade for top-level Root/Authority coordination operations.
+    """Challenge-bound trusted-time facade for top-level Root/Authority operations.
 
-    The raw coordinator is intentionally private. Every public operation requires
-    a fresh caller-supplied trusted UTC and checks this captured snapshot before
-    dispatch. Once an operation starts, it retains this immutable pin pair for
-    the duration of that one coordinator call.
+    Each public operation fetches a fresh nonce-bound time attestation, verifies it
+    against the separately provisioned time-authority pin, checks the captured
+    snapshot validity, and only then dispatches to the private coordinator.
     """
 
     snapshot: RuntimeTrustPinSnapshot
     _coordinator: RootOfRootsExternalFloorAuthorityCoordinator = field(
         repr=False, compare=False
     )
+    _trusted_time_client: TrustedTimeEvidenceClient = field(
+        repr=False, compare=False
+    )
 
-    def assert_usable(self, *, trusted_now_utc: str) -> None:
-        self.snapshot.assert_usable(trusted_now_utc=trusted_now_utc)
+    def _trusted_now(self, *, audience: str) -> str:
+        evidence = self._trusted_time_client.fetch_verified_time(audience=audience)
+        self.snapshot.assert_usable(trusted_now_utc=evidence.trusted_now_utc)
+        return evidence.trusted_now_utc
 
     def advance_from_root_receipt(
         self,
@@ -234,11 +242,10 @@ class TrustPinBundleRuntimeOperationContext:
         authority_nonce: str,
         floor_read_nonce: str,
         authority_recovery_nonce: str,
-        trusted_now_utc: str,
         minimum_floor=None,
     ):
-        """Advance the external floor after an expiry check at operation start."""
-        self.assert_usable(trusted_now_utc=trusted_now_utc)
+        """Advance the external floor using fresh signed time evidence."""
+        self._trusted_now(audience="ROOT_FLOOR_ADVANCE")
         return self._coordinator.advance_from_root_receipt(
             root_receipt,
             authority_request_id=authority_request_id,
@@ -261,11 +268,10 @@ class TrustPinBundleRuntimeOperationContext:
         authority_nonce: str,
         floor_read_nonce: str,
         authority_recovery_nonce: str,
-        trusted_now_utc: str,
         minimum_floor=None,
     ):
-        """Recover a committed Root request only after the captured snapshot is usable."""
-        self.assert_usable(trusted_now_utc=trusted_now_utc)
+        """Recover a committed Root request with a fresh challenge-bound time proof."""
+        self._trusted_now(audience="ROOT_FLOOR_RECOVER")
         return self._coordinator.recover_and_advance_from_root_request(
             witness_id=witness_id,
             namespace_id=namespace_id,
@@ -287,13 +293,12 @@ class TrustPinBundleRuntimeOperationContext:
         namespace_id: str,
         namespace_generation: str,
         floor_read_nonce: str,
-        trusted_now_utc: str,
         minimum_floor=None,
         authority_request_id_prefix: str = "root-floor-catchup",
         max_records: int = 256,
     ):
-        """Catch up historical records only after the expiry guard succeeds."""
-        self.assert_usable(trusted_now_utc=trusted_now_utc)
+        """Catch up signed historical records only after fresh time verification."""
+        self._trusted_now(audience="ROOT_FLOOR_CATCH_UP")
         return self._coordinator.catch_up_from_root_service(
             witness_id=witness_id,
             namespace_id=namespace_id,
@@ -306,23 +311,30 @@ class TrustPinBundleRuntimeOperationContext:
 
 
 class TrustPinBundleRuntimeConsumer:
-    """Convert a single atomic registry snapshot into a typed two-service runtime context."""
+    """Build typed dual-service runtime contexts using challenge-bound trusted time."""
 
     def __init__(
         self,
         registry,
         *,
         expected_scope: Mapping[str, str],
+        trusted_time_client: TrustedTimeEvidenceClient,
     ) -> None:
         if not isinstance(expected_scope, Mapping) or set(expected_scope) != {"system_id", "environment"}:
             raise TrustPinBundleIntegrityError("runtime consumer expected_scope fields mismatch")
+        if not callable(getattr(trusted_time_client, "fetch_verified_time", None)):
+            raise TrustPinBundleIntegrityError("runtime consumer requires a trusted-time evidence client")
         self.registry = registry
         self.expected_scope = {
             "system_id": _identity(expected_scope["system_id"], "expected_scope.system_id"),
             "environment": _identity(expected_scope["environment"], "expected_scope.environment"),
         }
+        client_scope = getattr(trusted_time_client, "expected_scope", None)
+        if client_scope != self.expected_scope:
+            raise TrustPinBundleIntegrityError("trusted-time client scope differs from runtime consumer scope")
+        self.trusted_time_client = trusted_time_client
 
-    def load_snapshot(self, *, trusted_now_utc: str) -> RuntimeTrustPinSnapshot:
+    def _load_snapshot(self, *, trusted_now_utc: str) -> RuntimeTrustPinSnapshot:
         raw = self.registry.get_active_service_pin_snapshot(trusted_now_utc=trusted_now_utc)
         required = {
             "format", "event_sequence", "event_digest", "bundle_sequence", "bundle_digest",
@@ -339,7 +351,7 @@ class TrustPinBundleRuntimeConsumer:
         if not isinstance(scope, Mapping) or dict(scope) != self.expected_scope:
             raise TrustPinBundleIntegrityError("runtime registry scope does not match consumer scope")
         if raw["trusted_now_utc"] != trusted_now_utc:
-            raise TrustPinBundleIntegrityError("runtime registry snapshot trusted UTC differs from request")
+            raise TrustPinBundleIntegrityError("runtime registry snapshot trusted UTC differs from verified evidence")
         pins = raw["service_pins"]
         if not isinstance(pins, Mapping) or set(pins) != _SERVICE_ROLES:
             raise TrustPinBundleIntegrityError("runtime snapshot must contain both distinct service roles")
@@ -404,26 +416,36 @@ class TrustPinBundleRuntimeConsumer:
             snapshot_digest=snapshot_digest,
         )
 
+    def load_snapshot(self) -> RuntimeTrustPinSnapshot:
+        """Load one atomic registry snapshot using a fresh signed time challenge."""
+        evidence = self.trusted_time_client.fetch_verified_time(
+            audience="RUNTIME_TRUST_SNAPSHOT_LOAD"
+        )
+        return self._load_snapshot(trusted_now_utc=evidence.trusted_now_utc)
+
     def build_operation_context(
         self,
         root_service,
         authority,
-        *,
-        trusted_now_utc: str,
     ) -> TrustPinBundleRuntimeOperationContext:
-        """Load exactly one snapshot and build a coordinator with that immutable typed pair.
+        """Load a fresh time-verified snapshot and bind the matching coordinator.
 
-        Call once for each new top-level operation. Do not cache the returned
-        context across bundle rotation or expiry.
+        This method takes no caller-supplied wall-clock string. A new signed time
+        attestation is obtained for snapshot loading; each later top-level context
+        operation obtains another fresh challenge-bound attestation.
         """
-        snapshot = self.load_snapshot(trusted_now_utc=trusted_now_utc)
+        snapshot = self.load_snapshot()
         coordinator = RootOfRootsExternalFloorAuthorityCoordinator(
             root_service,
             authority,
             root_of_roots_pin=snapshot.root_of_roots_pin,
             authority_pin=snapshot.external_floor_authority_pin,
         )
-        return TrustPinBundleRuntimeOperationContext(snapshot=snapshot, _coordinator=coordinator)
+        return TrustPinBundleRuntimeOperationContext(
+            snapshot=snapshot,
+            _coordinator=coordinator,
+            _trusted_time_client=self.trusted_time_client,
+        )
 
 
 __all__ = [
