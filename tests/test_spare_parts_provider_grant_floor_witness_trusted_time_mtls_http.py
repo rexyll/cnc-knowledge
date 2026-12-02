@@ -27,7 +27,7 @@ from scripts.spare_parts_provider_grant_floor_witness_trusted_time_issuer import
     SQLiteTrustedTimeEvidenceIssuer,
 )
 from scripts.spare_parts_provider_grant_floor_witness_trusted_time_mtls_http import (
-    HTTPSSTrustedTimeEvidenceProvider,
+    HTTPSTrustedTimeEvidenceProvider,
     TrustedTimeMtlsClientAuthorizer,
     TrustedTimeMtlsClientIdentity,
     TrustedTimeMtlsRemoteError,
@@ -241,7 +241,7 @@ class TrustedTimeMtlsHTTPTests(unittest.TestCase):
         context.minimum_version = ssl.TLSVersion.TLSv1_2
         if cert_path and key_path:
             context.load_cert_chain(str(cert_path), str(key_path))
-        return HTTPSSTrustedTimeEvidenceProvider(
+        return HTTPSTrustedTimeEvidenceProvider(
             self.base_url,
             client_ssl_context=context,
             timeout=3.0,
