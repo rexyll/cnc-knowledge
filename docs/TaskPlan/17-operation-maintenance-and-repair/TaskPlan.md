@@ -2694,3 +2694,25 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **中间失败透明记录：** 第一轮Round134 CI发现两个测试fixture错误：测试未导入`TrustPinBundleRuntimeOperationContext`，以及旧context测试使用未定义的`NAMESPACE`常量。已修正导入和fixture scope；最终Run 46888013779全库测试通过。先前代码-only run因旧测试仍引用已删除的公开`.coordinator`属性而失败，该运行没有作为通过证据。
 - **生产边界：** 本轮强化的是Python正常应用API调用路径，不是抵御恶意Python、反射/调试器或进程内存篡改的安全隔离。trusted UTC仍由调用方从独立可信来源提供；local-only测试不证明生产时间源、PKI、HSM/KMS或独立故障域。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## 6.21 Round135-TAI-30 — Challenge-Bound Signed Trusted Time Evidence for Runtime Trust
+
+- **问题与背景：** Round134已强制每个顶层runtime操作显式传入canonical\`trusted_now_utc\`，并在Root/Authority dispatch前检查bundle not-before/expiry。但该UTC仍是普通调用方字符串；API无法证明它来自可信时间源、是否为本次操作新取得、是否绑定当前system/environment与operation，也无法拒绝旧回执重放。调用方可以误传缓存时间或错误时间源，使expiry guard失去时效保证。
+- **目标：** 将RuntimeTrustPinSnapshot装载和Round134三个guarded coordinator入口的时间输入升级为challenge-bound签名TrustedTimeEvidence。每次新context和每次顶层操作均请求一份新的、nonce绑定的时间回执；使用独立预置的TrustedTimeAuthorityTrustPin验签，获得VerifiedTrustedTimeEvidence后才执行not-before/expiry检查。
+- **独立信任前提：** Trusted Time Authority的Ed25519公钥由部署/OTR之外的显式bootstrap配置或独立签名pin record预置；不得从Root-of-Roots、External Floor Authority、registry当前service pin或时间回执本身自动学习。Round135不把时间权威私钥写入仓库，也不把其公钥TOFU。
+- **证据协议：**
+  1. 新增\`TrustedTimeAuthorityTrustPin\`冻结结构，绑定authority ID/epoch/cluster/key ID/trust revision和32-byte Ed25519公钥。
+  2. 新增\`TrustedTimeChallenge\`，由客户端为每次操作生成至少256-bit随机nonce与唯一request ID；绑定system_id、environment、operation/audience、protocol version和requested maximum evidence lifetime。
+  3. 新增\`TrustedTimeEvidenceProvider\` Protocol，提供\`get_time_evidence(challenge)\`。服务响应必须签名绑定challenge nonce、request ID、scope、operation、authority identity、sequence、canonical UTC timestamp和valid_until UTC。
+  4. 新增\`verify_trusted_time_evidence\`：严格字段集合、Base64 canonical encoding、Ed25519签名、pin identity/revision、nonce/request/scope/audience匹配、canonical UTC、valid_until晚于trusted time且证据窗口不超过配置上限；验证结果为不可变\`VerifiedTrustedTimeEvidence\`，包含trusted_now_utc、expires_at、sequence和evidence digest。
+  5. 一份证据只允许用于它绑定的一个顶层operation，不得跨operation复用；重放旧nonce/旧request、错误scope/operation、签名篡改或超时窗口均fail-closed。
+  6. 同一RuntimeOperationContext内，时间authority sequence必须严格单调增加；进程重启后通过新nonce阻止旧response重放。必须明确：若time authority及其私钥本身回滚/被攻陷，仅客户端nonce不能证明其系统时钟正确。
+  7. \`TrustPinBundleRuntimeConsumer\`不再接受任意\`trusted_now_utc\`装载runtime snapshot；它请求并验证新time evidence，再用其中签名UTC读取Registry atomic snapshot。旧的纯字符串load路径如保留，只能标记为明确的offline/test-only API，不能参与guarded operation。
+  8. Round134三个guarded入口不再接收普通UTC字符串；每次调用先同步获取新的time challenge/evidence并验签，再执行snapshot validity guard，最后才调用内部coordinator。time provider不可用、签名/nonce/scope/audience错误、sequence回退或evidence过期窗口异常时，Root/Authority零调用。
+- **本轮限制：** 不实现真实NTP/PTP grandmaster、GPS receiver、TPM/HSM时间签名服务、公网时间服务、多机共识或生产HA time cluster。仅实现protocol、provider adapter interface、local-only deterministic signed fixture/provider和client verifier。
+- **专项矩阵：** ASSET-000138 / ETTA-001～ETTA-020，覆盖pin bootstrap/identity、challenge随机性、nonce/request/audience/scope绑定、签名正确/错误、Base64/公钥长度、canonical UTC、短有效窗/最大TTL、重放拒绝、同context sequence单调、每operation独立challenge、time provider不可用、无host wall-clock fallback、Runtime Snapshot使用已验证证据、context build获取新证据、三guarded入口每次fresh evidence及过期零Root/Authority副作用、authority key rotation拒绝旧key、共同回滚/时间权威失陷边界和failure audit。
+- **交付物：** \`scripts/spare_parts_provider_grant_floor_witness_trusted_time.py\`；更新\`scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py\`；专项unittest；\`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-time-evidence-v1.csv\`；专题文档；KNOW-000074/ASSET-000138/REL-000246；同步CH17 README、资源README、ASSET-INDEX、ENTITY-REGISTRY、TaskPlan和TaskHistory。
+- **验收标准：** ETTA-001～ETTA-020每项具有可重复测试；三guarded入口和snapshot装载均只消费nonce/scope/audience匹配的签名证据；无系统时间和缓存字符串回退；每次顶层操作取得新nonce/新request；time authority失败时Root/Authority副作用为0；sequence回退与过期/超窗口证据拒绝；全库Knowledge Quality、CH12数值资源和strict lint通过。
+- **生产与时间根边界：** 签名回执证明“该时间authority对本次challenge声明了这个时间”，不独立证明authority时钟真实正确。若authority、私钥、其自身时源或唯一trust pin被攻陷/回滚，需要更高层独立时间根与人工恢复。生产须部署真正独立时间源、硬件保护签名key、独立网络/管理/备份故障域、时间漂移监测、审计和故障切换；local-only测试不代表生产时间可信认证。
+- **状态：** IN_PROGRESS。
