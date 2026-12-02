@@ -1,0 +1,51 @@
+{
+  "entity_id": "KNOW-000073",
+  "entity_type": "knowledge_article",
+  "canonical_name": "TrustPinBundle运行时operation context有效期强制门禁",
+  "english_name": "Expiry-enforced TrustPinBundle runtime operation context",
+  "aliases": [
+    "Round134-TAI-29",
+    "Guarded coordinator facade",
+    "RuntimeTrustPinSnapshot expiry guard"
+  ],
+  "description": "为Round133 runtime context增加强制有效期检查的coordinator操作门禁，阻止调用方绕过可选assert_usable或在bundle过期后使用缓存context启动新顶层协调操作；当前计划与设计阶段。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "Runtime Context Lifecycle"
+  ],
+  "tags": [
+    "CH17",
+    "Round134-TAI-29",
+    "TrustPinBundle",
+    "Runtime Context",
+    "Expiry Guard",
+    "Guarded Coordinator"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-02T00:00:00+08:00",
+  "updated_at": "2026-12-02T00:00:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-runtime-guard.md",
+    "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-runtime-guard-v1.csv",
+    "runtime_module": "scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py",
+    "test_file": "tests/test_spare_parts_provider_grant_floor_witness_trust_pin_runtime.py",
+    "matrix_scenario_count": 18,
+    "planning_status": "IN_PROGRESS",
+    "implementation_status": "NOT_STARTED",
+    "synthetic_only": true,
+    "production_pki": false
+  },
+  "notes": "重点是正常应用API路径的expiry enforcement，不是抵御恶意Python代码、调试器或进程内存篡改的硬件安全边界。trusted UTC必须由调用方从独立可信时间源提供；local-only测试不代表生产PKI/HSM/KMS或独立故障域认证。"
+}
