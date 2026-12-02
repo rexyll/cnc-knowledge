@@ -8,7 +8,7 @@
     "Guarded coordinator facade",
     "RuntimeTrustPinSnapshot expiry guard"
   ],
-  "description": "为Round133 runtime context增加强制有效期检查的coordinator操作门禁，阻止调用方绕过可选assert_usable或在bundle过期后使用缓存context启动新顶层协调操作；当前计划与设计阶段。",
+  "description": "为Round133 runtime context提供强制有效期检查的coordinator操作门禁：不公开raw coordinator，advance/recover/catch-up三个入口均要求显式canonical trusted UTC，并在Root/Authority副作用之前执行snapshot not-before/expiry guard。24项runtime测试方法中的Round134门禁测试通过全库CI；非生产安全隔离。",
   "primary_chapter": "CH17",
   "related_chapters": [
     "CH17"
@@ -42,10 +42,24 @@
     "runtime_module": "scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py",
     "test_file": "tests/test_spare_parts_provider_grant_floor_witness_trust_pin_runtime.py",
     "matrix_scenario_count": 18,
-    "planning_status": "IN_PROGRESS",
-    "implementation_status": "NOT_STARTED",
+    "planning_status": "DONE",
+    "implementation_status": "LOCAL_SYNTHETIC_TEST_PASS",
     "synthetic_only": true,
-    "production_pki": false
+    "production_pki": false,
+    "runtime_test_method_count": 24,
+    "round134_added_test_methods": 6,
+    "ci_run_id": 46888013779,
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46888013779",
+    "ci_head_sha": "8f6ec3a04c3568f31b6dc46ac49574d8c9c9fe6b",
+    "ci_status": "completed/success",
+    "repository_test_count": 1625,
+    "repository_test_skipped": 41,
+    "ch12_resource_job": "completed/success",
+    "ch17_offline_simulated": 30,
+    "ch17_offline_failed": 0,
+    "strict_knowledge_lint": "PASS_0_ERRORS",
+    "knowledge_quality": "PASS_0_ERRORS_5_WARNINGS",
+    "independent_failure_domain_deployed": false
   },
-  "notes": "重点是正常应用API路径的expiry enforcement，不是抵御恶意Python代码、调试器或进程内存篡改的硬件安全边界。trusted UTC必须由调用方从独立可信时间源提供；local-only测试不代表生产PKI/HSM/KMS或独立故障域认证。"
+  "notes": "ETRG-001～ETRG-018全部有逐项测试映射并通过local synthetic CI。Python私有字段和guarded facade只约束正常API调用路径，不是抵御恶意Python代码、调试器或进程内存篡改的安全隔离；trusted UTC需由调用方从独立可信时间源提供。"
 }
