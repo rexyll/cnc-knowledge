@@ -595,5 +595,36 @@ class TrustedTimeIssuerTests(unittest.TestCase):
         self.assertEqual(self.issuer.get_sequence_for_test_only(), 1)
 
 
+    def test_source_sequence_may_skip_forward_but_must_strictly_increase(self):
+        self.source.sequence_delta = 5
+        first = self.issuer.get_time_evidence(
+            self._challenge("source-gap-1", "8" * 64)
+        )
+        second = self.issuer.get_time_evidence(
+            self._challenge("source-gap-2", "9" * 64)
+        )
+        self.assertEqual(first["sequence"], 1)
+        self.assertEqual(second["sequence"], 2)
+        self.assertEqual(self.issuer.get_source_sequence_for_test_only(), 10)
+
+    def test_persisted_source_sequence_high_water_tampering_fails_closed(self):
+        self.issuer.get_time_evidence(
+            self._challenge("source-head-tamper", "a" * 64)
+        )
+        db = sqlite3.connect(self.database)
+        try:
+            db.execute(
+                "UPDATE trusted_time_issuer_head SET source_sequence=0 WHERE singleton=1"
+            )
+            db.commit()
+        finally:
+            db.close()
+        with self.assertRaisesRegex(
+            TrustedTimeIssuerIntegrityError,
+            "HEAD_OR_SOURCE_SEQUENCE_MISMATCH",
+        ):
+            self._new_issuer(self.database)
+
+
 if __name__ == "__main__":
     unittest.main()
