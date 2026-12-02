@@ -111,3 +111,14 @@
 - **产物：** 新增TrustedUtcSource sequence checkpoint witness Protocol、local-only in-memory fake和AnchoredTrustedTimeEvidenceIssuer；Issuer新增get_authenticated_checkpoint()只读导出；新增18项ETSW矩阵、KNOW-000077、ASSET-000141、REL-000249及章节/资源/任务计划索引。
 - **生产边界：** 本地InMemory fake不是持久化或独立故障域，也不证明跨主机线性一致性。没有部署远端durable witness、独立管理员/网络/备份域、production mTLS/PKI、WORM、HSM/KMS或更高层恢复根。Ed25519 source签名仍不证明物理时钟真实。
 - **结项状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；不连接真实机床，不执行外部业务写入。
+
+
+## Round139-TAI-34 — Durable SQLite and mTLS Remote TrustedUtcSource Sequence Witness（启动记录）
+
+- **基线与分支：** Round138最终元数据HEAD 473eaa53d2f69ccb0371cccb8f34b5c8bb3337e2；最终复核Run 46919074846两个必需Job completed/success；本轮继续只在main工作。
+- **缺口：** Round138 InMemory fake不可跨进程持久化，尚无真正的HTTPS远程Protocol client、客户端证书身份授权和可验证的服务端签名receipt。
+- **目标：** 实现SQLite持久化Witness record/request chain和namespace head CAS；实现mTLS服务、fingerprint-based namespace/operation授权、Ed25519 nonce-bound receipt与out-of-band pinned remote client；不改变Round138 Anchored Issuer Protocol。
+- **验收矩阵：** ASSET-000142 / ETSR-001～ETSR-020，覆盖durability/restart/tamper、CAS/concurrency、unknown commit response、mTLS身份授权、TLS chain、receipt key/nonce和remote Anchored Issuer。
+- **交付物：** Round139服务实现及测试、专题文档、CSV、KNOW-000078/ASSET-000142/REL-000250及章节/资源/任务索引更新。
+- **安全边界：** 当前本地SQLite + loopback mTLS只验证参考协议；不等于生产远端独立服务或Witness自身anti-rollback。
+- **状态：** IN_PROGRESS；实现、测试、CI与结项记录待完成。

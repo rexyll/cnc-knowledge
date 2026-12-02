@@ -2797,3 +2797,19 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **Round138专项测试：** 22个测试方法覆盖ETSW-001～ETSW-018全部场景映射；全库1725 tests / 41 skipped。
 - **最终CI：** [Knowledge Quality Run 46917820298](https://github.com/rexyll/cnc-knowledge/actions/runs/46917820298)，验证head `83ec967c10e74d7b5627f58fe8fa49c9280117b9`；两个必需Job completed/success；CH12 numerical resource job success；knowledge structure/data quality 0 errors / 5 warnings；strict knowledge lint 0 errors；CH17 offline 30/30、failed=0、external_connections=NO、writes=NO。
 - **结项状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。InMemory fake不代表远端Witness独立性、持久化或生产anti-rollback。
+
+
+## 6.25 Round139-TAI-34 — Durable SQLite and mTLS Remote TrustedUtcSource Sequence Witness
+
+- **问题与背景：** Round138已实现Witness Protocol、Anchored Issuer和InMemory fake，但内存记录/sequence/request-id表随进程退出或对象重建而消失，不能作为独立持久化服务。
+- **目标：** 增加持久化SQLite Witness、HTTPS/mTLS服务端与客户端，使Round138 AnchoredTrustedTimeEvidenceIssuer可通过远程Protocol对象读写Witness；客户端必须验证out-of-band pinned Witness signing key签发的nonce-bound receipt。
+- **基线与分支：** 从Round138最终元数据HEAD 473eaa53d2f69ccb0371cccb8f34b5c8bb3337e2、最终复核Run 46919074846（两个必需Job success）继续；只在main操作，不创建分支。
+- **持久化存储：** 新增SQLiteTrustedUtcSourceSequenceCheckpointWitness：schema/application ID、Witness ID、attestation key ID/public-key fingerprint pin；WAL/FULL/foreign keys/busy timeout；BEGIN IMMEDIATE；append-only record/request索引；完整链/前驱/head验证；多namespace隔离；exact request replay与payload conflict；未知commit响应按同request恢复；未知schema/key drift/tamper fail-closed。
+- **远程服务：** 新增create_trusted_utc_source_sequence_witness_mtls_http_server，只开放POST /v1/witness/sequence的read/initialize/advance操作；TLS CERT_REQUIRED；peer leaf SHA-256 fingerprint映射client ID、Witness ID、namespace allowlist和operation allowlist；不信任身份Header；canonical JSON/严格schema/size limit/HTTP方法限制。
+- **签名receipt：** 响应包含Witness ID、key ID、namespace、operation、request nonce和Witness record；由注入Ed25519 signing key签名。远端客户端必须校验TLS server chain/hostname、receipt nonce、字段集合、canonical Base64、record/checkpoint digest及经out-of-band配置的Witness public-key pin。服务不自动重试。
+- **Protocol兼容：** 新增HTTPSTrustedUtcSourceSequenceCheckpointWitness实现Round138 Protocol的read/initialize/advance；AnchoredTrustedTimeEvidenceIssuer保持原接口，调用端可将InMemory fake替换为远程client。
+- **专项矩阵：** ASSET-000142 / ETSR-001～ETSR-020，覆盖durable WAL/FULL/schema、config/key pin、restart、append-only/tamper、namespace isolation、idempotency/request conflicts、CAS/concurrency、unknown commit response、mTLS peer身份/namespace/operation、身份Header拒绝、POST-only、Ed25519 nonce-bound receipt、nonce binding、TLS server-chain验证和Anchored remote integration。
+- **交付物：** 新增scripts/spare_parts_provider_grant_floor_witness_trusted_utc_source_sequence_witness_service.py与专项unittest；专题文档、ETSR matrix、KNOW-000078/ASSET-000142/REL-000250；更新CH17 TaskPlan、README、资源README/ASSET-INDEX、ENTITY-REGISTRY和当日TaskHistory。
+- **验收标准：** 20项ETSR场景全部逐项映射可重复测试；数据库重启后sequence/head/request receipt连续；cross-instance CAS恰好一个winner；commit-after-response-loss可按原request重放；记录/索引/head篡改fail-closed；未授权mTLS身份、namespace或operation在任何state mutation前拒绝；错误Witness key pin/response nonce/receipt signature拒绝；Round138 wrapper通过远程client成功完成bootstrap+issue+Witness CAS；全库Knowledge Quality、CH12资源和strict lint通过。
+- **生产边界：** 本轮验证local SQLite与loopback mTLS，不代表真实独立主机/管理/存储/备份故障域。SQLite只支持单文件的本地锁/CAS语义；禁止假设共享网络文件系统等价于分布式共识。生产部署仍需要独立主机、独立管理员/网络/备份、服务端安全存储、HSM/KMS、WORM、监控、恢复演练和Witness自身更高层回滚根；source signature仍不证明物理UTC正确。
+- **当前状态：** IN_PROGRESS；实现、ETSR测试与CI验收待完成。

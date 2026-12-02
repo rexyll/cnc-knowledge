@@ -1,0 +1,59 @@
+{
+  "entity_id": "KNOW-000078",
+  "entity_type": "knowledge_article",
+  "canonical_name": "TrustedUtcSource序列Witness持久化服务与mTLS远程接口",
+  "english_name": "Durable TrustedUtcSource sequence witness service and mTLS remote API",
+  "aliases": [
+    "Round139-TAI-34",
+    "SQLiteTrustedUtcSourceSequenceCheckpointWitness",
+    "HTTPSTrustedUtcSourceSequenceCheckpointWitness"
+  ],
+  "description": "在Round138 Protocol/Anchored Issuer基础上新增SQLite持久化append-only Witness record chain、BEGIN IMMEDIATE CAS、完整历史/head重验，以及基于mTLS fingerprint/namespace/operation授权和out-of-band pinned Ed25519 nonce-bound receipt的HTTPS远程接口。本轮仅本地SQLite与loopback mTLS合成参考实现，不构成生产独立故障域或anti-rollback认证。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "Trusted Time Remote Witness Service"
+  ],
+  "tags": [
+    "CH17",
+    "Round139-TAI-34",
+    "TrustedUtcSource",
+    "Durable Witness",
+    "SQLite",
+    "mTLS",
+    "Ed25519",
+    "Remote API",
+    "CAS"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-02T23:58:00+08:00",
+  "updated_at": "2026-12-02T23:58:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-sequence-witness-service.md",
+    "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-sequence-witness-service-v1.csv",
+    "implementation": "scripts/spare_parts_provider_grant_floor_witness_trusted_utc_source_sequence_witness_service.py",
+    "test_file": "tests/test_spare_parts_provider_grant_floor_witness_trusted_utc_source_sequence_witness_service.py",
+    "matrix_scenario_count": 20,
+    "dedicated_test_method_count": 37,
+    "planning_status": "IN_PROGRESS",
+    "implementation_status": "IN_PROGRESS",
+    "durable_sqlite_reference": true,
+    "remote_mtls_reference": true,
+    "production_witness": false,
+    "independent_fault_domain": false,
+    "production_anti_rollback": false,
+    "production_validation": false
+  },
+  "notes": "SQLite BEGIN IMMEDIATE实现单数据库writer CAS，不等于跨主机共识。Loopback mTLS测试不证明独立主机、管理员、存储/备份故障域。Witness private key通过启动时注入；receipt public key须由独立渠道pin；Witness自身仍需要更高层回滚根。"
+}

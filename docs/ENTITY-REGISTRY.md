@@ -181,3 +181,6 @@
 
 - KNOW-000077 — TrustedUtcSource序列外部高水位Checkpoint Witness（CH17，Round138-TAI-33；Issuer authenticated checkpoint、独立Witness sequence/CAS、双链前驱绑定和anchored issuer facade；22个Round138专项测试方法通过Knowledge Quality Run 46917820298；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，未部署生产独立Witness）。
 - ASSET-000141 — TrustedUtcSource序列外部Checkpoint Witness验收矩阵v1（CH17；ETSW-001～ETSW-018全部逐项测试映射通过Knowledge Quality Run 46917820298；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，不构成生产anti-rollback证明）。
+
+- KNOW-000078 — TrustedUtcSource序列Witness持久化服务与mTLS远程接口（CH17，Round139-TAI-34；SQLite durable append-only store、BEGIN IMMEDIATE CAS、mTLS namespace/operation authorization、out-of-band Ed25519 receipt pin与remote client；当前实施中，本地合成参考实现）。
+- ASSET-000142 — TrustedUtcSource序列Witness持久化与mTLS远程服务验收矩阵v1（CH17；ETSR-001～ETSR-020共20项计划场景，当前NOT_RUN；不代表生产独立故障域）。

@@ -1,0 +1,59 @@
+{
+  "entity_id": "ASSET-000142",
+  "entity_type": "asset_file",
+  "canonical_name": "TrustedUtcSource序列Witness持久化与mTLS远程服务验收矩阵v1",
+  "english_name": "Durable TrustedUtcSource sequence witness and mTLS remote service conformance matrix v1",
+  "aliases": [
+    "ETSR-001～ETSR-020",
+    "TrustedUtcSource durable witness service matrix",
+    "ASSET-000142"
+  ],
+  "description": "20项Round139 ETSR验收场景，覆盖SQLite WAL/FULL/schema与signer pin、append-only record/request chain、restart和request幂等、BEGIN IMMEDIATE跨实例CAS、commit response loss、mTLS peer fingerprint/namespace/operation授权、nonce-bound Ed25519 receipt与远程Anchored Issuer集成。本地SQLite与loopback TLS合成测试，不构成生产独立故障域认证。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "测试矩阵"
+  ],
+  "tags": [
+    "CH17",
+    "Round139-TAI-34",
+    "ETSR",
+    "TrustedUtcSource",
+    "Durable Witness",
+    "mTLS",
+    "Test Matrix"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-02T23:58:00+08:00",
+  "updated_at": "2026-12-02T23:58:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "file_path": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-sequence-witness-service-v1.csv",
+    "file_name": "provider-grant-floor-witness-trusted-utc-source-sequence-witness-service-v1.csv",
+    "media_type": "data",
+    "mime_type": "text/csv",
+    "license_status": "project_original",
+    "chapter_owner": "CH17",
+    "related_knowledge_id": "KNOW-000078",
+    "generated_on": "2026-12-02",
+    "version": "1.0",
+    "authoring_method": "Project-authored protocol conformance matrix mapped to automated local synthetic tests",
+    "scenario_count": 20,
+    "dedicated_test_method_count": 37,
+    "approval_status": "NOT_PRODUCTION_APPROVED",
+    "execution_status": "NOT_RUN",
+    "synthetic_only": true,
+    "production_validation": false
+  },
+  "notes": "ETSR覆盖本地SQLite持久化与loopback mTLS参考实现；不验证远端独立管理员/备份/存储故障域、生产CA/HSM/KMS/WORM或Witness自身anti-rollback。"
+}

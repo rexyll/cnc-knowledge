@@ -1321,3 +1321,12 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 **最终验收：** [Knowledge Quality Run 46917820298](https://github.com/rexyll/cnc-knowledge/actions/runs/46917820298)，head `83ec967c10e74d7b5627f58fe8fa49c9280117b9`；全库1725 tests / 41 skipped；CH12成功；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。22个Round138专项测试方法覆盖ETSW-001～ETSW-018全部矩阵场景。
 
 **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round139-TAI-34 — Durable SQLite and mTLS Remote TrustedUtcSource Sequence Witness
+
+新增 [TrustedUtcSource序列Witness持久化服务与mTLS远程接口专题](./provider-grant-floor-witness-trusted-utc-source-sequence-witness-service.md) 和 [ETSR-001～ETSR-020计划矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-sequence-witness-service-v1.csv)。Round138的InMemory fake不跨进程持久化；Round139实现SQLite append-only Witness store、BEGIN IMMEDIATE CAS、完整history/head重验、mTLS HTTPS服务端及远程client。mTLS peer fingerprint绑定Witness/namespace/operation，服务端签发nonce-bound Ed25519 receipt，客户端使用out-of-band pin验证。Round138 Anchored Issuer不修改接口即可替换远程client。
+
+**范围限制：** 这是本地SQLite存储与loopback mTLS合成参考实现；没有验证真实独立主机、独立管理员/存储/备份域、生产HSM/KMS、WORM或Witness自身回滚保护。
+
+**状态：** 实施与测试进行中；ETSR矩阵验收待CI。
