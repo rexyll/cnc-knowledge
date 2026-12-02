@@ -2747,3 +2747,28 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **中间失败透明记录：** Run 46898873677暴露mTLS测试导入类名多一个`S`；Run 46900294952在修正类名后暴露fixture缺少`Ed25519PrivateKey` import；Run 46900723332使用了该import提交前的checkout，仍报告同一NameError。已修正类名与import，最终Run 46900821498完整通过；这些失败运行不作为通过证据。
 - **生产与安全边界：** 这是local-only SQLite Issuer、loopback临时CA/leaf mTLS和deterministic TrustedUtcSource合成测试。它不验证真实PTP/GPS/认证NTP的物理正确性、生产CA/HSM/KMS、跨机HA、独立管理/存储/备份故障域或WORM。Issuer数据库/WAL/普通备份共同快照回滚时，本机无法自证sequence未回退；Issuer私钥/来源质量仍需更高层独立可信根。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## 6.23 Round137-TAI-32 — Signed TrustedUtcSource Attestation and Persistent Source Sequence Guard
+
+- **问题与背景：** Round136 Issuer从注入式\`TrustedUtcSource\`取得source ID、quality、trusted UTC与valid-until mapping，并按allowlist/格式检查后由Issuer自身Ed25519 key签名。外层Issuer签名只证明Issuer签署了收到的数据，不能独立证明上游source确实对本次client challenge声明该时间；目前也没有source public-key pin或source sequence anti-replay。
+- **目标：** 将TrustedUtcSource升级为challenge-bound、独立公钥pin保护的Ed25519 source attestation。Issuer必须先验证source签名、source identity、challenge绑定与source sequence，再验证quality/UTC/TTL，最后才分配Issuer sequence和签发外层TrustedTimeEvidence。
+- **基线与分支：** Round136最终HEAD \`0ad5ad0628b9a75eaad4974fbc4ccdaa287b6403\`，见[Knowledge Quality Run 46902174636](https://github.com/rexyll/cnc-knowledge/actions/runs/46902174636)。只在\`main\`操作，不创建分支。
+- **信任与协议：**
+  1. 新增冻结的\`TrustedUtcSourceTrustPin\`，绑定source ID、authority ID、epoch、cluster ID、key ID、trust revision、32-byte Ed25519 public key及fingerprint。Pin由部署/OTR/独立bootstrap渠道显式注入，禁止TOFU，禁止从source response或Issuer DB自动学习。
+  2. 新增\`TrustedUtcSourceChallenge\`，由Issuer为每次新source读取生成fresh request ID与至少256-bit nonce，并绑定原始TrustedTimeChallenge的request ID、nonce、system ID、environment、audience和maximum validity window；source attestation还必须绑定独立source challenge nonce。
+  3. 新增规范source evidence：format、source/authority identity/epoch/cluster/key/trust revision、Issuer request identity、client request ID/nonce、source challenge nonce、system/environment/audience、source sequence、quality level、canonical UTC、valid-until UTC和signature_base64；使用独立domain separator及RFC8785 canonical JSON签名。
+  4. 新增\`verify_trusted_utc_source_attestation\`：严格字段集合、canonical Base64、Ed25519签名、pin identity/revision/fingerprint、source ID、issuer/client challenge request/nonce、scope/audience、canonical UTC、validity window和最大TTL全部匹配后，才返回不可变\`VerifiedTrustedUtcSourceEvidence\`。
+  5. source sequence对本轮单一pinned source必须严格大于已持久化的source sequence floor；允许因其他consumer使用而跳号，但重复/倒退一律拒绝。Source sequence和Issuer自身evidence sequence是两个独立计数域，不得互相替代。
+  6. \`SQLiteTrustedTimeEvidenceIssuer\`将source trust pin固定进issuer config；每个事件保存原始签名source attestation及source sequence。验证成功后，source sequence floor、Issuer sequence、source evidence、外层signed response、event chain和head在同一个BEGIN IMMEDIATE事务中原子提交。
+  7. 精确重放相同client challenge时返回原始Issuer签名response与原始source attestation，不再次消费source或sequence；相同request ID不同challenge、nonce重用、相同/更低source sequence或source attestation跨scope复用均拒绝。
+  8. source outage、pin mismatch、签名无效、challenge mismatch、source sequence重复/回退、quality不合格、UTC非canonical/过期/TTL超限时，必须在Issuer sequence分配和event写入前fail-closed。
+  9. 启动和每次读写都重新验证历史事件中的source pin、source签名、challenge binding、source sequence严格递增、source/Issuer evidence binding、Issuer response签名、event chain与head。
+  10. **兼容与迁移：** Round136 v1数据库的source_evidence没有上游签名，不得静默升级为source-authenticated。新版本必须提升schema version并拒绝直接打开v1数据库；提供显式legacy archive/rebootstrap：历史v1事件只能归档为legacy-unattested，不得伪造补签；新v2数据库需用新的service epoch/trust revision或service identity重新pin，source sequence floor由独立控制面明确初始化。
+  11. mTLS只证明transport peer证书身份；source attestation签名仍由独立source pin验证，两者不能混为同一种信任证明。
+- **实现范围：** 新增\`scripts/spare_parts_provider_grant_floor_witness_trusted_utc_source_attestation.py\`，实现TrustPin、Challenge、Verifier、Verified Evidence与local-only deterministic signed source fixture；升级\`scripts/spare_parts_provider_grant_floor_witness_trusted_time_issuer.py\`使其要求签名source attestation并持久化source sequence floor；新增专项unittest。Round137不实现真实PTP/GPS/认证NTP硬件、HSM/KMS、远端source quorum或生产HA。
+- **专项矩阵：** ASSET-000140 / ETSA-001～ETSA-020，覆盖source trust pin bootstrap/identity、challenge新鲜度、nonce/request/scope/audience绑定、签名与Base64、canonical UTC/quality/TTL、source sequence increase/duplicate/regression/restart、exact client challenge replay、request/nonce reuse、multi-instance CAS、source outage零Issuer副作用、persisted source signature tamper、pin/config drift、v1 legacy DB fail-closed、source→Issuer双层签名绑定及common snapshot rollback盲区。
+- **交付物：** source attestation protocol/Verifier、Round136 Issuer v2 integration、source sequence persistence、专项unittest、\`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-utc-source-attestation-v1.csv\`、专题文档、KNOW-000076/ASSET-000140/REL-000248，并同步CH17 README、资源README、ASSET-INDEX、ENTITY-REGISTRY和当日TaskHistory。
+- **验收标准：** ETSA-001～ETSA-020逐项有可重复测试映射；Issuer不得仅凭plain Mapping推进；无source签名或challenge mismatch不得分配Issuer sequence；source sequence重启后严格防重放；精确replay返回原始Issuer响应；v1旧库不得静默升级；source outage/pin mismatch/签名错误/序列回退时Issuer sequence与event count均不变化；全库Knowledge Quality、CH12数值资源和strict lint通过。
+- **安全与生产边界：** 本地source fixture及软件Ed25519 key只验证协议和持久化行为；签名证明受信key对challenge作出UTC声明，不证明source物理时钟真实。若source key、source clock、Issuer DB及唯一trust pin在同一管理/备份域共同失陷或回滚，仍需更高层独立时间根、硬件monotonic counter、OTR/多方签名和独立管理员恢复。不得宣称生产UTC认证。
+- **状态：** IN_PROGRESS（计划与协议定义阶段；ETSA矩阵全部NOT_RUN）。
