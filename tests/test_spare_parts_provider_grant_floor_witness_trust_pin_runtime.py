@@ -18,6 +18,7 @@ from scripts.spare_parts_provider_grant_floor_witness_external_trust_pin_bundle 
 from scripts.spare_parts_provider_grant_floor_witness_trust_pin_runtime import (
     RuntimeTrustPinSnapshot,
     TrustPinBundleRuntimeConsumer,
+    TrustPinBundleRuntimeOperationContext,
 )
 from scripts.spare_parts_provider_grant_floor_witness_external_floor_authority import (
     RootOfRootsExternalFloorAuthorityTrustPin,
@@ -704,7 +705,7 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
         with self.assertRaisesRegex(TrustPinBundleIntegrityError, "expired"):
             old_context.catch_up_from_root_service(
                 witness_id="witness-guard",
-                namespace_id=NAMESPACE,
+                namespace_id="runtime-namespace",
                 namespace_generation="generation-guard",
                 floor_read_nonce="a" * 64,
                 trusted_now_utc="2026-12-02T11:00:00Z",
