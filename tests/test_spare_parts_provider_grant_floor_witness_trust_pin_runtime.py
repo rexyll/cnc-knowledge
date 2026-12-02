@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import inspect
 import sqlite3
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import FrozenInstanceError
+from unittest.mock import Mock, patch
 
 from scripts.spare_parts_provider_grant_floor_witness_external_trust_pin_bundle import (
     TrustPinBundleConflict,
@@ -113,8 +115,9 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
             context.snapshot.external_floor_authority_pin,
             RootOfRootsExternalFloorAuthorityTrustPin,
         )
-        self.assertIs(context.coordinator.root_pin, context.snapshot.root_of_roots_pin)
-        self.assertIs(context.coordinator.authority_pin, context.snapshot.external_floor_authority_pin)
+        self.assertFalse(hasattr(context, "coordinator"))
+        self.assertFalse(hasattr(context, "root_service"))
+        self.assertFalse(hasattr(context, "authority"))
         self.assertEqual(context.snapshot.bundle_sequence, 1)
         self.assertEqual(context.snapshot.root_of_roots_pin.key_id, "root-key-1")
         self.assertEqual(context.snapshot.external_floor_authority_pin.key_id, "floor-key-1")
@@ -557,6 +560,174 @@ class TrustPinBundleRuntimeConsumerTests(unittest.TestCase):
             final["bundle_sequence"],
         )
         self.assertIn(final_pair, expected_pairs - {("root-key-1", "floor-key-1", 1)})
+
+
+    def test_guarded_context_requires_explicit_trusted_utc_for_all_public_entrypoints(self):
+        self.assertIn("trusted_now_utc", inspect.signature(
+            TrustPinBundleRuntimeOperationContext.advance_from_root_receipt
+        ).parameters)
+        self.assertIn("trusted_now_utc", inspect.signature(
+            TrustPinBundleRuntimeOperationContext.recover_and_advance_from_root_request
+        ).parameters)
+        self.assertIn("trusted_now_utc", inspect.signature(
+            TrustPinBundleRuntimeOperationContext.catch_up_from_root_service
+        ).parameters)
+        for method in (
+            TrustPinBundleRuntimeOperationContext.advance_from_root_receipt,
+            TrustPinBundleRuntimeOperationContext.recover_and_advance_from_root_request,
+            TrustPinBundleRuntimeOperationContext.catch_up_from_root_service,
+        ):
+            parameter = inspect.signature(method).parameters["trusted_now_utc"]
+            self.assertEqual(parameter.default, inspect.Parameter.empty)
+
+    def test_expired_context_blocks_all_three_operations_before_coordinator_side_effects(self):
+        self._installed_bootstrap()
+        coordinator = Mock()
+        with patch(
+            "scripts.spare_parts_provider_grant_floor_witness_trust_pin_runtime."
+            "RootOfRootsExternalFloorAuthorityCoordinator",
+            return_value=coordinator,
+        ):
+            context = self.consumer.build_operation_context(
+                object(), object(), trusted_now_utc=TRUSTED_NOW
+            )
+        expired = "2026-12-02T11:00:00Z"
+        with self.assertRaisesRegex(TrustPinBundleIntegrityError, "expired"):
+            context.advance_from_root_receipt(
+                {"format": "root-receipt"},
+                authority_request_id="guarded-advance",
+                authority_nonce="a" * 64,
+                floor_read_nonce="b" * 64,
+                authority_recovery_nonce="c" * 64,
+                trusted_now_utc=expired,
+            )
+        with self.assertRaisesRegex(TrustPinBundleIntegrityError, "expired"):
+            context.recover_and_advance_from_root_request(
+                witness_id="witness-guard",
+                namespace_id="namespace-guard",
+                namespace_generation="generation-guard",
+                root_request_id="root-request-guard",
+                root_request_digest="d" * 64,
+                root_recovery_nonce="e" * 64,
+                authority_request_id="guarded-recover",
+                authority_nonce="f" * 64,
+                floor_read_nonce="1" * 64,
+                authority_recovery_nonce="2" * 64,
+                trusted_now_utc=expired,
+            )
+        with self.assertRaisesRegex(TrustPinBundleIntegrityError, "expired"):
+            context.catch_up_from_root_service(
+                witness_id="witness-guard",
+                namespace_id="namespace-guard",
+                namespace_generation="generation-guard",
+                floor_read_nonce="3" * 64,
+                trusted_now_utc=expired,
+            )
+        coordinator.advance_from_root_receipt.assert_not_called()
+        coordinator.recover_and_advance_from_root_request.assert_not_called()
+        coordinator.catch_up_from_root_service.assert_not_called()
+
+    def test_valid_guarded_operation_delegates_once_with_the_original_arguments(self):
+        self._installed_bootstrap()
+        coordinator = Mock()
+        expected = object()
+        coordinator.advance_from_root_receipt.return_value = expected
+        with patch(
+            "scripts.spare_parts_provider_grant_floor_witness_trust_pin_runtime."
+            "RootOfRootsExternalFloorAuthorityCoordinator",
+            return_value=coordinator,
+        ):
+            context = self.consumer.build_operation_context(
+                object(), object(), trusted_now_utc=TRUSTED_NOW
+            )
+        receipt = {"format": "root-receipt-v1"}
+        actual = context.advance_from_root_receipt(
+            receipt,
+            authority_request_id="guarded-valid-advance",
+            authority_nonce="4" * 64,
+            floor_read_nonce="5" * 64,
+            authority_recovery_nonce="6" * 64,
+            trusted_now_utc=TRUSTED_NOW,
+        )
+        self.assertIs(actual, expected)
+        coordinator.advance_from_root_receipt.assert_called_once_with(
+            receipt,
+            authority_request_id="guarded-valid-advance",
+            authority_nonce="4" * 64,
+            floor_read_nonce="5" * 64,
+            authority_recovery_nonce="6" * 64,
+            minimum_floor=None,
+        )
+
+    def test_all_guarded_entrypoints_reject_noncanonical_time_before_dispatch(self):
+        self._installed_bootstrap()
+        coordinator = Mock()
+        with patch(
+            "scripts.spare_parts_provider_grant_floor_witness_trust_pin_runtime."
+            "RootOfRootsExternalFloorAuthorityCoordinator",
+            return_value=coordinator,
+        ):
+            context = self.consumer.build_operation_context(
+                object(), object(), trusted_now_utc=TRUSTED_NOW
+            )
+        invalid = "2026-12-01T12:00:00+00:00"
+        with self.assertRaisesRegex(TrustPinBundleIntegrityError, "canonical UTC"):
+            context.advance_from_root_receipt(
+                {"format": "root-receipt-v1"},
+                authority_request_id="guarded-invalid-time",
+                authority_nonce="7" * 64,
+                floor_read_nonce="8" * 64,
+                authority_recovery_nonce="9" * 64,
+                trusted_now_utc=invalid,
+            )
+        coordinator.advance_from_root_receipt.assert_not_called()
+
+    def test_old_context_retains_captured_pair_but_cannot_start_operation_after_rotation_expiry(self):
+        first = self._installed_bootstrap()
+        coordinator = Mock()
+        with patch(
+            "scripts.spare_parts_provider_grant_floor_witness_trust_pin_runtime."
+            "RootOfRootsExternalFloorAuthorityCoordinator",
+            return_value=coordinator,
+        ):
+            old_context = self.consumer.build_operation_context(
+                object(), object(), trusted_now_utc=TRUSTED_NOW
+            )
+        old_digest = old_context.snapshot.snapshot_digest
+        self._rotate_both_service_pins(first)
+        fresh = self.consumer.load_snapshot(trusted_now_utc=TRUSTED_NOW)
+        self.assertEqual(old_context.snapshot.snapshot_digest, old_digest)
+        self.assertEqual(old_context.snapshot.root_of_roots_pin.key_id, "root-key-1")
+        self.assertEqual(old_context.snapshot.external_floor_authority_pin.key_id, "floor-key-1")
+        self.assertEqual(fresh.root_of_roots_pin.key_id, "root-key-2")
+        self.assertEqual(fresh.external_floor_authority_pin.key_id, "floor-key-2")
+        with self.assertRaisesRegex(TrustPinBundleIntegrityError, "expired"):
+            old_context.catch_up_from_root_service(
+                witness_id="witness-guard",
+                namespace_id=NAMESPACE,
+                namespace_generation="generation-guard",
+                floor_read_nonce="a" * 64,
+                trusted_now_utc="2026-12-02T11:00:00Z",
+            )
+        coordinator.catch_up_from_root_service.assert_not_called()
+
+    def test_operation_context_does_not_forward_unknown_coordinator_attributes(self):
+        self._installed_bootstrap()
+        coordinator = Mock()
+        with patch(
+            "scripts.spare_parts_provider_grant_floor_witness_trust_pin_runtime."
+            "RootOfRootsExternalFloorAuthorityCoordinator",
+            return_value=coordinator,
+        ):
+            context = self.consumer.build_operation_context(
+                object(), object(), trusted_now_utc=TRUSTED_NOW
+            )
+        self.assertFalse(hasattr(context, "coordinator"))
+        self.assertFalse(hasattr(context, "get_head"))
+        self.assertFalse(hasattr(context, "initialize_floor"))
+        with self.assertRaises(AttributeError):
+            _ = context.coordinator
+
 
 
 if __name__ == "__main__":
