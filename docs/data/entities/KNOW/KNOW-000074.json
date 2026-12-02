@@ -8,7 +8,7 @@
     "TrustedTimeEvidence",
     "TrustedTimeAuthority"
   ],
-  "description": "为RuntimeTrustPinSnapshot和guarded operation context引入独立预置的Trusted Time Authority pin、nonce/request/scope/audience绑定的Ed25519签名UTC回执、短有效窗与fresh evidence校验；当前为协议设计阶段。",
+  "description": "为RuntimeTrustPinSnapshot和guarded operation context提供独立预置Trusted Time Authority pin、nonce/request/scope/audience绑定的Ed25519签名UTC证据、短有效窗与fresh evidence验证；20项协议测试及Runtime集成测试通过本地合成CI，不构成生产时间源认证。",
   "primary_chapter": "CH17",
   "related_chapters": [
     "CH17"
@@ -32,7 +32,7 @@
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-12-02T00:00:00+08:00",
-  "updated_at": "2026-12-02T00:00:00+08:00",
+  "updated_at": "2026-12-02T21:45:00+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -44,11 +44,24 @@
     "runtime_integration": "scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py",
     "test_file": "tests/test_spare_parts_provider_grant_floor_witness_trusted_time.py",
     "matrix_scenario_count": 20,
-    "planning_status": "IN_PROGRESS",
-    "implementation_status": "NOT_STARTED",
+    "planning_status": "DONE",
+    "implementation_status": "LOCAL_SYNTHETIC_TEST_PASS",
     "synthetic_only": true,
     "production_time_authority": false,
-    "independent_time_root": false
+    "independent_time_root": false,
+    "protocol_test_count": 20,
+    "runtime_context_test_count": 25,
+    "ci_run_id": 46894746608,
+    "ci_head_sha": "630b71ed790e4d8e4de057f6dff9235fcd117895",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46894746608",
+    "ci_status": "completed/success",
+    "repository_test_count": 1646,
+    "repository_test_skipped": 41,
+    "ch12_resource_job": "completed/success",
+    "knowledge_quality": "PASS_0_ERRORS_5_WARNINGS",
+    "strict_knowledge_lint": "PASS_0_ERRORS",
+    "ch17_offline_simulated": 30,
+    "ch17_offline_failed": 0
   },
-  "notes": "签名回执证明受信time authority对本次challenge声明了某一时间，不证明authority物理时钟真实正确。权威及其私钥、唯一trust pin和序号存储共同失陷/回滚仍需要更高层独立时间根；本地synthetic provider不等于生产可信时间源。"
+  "notes": "本条目描述项目本地合成参考协议与client verifier。20项ETTA协议场景和25项Runtime Context方法通过Knowledge Quality Run 46894746608。签名证明受信key对本次challenge作出时间声明，不证明物理时钟真实正确；sequence high-water仅在verifier实例内维护，不构成持久化防回滚。生产仍需独立时间源、硬件保护密钥、独立网络/管理/备份域和更高层out-of-band time root。"
 }
