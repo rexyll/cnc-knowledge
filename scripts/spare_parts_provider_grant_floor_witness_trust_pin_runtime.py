@@ -11,7 +11,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Mapping
 
@@ -210,13 +210,99 @@ class RuntimeTrustPinSnapshot:
 
 @dataclass(frozen=True)
 class TrustPinBundleRuntimeOperationContext:
-    """One top-level operation bound to the exact two-pin snapshot it started with."""
+    """Expiry-guarded facade for top-level Root/Authority coordination operations.
+
+    The raw coordinator is intentionally private. Every public operation requires
+    a fresh caller-supplied trusted UTC and checks this captured snapshot before
+    dispatch. Once an operation starts, it retains this immutable pin pair for
+    the duration of that one coordinator call.
+    """
 
     snapshot: RuntimeTrustPinSnapshot
-    coordinator: RootOfRootsExternalFloorAuthorityCoordinator
+    _coordinator: RootOfRootsExternalFloorAuthorityCoordinator = field(
+        repr=False, compare=False
+    )
 
     def assert_usable(self, *, trusted_now_utc: str) -> None:
         self.snapshot.assert_usable(trusted_now_utc=trusted_now_utc)
+
+    def advance_from_root_receipt(
+        self,
+        root_receipt: Mapping[str, Any],
+        *,
+        authority_request_id: str,
+        authority_nonce: str,
+        floor_read_nonce: str,
+        authority_recovery_nonce: str,
+        trusted_now_utc: str,
+        minimum_floor=None,
+    ):
+        """Advance the external floor after an expiry check at operation start."""
+        self.assert_usable(trusted_now_utc=trusted_now_utc)
+        return self._coordinator.advance_from_root_receipt(
+            root_receipt,
+            authority_request_id=authority_request_id,
+            authority_nonce=authority_nonce,
+            floor_read_nonce=floor_read_nonce,
+            authority_recovery_nonce=authority_recovery_nonce,
+            minimum_floor=minimum_floor,
+        )
+
+    def recover_and_advance_from_root_request(
+        self,
+        *,
+        witness_id: str,
+        namespace_id: str,
+        namespace_generation: str,
+        root_request_id: str,
+        root_request_digest: str,
+        root_recovery_nonce: str,
+        authority_request_id: str,
+        authority_nonce: str,
+        floor_read_nonce: str,
+        authority_recovery_nonce: str,
+        trusted_now_utc: str,
+        minimum_floor=None,
+    ):
+        """Recover a committed Root request only after the captured snapshot is usable."""
+        self.assert_usable(trusted_now_utc=trusted_now_utc)
+        return self._coordinator.recover_and_advance_from_root_request(
+            witness_id=witness_id,
+            namespace_id=namespace_id,
+            namespace_generation=namespace_generation,
+            root_request_id=root_request_id,
+            root_request_digest=root_request_digest,
+            root_recovery_nonce=root_recovery_nonce,
+            authority_request_id=authority_request_id,
+            authority_nonce=authority_nonce,
+            floor_read_nonce=floor_read_nonce,
+            authority_recovery_nonce=authority_recovery_nonce,
+            minimum_floor=minimum_floor,
+        )
+
+    def catch_up_from_root_service(
+        self,
+        *,
+        witness_id: str,
+        namespace_id: str,
+        namespace_generation: str,
+        floor_read_nonce: str,
+        trusted_now_utc: str,
+        minimum_floor=None,
+        authority_request_id_prefix: str = "root-floor-catchup",
+        max_records: int = 256,
+    ):
+        """Catch up historical records only after the expiry guard succeeds."""
+        self.assert_usable(trusted_now_utc=trusted_now_utc)
+        return self._coordinator.catch_up_from_root_service(
+            witness_id=witness_id,
+            namespace_id=namespace_id,
+            namespace_generation=namespace_generation,
+            floor_read_nonce=floor_read_nonce,
+            minimum_floor=minimum_floor,
+            authority_request_id_prefix=authority_request_id_prefix,
+            max_records=max_records,
+        )
 
 
 class TrustPinBundleRuntimeConsumer:
@@ -337,7 +423,7 @@ class TrustPinBundleRuntimeConsumer:
             root_of_roots_pin=snapshot.root_of_roots_pin,
             authority_pin=snapshot.external_floor_authority_pin,
         )
-        return TrustPinBundleRuntimeOperationContext(snapshot, coordinator)
+        return TrustPinBundleRuntimeOperationContext(snapshot=snapshot, _coordinator=coordinator)
 
 
 __all__ = [
