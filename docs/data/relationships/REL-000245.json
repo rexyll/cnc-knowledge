@@ -7,7 +7,7 @@
     "asset_role": "round134_runtime_operation_expiry_guard_conformance_matrix",
     "article_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-runtime-guard.md",
     "version": "1.0",
-    "scope": "18项计划中的local-only runtime context guard场景；当前NOT_RUN"
+    "scope": "18项ETRG runtime operation expiry guard本地合成场景；逐项测试映射通过Knowledge Quality Run 46888013779；Python API guard不是生产隔离/PKI认证"
   },
   "source_ids": [],
   "verification_status": "verified",
@@ -16,5 +16,5 @@
   "valid_to": null,
   "created_at": "2026-12-02T00:00:00+08:00",
   "updated_at": "2026-12-02T00:00:00+08:00",
-  "notes": "项目原创Round134 runtime operation expiry guard设计与ETRG验收矩阵关联。"
+  "notes": "项目原创Round134 guarded operation facade设计与ETRG-001～ETRG-018验收矩阵关联。18项场景均有自动化测试映射并通过本地合成CI；不证明恶意代码隔离或生产PKI。"
 }
