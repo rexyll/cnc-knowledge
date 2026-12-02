@@ -8,7 +8,7 @@
     "Runtime operation guard matrix",
     "ASSET-000137"
   ],
-  "description": "18项计划中的本地合成验收场景，覆盖raw coordinator隐藏、显式trusted UTC、advance/recover/catch-up三入口过期前置拒绝、无系统时钟fallback、零副作用、snapshot captured pair固定和rotation后新context刷新。",
+  "description": "18项项目原创本地合成验收场景，全部映射到具体自动化测试并通过Knowledge Quality CI；覆盖raw coordinator隐藏、advance/recover/catch-up显式trusted UTC、过期/非法时间前置拒绝、零Root/Authority副作用、captured pair及rotation生命周期。",
   "primary_chapter": "CH17",
   "related_chapters": [
     "CH17"
@@ -48,12 +48,23 @@
     "version": "1.0",
     "authoring_method": "Project-authored runtime lifecycle conformance planning",
     "scenario_count": 18,
-    "approval_status": "PROPOSED_NOT_APPROVED",
-    "execution_status": "NOT_RUN",
+    "approval_status": "NOT_PRODUCTION_APPROVED",
+    "execution_status": "LOCAL_SYNTHETIC_TEST_PASS",
     "synthetic_only": true,
     "production_validation": false,
     "sha256": null,
-    "file_size": null
+    "file_size": null,
+    "ci_run_id": 46888013779,
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/46888013779",
+    "ci_head_sha": "8f6ec3a04c3568f31b6dc46ac49574d8c9c9fe6b",
+    "ci_status": "completed/success",
+    "repository_test_count": 1625,
+    "repository_test_skipped": 41,
+    "ch12_resource_job": "completed/success",
+    "ch17_offline_simulated": 30,
+    "ch17_offline_failed": 0,
+    "strict_knowledge_lint": "PASS_0_ERRORS",
+    "knowledge_quality": "PASS_0_ERRORS_5_WARNINGS"
   },
-  "notes": "Round134计划阶段矩阵；18项场景当前NOT_RUN，不能作为实现或测试通过证据。"
+  "notes": "ETRG-001～ETRG-018全部逐项测试映射并通过本地合成CI。矩阵结果不是恶意代码防护、安全隔离或生产PKI认证；Python私有属性不是硬件边界，可信UTC仍需独立来源。"
 }
