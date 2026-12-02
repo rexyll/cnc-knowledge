@@ -23,3 +23,16 @@
 - **资源：** 新增专题`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-runtime-guard.md`、ETRG-001～ETRG-018矩阵`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-runtime-guard-v1.csv`、KNOW-000073、ASSET-000137与REL-000245；更新CH17 README、资源README/ASSET-INDEX和ENTITY-REGISTRY。
 - **生产边界：** Python私有字段不是防恶意代码或进程内存篡改的安全边界；调用方必须注入独立trusted UTC。ETRG场景当前全部NOT_RUN。
 - **状态：** IN_PROGRESS；下一步实现guarded facade并补齐18项测试。
+
+
+## Round134-TAI-29 — Expiry-Enforced Runtime Operation Context实施与本地合成验收完成
+
+- **实现模块：** 更新\`scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py\`。OperationContext不再公开raw \`coordinator\`；内部引用仅保存在私有\`_coordinator\`字段。新增guarded \`advance_from_root_receipt\`、\`recover_and_advance_from_root_request\`、\`catch_up_from_root_service\`三个公共入口。
+- **强制时间门禁：** 三个入口的\`trusted_now_utc\`均为required keyword-only参数；每次调用在内部coordinator dispatch前执行captured snapshot的not-before/expiry校验。未提供时间不能调用、非canonical UTC拒绝、到期context无法开启新操作；不读取系统墙上时钟或旧snapshot装载时间作为fallback。
+- **单次操作语义：** 一次顶层操作使用启动时captured immutable双service pin pair。bundle rotation不会在操作中途单侧hot-swap；后续新顶层操作必须重新建立RuntimeOperationContext。
+- **专项测试：** \`tests/test_spare_parts_provider_grant_floor_witness_trust_pin_runtime.py\`共24项独立测试方法，其中Round134新增6项。覆盖raw coordinator/任意属性不暴露、三入口显式trusted UTC、三入口过期零副作用、有效时间委派一次且参数不变、非canonical时间拒绝、旧context跨bundle rotation保持原pair但不得在过期后开始新操作。
+- **验收矩阵：** ASSET-000137 / \`resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-runtime-guard-v1.csv\`；ETRG-001～ETRG-018全部逐项绑定测试方法，18/18状态LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **最终代码CI：** [Knowledge Quality Run 46888013779](https://github.com/rexyll/cnc-knowledge/actions/runs/46888013779)，head \`8f6ec3a04c3568f31b6dc46ac49574d8c9c9fe6b\`；两个必需Job均completed/success；全库1625 tests / 41 skipped；CH12 numerical resource job success；knowledge structure/data quality 0 errors / 5 warnings；strict knowledge lint 0 errors；CH17 offline simulation 30/30、failed=0、external_connections=NO、writes=NO。
+- **中间失败透明记录：** 首次新API测试出现两个fixture NameError（缺少OperationContext测试导入、未定义NAMESPACE fixture）；修正后Run 46888013779通过。早期仅包含实现、尚未同步旧测试的run也失败于旧测试访问已删除的公开coordinator属性，不作为通过证据。
+- **生产与安全边界：** Python私有字段/guarded facade只约束正常应用API路径，不是防御恶意Python、反射/调试器或进程内存篡改的隔离机制。trusted UTC仍需由调用方从独立可信时间源提供；未部署生产时间权威、PKI/HSM/KMS、独立OTR管理员/硬件/备份故障域。此轮不构成生产PKI或独立防回滚认证。
+- **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
