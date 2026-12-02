@@ -1043,3 +1043,11 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-runtime-guard.md`；计划见CH17 TaskPlan 6.20。
 - **状态：** PROPOSED_NOT_APPROVED / NOT_RUN；尚未实现Round134 guarded facade。
 - **边界：** Python私有属性不是恶意代码隔离；生产仍需独立可信时间源、OTR bootstrap root和部署级授权/审计。
+
+
+## ASSET-000137 — TrustPinBundle运行时operation context有效期门禁矩阵（2026-12-02）
+
+- `provider-grant-floor-witness-trust-runtime-guard-v1.csv`：18项项目原创验收场景，覆盖raw coordinator不暴露、advance/recover/catch-up三入口trusted UTC、过期拒绝、零Root/Authority副作用和captured pair生命周期。
+- 配套专题：`docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-trust-runtime-guard.md`；实现：`scripts/spare_parts_provider_grant_floor_witness_trust_pin_runtime.py`；测试：`tests/test_spare_parts_provider_grant_floor_witness_trust_pin_runtime.py`（24项独立测试方法）。
+- **最终验收：** [Knowledge Quality Run 46888013779](https://github.com/rexyll/cnc-knowledge/actions/runs/46888013779)，head `8f6ec3a04c3568f31b6dc46ac49574d8c9c9fe6b`；全库1625 tests / 41 skipped；CH12 success；质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。ETRG-001～ETRG-018逐项测试映射通过，状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+- **安全边界：** Python私有属性不是恶意代码/进程内存隔离；trusted UTC必须由调用方从独立可信时间源提供。
