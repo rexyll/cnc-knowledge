@@ -1283,3 +1283,12 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 **最终验收：** [Knowledge Quality Run 46888013779](https://github.com/rexyll/cnc-knowledge/actions/runs/46888013779)，head `8f6ec3a04c3568f31b6dc46ac49574d8c9c9fe6b`；两个必需Job success；全库1625 tests / 41 skipped；CH12 job success；知识结构/数据质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。ETRG-001～ETRG-018全部逐项测试映射通过，状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
 
 **边界：** 这是Python正常API路径的误用防护，不是恶意Python代码/调试器隔离；trusted UTC仍须由独立可信时间源提供。
+
+
+## Round135-TAI-30 — Challenge-Bound Signed Trusted Time Evidence
+
+新增 [Trusted Time Evidence专题](./provider-grant-floor-witness-trusted-time-evidence.md) 与 [ETTA-001～ETTA-020验收矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-trusted-time-evidence-v1.csv)。实现模块`scripts/spare_parts_provider_grant_floor_witness_trusted_time.py`提供独立预置time authority pin、fresh challenge、Ed25519证据验证和`TrustedTimeEvidenceClient`；更新Runtime consumer与三个guarded operation入口，只消费本次fresh签名时间证据，不接受raw UTC，不回退host wall clock。
+
+**最终验收：** [Knowledge Quality Run 46894746608](https://github.com/rexyll/cnc-knowledge/actions/runs/46894746608)，head `630b71ed790e4d8e4de057f6dff9235fcd117895`；两个必需Job success；全库1646 tests / 41 skipped；CH12 numerical resource job success；知识结构/数据质量0 errors / 5 warnings；strict knowledge lint 0 errors；CH17离线30/30。ETTA-001～ETTA-020全部逐项测试映射通过，状态`DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`。
+
+**限制：** local-only client/protocol测试不证明真实time authority物理时钟正确。Sequence high-water仅为verifier实例内状态；生产仍需独立时间源、硬件保护密钥、独立故障域和更高层out-of-band time root。
