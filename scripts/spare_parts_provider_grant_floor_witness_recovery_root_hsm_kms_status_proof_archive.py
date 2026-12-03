@@ -595,19 +595,26 @@ class StatusProofArchiveWriter:
         else:
             if not isinstance(previous_head, StatusProofArchiveHead):
                 raise StatusProofArchiveIntegrityError("ARCHIVE_PREVIOUS_HEAD_INVALID")
-            previous_envelope = self.store.read(previous_head.object_sha256)
-            if hashlib.sha256(previous_envelope).hexdigest() != previous_head.object_sha256:
-                raise StatusProofArchiveIntegrityError("ARCHIVE_PREVIOUS_OBJECT_DIGEST_MISMATCH")
-            try:
-                previous = json.loads(previous_envelope.decode("utf-8"))
-            except (UnicodeError, json.JSONDecodeError) as exc:
-                raise StatusProofArchiveIntegrityError("ARCHIVE_PREVIOUS_ENVELOPE_INVALID") from exc
-            if (
-                not isinstance(previous, dict)
-                or previous.get("manifest_digest") != previous_head.manifest_digest
-                or previous.get("body", {}).get("generation") != previous_head.generation
-            ):
-                raise StatusProofArchiveIntegrityError("ARCHIVE_PREVIOUS_HEAD_MISMATCH")
+            previous_verifier = StatusProofArchiveVerifier(
+                self.store,
+                archive_signer_id=self.archive_signer_id,
+                archive_signer_public_key=self.archive_public_key,
+                trust_anchor=self.trust_anchor,
+                additional_forbidden_public_keys=self.additional_forbidden_public_keys[1:],
+            )
+            previous_report, previous_records = previous_verifier.verify_chain(
+                previous_head,
+                expected_provider_id=scope["provider_id"],
+                expected_provider_account_id=scope["provider_account_id"],
+                expected_authority_id=scope["authority_id"],
+                expected_lookup_contract_id=scope["lookup_contract_id"],
+            )
+            if previous_report.generation != previous_head.generation:
+                raise StatusProofArchiveIntegrityError("ARCHIVE_PREVIOUS_HEAD_GENERATION_MISMATCH")
+            existing_proof_ids = {item["proof_id"] for item in previous_records}
+            existing_nonces = {item["request_nonce"] for item in previous_records}
+            if existing_proof_ids.intersection(seen_proof_ids) or existing_nonces.intersection(seen_nonces):
+                raise StatusProofArchiveConflictError("ARCHIVE_CHAIN_DUPLICATE_PROOF_OR_NONCE")
             generation = previous_head.generation + 1
             previous_digest = previous_head.manifest_digest
             previous_object_sha256 = previous_head.object_sha256
