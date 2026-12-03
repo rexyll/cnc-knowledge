@@ -1,0 +1,20 @@
+{
+  "relation_id": "REL-000267",
+  "subject_id": "KNOW-000089",
+  "predicate": "DERIVED_FROM",
+  "object_id": "KNOW-000088",
+  "qualifiers": {
+    "article_path": "docs/17-operation-maintenance-and-repair/provider-status-authority-lifecycle-and-nonce-ledger-coordinator-integration.md",
+    "article_version": "1.0",
+    "reference_role": "integrates_round148_d3a_status_authority_pinset_lifecycle_and_nonce_ledger_primitives_into_round147_adapter_operation_journal_and_coordinator",
+    "relationship_scope": "Round148 Phase D3B adds dynamic status key verification against refreshed pinset/checkpoint, operation journal schema v4 proof lifecycle metadata and coordinator nonce reservation/dispatch/verified ordering; local-only with no production multi-node service"
+  },
+  "source_ids": [],
+  "verification_status": "in_review",
+  "confidence": "medium",
+  "valid_from": null,
+  "valid_to": null,
+  "created_at": "2026-12-03T17:45:00+08:00",
+  "updated_at": "2026-12-03T17:45:00+08:00",
+  "notes": "表示D3B在D3A基础组件上的本地端到端集成，不表示跨故障域checkpoint或全局nonce replay service已部署。"
+}
