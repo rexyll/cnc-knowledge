@@ -1,0 +1,15 @@
+case_id,requirement,expected_result,test_method,status
+BFB-001,Only persistent file-backed SQLite database is accepted,reject,test_in_memory_database_is_not_accepted_as_durable_reference,implemented
+BFB-002,Genesis initialization commits a complete six-field floor,accept,test_initialize_is_expected_absent_and_persists_six_field_floor,implemented
+BFB-003,Exact canonical request replay returns original receipt,accept,test_exact_request_replay_returns_byte_equivalent_receipt_without_new_record,implemented
+BFB-004,Request ID reuse with changed request bytes is rejected,reject,test_request_id_reuse_with_changed_nonce_is_rejected,implemented
+BFB-005,Stale expected floor causes no partial writes,reject,test_stale_expected_floor_cannot_advance_or_create_partial_rows,implemented
+BFB-006,Advance requires initialized floor and increments sequence/generation,accept,test_advance_requires_current_floor_and_increments_sequence,implemented
+BFB-007,Restart revalidates source receipts record chain journal and head,accept,test_restart_revalidates_configuration_records_receipts_and_journal,implemented
+BFB-008,Authority epoch or trust pin change fails closed,reject,test_authority_or_membership_pin_change_fails_closed_on_restart,implemented
+BFB-009,Record and journal tables reject update/delete,reject,test_append_only_record_trigger_rejects_update_and_delete,implemented
+BFB-010,Record digest tampering is detected on restart,reject,test_restart_detects_record_tampering_even_if_trigger_is_removed,implemented
+BFB-011,Concurrent expected-absent initializers have one CAS winner,one_commit_one_conflict,test_concurrent_expected_absent_initializers_have_single_cas_winner,implemented
+BFB-012,Authority signing key must match out-of-band trust pin,reject,test_authority_signing_key_must_match_out_of_band_pin,implemented
+BFB-013,Archive membership digest must match configured trust pin,reject,test_membership_digest_mismatch_is_rejected_before_database_use,implemented
+BFB-014,Rejected source proof leaves no persisted mutation,reject,test_failed_source_verification_leaves_no_mutation,implemented

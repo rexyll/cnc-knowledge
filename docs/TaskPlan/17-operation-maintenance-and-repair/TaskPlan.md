@@ -3069,3 +3069,13 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - receipt绑定Authority trust revision、request digest/nonce、完整current/previous floor、source Root receipt digest与source record digest。
 - 测试：tests/test_spare_parts_provider_status_proof_archive_external_floor.py，9项schema、scope pin、JCS digest、nonce replay及signature tamper场景；矩阵ASSET-000158 / BFA-001～BFA-009。
 - **边界：** 本切片不含SQLite持久化/CAS/read API/catch-up；尚待CI验证。不是生产远端floor服务或anti-rollback部署。
+
+## Round148-TAI-43 Phase D3D-B3-B — Archive External Floor SQLite持久化参考服务
+
+- 新增 scripts/spare_parts_provider_status_proof_archive_external_floor_sqlite.py：SQLite单Authority持久化适配器；文件型数据库、WAL、synchronous=FULL、busy_timeout、BEGIN IMMEDIATE。
+- 初始化：仅接受expected genesis floor；同一事务内校验配置pin、读取并验证现有记录链、执行Root typed receipt验证、签发Floor Authority Ed25519 receipt、写入floor record/request/journal/head。
+- CAS：expected_floor六字段必须与当前floor完全一致；external_sequence/archive_generation逐代+1；stale expected floor拒绝。
+- 持久化：append-only floor record、request idempotency table、hash-linked journal；exact request replay返回原receipt；同request_id不同canonical request拒绝。
+- 重启：重新验证Authority/Root/membership配置pin、每条request canonical bytes及digest、Root typed source receipt、Floor receipt签名与source digest、record digest chain、journal hash chain及head projection。
+- 测试：tests/test_spare_parts_provider_status_proof_archive_external_floor_sqlite.py，14项专项测试；矩阵ASSET-000159 / BFB-001～BFB-014。
+- 边界：仅单机SQLite reference；rollback_resistant=false、cross_node_supported=false。GetFloor/GetRequest/GetRecord、unknown-outcome recovery、逐代catch-up和minimum floor比较留给B3-C；本轮CI待验收。

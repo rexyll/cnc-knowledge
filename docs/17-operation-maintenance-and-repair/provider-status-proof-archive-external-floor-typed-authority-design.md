@@ -1,6 +1,6 @@
 # Provider Status Proof Archive — Archive External Floor typed Authority设计
 
-> 状态：D3D-B3-A IMPLEMENTED / CI PENDING；B3-B～B3-E NOT IMPLEMENTED  
+> 状态：D3D-B3-A LOCAL SYNTHETIC TEST PASS（Run 47134917897）；D3D-B3-B IMPLEMENTED / CI PENDING；B3-C～B3-E NOT IMPLEMENTED  
 > 目标：为D3D-B2 Root-of-Roots typed record v2增加archive专用外部单调floor；不得复用RootOfRootsExternalFloor四字段模型。
 
 ## 1. 背景与类型隔离
@@ -82,3 +82,9 @@ Root-of-Roots typed service领先于Archive External Floor时，Authority/Coordi
 - scripts/spare_parts_provider_status_proof_archive_external_floor.py：六字段floor、Authority trust pin、membership digest、request/receipt canonicalization、独立Ed25519签名域及Root typed receipt adapter。
 - tests/test_spare_parts_provider_status_proof_archive_external_floor.py：9项schema、floor类型隔离、membership epoch、nonce replay和签名篡改测试；矩阵ASSET-000158 / BFA-001～BFA-009。
 - 当前仅协议/schema/receipt verifier切片。SQLite事务CAS、append-only journal、只读恢复接口、catch-up和rollback测试未实现；不能声称外部floor已持久化或生产可用。
+
+## 10. B3-B SQLite持久化参考服务
+
+实现文件 `scripts/spare_parts_provider_status_proof_archive_external_floor_sqlite.py`。单Authority文件型SQLite WAL，使用synchronous=FULL和BEGIN IMMEDIATE。expected-genesis初始化与六字段CAS在同一事务中完成，事务写入floor record、exact request/idempotency result、hash-linked append-only journal及head projection。exact request replay返回原签名receipt；request ID重用但digest变化、stale expected floor、scope/pin不匹配均fail-closed。重启逐条重验Root typed source receipt、Floor Authority签名receipt、request digest、record digest chain、journal chain和head。14项专项测试映射ASSET-000159 / BFB-001～BFB-014。
+
+**严格边界：** 仅单机SQLite reference；`rollback_resistant=false`、`cross_node_supported=false`。数据库、WAL、卷快照及备份仍属于同一回滚故障域。B3-C的GetFloor/GetRequest/GetRecord、unknown-outcome恢复、逐代catch-up及域外minimum floor比较尚未实现。CI通过不等于生产部署验证。

@@ -278,3 +278,11 @@
 - **请求/回执：** request绑定operation、Authority/archive/provider scope、namespace、request ID、nonce、完整expected floor和source typed receipt；signed receipt绑定trust revision、request digest/nonce、current/previous floor及source receipt/record digest。
 - **测试/资源：** tests/test_spare_parts_provider_status_proof_archive_external_floor.py，9项专项测试；ASSET-000158 / BFA-001～BFA-009。
 - **状态：** B3-A实现已提交，CI待验收；本切片不含SQLite CAS、GetFloor/GetRequest/GetRecord、catch-up或生产anti-rollback能力。
+
+## Round148-TAI-43 Phase D3D-B3-B — Archive External Floor SQLite持久化参考服务
+
+- **实现：** scripts/spare_parts_provider_status_proof_archive_external_floor_sqlite.py，文件型SQLite WAL、synchronous=FULL、BEGIN IMMEDIATE、配置trust/membership pin、expected-genesis初始化、六字段CAS、append-only record/request/journal及head projection。
+- **幂等：** exact canonical request replay返回原始签名receipt；相同request ID但请求digest不同则拒绝；stale expected floor不产生部分记录。
+- **恢复验证：** 重启重新验证配置pin、canonical request、Root typed source receipt、Floor Authority签名receipt、source receipt/record digest、record hash chain、journal hash chain和head projection。
+- **测试/资源：** tests/test_spare_parts_provider_status_proof_archive_external_floor_sqlite.py，14项专项测试；ASSET-000159 / BFB-001～BFB-014。
+- **状态：** B3-B实现已提交，CI待验收；本地SQLite reference，rollback_resistant=false、cross_node_supported=false。B3-C只读恢复/catch-up/minimum floor未实现。

@@ -1268,4 +1268,8 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 ## Round148-TAI-43 Phase D3D-B3-A — Archive External Floor typed schema与receipt verifier
 
-新增 [B3-A参考实现说明](./provider-status-proof-archive-external-floor-typed-authority-reference.md) 与 [BFA-001～BFA-009验收矩阵](./provider-status-proof-archive-external-floor-typed-authority-v1.csv)。实现独立六字段floor、Authority trust pin、archive membership digest、JCS request/receipt及独立Ed25519签名域；Root receipt adapter仅接受Archive Head typed v2 COMMITTED receipt，并校验Provider/archive/namespace/membership scope和四类前驱。9项专项测试覆盖schema、类型隔离、membership epoch、nonce replay及签名篡改。当前B3-A待CI验收；SQLite持久化/CAS、恢复读取、逐代catch-up仍未实现，不构成生产anti-rollback服务。
+新增 [B3-A参考实现说明](./provider-status-proof-archive-external-floor-typed-authority-reference.md) 与 [BFA-001～BFA-009验收矩阵](./provider-status-proof-archive-external-floor-typed-authority-v1.csv)。实现独立六字段floor、Authority trust pin、archive membership digest、JCS request/receipt及独立Ed25519签名域；Root receipt adapter仅接受Archive Head typed v2 COMMITTED receipt，并校验Provider/archive/namespace/membership scope和四类前驱。9项专项测试覆盖schema、类型隔离、membership epoch、nonce replay及签名篡改。B3-A已通过Knowledge Quality Run 47134917897；SQLite持久化/CAS由B3-B实现，恢复读取、逐代catch-up仍未实现，不构成生产anti-rollback服务。
+
+## Round148-TAI-43 Phase D3D-B3-B — SQLite External Floor持久化参考服务
+
+新增 `scripts/spare_parts_provider_status_proof_archive_external_floor_sqlite.py`，提供单Authority文件型SQLite WAL参考服务。事务使用BEGIN IMMEDIATE + synchronous=FULL，包含配置pin检查、expected-genesis/六字段CAS、Root typed source receipt复验、Floor签名回执、append-only record/request/journal及head projection。相同request ID与canonical request返回原回执；请求内容变化则拒绝。重启时逐条重新验证请求、Root typed source、Authority签名receipt、record链、journal链及head。14项测试见 `tests/test_spare_parts_provider_status_proof_archive_external_floor_sqlite.py` 和 BFB-001～BFB-014矩阵。**限制：** 单机SQLite参考，rollback_resistant=false、cross_node_supported=false；读接口/unknown-outcome/catch-up/minimum floor尚未实现。
