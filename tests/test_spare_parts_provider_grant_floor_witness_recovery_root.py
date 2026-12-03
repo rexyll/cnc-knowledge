@@ -38,6 +38,7 @@ from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_sign
     HsmKmsProviderSignatureError,
     HsmKmsProviderUnavailable,
     NonExportableEd25519HsmKmsSigningAdapter,
+    ProviderOperationLookupContractPin,
     ProviderKeyMetadata,
     ProviderOperationStatus,
     ProviderSignature,
@@ -155,24 +156,54 @@ class _SyntheticRootHsmProvider:
             raise HsmKmsProviderOutcomeUnknown("synthetic response lost after provider commit")
         return result
 
-    def get_operation_status(self, key_ref, *, operation_id):
+    def status_response(
+        self,
+        operation_id,
+        message_sha256,
+        status,
+        *,
+        result=None,
+        failure_code=None,
+        not_found_is_final=False,
+        **overrides,
+    ):
+        values = {
+            "operation_id": operation_id,
+            "status": status,
+            "provider_id": self.metadata.provider_id,
+            "provider_account_id": self.metadata.provider_account_id,
+            "lookup_contract_id": self.lookup_contract_id,
+            "key_id": self.metadata.key_id,
+            "key_version": self.metadata.key_version,
+            "key_epoch": self.metadata.key_epoch,
+            "message_sha256": message_sha256,
+            "result": result,
+            "failure_code": failure_code,
+            "not_found_is_final": not_found_is_final,
+        }
+        values.update(overrides)
+        return ProviderOperationStatus(**values)
+
+    def get_operation_status(self, key_ref, *, operation_id, message_sha256):
         if self.operation_status_override is not None:
             return self.operation_status_override
         result = self.operation_results.get(operation_id)
         if result is None:
-            return ProviderOperationStatus(
-                operation_id=operation_id,
-                status="NOT_FOUND",
-                not_found_is_final=True,
+            return self.status_response(
+                operation_id,
+                message_sha256,
+                "NOT_FOUND",
+                not_found_is_final=self.terminal_not_found,
             )
-        return ProviderOperationStatus(
-            operation_id=operation_id,
-            status="SUCCEEDED",
+        return self.status_response(
+            operation_id,
+            message_sha256,
+            "SUCCEEDED",
             result=result,
         )
 
 
-def _root_hsm_adapter(journal_path):
+def _root_hsm_adapter(journal_path, lookup_contract_pin=None):
     signing_private = _key("round144 synthetic online root HSM key")
     authority_private = _key("round144 synthetic attestation authority")
     raw_public = signing_private.public_key().public_bytes(
@@ -231,7 +262,19 @@ def _root_hsm_adapter(journal_path):
         protection_class=pin.protection_class,
         attestation_envelope=envelope,
     )
+    contract_pin = lookup_contract_pin or ProviderOperationLookupContractPin(
+        provider_id=pin.provider_id,
+        provider_account_id=pin.provider_account_id,
+        contract_id="round146-synthetic-operation-lookup-v1",
+        idempotency_model="PERSISTENT_BY_OPERATION_ID",
+        consistency_model="LINEARIZABLE",
+        terminal_not_found=True,
+        idempotency_retention_seconds=604_800,
+        operation_status_retention_seconds=604_800,
+    )
     provider = _SyntheticRootHsmProvider(signing_private, metadata)
+    provider.lookup_contract_id = contract_pin.contract_id
+    provider.terminal_not_found = contract_pin.terminal_not_found
     adapter = NonExportableEd25519HsmKmsSigningAdapter(
         provider=provider,
         key_ref="kms://round145/root/signing-key/1",
@@ -240,6 +283,7 @@ def _root_hsm_adapter(journal_path):
         attestation_verifier=Ed25519SigningKeyAttestationVerifier(
             max_validity_seconds=86_400
         ),
+        operation_lookup_contract_pin=contract_pin,
     )
     journal = HsmKmsSigningOperationJournal(
         journal_path,
@@ -248,6 +292,7 @@ def _root_hsm_adapter(journal_path):
         key_version=pin.key_version,
         key_epoch=pin.key_epoch,
         public_key=pin.public_key,
+        operation_lookup_contract_id=contract_pin.contract_id,
     )
     signer = DurableHsmKmsSigningCoordinator(
         adapter=adapter,
@@ -502,8 +547,8 @@ class WitnessRecoveryRootTests(unittest.TestCase):
         journal.prepare(operation_id, "record", message)
         self.assertTrue(journal.claim_dispatch(operation_id))
         journal.mark_unknown(operation_id, "synthetic restart")
-        provider.operation_status_override = ProviderOperationStatus(
-            operation_id=operation_id, status="PENDING"
+        provider.operation_status_override = provider.status_response(
+            operation_id, hashlib.sha256(message).hexdigest(), "PENDING"
         )
         with self.assertRaises(HsmKmsProviderOutcomeUnknown):
             signer.sign(
@@ -523,14 +568,122 @@ class WitnessRecoveryRootTests(unittest.TestCase):
         journal.prepare(operation_id, "record", message)
         self.assertTrue(journal.claim_dispatch(operation_id))
         journal.mark_unknown(operation_id, "synthetic restart")
-        provider.operation_status_override = ProviderOperationStatus(
-            operation_id=operation_id,
-            status="NOT_FOUND",
+        provider.operation_status_override = provider.status_response(
+            operation_id,
+            hashlib.sha256(message).hexdigest(),
+            "NOT_FOUND",
             not_found_is_final=False,
+        )
+        with self.assertRaises(HsmKmsProviderOutcomeUnknown):
+            signer.sign(
+                message,
+                operation_id=operation_id,
+                trusted_now_utc="2026-12-03T05:00:00Z",
+            )
+        self.assertEqual(journal.get(operation_id).state, "UNKNOWN")
+        self.assertEqual(provider.sign_calls, 0)
+
+    def test_provider_status_identity_and_message_binding_fail_closed(self):
+        message = b"provider status must bind exact request context"
+        operation_id = "recovery-root-record-" + hashlib.sha256(message).hexdigest()
+        mismatches = {
+            "operation_id": "other-operation",
+            "provider_id": "other-provider",
+            "provider_account_id": "other-account",
+            "lookup_contract_id": "other-contract",
+            "key_id": "other-key",
+            "key_version": "versions/99",
+            "key_epoch": 99,
+            "message_sha256": "f" * 64,
+        }
+        for field, value in mismatches.items():
+            with self.subTest(field=field):
+                signer, provider, _pin, journal = _root_hsm_adapter(
+                    self.directory / f"round146-status-binding-{field}.sqlite3"
+                )
+                journal.prepare(operation_id, "record", message)
+                self.assertTrue(journal.claim_dispatch(operation_id))
+                journal.mark_unknown(operation_id, "synthetic restart")
+                provider.operation_status_override = provider.status_response(
+                    operation_id,
+                    hashlib.sha256(message).hexdigest(),
+                    "NOT_FOUND",
+                    not_found_is_final=True,
+                    **{field: value},
+                )
+                with self.assertRaisesRegex(
+                    HsmKmsProviderSignatureError,
+                    "OPERATION_STATUS_BINDING_MISMATCH",
+                ):
+                    signer.sign(
+                        message,
+                        operation_id=operation_id,
+                        trusted_now_utc="2026-12-03T05:00:00Z",
+                    )
+                self.assertEqual(provider.sign_calls, 0)
+                self.assertEqual(journal.get(operation_id).state, "UNKNOWN")
+
+    def test_terminal_not_found_requires_pinned_linearizable_lookup_contract(self):
+        with self.assertRaisesRegex(
+            HsmKmsProviderSignatureError,
+            "TERMINAL_NOT_FOUND_REQUIRES_LINEARIZABLE_LOOKUP",
+        ):
+            ProviderOperationLookupContractPin(
+                provider_id="round144-synthetic-provider",
+                provider_account_id="round144-synthetic-account",
+                contract_id="round146-eventual-lookup",
+                idempotency_model="PERSISTENT_BY_OPERATION_ID",
+                consistency_model="EVENTUAL",
+                terminal_not_found=True,
+                idempotency_retention_seconds=604_800,
+                operation_status_retention_seconds=604_800,
+            )
+
+    def test_operation_idempotency_retention_must_cover_status_retention(self):
+        with self.assertRaisesRegex(
+            HsmKmsProviderSignatureError,
+            "IDEMPOTENCY_RETENTION_SHORTER_THAN_STATUS_RETENTION",
+        ):
+            ProviderOperationLookupContractPin(
+                provider_id="round144-synthetic-provider",
+                provider_account_id="round144-synthetic-account",
+                contract_id="round146-short-idempotency-retention",
+                idempotency_model="PERSISTENT_BY_OPERATION_ID",
+                consistency_model="LINEARIZABLE",
+                terminal_not_found=True,
+                idempotency_retention_seconds=60,
+                operation_status_retention_seconds=600,
+            )
+
+    def test_provider_cannot_claim_terminal_not_found_without_qualified_pin(self):
+        lookup_pin = ProviderOperationLookupContractPin(
+            provider_id="round144-synthetic-provider",
+            provider_account_id="round144-synthetic-account",
+            contract_id="round146-no-terminal-not-found",
+            idempotency_model="PERSISTENT_BY_OPERATION_ID",
+            consistency_model="EVENTUAL",
+            terminal_not_found=False,
+            idempotency_retention_seconds=604_800,
+            operation_status_retention_seconds=604_800,
+        )
+        signer, provider, _pin, journal = _root_hsm_adapter(
+            self.directory / "round146-no-terminal-not-found.sqlite3",
+            lookup_contract_pin=lookup_pin,
+        )
+        message = b"eventual provider lookup must not authorize rearm"
+        operation_id = "recovery-root-record-" + hashlib.sha256(message).hexdigest()
+        journal.prepare(operation_id, "record", message)
+        self.assertTrue(journal.claim_dispatch(operation_id))
+        journal.mark_unknown(operation_id, "synthetic restart")
+        provider.operation_status_override = provider.status_response(
+            operation_id,
+            hashlib.sha256(message).hexdigest(),
+            "NOT_FOUND",
+            not_found_is_final=True,
         )
         with self.assertRaisesRegex(
             HsmKmsProviderSignatureError,
-            "PROVIDER_NOT_FOUND_NOT_FINAL",
+            "PROVIDER_NOT_FOUND_FINALITY_NOT_AUTHORIZED_BY_PIN",
         ):
             signer.sign(
                 message,
@@ -539,6 +692,24 @@ class WitnessRecoveryRootTests(unittest.TestCase):
             )
         self.assertEqual(journal.get(operation_id).state, "UNKNOWN")
         self.assertEqual(provider.sign_calls, 0)
+
+    def test_journal_pins_operation_lookup_contract_across_reopen(self):
+        database = self.directory / "round146-contract-pinned-journal.sqlite3"
+        _signer, _provider, pin, journal = _root_hsm_adapter(database)
+        with self.assertRaisesRegex(
+            HsmKmsOperationJournalError,
+            "PINNED_JOURNAL_IDENTITY_DRIFT",
+        ):
+            HsmKmsSigningOperationJournal(
+                database,
+                root_id=ROOT_ID,
+                key_id=pin.key_id,
+                key_version=pin.key_version,
+                key_epoch=pin.key_epoch,
+                public_key=pin.public_key,
+                operation_lookup_contract_id="different-operation-lookup-contract",
+            )
+        self.assertEqual(journal.operation_lookup_contract_id, "round146-synthetic-operation-lookup-v1")
 
     def test_root_write_commit_response_loss_replays_without_resigning(self):
         signer, provider, pin, journal = _root_hsm_adapter(

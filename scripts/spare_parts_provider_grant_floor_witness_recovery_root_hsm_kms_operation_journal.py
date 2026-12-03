@@ -28,7 +28,7 @@ from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_sign
 )
 
 _APPLICATION_ID = 0x43484A31
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
 _ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}\Z")
 _DIGEST_RE = re.compile(r"[0-9a-f]{64}\Z")
 _ALLOWED_PURPOSES = frozenset({"record", "receipt"})
@@ -46,6 +46,7 @@ class SigningOperationRecord:
     operation_id: str
     root_id: str
     purpose: str
+    operation_lookup_contract_id: str
     key_id: str
     key_version: str
     key_epoch: int
@@ -107,6 +108,7 @@ class HsmKmsSigningOperationJournal:
         key_version: str,
         key_epoch: int,
         public_key: bytes,
+        operation_lookup_contract_id: str,
         timeout: float = 5.0,
     ) -> None:
         self.path = Path(database).expanduser().resolve()
@@ -115,6 +117,9 @@ class HsmKmsSigningOperationJournal:
         self.root_id = _identity(root_id, "root_id")
         self.key_id = _identity(key_id, "key_id")
         self.key_version = _identity(key_version, "key_version")
+        self.operation_lookup_contract_id = _identity(
+            operation_lookup_contract_id, "operation_lookup_contract_id"
+        )
         if isinstance(key_epoch, bool) or not isinstance(key_epoch, int) or key_epoch < 1:
             raise HsmKmsOperationJournalError("KEY_EPOCH_INVALID")
         if not isinstance(public_key, bytes) or len(public_key) != 32:
@@ -170,12 +175,14 @@ class HsmKmsSigningOperationJournal:
                         key_version TEXT NOT NULL,
                         key_epoch INTEGER NOT NULL,
                         public_key_sha256 TEXT NOT NULL,
+                        operation_lookup_contract_id TEXT NOT NULL,
                         schema_version INTEGER NOT NULL
                     );
                     CREATE TABLE signing_operations (
                         operation_id TEXT PRIMARY KEY,
                         root_id TEXT NOT NULL,
                         purpose TEXT NOT NULL,
+                        operation_lookup_contract_id TEXT NOT NULL,
                         key_id TEXT NOT NULL,
                         key_version TEXT NOT NULL,
                         key_epoch INTEGER NOT NULL,
@@ -213,21 +220,26 @@ class HsmKmsSigningOperationJournal:
                             SELECT RAISE(ABORT,'signing operations are retained');
                         END;
                     CREATE TRIGGER signing_operations_identity_immutable
-                        BEFORE UPDATE OF operation_id,root_id,purpose,key_id,key_version,
+                        BEFORE UPDATE OF operation_id,root_id,purpose,
+                                         operation_lookup_contract_id,key_id,key_version,
                                          key_epoch,public_key_sha256,message_sha256,message,
                                          created_at_utc
                         ON signing_operations BEGIN
                             SELECT RAISE(ABORT,'signing operation identity is immutable');
                         END;
-                    INSERT INTO journal_config VALUES(1,'','','',1,'',1);
+                    INSERT INTO journal_config VALUES(1,'','','',1,'','',2);
                     PRAGMA application_id=1128811057;
-                    PRAGMA user_version=1;
+                    PRAGMA user_version=2;
                     COMMIT;
                 """)
                 connection.execute(
                     "UPDATE journal_config SET root_id=?,key_id=?,key_version=?,"
-                    "key_epoch=?,public_key_sha256=? WHERE singleton=1",
-                    (self.root_id, self.key_id, self.key_version, self.key_epoch, self.public_key_sha256),
+                    "key_epoch=?,public_key_sha256=?,operation_lookup_contract_id=? "
+                    "WHERE singleton=1",
+                    (
+                        self.root_id, self.key_id, self.key_version, self.key_epoch,
+                        self.public_key_sha256, self.operation_lookup_contract_id,
+                    ),
                 )
                 connection.commit()
             elif version != _SCHEMA_VERSION or app_id != _APPLICATION_ID:
@@ -251,6 +263,7 @@ class HsmKmsSigningOperationJournal:
             or row["key_version"] != self.key_version
             or int(row["key_epoch"]) != self.key_epoch
             or row["public_key_sha256"] != self.public_key_sha256
+            or row["operation_lookup_contract_id"] != self.operation_lookup_contract_id
             or int(row["schema_version"]) != _SCHEMA_VERSION
         ):
             raise HsmKmsOperationJournalError("PINNED_JOURNAL_IDENTITY_DRIFT")
@@ -281,6 +294,7 @@ class HsmKmsSigningOperationJournal:
                 operation_id=row["operation_id"],
                 root_id=row["root_id"],
                 purpose=row["purpose"],
+                operation_lookup_contract_id=row["operation_lookup_contract_id"],
                 key_id=row["key_id"],
                 key_version=row["key_version"],
                 key_epoch=int(row["key_epoch"]),
@@ -328,9 +342,10 @@ class HsmKmsSigningOperationJournal:
             ).fetchone()
             if row is None:
                 connection.execute(
-                    "INSERT INTO signing_operations VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "INSERT INTO signing_operations VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (
-                        operation_id, self.root_id, purpose, self.key_id, self.key_version,
+                        operation_id, self.root_id, purpose,
+                        self.operation_lookup_contract_id, self.key_id, self.key_version,
                         self.key_epoch, self.public_key_sha256, message_sha256, message,
                         "PREPARED", 0, None, None, None, now, now,
                     ),
@@ -564,7 +579,9 @@ class DurableHsmKmsSigningCoordinator:
         self.journal = journal
         self.root_id = _identity(root_id, "root_id")
         if (
-            journal.root_id != self.root_id
+            adapter.operation_lookup_contract_pin is None
+            or journal.root_id != self.root_id
+            or journal.operation_lookup_contract_id != adapter.operation_lookup_contract_pin.contract_id
             or journal.key_id != adapter.key_id
             or journal.key_version != adapter.key_version
             or journal.key_epoch != adapter.key_epoch
