@@ -466,6 +466,72 @@ def verify_archive_floor_root_typed_catch_up(
     return current
 
 
+def verify_archive_floor_minimum_and_catch_up(
+    observed_floor: StatusProofArchiveExternalFloor,
+    minimum_floor: StatusProofArchiveExternalFloor,
+    head_receipt: Mapping[str, Any] | bytes | str,
+    record_receipts: list[Mapping[str, Any] | bytes | str] | tuple[Mapping[str, Any] | bytes | str, ...],
+    root_pin: RootOfRootsTrustPin,
+    membership: StatusProofArchiveHeadQuorumMembership,
+    *,
+    expected_head_nonce: str,
+    record_nonces: list[str] | tuple[str, ...],
+    witness_id: str,
+    namespace_id: str,
+    namespace_generation: str,
+    archive_id: str,
+) -> StatusProofArchiveExternalFloor:
+    """Bind a locally observed floor to an out-of-band minimum and typed chain.
+
+    The minimum's provenance remains the caller's responsibility. The function
+    verifies the full typed chain from that minimum, then requires the observed
+    floor to equal either the minimum or the exact intermediate record at its
+    sequence before returning the verified signed head floor.
+    """
+    comparison = compare_archive_external_floor_to_minimum(observed_floor, minimum_floor)
+    if comparison == "EQUAL_TO_OUT_OF_BAND_MINIMUM":
+        pass
+    caught_up = verify_archive_floor_root_typed_catch_up(
+        head_receipt, record_receipts, root_pin, membership, minimum_floor,
+        expected_head_nonce=expected_head_nonce, record_nonces=record_nonces,
+        witness_id=witness_id, namespace_id=namespace_id,
+        namespace_generation=namespace_generation, archive_id=archive_id,
+    )
+    if observed_floor.external_sequence == minimum_floor.external_sequence:
+        return caught_up
+    offset = observed_floor.external_sequence - minimum_floor.external_sequence - 1
+    if offset < 0 or offset >= len(record_receipts):
+        raise StatusProofArchiveExternalFloorIntegrityError("OBSERVED_FLOOR_NOT_PRESENT_IN_VERIFIED_CHAIN")
+    try:
+        verified = verify_root_of_roots_typed_receipt(
+            record_receipts[offset], root_pin,
+            expected_nonce=record_nonces[offset],
+            expected_operation="GET_RECORD",
+            expected_checkpoint_kind="STATUS_PROOF_ARCHIVE_HEAD",
+            expected_witness_id=witness_id,
+            expected_namespace_id=namespace_id,
+            expected_namespace_generation=namespace_generation,
+            expected_archive_id=archive_id,
+        )
+    except RootOfRootsTypedError as exc:
+        raise StatusProofArchiveExternalFloorIntegrityError("OBSERVED_FLOOR_RECORD_RECEIPT_REJECTED") from exc
+    record = dict(verified.record) if verified.record is not None else None
+    if record is None:
+        raise StatusProofArchiveExternalFloorIntegrityError("OBSERVED_FLOOR_RECORD_REQUIRED")
+    checkpoint = normalize_archive_head_checkpoint(record["checkpoint"])
+    chain_floor = StatusProofArchiveExternalFloor(
+        external_sequence=record["external_sequence"],
+        archive_generation=checkpoint["generation"],
+        manifest_digest=checkpoint["manifest_digest"],
+        object_sha256=checkpoint["object_sha256"],
+        archive_checkpoint_digest=record["checkpoint_digest"],
+        root_record_digest=record["record_digest"],
+    )
+    if chain_floor != observed_floor:
+        raise StatusProofArchiveExternalFloorIntegrityError("OBSERVED_FLOOR_NOT_BOUND_TO_VERIFIED_CHAIN")
+    return caught_up
+
+
 def archive_external_floor_request_digest(request: Mapping[str, Any]) -> str:
     return _domain_digest(_REQUEST_DOMAIN, request)
 
