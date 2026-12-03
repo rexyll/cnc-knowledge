@@ -242,6 +242,10 @@ class HsmKmsSigningOperationJournal:
                     ),
                 )
                 connection.commit()
+            elif version == 1 and app_id == _APPLICATION_ID:
+                raise HsmKmsOperationJournalError(
+                    "LEGACY_JOURNAL_V1_REQUIRES_LOOKUP_CONTRACT_RECONCILIATION"
+                )
             elif version != _SCHEMA_VERSION or app_id != _APPLICATION_ID:
                 raise HsmKmsOperationJournalError("SCHEMA_OR_APPLICATION_ID_INVALID")
             self._validate_config(connection)

@@ -158,8 +158,8 @@ class _SyntheticRootHsmProvider:
 
     def status_response(
         self,
-        operation_id,
-        message_sha256,
+        requested_operation_id,
+        requested_message_sha256,
         status,
         *,
         result=None,
@@ -168,7 +168,7 @@ class _SyntheticRootHsmProvider:
         **overrides,
     ):
         values = {
-            "operation_id": operation_id,
+            "operation_id": requested_operation_id,
             "status": status,
             "provider_id": self.metadata.provider_id,
             "provider_account_id": self.metadata.provider_account_id,
@@ -176,7 +176,7 @@ class _SyntheticRootHsmProvider:
             "key_id": self.metadata.key_id,
             "key_version": self.metadata.key_version,
             "key_epoch": self.metadata.key_epoch,
-            "message_sha256": message_sha256,
+            "message_sha256": requested_message_sha256,
             "result": result,
             "failure_code": failure_code,
             "not_found_is_final": not_found_is_final,
@@ -692,6 +692,64 @@ class WitnessRecoveryRootTests(unittest.TestCase):
             )
         self.assertEqual(journal.get(operation_id).state, "UNKNOWN")
         self.assertEqual(provider.sign_calls, 0)
+
+    def test_operation_lookup_contract_must_pin_provider_and_account(self):
+        mismatched = ProviderOperationLookupContractPin(
+            provider_id="unqualified-provider",
+            provider_account_id="round144-synthetic-account",
+            contract_id="round146-wrong-provider",
+            idempotency_model="PERSISTENT_BY_OPERATION_ID",
+            consistency_model="LINEARIZABLE",
+            terminal_not_found=True,
+            idempotency_retention_seconds=604_800,
+            operation_status_retention_seconds=604_800,
+        )
+        with self.assertRaisesRegex(
+            HsmKmsProviderSignatureError,
+            "OPERATION_LOOKUP_CONTRACT_PROVIDER_PIN_MISMATCH",
+        ):
+            _root_hsm_adapter(
+                self.directory / "round146-wrong-provider-contract.sqlite3",
+                lookup_contract_pin=mismatched,
+            )
+
+    def test_operation_lookup_contract_requires_persistent_idempotency(self):
+        with self.assertRaisesRegex(
+            HsmKmsProviderSignatureError,
+            "OPERATION_ID_IDEMPOTENCY_NOT_QUALIFIED",
+        ):
+            ProviderOperationLookupContractPin(
+                provider_id="round144-synthetic-provider",
+                provider_account_id="round144-synthetic-account",
+                contract_id="round146-ephemeral-idempotency",
+                idempotency_model="BEST_EFFORT",
+                consistency_model="LINEARIZABLE",
+                terminal_not_found=True,
+                idempotency_retention_seconds=604_800,
+                operation_status_retention_seconds=604_800,
+            )
+
+    def test_legacy_journal_v1_fails_closed_until_lookup_contract_is_reconciled(self):
+        _signer, _provider, pin, _journal = _root_hsm_adapter(
+            self.directory / "round146-v2-reference-journal.sqlite3"
+        )
+        legacy_database = self.directory / "round146-legacy-v1.sqlite3"
+        with sqlite3.connect(legacy_database) as db:
+            db.execute("PRAGMA application_id=1128811057")
+            db.execute("PRAGMA user_version=1")
+        with self.assertRaisesRegex(
+            HsmKmsOperationJournalError,
+            "LEGACY_JOURNAL_V1_REQUIRES_LOOKUP_CONTRACT_RECONCILIATION",
+        ):
+            HsmKmsSigningOperationJournal(
+                legacy_database,
+                root_id=ROOT_ID,
+                key_id=pin.key_id,
+                key_version=pin.key_version,
+                key_epoch=pin.key_epoch,
+                public_key=pin.public_key,
+                operation_lookup_contract_id="round146-synthetic-operation-lookup-v1",
+            )
 
     def test_journal_pins_operation_lookup_contract_across_reopen(self):
         database = self.directory / "round146-contract-pinned-journal.sqlite3"
