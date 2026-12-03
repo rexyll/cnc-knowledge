@@ -319,7 +319,7 @@ def _copy_sqlite_snapshot(source: Path, destination: Path) -> None:
         destination_connection = None
         source_connection.close()
         source_connection = None
-        with destination.open("rb") as stream:
+        with destination.open("r+b") as stream:
             os.fsync(stream.fileno())
         os.chmod(destination, 0o600)
     except (sqlite3.Error, OSError) as exc:
@@ -396,6 +396,8 @@ def create_recovery_root_backup(
         otr_public_key = otr_signing_key.public_key().public_bytes(
             serialization.Encoding.Raw, serialization.PublicFormat.Raw
         )
+        if hashlib.sha256(otr_public_key).hexdigest() == actual_root_key_sha256:
+            raise RecoveryRootBackupError("OTR_SIGNER_MUST_BE_INDEPENDENT_OF_ROOT_SIGNER")
         body = {
             "format": _MANIFEST_FORMAT,
             "backup_id": backup_id,
@@ -531,6 +533,8 @@ def verify_recovery_root_backup(
     otr_fingerprint = hashlib.sha256(expected_otr_public_key).hexdigest()
     if body["otr_public_key_sha256"] != otr_fingerprint:
         raise RecoveryRootBackupError("OUT_OF_BAND_OTR_KEY_FINGERPRINT_MISMATCH")
+    if otr_fingerprint == expected_root_public_key_sha256:
+        raise RecoveryRootBackupError("OTR_SIGNER_MUST_BE_INDEPENDENT_OF_ROOT_SIGNER")
     signature_text = envelope["signature_base64"]
     if not isinstance(signature_text, str):
         raise RecoveryRootBackupError("OTR_SIGNATURE_ENCODING_INVALID")
