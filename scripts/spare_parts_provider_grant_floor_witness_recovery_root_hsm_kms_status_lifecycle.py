@@ -13,7 +13,7 @@ import json
 import re
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -117,6 +117,13 @@ class StatusAuthorityKeyLifecyclePin:
             verify_until = _utc(self.verification_not_after_utc, "verification_not_after_utc")
             if not valid_from <= sign_until < verify_until:
                 raise StatusLifecycleError("OVERLAP_STATUS_KEY_WINDOW_INVALID")
+            minimum_verification_until = sign_until + timedelta(
+                seconds=self.max_validity_seconds
+            )
+            if verify_until < minimum_verification_until:
+                raise StatusLifecycleError(
+                    "OVERLAP_VERIFICATION_WINDOW_SHORTER_THAN_MAX_PROOF_VALIDITY"
+                )
         elif self.state == "SUSPENDED":
             if self.signing_not_after_utc is not None or self.verification_not_after_utc is not None or self.revoked_at_utc is not None:
                 raise StatusLifecycleError("SUSPENDED_STATUS_KEY_HAS_WINDOW")

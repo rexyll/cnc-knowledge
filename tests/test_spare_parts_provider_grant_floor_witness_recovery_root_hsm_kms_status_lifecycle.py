@@ -223,6 +223,27 @@ class StatusAuthorityLifecycleTests(unittest.TestCase):
                 trusted_now_utc="2026-12-03T05:30:00Z",
             )
 
+    def test_overlap_verification_window_covers_maximum_proof_validity(self):
+        with self.assertRaisesRegex(
+            StatusLifecycleError,
+            "OVERLAP_VERIFICATION_WINDOW_SHORTER_THAN_MAX_PROOF_VALIDITY",
+        ):
+            StatusAuthorityKeyLifecyclePin(
+                provider_id="provider-1",
+                provider_account_id="account-1",
+                authority_id="authority-1",
+                key_id="short-overlap-key",
+                key_version="versions/1",
+                key_epoch=1,
+                algorithm="Ed25519",
+                public_key=_raw_public(self.old_status_key),
+                state="OVERLAP",
+                valid_from_utc="2026-01-01T00:00:00Z",
+                signing_not_after_utc="2026-12-03T05:10:00Z",
+                verification_not_after_utc="2026-12-03T05:12:00Z",
+                max_validity_seconds=300,
+            )
+
     def test_overlap_expiry_is_enforced(self):
         old = self.rotated().keys[0]
         with self.assertRaisesRegex(
