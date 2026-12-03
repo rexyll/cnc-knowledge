@@ -121,9 +121,12 @@ StatusProofArchiveWriter.append_journal_snapshot(journal, ...)是schema v5的只
 
 ### 4.4 Content-addressed对象与结果协调
 
-Writer先生成完整signed envelope，按raw envelope SHA-256寻址写入Store，再read-back核对对象内容及hash。若PUT可能已成功但响应丢失，Writer尝试按预期content address读取并比对同一payload；不使用新时间戳/新内容推测重试，也不会删除源proof rows。
+Writer和Verifier通过ImmutableStatusProofArchiveStore Protocol访问content-addressed objects。当前提供两种本地实现：
 
-当前InMemoryImmutableStatusProofArchiveStore仅是本地测试替身，带有测试专用corruption接口，不是生产不可变对象存储。Writer目前也没有外部archive head提交能力。
+- InMemoryImmutableStatusProofArchiveStore：内存测试替身，带有测试专用corruption接口，用于模拟写入响应丢失和对象篡改。
+- FileSystemImmutableStatusProofArchiveStore：本地持久reference store；目录权限要求无group/other访问（创建时0700），对象使用SHA-256文件名、O_EXCL create-only写入及0600权限；拒绝目录/对象symlink，写入后fsync文件和目录，并在read/reopen时校验对象hash。该API没有删除/覆盖操作。
+
+文件系统store允许进程重启后重新打开同一目录并继续验证signed manifest chain。若PUT响应丢失，Writer仍按预期content address读取并比对同一payload；不使用新时间戳/新内容推测重试，也不会删除源proof rows。
 
 ## 5. 只读验证器与恢复边界
 
@@ -166,16 +169,16 @@ Manifest显式保存policy ID/version、approval status、retain-until UTC和leg
 
 资源文件：resouces/17-operation-maintenance-and-repair/provider-status-proof-archive-and-pinset-recovery-v1.csv。
 
-20项场景分别覆盖PinSet export/verify/restore（5项）、signed archive/manifest/retention（12项）和schema v5 journal inventory/snapshot集成（3项）。专项测试方法：
+22项场景分别覆盖PinSet export/verify/restore（5项）、signed archive/manifest/retention（12项）、schema v5 journal inventory/snapshot集成（3项）及filesystem archive store持久性/重开复验（2项）。专项测试方法：
 - PinSet lifecycle测试中的export/tamper/restore/checkpoint/nonempty-target 5项；
 - test_spare_parts_provider_status_proof_archive.py中的12项archive writer/verifier测试；
 - test_spare_parts_provider_grant_floor_witness_recovery_root.py中的inventory、schema v5 snapshot和schema v4 migration gate 3项。
 
 ## 9. CI验收
 
-[Knowledge Quality Run 47084069435](https://github.com/rexyll/cnc-knowledge/actions/runs/47084069435)验证tested head b65fb495a2230c934a0ba28564c9a04831266a6f，completed/success：
+[Knowledge Quality Run 47084936051](https://github.com/rexyll/cnc-knowledge/actions/runs/47084936051)验证tested head 34e4cc21f8c48193874c230fb9f8e2b7fadd15fd，completed/success：
 - 两个必需Job均成功；
-- 全库1954 tests / 41 skipped；
+- 全库1956 tests / 41 skipped；
 - CH12 numerical resource tests成功；
 - CH17 fixture validator 0 errors / 5 warnings；
 - offline simulation 30/30、failed=0、external_connections=NO、writes=NO；
@@ -185,7 +188,7 @@ Manifest显式保存policy ID/version、approval status、retain-until UTC和leg
 
 ## 10. 生产边界
 
-- 当前Archive Store类型硬编码为InMemoryImmutableStatusProofArchiveStore；无S3/Object Lock、WORM、远程加密对象存储适配器。
+- 当前提供InMemory测试Store和FileSystem本地持久reference Store；Filesystem Store使用create-only content-addressed文件、0700目录/0600对象、symlink拒绝和fsync/read-back，但rollback_resistant=false、cross_node_supported=false。高权限文件系统管理员仍可从目录/卷/快照层面替换、删除或回滚对象，因此不是WORM/Object Lock；尚无S3/Object Lock/远程加密对象存储或多节点共享后端。
 - archive head没有写入外部单调高水位服务；完整archive chain的最新head仍需独立外部CAS/Quorum/Root-of-Roots保护，否则whole-chain pointer rollback无法由本地Verifier自行感知。
 - 调用方传入的PinSet checkpoint必须来自独立服务；当前代码不证明生产checkpoint来源和服务故障域独立。
 - PinSet恢复仅针对新建空PinSet Journal；没有Proof Archive到Operation Journal的恢复执行器。
@@ -193,4 +196,4 @@ Manifest显式保存policy ID/version、approval status、retain-until UTC和leg
 - 源proof journal不删除；归档和journal不是跨数据库原子事务。
 - 真实Provider Status Authority、生产PKI/HSM/KMS、WORM、跨区域多副本和灾备演练均未验证。
 
-**最终状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。**
+**最终状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。** 本地Filesystem Store已通过重开与完整manifest链复验；不构成WORM或防回滚证明。
