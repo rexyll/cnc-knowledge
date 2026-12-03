@@ -54,3 +54,8 @@
 ## Round148-TAI-43 Phase D3D-B1
 
 新增REL-000272登记KNOW-000092与ASSET-000156的HAS_ASSET关系；新增REL-000273登记KNOW-000092对KNOW-000091的DERIVED_FROM关系。关系范围限定为archive-specific typed checkpoint、独立3-of-5 quorum、domain-separated vote/certificate和本地SQLite成员投票参考，不包含Root-of-Roots typed record v2或Archive External Floor Authority。
+
+
+## Round148-TAI-43 Phase D3D-B2
+
+新增REL-000274登记KNOW-000093与ASSET-000157的HAS_ASSET关系；新增REL-000275登记KNOW-000093对KNOW-000092的DERIVED_FROM关系。关系范围限定为Root-of-Roots typed request/record/receipt v2、checkpoint kind路由、Archive membership与namespace scope隔离、CAS/幂等及本地合成receipt验证；不表示生产持久服务、跨节点共识、Archive External Floor或anti-rollback已部署。

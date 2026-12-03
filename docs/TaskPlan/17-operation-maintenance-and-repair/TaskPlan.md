@@ -3039,3 +3039,14 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **新增测试：** PinSet genesis sequence=0、类型化minimum checkpoint双前驱验证；专项方法总数18，矩阵扩展BQF-001～BQF-018。
 - **最终CI：** [Knowledge Quality Run 47122990774](https://github.com/rexyll/cnc-knowledge/actions/runs/47122990774) tested head `db1faa4d362010d8c03ff3799397a8feddb16bd5` completed/success；全库1990 tests / 41 skipped；CH12 success；CH17 fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
 - **最终状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；Root-of-Roots typed record v2、Archive External Floor和publisher coordinator仍待B2-B4。
+
+
+### Round148-TAI-43 Phase D3D-B2 — Root-of-Roots Typed Checkpoint / Record v2
+
+- **实现文件：** scripts/spare_parts_provider_grant_floor_witness_root_of_roots_typed.py；测试 tests/test_spare_parts_provider_root_of_roots_typed.py。
+- **协议：** 新增typed request/record/receipt v2与显式checkpoint_kind路由；ROOT_CONTINUITY复用既有v1 quorum verifier，STATUS_PROOF_ARCHIVE_HEAD只接受独立Archive 3-of-5 certificate。
+- **隔离：** archive membership registry、namespace kind/archive_id pin、request ID/digest幂等、CAS、nonce-bound GetHead/GetRequest/GetRecord；拒绝未知kind、跨kind证书、跨archive scope与v1 receipt伪装。
+- **强化：** typed record非genesis双前驱非零；Archive checkpoint previous_archive_checkpoint_digest必须等于record previous_checkpoint_digest；receipt outcome与operation精确匹配。
+- **测试/资源：** 15项专项测试方法；ASSET-000157 / BTR-001～BTR-015；专题docs/resouces双份。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；Run 47129071534 completed/success，2005 tests / 41 skipped，CH12 143 tests success，fixture 0 errors / 5 warnings，offline 30/30，strict lint 0 errors。InMemoryRootOfRootsTypedService仅本地合成参考，非持久化、非跨节点、非rollback-resistant。
+- **下一步：** D3D-B3 StatusProofArchiveExternalFloor typed authority；B4 publisher coordinator/catch-up；B5故障、并发、恢复及namespace/membership矩阵。

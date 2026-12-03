@@ -2242,3 +2242,11 @@
 - **新增测试：** PinSet genesis sequence=0、类型化minimum checkpoint双前驱验证；专项方法总数18，矩阵扩展BQF-001～BQF-018。
 - **最终CI：** [Knowledge Quality Run 47122990774](https://github.com/rexyll/cnc-knowledge/actions/runs/47122990774) tested head `db1faa4d362010d8c03ff3799397a8feddb16bd5` completed/success；全库1990 tests / 41 skipped；CH12 success；CH17 fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
 - **最终状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；Root-of-Roots typed record v2、Archive External Floor和publisher coordinator仍待B2-B4。
+
+
+### Round148-TAI-43 Phase D3D-B2 — Root-of-Roots Typed Checkpoint / Record v2
+
+- 新增typed Root-of-Roots request/record/receipt v2，显式区分ROOT_CONTINUITY与STATUS_PROOF_ARCHIVE_HEAD；旧Root/Continuity quorum verifier和v1协议保持兼容。
+- Archive kind只接受D3D-B1独立archive quorum certificate；固定archive membership registry、namespace kind/archive_id scope、request ID/digest幂等、CAS及nonce-bound只读receipt。
+- 强化typed record前驱链与receipt operation/outcome约束；15项专项测试方法，ASSET-000157 / BTR-001～BTR-015；Knowledge Quality Run 47129071534 completed/success，2005 tests / 41 skipped，CH12 143 tests success，fixture 0 errors / 5 warnings，offline 30/30，strict lint 0 errors。
+- 当前仅InMemory本地合成服务，未实现持久化Root-of-Roots服务、跨节点共识或anti-rollback。下一阶段B3实现StatusProofArchiveExternalFloor typed authority。

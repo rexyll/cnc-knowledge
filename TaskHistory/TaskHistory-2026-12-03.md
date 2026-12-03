@@ -248,3 +248,14 @@
 - **专项测试：** 18项方法；BQF-001～BQF-018共18项矩阵场景。
 - **最终CI：** [Knowledge Quality Run 47122990774](https://github.com/rexyll/cnc-knowledge/actions/runs/47122990774) completed/success；1990 tests / 41 skipped；两个必需Job success；CH12 success；CH17 fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
 - **结论：** D3D-B1 DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。D3D-B2 Root-of-Roots typed record v2、B3 Archive External Floor、B4 publication coordinator仍待实施。
+
+
+## Round148-TAI-43 Phase D3D-B2 — Root-of-Roots Typed Checkpoint / Record v2
+
+- **实现基线：** 新增 scripts/spare_parts_provider_grant_floor_witness_root_of_roots_typed.py 与 tests/test_spare_parts_provider_root_of_roots_typed.py；实现显式ROOT_CONTINUITY / STATUS_PROOF_ARCHIVE_HEAD路由、typed request/record/receipt v2、archive membership registry、namespace kind/archive scope pin、CAS、request ID/digest幂等和nonce-bound GetHead/GetRequest/GetRecord。
+- **兼容：** ROOT_CONTINUITY仍调用既有verify_quorum_certificate；Archive Head仅接受D3D-B1 verify_archive_head_quorum_certificate。不修改Root/Continuity v1 checkpoint、vote、certificate schema及签名域。
+- **安全强化：** 非genesis typed record必须具备非零previous checkpoint/record digest；Archive checkpoint的previous_archive_checkpoint_digest必须等于record previous_checkpoint_digest；receipt outcome按operation约束。
+- **测试/矩阵：** 新增3项record predecessor与receipt outcome负向测试，专项测试共15项；ASSET-000157 / BTR-001～BTR-015。
+- **文档：** docs/resouces专题双份；同步Root TaskPlan、章节TaskPlan、CH17 README、资源README、ASSET-INDEX、ENTITY-REGISTRY和relationship README。
+- **CI：** Knowledge Quality Run 47129071534 / tested head 7f4728cf7ed79fe0179b93a265ff196cccefb847 completed/success；全库2005 tests / 41 skipped，CH12 143 tests success，两个必需Job success，CH17 fixture 0 errors / 5 warnings，离线模拟30/30、failed=0、external_connections=NO、writes=NO，strict lint 0 errors。
+- **边界：** 当前仅InMemoryRootOfRootsTypedService本地参考，local_reference_only=true、cross_node_supported=false、rollback_resistant=false；没有生产持久服务、远端线性一致CAS、Archive External Floor或端到端Coordinator。

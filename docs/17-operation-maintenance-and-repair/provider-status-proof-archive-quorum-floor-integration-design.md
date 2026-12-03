@@ -140,3 +140,16 @@ Floor Authority固定自己的service ID/epoch/cluster/key/trust revision，并�
 已实现独立ArchiveHeadCheckpoint、固定5成员/3票StatusProofArchiveHeadQuorumMembership、domain-separated Ed25519 vote/certificate及SQLite单成员持久投票参考。实现由D3C verifier调用verify_chain并读取immutable store对象派生checkpoint，绑定archive_id和Provider scope；RootContinuityQuorumMembership不能传入archive quorum API。16项专项测试通过Knowledge Quality Run 47120352615（head 843349426899be2b02f876441ec9a6c41ceb05b9）：1988 tests / 41 skipped，两个必需Job success，CH12 success，fixture 0 errors / 5 warnings，offline 30/30，strict lint 0 errors。
 
 D3D-B2 Root-of-Roots typed checkpoint kind/record v2、B3 Archive External Floor typed Authority、B4 publication coordinator/catch-up、B5故障/并发/恢复扩展仍未实施。
+
+
+## 12. D3D-B2 Root-of-Roots Typed Checkpoint / Record v2实现记录
+
+已在 scripts/spare_parts_provider_grant_floor_witness_root_of_roots_typed.py 提供本地typed v2参考服务，独立定义ROOT_CONTINUITY与STATUS_PROOF_ARCHIVE_HEAD路由、request/record/receipt v2、checkpoint-kind registry、archive membership registry、namespace kind/archive scope pin、request ID/digest幂等、CAS、GetHead/GetRequest/GetRecord nonce-bound签名receipt。Root/Continuity路径仍调用既有verify_quorum_certificate；Archive路径只调用D3D-B1 verify_archive_head_quorum_certificate，拒绝跨类型复用。
+
+本轮额外强化typed record chain：非genesis记录必须同时具有非零previous checkpoint/record digest，且Archive checkpoint内的previous_archive_checkpoint_digest必须与typed record previous_checkpoint_digest一致；receipt outcome按operation精确约束，避免有效签名也可表达非法操作结果。
+
+- **代码：** scripts/spare_parts_provider_grant_floor_witness_root_of_roots_typed.py
+- **测试：** tests/test_spare_parts_provider_root_of_roots_typed.py；本轮新增3项前驱/receipt语义测试，专项方法共15项；Knowledge Quality Run 47129071534 completed/success，2005 tests / 41 skipped，CH12 143 tests success，CH17 fixture 0 errors / 5 warnings，离线模拟30/30、failed=0，strict lint 0 errors。
+- **矩阵：** resouces/17-operation-maintenance-and-repair/provider-status-proof-archive-root-of-roots-typed-v2-v1.csv；ASSET-000157；BTR-001～BTR-015。
+- **限制：** 当前仅InMemoryRootOfRootsTypedService，local_reference_only=true、cross_node_supported=false、rollback_resistant=false；没有持久化服务端journal、远端线性一致CAS或生产服务身份故障域。
+- **下一阶段：** D3D-B3 StatusProofArchiveExternalFloor typed authority与独立floor receipt/CAS/GetRequest/逐代catch-up；之后再做B4 coordinator与B5恢复矩阵。

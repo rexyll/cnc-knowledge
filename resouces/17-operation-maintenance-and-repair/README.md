@@ -1253,3 +1253,10 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 
 **B1最终强化复验：** BQF-001～BQF-018共18项场景映射18项专项测试方法；Run 47122990774 / head db1faa4d362010d8c03ff3799397a8feddb16bd5 completed/success；1990 tests / 41 skipped，CH12 success，CH17离线30/30，strict lint 0 errors。仅本地合成参考，不代表生产quorum或独立故障域。
+
+
+## Round148-TAI-43 Phase D3D-B2 — Root-of-Roots Typed Checkpoint / Record v2
+
+新增 [Root-of-Roots Typed v2参考实现](./provider-status-proof-archive-root-of-roots-typed-v2-reference.md) 与 [BTR-001～BTR-015验收矩阵](./provider-status-proof-archive-root-of-roots-typed-v2-v1.csv)。新增typed request/record/receipt v2、ROOT_CONTINUITY与STATUS_PROOF_ARCHIVE_HEAD显式路由、独立archive membership registry、namespace kind/archive scope pin、request ID幂等、CAS及nonce-bound GetHead/GetRequest/GetRecord。Root/Continuity仍调用既有v1 quorum verifier；Archive Head仅接受D3D-B1 archive quorum certificate。强化非genesis双前驱与Archive checkpoint predecessor一致性、operation/outcome语义校验。Knowledge Quality Run 47129071534 completed/success：全库2005 tests / 41 skipped，CH12 143 tests success，CH17 fixture 0 errors / 5 warnings，离线模拟30/30、failed=0，strict lint 0 errors。
+
+当前为InMemoryRootOfRootsTypedService本地参考，不具备跨节点、rollback resistance或生产服务端持久性。Archive External Floor与端到端Coordinator仍未实现。

@@ -249,3 +249,9 @@
 - ASSET-000156 — Provider Status Proof Archive独立Quorum Checkpoint验收矩阵v1（CH17；BQF-001～BQF-018共18项场景映射18项专项测试方法；Knowledge Quality Run 47120352615 completed/success；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
 - REL-000272 — KNOW-000092使用ASSET-000156登记Archive Head Quorum验收矩阵（CH17 / Round148-TAI-43 Phase D3D-B1）。
 - REL-000273 — KNOW-000092基于KNOW-000091扩展typed ArchiveHeadCheckpoint与独立3-of-5 quorum证书（CH17 / Round148-TAI-43 Phase D3D-B1）。
+
+
+- KNOW-000093 — Provider Status Proof Archive Root-of-Roots Typed Checkpoint / Record v2本地参考实现（CH17，Round148-TAI-43 Phase D3D-B2；新增ROOT_CONTINUITY与STATUS_PROOF_ARCHIVE_HEAD显式kind路由、typed request/record/receipt v2、独立archive membership registry、namespace kind/archive scope pin、CAS、request ID/digest幂等与nonce-bound GetHead/GetRequest/GetRecord；非genesis双前驱链校验及operation/outcome语义约束；BTR-001～BTR-015共15项场景映射15项专项测试方法；Knowledge Quality Run 47129071534 completed/success；2005 tests / 41 skipped，CH12 143 tests success，fixture 0 errors / 5 warnings，offline 30/30，strict lint 0 errors；仅InMemory本地合成服务，不具备持久化、跨节点或rollback resistance）。
+- ASSET-000157 — Provider Status Proof Archive Root-of-Roots Typed Checkpoint / Record v2验收矩阵（CH17；BTR-001～BTR-015共15项场景映射15项专项测试方法；D3D-B2本地合成协议范围）。
+- REL-000274 — KNOW-000093使用ASSET-000157登记Root-of-Roots Typed v2验收矩阵（CH17 / Round148-TAI-43 Phase D3D-B2）。
+- REL-000275 — KNOW-000093基于KNOW-000092扩展typed Archive Head quorum checkpoint至Root-of-Roots record v2（CH17 / Round148-TAI-43 Phase D3D-B2）。
