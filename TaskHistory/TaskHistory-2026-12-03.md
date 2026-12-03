@@ -87,3 +87,11 @@
 - **质量门禁：** CH17 fixture validator RESULT PASS (0 errors, 5 warnings)；strict knowledge lint RESULT PASS (0 errors)；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - **首次CI失败与修复：** Run 47032612628的全库测试为1845 tests / 41 skipped，其中两项raw JSON负向测试报TypeError，原因是测试helper在传入bytes时提前按字典访问approval_digest。调整helper使bytes输入走独立测试fixture的域外digest后，Run 47035664045完整复跑成功。首次失败Run不计入验收证据。
 - **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。仅证明合成密钥/备份报告下的本地协议参考行为；不证明OTR离线custody、真实人员身份、多方审批组织流程、持久审批账本、HSM/KMS、WORM或独立故障域。
+
+## Round143-TAI-38 Phase C2 — Recovery Root HSM/KMS不可导出签名Provider接口（实施中）
+
+- **基线与分支：** 在`main`继续；不创建新分支。基线Round142最终main HEAD `5ef6763716c0ecd52689bd74e60da85dcb5c16ab`，Phase C1代码验收Run 47035664045、文档归档Run 47036258123均成功。
+- **实现：** 新增`scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_signer.py`，定义provider-neutral metadata/sign Protocol、域外SigningKeyPin/AttestationAuthorityPin、规范化Attestation验证、HSM/KMS Ed25519签名适配器和本地公钥验签。
+- **安全规则：** 每次签名前fresh metadata；固定provider/account/key/version/algorithm/public-key fingerprint/key epoch/protection class；Attestation需由独立authority pin验证，non-exportable、SIGN-only、trusted UTC和有效期全部满足；不接收私钥bytes，不自动回退或重试unknown outcome。
+- **测试/资源：** 新增37项专项测试`tests/test_spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_signer.py`；ASSET-000147 / HKMS-001～HKMS-037；KNOW-000083、REL-000255和docs/resouces专题文档。
+- **重要限制：** Synthetic provider与attestation issuer仅是测试Fake；不证明真实硬件不可导出。当前`SQLiteWitnessRecoveryRoot`和Round141 Manifest signer仍直接注入Ed25519PrivateKey，调用链集成留待后续。无真实HSM/KMS SDK、供应商attestation、rotation/revoke或持久化operation journal。待CI后更新验收。

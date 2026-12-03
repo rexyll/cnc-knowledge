@@ -1,0 +1,566 @@
+#!/usr/bin/env python3
+"""Backend-neutral HSM/KMS non-exportable Ed25519 signing adapter.
+
+The adapter accepts a provider key reference, public-key pins and a separately
+pinned attestation authority. It never accepts private-key bytes and never
+falls back to software signing. Provider and attestation objects in unit tests
+are synthetic fakes; a passing test is not evidence of a real HSM/KMS boundary.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import re
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any, Mapping, Protocol, runtime_checkable
+
+import rfc8785
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+
+_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}\Z")
+_DIGEST_RE = re.compile(r"[0-9a-f]{64}\Z")
+_B64_RE = re.compile(r"[A-Za-z0-9+/]+={0,2}\Z")
+_UTC_RE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z")
+
+_ATTESTATION_FORMAT = "cnc-hsm-kms-ed25519-key-attestation-v1"
+_ATTESTATION_SIGNATURE_DOMAIN = b"cnc-hsm-kms-ed25519-key-attestation-signature-v1\x00"
+_ATTESTATION_DIGEST_DOMAIN = b"cnc-hsm-kms-ed25519-key-attestation-digest-v1\x00"
+_ATTESTATION_BODY_FIELDS = frozenset({
+    "format",
+    "attestation_id",
+    "authority_id",
+    "provider_id",
+    "provider_account_id",
+    "key_id",
+    "key_version",
+    "algorithm",
+    "public_key_sha256",
+    "key_epoch",
+    "protection_class",
+    "private_key_exportable",
+    "key_usage",
+    "issued_at_utc",
+    "not_before_utc",
+    "expires_at_utc",
+})
+_ATTESTATION_ENVELOPE_FIELDS = frozenset({"body", "signature_base64"})
+_ALLOWED_PROTECTION_CLASSES = frozenset({"HSM", "KMS"})
+
+
+class HsmKmsSigningError(RuntimeError):
+    """Base fail-closed HSM/KMS adapter error."""
+
+
+class HsmKmsKeyPinError(HsmKmsSigningError):
+    """Provider metadata did not match the out-of-band key pin."""
+
+
+class HsmKmsAttestationError(HsmKmsSigningError):
+    """Signing key attestation could not be verified."""
+
+
+class HsmKmsProviderSignatureError(HsmKmsSigningError):
+    """Provider signature or its identifying metadata did not verify."""
+
+
+class HsmKmsProviderUnavailable(HsmKmsSigningError):
+    """Provider is unavailable; the adapter will not use a software fallback."""
+
+
+class HsmKmsProviderOutcomeUnknown(HsmKmsSigningError):
+    """Provider result is unknown; the adapter will not retry automatically."""
+
+
+@dataclass(frozen=True)
+class AttestationAuthorityPin:
+    """Out-of-band Ed25519 public-key pin for the normalized attestation issuer."""
+
+    authority_id: str
+    public_key: bytes
+
+    def __post_init__(self) -> None:
+        _identity(self.authority_id, "authority_id")
+        if not isinstance(self.public_key, bytes) or len(self.public_key) != 32:
+            raise HsmKmsAttestationError("ATTESTATION_AUTHORITY_PUBLIC_KEY_INVALID")
+        try:
+            Ed25519PublicKey.from_public_bytes(self.public_key)
+        except ValueError as exc:
+            raise HsmKmsAttestationError("ATTESTATION_AUTHORITY_PUBLIC_KEY_INVALID") from exc
+
+    @property
+    def public_key_sha256(self) -> str:
+        return hashlib.sha256(self.public_key).hexdigest()
+
+
+@dataclass(frozen=True)
+class SigningKeyPin:
+    """Out-of-band pin for one provider key version and one monotonically increasing epoch."""
+
+    provider_id: str
+    provider_account_id: str
+    key_id: str
+    key_version: str
+    algorithm: str
+    public_key: bytes
+    key_epoch: int
+    protection_class: str
+    attestation_authority_id: str
+
+    def __post_init__(self) -> None:
+        _identity(self.provider_id, "provider_id")
+        _identity(self.provider_account_id, "provider_account_id")
+        _identity(self.key_id, "key_id")
+        _identity(self.key_version, "key_version")
+        _identity(self.attestation_authority_id, "attestation_authority_id")
+        if self.algorithm != "Ed25519":
+            raise HsmKmsKeyPinError("SIGNING_KEY_ALGORITHM_UNSUPPORTED")
+        if not isinstance(self.public_key, bytes) or len(self.public_key) != 32:
+            raise HsmKmsKeyPinError("SIGNING_KEY_PUBLIC_KEY_INVALID")
+        try:
+            Ed25519PublicKey.from_public_bytes(self.public_key)
+        except ValueError as exc:
+            raise HsmKmsKeyPinError("SIGNING_KEY_PUBLIC_KEY_INVALID") from exc
+        _integer(self.key_epoch, "key_epoch", 1)
+        if self.protection_class not in _ALLOWED_PROTECTION_CLASSES:
+            raise HsmKmsKeyPinError("SIGNING_KEY_PROTECTION_CLASS_UNSUPPORTED")
+
+    @property
+    def public_key_sha256(self) -> str:
+        return hashlib.sha256(self.public_key).hexdigest()
+
+
+@dataclass(frozen=True)
+class ProviderKeyMetadata:
+    """Non-secret metadata returned by an HSM/KMS provider for a pinned key reference."""
+
+    provider_id: str
+    provider_account_id: str
+    key_id: str
+    key_version: str
+    algorithm: str
+    public_key: bytes
+    key_epoch: int
+    protection_class: str
+    attestation_envelope: Mapping[str, Any] | bytes | str
+
+
+@dataclass(frozen=True)
+class ProviderSignature:
+    """Provider response. The adapter verifies every identity field and the signature."""
+
+    provider_id: str
+    provider_account_id: str
+    key_id: str
+    key_version: str
+    algorithm: str
+    key_epoch: int
+    operation_id: str
+    signature: bytes
+
+
+@dataclass(frozen=True)
+class VerifiedSigningKeyAttestation:
+    attestation_id: str
+    attestation_digest: str
+    authority_id: str
+    authority_public_key_sha256: str
+    provider_id: str
+    provider_account_id: str
+    key_id: str
+    key_version: str
+    algorithm: str
+    public_key_sha256: str
+    key_epoch: int
+    protection_class: str
+    private_key_exportable: bool
+    key_usage: tuple[str, ...]
+    issued_at_utc: str
+    expires_at_utc: str
+    verified: bool = True
+
+
+@dataclass(frozen=True)
+class VerifiedHsmKmsSignature:
+    provider_id: str
+    provider_account_id: str
+    key_id: str
+    key_version: str
+    algorithm: str
+    key_epoch: int
+    public_key_sha256: str
+    operation_id: str
+    message_sha256: str
+    signature_sha256: str
+    signature: bytes
+    attestation_id: str
+    attestation_digest: str
+    attestation_authority_id: str
+    attestation_verified: bool = True
+    cryptographic_signature_verified: bool = True
+
+
+@runtime_checkable
+class HsmKmsSigningProvider(Protocol):
+    """Provider contract. Implementations must not expose private-key material."""
+
+    def get_key_metadata(self, key_ref: str) -> ProviderKeyMetadata:
+        """Read the public metadata and provider-signed key attestation for a key reference."""
+
+    def sign(self, key_ref: str, message: bytes, *, operation_id: str) -> ProviderSignature:
+        """Sign the exact bytes once; do not substitute another key or software fallback."""
+
+
+@runtime_checkable
+class SigningKeyAttestationVerifier(Protocol):
+    def verify(
+        self,
+        envelope: Mapping[str, Any] | bytes | str,
+        *,
+        authority_pin: AttestationAuthorityPin,
+        key_pin: SigningKeyPin,
+        trusted_now_utc: str,
+    ) -> VerifiedSigningKeyAttestation:
+        """Verify provider attestation against independently provisioned authority/key pins."""
+
+
+def _identity(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not _ID_RE.fullmatch(value):
+        raise HsmKmsSigningError(f"{field.upper()}_INVALID")
+    return value
+
+
+def _integer(value: Any, field: str, minimum: int = 0) -> int:
+    if not isinstance(value, int) or isinstance(value, bool) or value < minimum:
+        raise HsmKmsSigningError(f"{field.upper()}_INVALID")
+    return value
+
+
+def _digest(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not _DIGEST_RE.fullmatch(value):
+        raise HsmKmsSigningError(f"{field.upper()}_INVALID")
+    return value
+
+
+def _canonical(value: Any) -> bytes:
+    try:
+        return rfc8785.dumps(value)
+    except (TypeError, ValueError) as exc:
+        raise HsmKmsAttestationError("ATTESTATION_CANONICALIZATION_FAILED") from exc
+
+
+def _unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise HsmKmsAttestationError("ATTESTATION_DUPLICATE_JSON_KEY")
+        result[key] = value
+    return result
+
+
+def _decode_attestation_envelope(
+    value: Mapping[str, Any] | bytes | str,
+) -> dict[str, Any]:
+    if isinstance(value, Mapping):
+        envelope = dict(value)
+    elif isinstance(value, bytes):
+        try:
+            envelope = json.loads(value.decode("utf-8"), object_pairs_hook=_unique_pairs)
+        except HsmKmsAttestationError:
+            raise
+        except (UnicodeError, json.JSONDecodeError) as exc:
+            raise HsmKmsAttestationError("ATTESTATION_JSON_INVALID") from exc
+        if not isinstance(envelope, dict) or _canonical(envelope) != value:
+            raise HsmKmsAttestationError("ATTESTATION_NOT_CANONICAL")
+    elif isinstance(value, str):
+        raw = value.encode("utf-8")
+        try:
+            envelope = json.loads(value, object_pairs_hook=_unique_pairs)
+        except HsmKmsAttestationError:
+            raise
+        except json.JSONDecodeError as exc:
+            raise HsmKmsAttestationError("ATTESTATION_JSON_INVALID") from exc
+        if not isinstance(envelope, dict) or _canonical(envelope) != raw:
+            raise HsmKmsAttestationError("ATTESTATION_NOT_CANONICAL")
+    else:
+        raise HsmKmsAttestationError("ATTESTATION_ENVELOPE_TYPE_INVALID")
+    if not isinstance(envelope, dict) or set(envelope) != _ATTESTATION_ENVELOPE_FIELDS:
+        raise HsmKmsAttestationError("ATTESTATION_ENVELOPE_FIELDS_INVALID")
+    return envelope
+
+
+def _parse_utc(value: Any, field: str) -> datetime:
+    if not isinstance(value, str) or not _UTC_RE.fullmatch(value):
+        raise HsmKmsAttestationError(f"{field.upper()}_INVALID")
+    try:
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError as exc:
+        raise HsmKmsAttestationError(f"{field.upper()}_INVALID") from exc
+
+
+def signing_key_attestation_signing_bytes(body: Mapping[str, Any]) -> bytes:
+    """Exact domain-separated bytes for an external attestation authority to sign."""
+    if not isinstance(body, Mapping) or set(body) != _ATTESTATION_BODY_FIELDS:
+        raise HsmKmsAttestationError("ATTESTATION_BODY_FIELDS_INVALID")
+    if body.get("format") != _ATTESTATION_FORMAT:
+        raise HsmKmsAttestationError("ATTESTATION_FORMAT_INVALID")
+    return _ATTESTATION_SIGNATURE_DOMAIN + _canonical(dict(body))
+
+
+def signing_key_attestation_digest(body: Mapping[str, Any]) -> str:
+    if not isinstance(body, Mapping) or set(body) != _ATTESTATION_BODY_FIELDS:
+        raise HsmKmsAttestationError("ATTESTATION_BODY_FIELDS_INVALID")
+    if body.get("format") != _ATTESTATION_FORMAT:
+        raise HsmKmsAttestationError("ATTESTATION_FORMAT_INVALID")
+    return hashlib.sha256(_ATTESTATION_DIGEST_DOMAIN + _canonical(dict(body))).hexdigest()
+
+
+class Ed25519SigningKeyAttestationVerifier:
+    """Verifier for a normalized provider-attestation envelope.
+
+    Real HSM/KMS vendors may require vendor-specific evidence verifiers that
+    produce this normalized signed statement. This class is not itself a
+    vendor attestation source or a hardware trust anchor.
+    """
+
+    def __init__(self, *, max_validity_seconds: int = 86_400) -> None:
+        self._max_validity_seconds = _integer(
+            max_validity_seconds, "max_validity_seconds", 1
+        )
+
+    def verify(
+        self,
+        envelope: Mapping[str, Any] | bytes | str,
+        *,
+        authority_pin: AttestationAuthorityPin,
+        key_pin: SigningKeyPin,
+        trusted_now_utc: str,
+    ) -> VerifiedSigningKeyAttestation:
+        if not isinstance(authority_pin, AttestationAuthorityPin):
+            raise HsmKmsAttestationError("OUT_OF_BAND_ATTESTATION_AUTHORITY_PIN_REQUIRED")
+        if not isinstance(key_pin, SigningKeyPin):
+            raise HsmKmsAttestationError("OUT_OF_BAND_SIGNING_KEY_PIN_REQUIRED")
+        if authority_pin.authority_id != key_pin.attestation_authority_id:
+            raise HsmKmsAttestationError("ATTESTATION_AUTHORITY_PIN_MISMATCH")
+        now = _parse_utc(trusted_now_utc, "trusted_now_utc")
+        decoded = _decode_attestation_envelope(envelope)
+        body = decoded["body"]
+        if not isinstance(body, dict) or set(body) != _ATTESTATION_BODY_FIELDS:
+            raise HsmKmsAttestationError("ATTESTATION_BODY_FIELDS_INVALID")
+        if body["format"] != _ATTESTATION_FORMAT:
+            raise HsmKmsAttestationError("ATTESTATION_FORMAT_INVALID")
+
+        _identity(body["attestation_id"], "attestation_id")
+        if body["authority_id"] != authority_pin.authority_id:
+            raise HsmKmsAttestationError("ATTESTATION_AUTHORITY_MISMATCH")
+
+        expected = {
+            "provider_id": key_pin.provider_id,
+            "provider_account_id": key_pin.provider_account_id,
+            "key_id": key_pin.key_id,
+            "key_version": key_pin.key_version,
+            "algorithm": key_pin.algorithm,
+            "public_key_sha256": key_pin.public_key_sha256,
+            "key_epoch": key_pin.key_epoch,
+            "protection_class": key_pin.protection_class,
+        }
+        for field, expected_value in expected.items():
+            if body[field] != expected_value:
+                raise HsmKmsAttestationError(f"ATTESTATION_KEY_BINDING_MISMATCH:{field}")
+
+        if body["private_key_exportable"] is not False:
+            raise HsmKmsAttestationError("ATTESTATION_KEY_IS_EXPORTABLE")
+        if body["key_usage"] != ["SIGN"]:
+            raise HsmKmsAttestationError("ATTESTATION_KEY_USAGE_INVALID")
+
+        issued = _parse_utc(body["issued_at_utc"], "issued_at_utc")
+        not_before = _parse_utc(body["not_before_utc"], "not_before_utc")
+        expires = _parse_utc(body["expires_at_utc"], "expires_at_utc")
+        if not issued <= not_before < expires:
+            raise HsmKmsAttestationError("ATTESTATION_TIME_WINDOW_INVALID")
+        if (expires - not_before).total_seconds() > self._max_validity_seconds:
+            raise HsmKmsAttestationError("ATTESTATION_VALIDITY_EXCEEDS_POLICY")
+        if now < issued or now < not_before:
+            raise HsmKmsAttestationError("ATTESTATION_NOT_YET_VALID")
+        if now >= expires:
+            raise HsmKmsAttestationError("ATTESTATION_EXPIRED")
+
+        signature_text = decoded["signature_base64"]
+        if not isinstance(signature_text, str) or not _B64_RE.fullmatch(signature_text):
+            raise HsmKmsAttestationError("ATTESTATION_SIGNATURE_ENCODING_INVALID")
+        try:
+            signature = base64.b64decode(signature_text, validate=True)
+            if (
+                len(signature) != 64
+                or base64.b64encode(signature).decode("ascii") != signature_text
+            ):
+                raise ValueError("noncanonical signature")
+            Ed25519PublicKey.from_public_bytes(authority_pin.public_key).verify(
+                signature, signing_key_attestation_signing_bytes(body)
+            )
+        except (InvalidSignature, ValueError) as exc:
+            raise HsmKmsAttestationError("ATTESTATION_SIGNATURE_INVALID") from exc
+
+        return VerifiedSigningKeyAttestation(
+            attestation_id=body["attestation_id"],
+            attestation_digest=signing_key_attestation_digest(body),
+            authority_id=authority_pin.authority_id,
+            authority_public_key_sha256=authority_pin.public_key_sha256,
+            provider_id=key_pin.provider_id,
+            provider_account_id=key_pin.provider_account_id,
+            key_id=key_pin.key_id,
+            key_version=key_pin.key_version,
+            algorithm=key_pin.algorithm,
+            public_key_sha256=key_pin.public_key_sha256,
+            key_epoch=key_pin.key_epoch,
+            protection_class=key_pin.protection_class,
+            private_key_exportable=False,
+            key_usage=("SIGN",),
+            issued_at_utc=body["issued_at_utc"],
+            expires_at_utc=body["expires_at_utc"],
+        )
+
+
+class NonExportableEd25519HsmKmsSigningAdapter:
+    """Signs bytes through an external provider and verifies the returned signature."""
+
+    def __init__(
+        self,
+        *,
+        provider: HsmKmsSigningProvider,
+        key_ref: str,
+        key_pin: SigningKeyPin,
+        attestation_authority_pin: AttestationAuthorityPin,
+        attestation_verifier: SigningKeyAttestationVerifier,
+        max_message_bytes: int = 1_048_576,
+    ) -> None:
+        self._provider = provider
+        self._key_ref = _identity(key_ref, "key_ref")
+        if not isinstance(key_pin, SigningKeyPin):
+            raise HsmKmsKeyPinError("OUT_OF_BAND_SIGNING_KEY_PIN_REQUIRED")
+        if not isinstance(attestation_authority_pin, AttestationAuthorityPin):
+            raise HsmKmsAttestationError("OUT_OF_BAND_ATTESTATION_AUTHORITY_PIN_REQUIRED")
+        if attestation_authority_pin.authority_id != key_pin.attestation_authority_id:
+            raise HsmKmsAttestationError("ATTESTATION_AUTHORITY_PIN_MISMATCH")
+        if attestation_authority_pin.public_key == key_pin.public_key:
+            raise HsmKmsAttestationError("SIGNING_AND_ATTESTATION_KEYS_MUST_BE_DISTINCT")
+        if not isinstance(attestation_verifier, SigningKeyAttestationVerifier):
+            raise HsmKmsAttestationError("ATTESTATION_VERIFIER_REQUIRED")
+        self._key_pin = key_pin
+        self._authority_pin = attestation_authority_pin
+        self._attestation_verifier = attestation_verifier
+        self._max_message_bytes = _integer(max_message_bytes, "max_message_bytes", 1)
+
+    def _validate_provider_metadata(self, metadata: ProviderKeyMetadata) -> None:
+        if not isinstance(metadata, ProviderKeyMetadata):
+            raise HsmKmsKeyPinError("PROVIDER_KEY_METADATA_INVALID")
+        expected = {
+            "provider_id": self._key_pin.provider_id,
+            "provider_account_id": self._key_pin.provider_account_id,
+            "key_id": self._key_pin.key_id,
+            "key_version": self._key_pin.key_version,
+            "algorithm": self._key_pin.algorithm,
+            "key_epoch": self._key_pin.key_epoch,
+            "protection_class": self._key_pin.protection_class,
+        }
+        for field, value in expected.items():
+            if getattr(metadata, field) != value:
+                raise HsmKmsKeyPinError(f"PROVIDER_KEY_METADATA_MISMATCH:{field}")
+        if not isinstance(metadata.public_key, bytes):
+            raise HsmKmsKeyPinError("PROVIDER_PUBLIC_KEY_INVALID")
+        if metadata.public_key != self._key_pin.public_key:
+            raise HsmKmsKeyPinError("PROVIDER_PUBLIC_KEY_PIN_MISMATCH")
+        if hashlib.sha256(metadata.public_key).hexdigest() != self._key_pin.public_key_sha256:
+            raise HsmKmsKeyPinError("PROVIDER_PUBLIC_KEY_FINGERPRINT_MISMATCH")
+
+    def sign(
+        self,
+        message: bytes,
+        *,
+        operation_id: str,
+        trusted_now_utc: str,
+    ) -> VerifiedHsmKmsSignature:
+        """Sign exact bytes once. Unknown provider outcomes propagate without retry/fallback."""
+        if not isinstance(message, bytes) or not message:
+            raise HsmKmsSigningError("SIGNING_MESSAGE_MUST_BE_NONEMPTY_BYTES")
+        if len(message) > self._max_message_bytes:
+            raise HsmKmsSigningError("SIGNING_MESSAGE_EXCEEDS_LIMIT")
+        op_id = _identity(operation_id, "operation_id")
+        _parse_utc(trusted_now_utc, "trusted_now_utc")
+
+        metadata = self._provider.get_key_metadata(self._key_ref)
+        self._validate_provider_metadata(metadata)
+        attestation = self._attestation_verifier.verify(
+            metadata.attestation_envelope,
+            authority_pin=self._authority_pin,
+            key_pin=self._key_pin,
+            trusted_now_utc=trusted_now_utc,
+        )
+        expected_attestation = {
+            "authority_id": self._authority_pin.authority_id,
+            "authority_public_key_sha256": self._authority_pin.public_key_sha256,
+            "provider_id": self._key_pin.provider_id,
+            "provider_account_id": self._key_pin.provider_account_id,
+            "key_id": self._key_pin.key_id,
+            "key_version": self._key_pin.key_version,
+            "algorithm": self._key_pin.algorithm,
+            "public_key_sha256": self._key_pin.public_key_sha256,
+            "key_epoch": self._key_pin.key_epoch,
+            "protection_class": self._key_pin.protection_class,
+            "private_key_exportable": False,
+            "key_usage": ("SIGN",),
+            "verified": True,
+        }
+        for field, expected_value in expected_attestation.items():
+            if getattr(attestation, field, None) != expected_value:
+                raise HsmKmsAttestationError(
+                    f"VERIFIED_ATTESTATION_RESULT_MISMATCH:{field}"
+                )
+
+        provider_result = self._provider.sign(
+            self._key_ref, message, operation_id=op_id
+        )
+        if not isinstance(provider_result, ProviderSignature):
+            raise HsmKmsProviderSignatureError("PROVIDER_SIGNATURE_RESPONSE_INVALID")
+        expected_response = {
+            "provider_id": self._key_pin.provider_id,
+            "provider_account_id": self._key_pin.provider_account_id,
+            "key_id": self._key_pin.key_id,
+            "key_version": self._key_pin.key_version,
+            "algorithm": self._key_pin.algorithm,
+            "key_epoch": self._key_pin.key_epoch,
+            "operation_id": op_id,
+        }
+        for field, expected_value in expected_response.items():
+            if getattr(provider_result, field) != expected_value:
+                raise HsmKmsProviderSignatureError(
+                    f"PROVIDER_SIGNATURE_RESPONSE_MISMATCH:{field}"
+                )
+        if not isinstance(provider_result.signature, bytes) or len(provider_result.signature) != 64:
+            raise HsmKmsProviderSignatureError("PROVIDER_SIGNATURE_BYTES_INVALID")
+        try:
+            Ed25519PublicKey.from_public_bytes(self._key_pin.public_key).verify(
+                provider_result.signature, message
+            )
+        except (InvalidSignature, ValueError) as exc:
+            raise HsmKmsProviderSignatureError("PROVIDER_SIGNATURE_INVALID") from exc
+
+        return VerifiedHsmKmsSignature(
+            provider_id=self._key_pin.provider_id,
+            provider_account_id=self._key_pin.provider_account_id,
+            key_id=self._key_pin.key_id,
+            key_version=self._key_pin.key_version,
+            algorithm=self._key_pin.algorithm,
+            key_epoch=self._key_pin.key_epoch,
+            public_key_sha256=self._key_pin.public_key_sha256,
+            operation_id=op_id,
+            message_sha256=hashlib.sha256(message).hexdigest(),
+            signature_sha256=hashlib.sha256(provider_result.signature).hexdigest(),
+            signature=provider_result.signature,
+            attestation_id=attestation.attestation_id,
+            attestation_digest=attestation.attestation_digest,
+            attestation_authority_id=attestation.authority_id,
+        )

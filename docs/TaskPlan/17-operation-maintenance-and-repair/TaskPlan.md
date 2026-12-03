@@ -2884,3 +2884,14 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **用途隔离：** purpose固定`BACKUP_ARCHIVE`；报告`restore_authorized=false`。不允许将归档审批解释为数据库restore、Root推进或站点解封许可。
 - **新增测试/资源：** 新增`tests/test_spare_parts_provider_grant_floor_witness_recovery_root_backup_otr_approval.py`；ASSET-000146 / OTRA-001～OTRA-027；KNOW-000082、REL-000254及docs/resouces文档副本。
 - **最终验收：** Knowledge Quality Run 47035664045 / head 77eb79e72368aaccbd31b01ded28163f25410714 completed/success；两个必需Job均成功；全库1845 tests / 41 skipped，27项新增OTR审批专项测试方法全部通过并映射OTRA-001～027；CH12 numerical resource tests success；fixture validator 0 errors / 5 warnings；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO；strict knowledge lint 0 errors。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+### Phase C2 — Recovery Root HSM/KMS不可导出Ed25519签名Provider接口（2026-12-03）
+
+- **目标：** 建立不接收私钥bytes的provider-neutral HSM/KMS签名契约、独立key attestation验证和本地公钥验签；本阶段不连接真实云/HSM/KMS。
+- **新增模块：** `scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_signer.py`，定义`HsmKmsSigningProvider`、`SigningKeyPin`、`AttestationAuthorityPin`、`ProviderKeyMetadata`、`ProviderSignature`及`NonExportableEd25519HsmKmsSigningAdapter`。
+- **安全规则：** 每次签名重新读取Provider metadata；精确校验provider/account/key/version/algorithm/public key fingerprint/key epoch/protection class；通过独立attestation authority pin验证签名证明、non-exportable声明、SIGN-only用途及有效期；调用Provider签署原始bytes后本地Ed25519验签。
+- **失败语义：** Provider unavailable时不回退软件key；unknown outcome不自动重试；message字节/大小、operation ID、trusted UTC均校验；key和attestation authority公钥必须不同。
+- **测试/资源：** 新增`tests/test_spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_signer.py`（37项专项方法）和ASSET-000147 / HKMS-001～HKMS-037；KNOW-000083、REL-000255及docs/resouces专题文档。
+- **生产边界：** Synthetic provider/attestation issuer使用测试软件密钥，仅验证协议与验签路径，不证明硬件不可导出。当前SQLite Recovery Root和Round141 Manifest signer仍直接接收Ed25519PrivateKey；调用链集成留待后续。未部署云SDK、HSM/KMS、生产attestation、持久operation journal、rotation/revoke或真实故障域。
+- **当前验收：** LOCAL_SYNTHETIC_TEST_PENDING；待Knowledge Quality CI完成后填写测试证据。

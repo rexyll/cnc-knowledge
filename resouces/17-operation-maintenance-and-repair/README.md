@@ -1139,3 +1139,13 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - **验收：** [Knowledge Quality Run 47035664045](https://github.com/rexyll/cnc-knowledge/actions/runs/47035664045) completed/success；全库1845 tests / 41 skipped，27项专项测试通过，两个必需Job成功，strict lint 0 errors，CH17离线30/30，fixture validator 0 errors / 5 warnings。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **生产边界：** 未证明真实离线custody、人员身份认证、持久审批账本、WORM、HSM/KMS或生产独立故障域。
+
+
+## Round143-TAI-38 Phase C2 — Recovery Root HSM/KMS不可导出签名Provider接口
+
+- 新增完整文档：`provider-grant-floor-witness-recovery-root-hsm-kms-signer.md`，与docs专题文档同步。
+- 新增验收矩阵：`provider-grant-floor-witness-recovery-root-hsm-kms-signer-v1.csv`（ASSET-000147，HKMS-001～HKMS-037）。
+- 新增实现/测试：`scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_signer.py`与`tests/test_spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_signer.py`（37项专项测试方法）。
+- **关键边界：** 不接收私钥bytes；每次签名校验域外key pin与独立attestation authority；响应本地验签；Provider故障不回退软件key；unknown outcome不自动重试。
+- **生产边界：** 本地Synthetic provider/attestation issuer并非真实HSM/KMS；Root及Manifest现有Ed25519PrivateKey调用点尚未迁移，未部署真实provider SDK/attestation/rotation/journal或独立故障域。
+- **验收状态：** LOCAL_SYNTHETIC_TEST_PENDING，等待Knowledge Quality CI。

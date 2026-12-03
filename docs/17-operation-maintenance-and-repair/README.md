@@ -1371,3 +1371,10 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 新增 [Recovery Root备份OTR多方审批声明与签名验证](./provider-grant-floor-witness-recovery-root-backup-otr-approval.md) 与 [OTRA-001～OTRA-027矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-otr-approval-v1.csv)。实现复用既有TrustRootPinSet，增加备份Manifest/快照/namespace high-water绑定、策略digest、OTR审批序列/前驱、trusted UTC、签名成员唯一性和requester/approver逻辑分离。
 
 **最终验收：** [Knowledge Quality Run 47035664045](https://github.com/rexyll/cnc-knowledge/actions/runs/47035664045) completed/success；两个必需Job成功，全库1845 tests / 41 skipped，27项审批专项测试通过，fixture validator 0 errors / 5 warnings，strict lint 0 errors，CH17离线30/30。OTRA-001～027全部有自动化测试映射。**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。真实OTR离线custody、人员身份认证、持久审批账本、WORM及生产多方控制仍未部署。
+
+
+## Round143-TAI-38 Phase C2 — Recovery Root HSM/KMS不可导出签名Provider接口
+
+新增 [Recovery Root HSM/KMS不可导出Ed25519签名Provider接口](./provider-grant-floor-witness-recovery-root-hsm-kms-signer.md) 与 [HKMS-001～HKMS-037矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-signer-v1.csv)。模块提供provider-neutral key metadata/sign接口、域外SigningKeyPin与独立attestation authority pin、attestation verifier、Provider响应本地公钥验签、key epoch和无软件fallback/unknown-outcome边界。
+
+**当前状态：** IN_PROGRESS / LOCAL_SYNTHETIC_TEST_PENDING / NOT_PRODUCTION_VALIDATION。合成Fake只验证接口和失败关闭逻辑，不证明真实HSM/KMS不可导出；现有SQLite Recovery Root和备份Manifest签名调用链尚未接入本适配器。
