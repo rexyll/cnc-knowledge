@@ -1238,3 +1238,8 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - Coordinator先验完整D3C manifest/proof/PinSet链，再比较manifest previous_head与当前Witness head，并阻断scope mismatch/fork。
 - **测试：** 16项新增专项测试方法；Knowledge Quality Run 47114916898 / head b6652ea449b6aa5fa368175f1aa394bea5afe359 completed/success；全库1972 tests / 41 skipped，CH12 success，fixture 0 errors / 5 warnings，离线30/30，strict lint 0 errors。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **边界：** rollback_resistant=false、cross_node_supported=false；尚无Root-of-Roots/Quorum/External Floor typed adapter、远端LINEARIZABLE服务、mTLS/RBAC、WORM或生产灾备。
+
+
+## Round148-TAI-43 Phase D3D-B — Archive Head Quorum / External Floor设计门禁
+
+新增 [Archive Head Quorum与External Floor typed integration设计](./provider-status-proof-archive-quorum-floor-integration-design.md)（资源副本位于resouces目录）。本设计明确现有Root/Continuity quorum证书和RootOfRootsExternalFloor不能直接充当archive head证明：旧证书绑定Root commit/Continuity entry，旧floor绑定Root-of-Roots record四字段。D3D-B采用独立ArchiveHeadCheckpoint、独立domain-separated 3-of-5 quorum、Root-of-Roots typed checkpoint kind/record v2（保留旧v1）、StatusProofArchiveExternalFloor typed authority及逐代catch-up coordinator。当前仅DESIGN / NOT_IMPLEMENTED。

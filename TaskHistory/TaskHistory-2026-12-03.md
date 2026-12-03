@@ -218,3 +218,12 @@
 - **严格知识校验：** 0 errors。
 - **结果：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **范围限制：** 仅本地SQLite单机参考实现；rollback_resistant=false、cross_node_supported=false；生产Root-of-Roots/Quorum/External Floor、remote LINEARIZABLE、mTLS/RBAC、WORM/Object Lock及独立故障域仍未实现。
+
+
+## Round148-TAI-43 Phase D3D-B — Archive Head Quorum / External Floor设计门禁
+
+- **前置：** D3D-A实现提交 b6652ea449b6aa5fa368175f1aa394bea5afe359；代码验收Run 47114916898 success；登记文档复验Run 47116472938 success。
+- **复核：** 现有RootContinuityQuorumMembership/verify_quorum_certificate固定验证Root/Continuity checkpoint；build_root_continuity_checkpoint要求真实Root/Continuity链完全对齐；Root-of-Roots service仅接受RootContinuity quorum certificate；RootOfRootsExternalFloor绑定四字段Root record。D3C archive manifest字段/语义不同，不能直接复用。
+- **决策：** 设计ArchiveHeadCheckpoint独立schema/domain、3-of-5 archive quorum membership/vote、Root-of-Roots typed checkpoint kind与record v2（保持旧v1兼容）、StatusProofArchiveExternalFloor及逐代catch-up。
+- **设计文档：** docs/17-operation-maintenance-and-repair/provider-status-proof-archive-quorum-floor-integration-design.md；resouces同步。
+- **状态：** DESIGN / NOT_IMPLEMENTED；本轮只形成设计门禁，不改变Root/Continuity协议，不宣称生产quorum或anti-rollback。

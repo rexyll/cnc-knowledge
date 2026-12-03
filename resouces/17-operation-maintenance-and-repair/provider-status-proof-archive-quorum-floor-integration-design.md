@@ -1,0 +1,135 @@
+# Provider Status Proof Archive独立Quorum与External Floor集成设计
+
+**阶段：** Round148-TAI-43 Phase D3D-B Design Gate  
+**状态：** DESIGN / NOT_IMPLEMENTED  
+**前置：** D3D-A Scoped Archive Head Witness；D3C signed content-addressed archive  
+**范围：** CH17本地合成协议设计；不代表生产quorum、外部单调服务或WORM已部署。
+
+## 1. 设计结论
+
+D3D-B不能直接复用现有Root/Continuity quorum certificate和Root-of-Roots External Floor类型来证明archive head。检查现有实现后，确认：
+
+1. RootContinuityQuorumMembership与verify_quorum_certificate验证的是固定Root/Continuity checkpoint schema；checkpoint必须包含Root commit与Continuity entry的对应位置、摘要和前驱。
+2. build_root_continuity_checkpoint要求从实际Root与Continuity对象读取完整链、校验二者完全对齐，并拒绝Root backlog。
+3. InMemoryRootOfRootsService._verify_request_certificate只接受上述RootContinuity quorum certificate，并要求namespace/generation与请求一致。
+4. RootOfRootsExternalFloor由Root-of-Roots record派生，字段是external_sequence、record_digest、checkpoint_position、checkpoint_digest；RootOfRootsExternalFloorAuthority还要求有效Root-of-Roots签名来源receipt。
+5. D3C archive manifest的内容是archive batch、generation、manifest predecessor、object predecessor、Provider/account/Authority/lookup contract scope、archive signer、PinSet history/checkpoint、retention policy和proof records；其语义不是Root commit或Continuity entry。
+
+因此，禁止以下做法：把manifest digest伪装成root_commit_digest；把object SHA-256伪装成continuity_entry_digest；复用RootContinuity quorum member vote；将RootOfRootsExternalFloor四字段直接映射成archive head；在Root/Continuity namespace内存放archive head但不区分checkpoint kind。
+
+**决定：** D3D-B引入archive专用typed checkpoint、domain-separated quorum certificate和archive专用External Floor类型；Root-of-Roots服务需要以向后兼容的typed-checkpoint扩展承载新checkpoint kind。旧Root/Continuity v1路径保持原样，不迁移、不改变既有签名域。
+
+## 2. 目标信任链
+
+D3C immutable manifest/object  
+→ D3C StatusProofArchiveVerifier  
+→ D3D-A StatusProofArchiveHeadWitness（local reference / candidate CAS）  
+→ D3D-B ArchiveHeadCheckpoint（typed, scope-bound）  
+→ Archive-specific 3-of-5 quorum certificate  
+→ Root-of-Roots typed checkpoint record（new checkpoint_kind）  
+→ Archive External Floor Authority（typed archive floor receipt）  
+→ Caller out-of-band minimum archive floor
+
+以上是目标契约顺序，不是当前已实现部署拓扑。D3D-A Witness不能因为本地CAS成功就宣称quorum提交成功；archive publisher只有在quorum record与External Floor均确认后才可报告externally witnessed。
+
+## 3. Typed Archive Head Checkpoint
+
+新增不可与Root/Continuity checkpoint混淆的独立类型：
+
+- checkpoint_kind = STATUS_PROOF_ARCHIVE_HEAD
+- format = status-proof-archive-head-checkpoint/v1
+- provider_id、provider_account_id、authority_id、lookup_contract_id、archive_id
+- generation
+- manifest_digest、object_sha256
+- previous_manifest_digest、previous_object_sha256
+- pinset_checkpoint.sequence、pinset_checkpoint.digest
+- archive_signer_id、archive_signer_public_key_sha256
+- retention_policy_digest
+- membership_id、membership_epoch
+- previous_archive_checkpoint_digest
+
+Checkpoint必须从D3C verifier已验证的manifest envelope派生，不能从调用方自由拼装。所有digest均为小写64位SHA-256 hex。canonicalization使用JCS；checkpoint digest使用独立domain separator。Provider scope和archive_id进入签名体，禁止跨archive重放。
+
+## 4. Archive专用Quorum
+
+新增独立的StatusProofArchiveHeadQuorumMembership，不接受RootContinuityQuorumMembership实例：
+
+- 固定membership_id、membership_epoch、成员ID、成员Ed25519公钥指纹和threshold。
+- 首版参考策略为3-of-5；threshold必须满足多数交集要求，成员集合至少5个，成员ID唯一且公钥指纹唯一。
+- vote签名域固定为MCA/CH17/STATUS-PROOF-ARCHIVE-HEAD/VOTE/v1，签名内容绑定membership、epoch、checkpoint kind、checkpoint digest和member ID。
+- quorum certificate验证重复成员、非成员、错误epoch、签名错误、投票排序、threshold不足和checkpoint digest不匹配。
+- 成员投票日志使用独立namespace和独立数据库文件；不得与Root/Continuity投票日志、request ID、nonce或membership epoch共享。
+- 参考实现的多份SQLite文件只模拟成员隔离，不构成真正独立主机、管理员或故障域。
+
+## 5. Root-of-Roots typed checkpoint扩展
+
+现有Root-of-Roots v1继续只接受Root/Continuity quorum certificate。新增显式typed接口与record format v2：
+
+- 请求必须显式携带checkpoint_kind，只允许已注册的typed verifier处理。
+- ROOT_CONTINUITY仍路由至现有verify_quorum_certificate；其规范化字段、签名域和wire format不得改变。
+- STATUS_PROOF_ARCHIVE_HEAD路由至archive专用quorum verifier，并要求archive namespace、archive_id和Provider scope全部匹配。
+- v2 record将checkpoint kind、typed checkpoint digest、membership ID/epoch、前驱record digest、request ID/digest绑定在Root-of-Roots签名receipt内。
+- unknown checkpoint kind、namespace-kind冲突、旧v1 receipt伪装v2、不同archive scope复用同一request ID均fail-closed。
+- typed checkpoint API不允许通过通用Mapping绕过具体类型校验；每个kind注册独立schema、digest domain和certificate verifier。
+
+## 6. Archive External Floor类型
+
+不复用RootOfRootsExternalFloor。新增StatusProofArchiveExternalFloor：
+
+- external_sequence
+- archive_generation
+- manifest_digest
+- object_sha256
+- archive_checkpoint_digest
+- root_record_digest
+
+Floor Authority固定自己的service ID/epoch/cluster/key/trust revision，并固定Root-of-Roots typed service trust pin及archive quorum membership pin。receipt绑定archive scope、checkpoint kind、nonce、request ID/digest、floor完整字段和Root-of-Roots来源receipt digest。
+
+初始化只能使用expected-absent和全零floor；推进必须同时满足external_sequence+1、archive_generation+1、manifest predecessor精确匹配、object predecessor精确匹配及archive checkpoint前驱匹配。Floor只能由已验签的Root-of-Roots typed record推进，不能仅凭调用方传入manifest/object digest推进。
+
+调用方仍须提供独立保存的minimum_archive_floor。从同一SQLite数据库、同一备份、同一主机snapshot或同一服务response临时学习的floor不具备域外防回滚效力。
+
+## 7. Publication Coordinator顺序
+
+1. 读取并验签archive External Floor，校验调用方out-of-band minimum floor。
+2. 执行D3C完整manifest/proof/PinSet链验证，读取当前D3D-A head，并校验archive scope。
+3. 从manifest派生typed Archive Head Checkpoint，确认generation严格+1及两个predecessor均精确匹配。
+4. 获取独立archive membership的quorum votes，构造并本地完整验签certificate。
+5. 使用稳定request ID/digest向Root-of-Roots typed API提交checkpoint；禁止使用Root/Continuity namespace或request ID。
+6. 验证Root-of-Roots v2 typed signed receipt及quorum certificate。
+7. 使用Root-of-Roots typed receipt向archive External Floor Authority执行CAS。
+8. 验证External Floor签名receipt与新floor；只有此时才报告EXTERNALLY_WITNESSED。
+9. Root-of-Roots或Floor响应丢失时，按原request ID/digest调用GetRequest；不生成新mutation ID、不盲目重发。
+10. Root service已前进但External Floor滞后时，按sequence读取每个typed record逐条验证并catch-up；禁止跳跃。
+11. 若D3D-A local head领先于external floor，标记LOCAL_HEAD_AHEAD并进入受控恢复/重建流程；不得自动将本地head提升为外部可信floor。
+12. 对象已写入但quorum/floor提交失败时允许留下不可引用orphan object；不得自动删除或GC。
+
+## 8. 故障与恢复矩阵草案
+
+| 场景 | 预期行为 |
+|---|---|
+| Root/Continuity quorum certificate误用于archive kind | 拒绝，checkpoint kind/domain mismatch |
+| Archive certificate被Root/Continuity namespace提交 | 拒绝，namespace-kind mismatch |
+| 3-of-5票数不足、重复成员或成员epoch过期 | 拒绝，floor不变 |
+| 同generation不同manifest/object digest | 拒绝分叉 |
+| generation跳跃或前驱不匹配 | 拒绝，不允许catch-up跳步 |
+| Root-of-Roots typed receipt响应丢失 | 原request ID/digest GetRequest恢复 |
+| External Floor CAS响应丢失 | 原request ID/digest GetRequest恢复 |
+| Root-of-Roots领先External Floor多代 | 逐条GetRecord、验签、验证archive chain并逐代推进 |
+| D3D-A本地SQLite与外部floor共同回滚 | 必须由调用方域外minimum floor检测；若无域外floor则无法声称检测成功 |
+| trust pin或membership epoch改变 | 仅接受显式签名更新链；否则fail-closed |
+| 对象写入成功但quorum失败 | 留存orphan object；不GC、不删除源proof |
+
+## 9. 实施切片与门禁
+
+- D3D-B1：ArchiveHeadCheckpoint与独立3-of-5 quorum certificate；不改动Root/Continuity v1。
+- D3D-B2：Root-of-Roots typed checkpoint kind/record v2，保留v1兼容回归。
+- D3D-B3：StatusProofArchiveExternalFloor typed protocol、签名receipt、CAS、GetRequest和逐代catch-up。
+- D3D-B4：D3D-A/D3C Coordinator集成；unknown-outcome恢复、local-head-ahead、orphan object处理。
+- D3D-B5：负向namespace隔离、错误证书类型、分叉/回滚、并发、重启、响应丢失、membership轮换和floor rollback测试。
+
+所有切片先实现本地合成reference，再执行完整Knowledge Quality CI。只有全部必需Job、CH12、CH17 fixture/offline、strict lint通过后标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。任何阶段均不得标记为生产防回滚或生产quorum已部署。
+
+## 10. 不在本阶段承诺
+
+真正跨主机线性一致性、独立管理员与签名/备份故障域、生产HSM/KMS、远程PKI/mTLS/RBAC、WORM/Object Lock、法律保留、灾备演练、生产容量/故障注入和外部minimum floor运营流程均需独立设计、审批与实测。SQLite/member replica和本地fake只证明合成契约与单机事务行为。

@@ -2210,3 +2210,14 @@
 - Coordinator发布前验证完整D3C archive chain，并校验manifest直接前驱与当前head相同、Verifier scope与Witness trust pin一致。
 - 新增16项专项测试方法、WHA-001～WHA-018共18项矩阵场景、ASSET-000155 / KNOW-000091 / REL-000270/271。
 - 仅为本地SQLite reference slice；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。Knowledge Quality Run 47114916898 / tested head b6652ea449b6aa5fa368175f1aa394bea5afe359 completed/success；全库1972 tests / 41 skipped，两个必需Job success，CH12 numerical resource tests success，CH17 fixture 0 errors / 5 warnings，离线模拟30/30且failed=0、external_connections=NO、writes=NO，strict knowledge lint 0 errors。 Root-of-Roots/Quorum/External Floor typed adapter、远端LINEARIZABLE服务、WORM和独立故障域仍未实现。
+
+
+## Round148-TAI-43 Phase D3D-B — Archive Head Quorum / External Floor typed integration（设计门禁）
+
+- **前置验收：** D3D-A Knowledge Quality Run 47114916898 passed；文档登记提交后复验Run 47116472938 completed/success。
+- **关键架构发现：** 现有RootContinuityQuorumMembership/verify_quorum_certificate仅验证Root/Continuity双链checkpoint；Root-of-Roots service当前只接受该证书；RootOfRootsExternalFloor是四字段Root record floor。D3C archive manifest包含manifest/object digest、archive scope、archive signer、PinSet checkpoint和retention policy，不等价于Root commit/Continuity entry。
+- **禁止：** 不得把manifest digest伪装成root_commit_digest，不得把object digest伪装成continuity_entry_digest，不得复用Root/Continuity quorum votes或将RootOfRootsExternalFloor四字段直接映射为archive head。
+- **设计决定：** 新增ArchiveHeadCheckpoint、独立domain-separated 3-of-5 archive quorum、Root-of-Roots typed checkpoint kind/record v2（保留Root/Continuity v1）、StatusProofArchiveExternalFloor typed authority与D3D-A/D3C publication coordinator。
+- **设计文档：** docs/17-operation-maintenance-and-repair/provider-status-proof-archive-quorum-floor-integration-design.md；resouces同步副本。
+- **实施切片：** D3D-B1 archive checkpoint/quorum；B2 Root-of-Roots typed record；B3 archive external floor；B4 coordinator/catch-up/recovery；B5 fault/concurrency/namespace/membership tests。
+- **当前状态：** DESIGN / NOT_IMPLEMENTED；未新增生产能力或宣称quorum/anti-rollback/WORM已实现。

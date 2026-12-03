@@ -3007,3 +3007,14 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **边界：** 当前SQLite仅单机reference，rollback_resistant=false、cross_node_supported=false；minimum_head由调用方域外提供；尚无Root-of-Roots/Quorum/External Floor typed adapter、remote LINEARIZABLE/mTLS/RBAC/WORM或独立灾备。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **CI：** Run 47114916898 / head b6652ea449b6aa5fa368175f1aa394bea5afe359 completed/success；全库1972 tests / 41 skipped；两个必需Job success；CH12 success；fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
+
+
+### Round148-TAI-43 Phase D3D-B — Archive Head Quorum / External Floor typed integration（设计门禁）
+
+- **设计结论：** 现有Root/Continuity quorum certificate绑定Root commit和Continuity entry双链，现有Root-of-Roots service只接受该certificate；RootOfRootsExternalFloor只保存Root-of-Roots四字段record floor。D3C archive manifest不是Root/Continuity checkpoint，禁止直接复用旧certificate/floor类型或将manifest/object digest填入root/continuity字段。
+- **新类型：** ArchiveHeadCheckpoint（固定Provider/account/Authority/lookup contract/archive_id、generation、manifest/object digest、双predecessor、PinSet checkpoint、archive signer、retention policy）；独立archive quorum membership/vote domain；typed Root-of-Roots checkpoint kind与record v2；StatusProofArchiveExternalFloor。
+- **兼容策略：** Root/Continuity v1 schema、signature domain、wire format和现有API保持不变；新增typed checkpoint registry，未知kind、namespace-kind错配和跨archive replay fail-closed。
+- **协调顺序：** D3C verifier → D3D-A local head → archive quorum → Root-of-Roots typed record → archive external floor → caller out-of-band minimum floor；unknown outcome用原request ID/digest恢复，catch-up逐条推进。
+- **文档：** provider-status-proof-archive-quorum-floor-integration-design.md（docs/resouces双份）。
+- **实施计划：** B1 checkpoint/quorum；B2 Root-of-Roots typed record v2；B3 archive floor typed authority；B4 coordinator；B5 namespace/fork/rollback/concurrency/restart/unknown-outcome tests。
+- **状态：** DESIGN / NOT_IMPLEMENTED。禁止把本地SQLite/成员replica描述成生产quorum、独立故障域或防回滚服务。
