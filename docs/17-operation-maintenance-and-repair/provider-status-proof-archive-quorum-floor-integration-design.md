@@ -174,3 +174,13 @@ B3-C3新增`compare_archive_external_floor_to_minimum(observed_floor, minimum_fl
 - `ABOVE_MINIMUM_REQUIRES_SEQUENTIAL_CHAIN_VERIFICATION`：观察值更高，但比较器不把更高sequence视为连续性证明；调用方仍必须从minimum逐条验证每个Root typed record直至head。
 
 **安全边界：** 比较器不能证明minimum_floor来源确实独立；这是调用方部署/信任配置责任。高于minimum的floor也不能仅凭sequence通过，必须执行逐代typed record验证。SQLite Authority仍明确`rollback_resistant=false`、`cross_node_supported=false`；该代码不构成生产anti-rollback根。
+
+## 15. B3-C3 minimum-bound observed-floor chain entrypoint
+
+新增`verify_archive_floor_minimum_and_catch_up(...)`作为组合安全入口：
+1. 比较调用方提供的observed floor与域外minimum，先拒绝minimum以下回滚及同序号分叉。
+2. 从域外minimum开始，验证签名Root typed GET_HEAD与每一代GET_RECORD，确保无缺失、乱序、错误nonce、错误前驱或head不一致。
+3. 若observed floor高于minimum，要求其六字段与已验签记录链中对应sequence的重建floor完全相等；仅sequence匹配不够。
+4. 只有完整追赶到签名head且observed floor确实位于该链上，才返回head floor供调用方后续CAS。
+
+新增正向测试验证observed中间floor位于完整链上，负向测试验证相同sequence但manifest digest被替换的observed floor被拒绝。此入口仍是纯验证函数：不读取SQLite、不持久化、不执行CAS，也不能证明minimum来源独立；部署方必须从独立保护域提供minimum。
