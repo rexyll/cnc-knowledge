@@ -39,7 +39,7 @@ from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_sign
 
 _APPLICATION_ID = 0x43484A31
 _SCHEMA_VERSION = 3
-_STATUS_PINSET_SCHEMA_VERSION = 4
+_STATUS_PINSET_SCHEMA_VERSION = 5
 _ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}\Z")
 _DIGEST_RE = re.compile(r"[0-9a-f]{64}\Z")
 _ALLOWED_PURPOSES = frozenset({"record", "receipt"})
@@ -93,6 +93,7 @@ class SigningOperationStatusProofRecord:
     status_key_epoch: int = 0
     status_pinset_sequence: int = 0
     status_pinset_digest: str = ""
+    verified_at_utc: str = ""
 
 
 def _identity(value: Any, field: str) -> str:
@@ -392,6 +393,10 @@ class HsmKmsSigningOperationJournal:
                         "TEXT NOT NULL DEFAULT ''"
                     )
                     connection.execute(
+                        "ALTER TABLE operation_status_proofs ADD COLUMN verified_at_utc "
+                        "TEXT NOT NULL DEFAULT ''"
+                    )
+                    connection.execute(
                         "ALTER TABLE operation_status_proofs ADD COLUMN status_key_id "
                         "TEXT NOT NULL DEFAULT ''"
                     )
@@ -431,8 +436,12 @@ class HsmKmsSigningOperationJournal:
                 raise HsmKmsOperationJournalError(
                     "LEGACY_JOURNAL_V3_REQUIRES_STATUS_PINSET_RECONCILIATION"
                 )
+            elif version == 4 and self.schema_version == _STATUS_PINSET_SCHEMA_VERSION:
+                raise HsmKmsOperationJournalError(
+                    "LEGACY_JOURNAL_V4_REQUIRES_STATUS_PROOF_ARCHIVE_RECONCILIATION"
+                )
             elif version == _STATUS_PINSET_SCHEMA_VERSION and self.schema_version != _STATUS_PINSET_SCHEMA_VERSION:
-                raise HsmKmsOperationJournalError("STATUS_PINSET_JOURNAL_REQUIRED_FOR_SCHEMA_V4")
+                raise HsmKmsOperationJournalError("STATUS_PINSET_JOURNAL_REQUIRED_FOR_SCHEMA_V5")
             elif version != self.schema_version or app_id != _APPLICATION_ID:
                 raise HsmKmsOperationJournalError("SCHEMA_OR_APPLICATION_ID_INVALID")
             self._validate_config(connection)
@@ -754,6 +763,7 @@ class HsmKmsSigningOperationJournal:
                     or not status.status_key_version
                     or status.status_key_epoch < 1
                     or not status.verified_at_utc
+                    or status.verified_at_utc != body.get("verified_at_utc", status.verified_at_utc)
                 )
             )
             or not _DIGEST_RE.fullmatch(status.request_nonce)
@@ -867,8 +877,9 @@ class HsmKmsSigningOperationJournal:
                     "INSERT INTO operation_status_proofs("
                     "proof_id,operation_id,request_nonce,proof_digest,status,status_authority_id,"
                     "proof_body,proof_signature,issued_at_utc,expires_at_utc,recorded_at_utc,"
-                    "status_key_id,status_key_version,status_key_epoch,status_pinset_sequence,status_pinset_digest"
-                    ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "status_key_id,status_key_version,status_key_epoch,status_pinset_sequence,status_pinset_digest,"
+                    "verified_at_utc"
+                    ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (
                         status.proof_id, operation_id, status.request_nonce, status.proof_digest,
                         status.status, status.status_authority_id, status.proof_body,
@@ -876,6 +887,7 @@ class HsmKmsSigningOperationJournal:
                         status.proof_expires_at_utc, recorded, status.status_key_id,
                         status.status_key_version, status.status_key_epoch,
                         status.status_pinset_sequence, status.status_pinset_digest,
+                        status.verified_at_utc,
                     ),
                 )
             else:
@@ -943,6 +955,7 @@ class HsmKmsSigningOperationJournal:
                 status_key_epoch=int(row["status_key_epoch"]) if "status_key_epoch" in row.keys() else self.status_key_epoch,
                 status_pinset_sequence=int(row["status_pinset_sequence"]) if "status_pinset_sequence" in row.keys() else 0,
                 status_pinset_digest=row["status_pinset_digest"] if "status_pinset_digest" in row.keys() else "",
+                verified_at_utc=row["verified_at_utc"] if "verified_at_utc" in row.keys() else "",
             )
         finally:
             connection.close()
@@ -965,6 +978,26 @@ class HsmKmsSigningOperationJournal:
             )
         finally:
             connection.close()
+
+    def all_status_proofs(self) -> tuple[SigningOperationStatusProofRecord, ...]:
+        """Return a consistent read-only inventory of every durable status proof."""
+        connection = self._connect()
+        try:
+            self._validate_config(connection)
+            rows = connection.execute(
+                "SELECT proof_id FROM operation_status_proofs "
+                "ORDER BY recorded_at_utc,proof_id"
+            ).fetchall()
+            proof_ids = tuple(str(row["proof_id"]) for row in rows)
+        finally:
+            connection.close()
+        proofs = tuple(
+            proof for proof_id in proof_ids
+            if (proof := self.status_proof(proof_id)) is not None
+        )
+        if len(proofs) != len(proof_ids):
+            raise HsmKmsOperationJournalError("STATUS_PROOF_INVENTORY_CHANGED_DURING_READ")
+        return proofs
 
     def mark_committed(self, operation_id: str) -> None:
         self._transition(operation_id, {"SIGNED", "COMMITTED"}, "COMMITTED", "ROOT_OR_RECEIPT_COMMIT_CONFIRMED")
