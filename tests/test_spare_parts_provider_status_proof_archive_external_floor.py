@@ -111,7 +111,7 @@ class ArchiveExternalFloorSchemaTests(unittest.TestCase):
                 archive_checkpoint_digest="3" * 64, root_record_digest="4" * 64)
 
     def test_old_four_field_root_floor_is_not_accepted(self):
-        with self.assertRaisesRegex(StatusProofArchiveExternalFloorIntegrityError, "TYPED_ARCHIVE_FLOOR_REQUIRED"):
+        with self.assertRaisesRegex(StatusProofArchiveExternalFloorIntegrityError, "FLOOR_FIELDS_INVALID"):
             normalize_archive_external_floor({
                 "external_sequence": 1, "record_digest": "1" * 64,
                 "checkpoint_position": 1, "checkpoint_digest": "2" * 64,

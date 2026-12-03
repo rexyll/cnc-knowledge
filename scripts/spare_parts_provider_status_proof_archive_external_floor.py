@@ -255,6 +255,8 @@ def verify_archive_floor_source_receipt(
         raise StatusProofArchiveExternalFloorIntegrityError("ROOT_TYPED_RECEIPT_REJECTED") from exc
     if verified.outcome != "COMMITTED" or verified.record is None or verified.head is None:
         raise StatusProofArchiveExternalFloorIntegrityError("ROOT_TYPED_COMMITTED_RECORD_REQUIRED")
+    if verified.record["record_digest"] != verified.head["record_digest"]:
+        raise StatusProofArchiveExternalFloorIntegrityError("ROOT_TYPED_COMMIT_MUST_BE_CURRENT_HEAD")
     record = dict(verified.record)
     checkpoint = normalize_archive_head_checkpoint(record["checkpoint"])
     if (
