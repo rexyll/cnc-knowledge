@@ -1422,3 +1422,14 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 **最终验收：** [Knowledge Quality Run 47072911879](https://github.com/rexyll/cnc-knowledge/actions/runs/47072911879) tested head `dd92841b5eff188d90b5898e990984fe9bf336bb` completed/success；全库1928 tests / 41 skipped，两个必需Job成功，CH12成功，CH17 fixture 0 errors / 5 warnings，离线30/30、failed=0、external_connections=NO、writes=NO，strict lint 0 errors。状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 **集成与生产边界：** 本轮是D3A基础组件，Round147 Adapter仍使用单一固定Status Authority pin，operation journal schema v3未变更，nonce账本尚未接入Coordinator；本地SQLite只覆盖同一事务数据库域，跨主机共享强一致后端、外部checkpoint服务、WORM/独立故障域、Provider PKI/HSM/KMS和生产灾备均未实现或验证。后续D3B负责端到端集成。
+
+
+## Round148-TAI-43 Phase D3B — Provider Status Authority PinSet与Nonce账本端到端集成
+
+新增 [Status Authority生命周期PinSet与Nonce账本端到端集成](./provider-status-authority-lifecycle-and-nonce-ledger-coordinator-integration.md) 和 [SLI-001～SLI-006集成矩阵](../../resouces/17-operation-maintenance-and-repair/provider-status-authority-pinset-and-nonce-coordinator-integration-v1.csv)。本阶段将D3A签名PinSet生命周期与nonce ledger接入Round147 Adapter、Operation Journal和Durable Coordinator：Adapter每次按独立外部checkpoint刷新PinSet并定位ACTIVE/OVERLAP状态key验签；动态生命周期模式使用operation journal schema v4，保存status key ID/version/epoch及PinSet sequence/digest，并在proof持久化入口再次刷新PinSet、重验签名和比较head；Coordinator将nonce reservation、dispatch和proof durable后的verified串成单次查询流程。
+
+旧schema v1/v2/v3均不自动转为动态v4；v3明确返回`LEGACY_JOURNAL_V3_REQUIRES_STATUS_PINSET_RECONCILIATION`，须保留历史并显式对账。provider timeout、验签失败、PinSet head变化或proof持久化失败后，nonce不回收；恢复必须使用新nonce。
+
+**最终验收：** [Knowledge Quality Run 47077236247](https://github.com/rexyll/cnc-knowledge/actions/runs/47077236247) tested head `9cca69c90f0e4f8ac19223dbf08f82a8efb73a62` completed/success；全库1934 tests / 41 skipped，两个必需Job成功，CH12成功，fixture 0 errors / 5 warnings，离线30/30、failed=0、external_connections=NO、writes=NO，strict lint 0 errors。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+**生产边界：** 当前仍使用Synthetic Provider与SQLite reference ledger。PinSet checkpoint callback已集成，但未接入独立生产高水位服务；nonce ledger未接入多主机共享强一致后端；WORM、跨故障域proof归档和灾备仍未验证。
