@@ -307,6 +307,11 @@ class StatusAuthorityLifecycleTests(unittest.TestCase):
             checkpoint=checkpoint,
         )
         self.assertEqual(reopened.current.digest, proposed.digest)
+        exported = reopened.export_history(checkpoint)
+        self.assertEqual(exported["head_sequence"], 1)
+        self.assertEqual(exported["head_digest"], proposed.digest)
+        self.assertEqual(len(exported["updates"]), 1)
+        self.assertEqual(exported["updates"][0]["signature_base64"], envelope["signature_base64"])
         with self.assertRaisesRegex(
             StatusLifecycleError, "PINSET_EXTERNAL_CHECKPOINT_MISMATCH"
         ):
