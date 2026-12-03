@@ -1384,3 +1384,10 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 新增 [Recovery Root在线HSM/KMS签名器集成专题](./provider-grant-floor-witness-recovery-root-hsm-kms-integration.md) 与 [RHKI-001～RHKI-010验收矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-integration-v1.csv)。Round144将Round143 provider-neutral signer接入Recovery Root append-only record和mTLS nonce-bound receipt；历史记录只使用固定公钥验证，在线签名必须提供独立可信UTC回调，provider故障时不软件回退、不自动重试并回滚Root事务。离线OTR Manifest签名仍保持独立key域。
 
 本轮用合成Provider验证接口集成，不连接真实HSM/KMS。持久operation journal、unknown outcome对账、provider有界I/O、密钥轮换/吊销和生产故障域仍是放行前置条件。
+
+
+## Round145-TAI-40 Phase C4 — Recovery Root HSM/KMS签名操作journal与unknown-outcome恢复
+
+新增 [Recovery Root HSM/KMS签名操作持久化与未知结果协调](./provider-grant-floor-witness-recovery-root-hsm-kms-operation-journal.md) 与 [RHOJ-001～RHOJ-012矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-operation-journal-v1.csv)。Round145新增本地独立签名操作journal和Provider operation status查询；Root采用只读预检、Provider签名、Root CAS提交的分段流程，避免网络签名占用Root SQLite写事务。Provider响应丢失后按稳定operation ID查询并复用签名；PENDING/非终态NOT_FOUND保持UNKNOWN，人工审批前不重签。
+
+**边界：** 本地SQLite journal不等于跨故障域账本；Synthetic Provider不证明真实供应商幂等或强一致operation lookup。真实Provider、独立journal服务、生产加密/防篡改审计、rotation/revoke和生产故障域仍未验证。**验收状态：** CI_PENDING / LOCAL_SYNTHETIC_TEST / NOT_PRODUCTION_VALIDATION。

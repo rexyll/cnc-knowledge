@@ -1,0 +1,61 @@
+{
+  "entity_id": "KNOW-000085",
+  "entity_type": "knowledge_article",
+  "canonical_name": "Recovery Root HSM/KMS签名操作持久化与未知结果协调",
+  "english_name": "Recovery Root HSM/KMS signing operation journal and unknown-outcome reconciliation",
+  "aliases": [
+    "Round145-TAI-40",
+    "DurableHsmKmsSigningCoordinator",
+    "RHOJ-001～RHOJ-012"
+  ],
+  "description": "为在线Recovery Root HSM/KMS签名增加持久化签名意图、按稳定operation ID查询Provider结果及unknown-outcome恢复；Root先只读预检，再在Root写事务外执行Provider签名，最后重新验证head并CAS提交。Provider response loss后取回原签名，PENDING和非终态NOT_FOUND保持UNKNOWN，最终NOT_FOUND仍需显式确认与审批才能rearm。本地SQLite/Synthetic Provider参考实现，不证明生产幂等或独立故障域。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "Recovery Root HSM KMS Operation Journal"
+  ],
+  "tags": [
+    "CH17",
+    "Round145-TAI-40",
+    "HSM",
+    "KMS",
+    "Ed25519",
+    "Operation Journal",
+    "Unknown Outcome",
+    "Idempotency"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-03T18:00:00+08:00",
+  "updated_at": "2026-12-03T18:00:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-operation-journal.md",
+    "resource_document_path": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-operation-journal.md",
+    "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-operation-journal-v1.csv",
+    "implementation": "scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_operation_journal.py",
+    "root_implementation": "scripts/spare_parts_provider_grant_floor_witness_recovery_root.py",
+    "provider_adapter": "scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_signer.py",
+    "test_file": "tests/test_spare_parts_provider_grant_floor_witness_recovery_root.py",
+    "matrix_scenario_count": 12,
+    "dedicated_test_method_count": 9,
+    "planning_status": "IN_PROGRESS",
+    "implementation_status": "CI_PENDING",
+    "durable_signing_intent": true,
+    "provider_operation_status_lookup": true,
+    "provider_io_outside_root_write_transaction": true,
+    "unknown_outcome_auto_retry": false,
+    "real_hsm_kms_connected": false,
+    "production_validation": false
+  },
+  "notes": "本地SQLite journal与Root DB仅要求不同文件，不证明独立主机/管理员/磁盘故障域；Synthetic Provider的操作结果为内存Fake，不证明真实供应商持久幂等与强一致NOT_FOUND。journal audit timestamp不是TrustedUtcSource。"
+}

@@ -209,3 +209,8 @@
 - ASSET-000148 — Recovery Root在线HSM/KMS签名调用链集成验收矩阵v1（CH17；RHKI-001～RHKI-010共10项场景映射；CI_PENDING / NOT_PRODUCTION_VALIDATION）。
 - REL-000256 — KNOW-000084使用ASSET-000148验证Recovery Root在线HSM/KMS签名集成（CH17 / Round144-TAI-39 Phase C3）。
 - REL-000257 — KNOW-000084基于KNOW-000083定义的provider-neutral HSM/KMS不可导出签名契约扩展在线Root调用链（CH17 / Round144-TAI-39 Phase C3）。
+
+- KNOW-000085 — Recovery Root HSM/KMS签名操作持久化与未知结果协调（CH17，Round145-TAI-40 Phase C4；使用独立SQLite intent journal，Provider按稳定operation ID查询SUCCEEDED/PENDING/FAILED/NOT_FOUND；Root provider网络调用移出SQLite写事务；response loss和Root commit replay可复用既有签名；RHOJ-001～RHOJ-012，新增9项专项集成测试；CI_PENDING / LOCAL_SYNTHETIC_TEST / NOT_PRODUCTION_VALIDATION；不代表真实Provider强一致幂等或生产独立故障域）。
+- ASSET-000149 — Recovery Root HSM/KMS签名操作journal与unknown-outcome恢复验收矩阵v1（CH17；RHOJ-001～RHOJ-012共12项场景映射；CI_PENDING / NOT_PRODUCTION_VALIDATION）。
+- REL-000258 — KNOW-000085使用ASSET-000149登记Provider签名操作journal与unknown-outcome恢复验收矩阵（CH17 / Round145-TAI-40 Phase C4）。
+- REL-000259 — KNOW-000085扩展KNOW-000084在线Recovery Root HSM/KMS签名调用链，增加持久化operation ID和未知结果协调（CH17 / Round145-TAI-40 Phase C4）。

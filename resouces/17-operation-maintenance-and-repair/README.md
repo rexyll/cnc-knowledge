@@ -1158,3 +1158,14 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 新增4项Root-HSM集成专项测试，覆盖record、receipt、历史重验、trusted UTC门禁、provider故障回滚与无软件回退。
 - **安全边界：** 测试仍使用软件Fake；不等于真实硬件不可导出。不含持久operation journal/unknown outcome协调；provider调用位于SQLite写事务内。离线OTR Manifest仍使用独立key，不与在线Root signer混用。
 - **验收：** GitHub Actions CI pending；不得将本地/合成结果表述为生产验证。
+
+
+## Round145-TAI-40 Phase C4 — Recovery Root HSM/KMS签名操作journal与unknown-outcome恢复
+
+- 新增专题文档：`provider-grant-floor-witness-recovery-root-hsm-kms-operation-journal.md`，与docs专题同步。
+- 新增矩阵：`provider-grant-floor-witness-recovery-root-hsm-kms-operation-journal-v1.csv`（ASSET-000149，RHOJ-001～RHOJ-012）。
+- 新增持久化实现：`scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_operation_journal.py`；扩展Provider operation status查询接口；Recovery Root签名网络调用移出Root SQLite写事务。
+- 新增9项专门集成测试，覆盖provider response loss、PENDING/non-final NOT_FOUND、operator rearm、Root commit response loss、receipt replay与独立journal路径门禁。
+- **边界：** journal是本地SQLite参考实现，synthetic provider status仅为内存Fake；不证明真实Provider持久幂等、强一致NOT_FOUND、生产独立故障域、WORM/加密或防篡改审计。
+- **验收：** CI_PENDING；以Round145提交对应的GitHub Actions为准。
+- **状态：** CI_PENDING / LOCAL_SYNTHETIC_TEST / NOT_PRODUCTION_VALIDATION。

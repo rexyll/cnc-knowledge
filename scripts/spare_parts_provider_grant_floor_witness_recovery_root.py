@@ -143,6 +143,19 @@ class SQLiteWitnessRecoveryRoot:
                 raise TrustedUtcSourceSequenceWitnessIntegrityError(
                     "RECOVERY_ROOT_TRUSTED_UTC_PROVIDER_REQUIRED_FOR_HSM_KMS"
                 )
+            if getattr(signer, "durable_operation_journal", False) is not True:
+                raise TrustedUtcSourceSequenceWitnessIntegrityError(
+                    "RECOVERY_ROOT_HSM_DURABLE_OPERATION_JOURNAL_REQUIRED"
+                )
+            journal_path = getattr(signer, "journal_path", None)
+            if journal_path is None or Path(journal_path).resolve() == self.path.resolve():
+                raise TrustedUtcSourceSequenceWitnessIntegrityError(
+                    "RECOVERY_ROOT_SIGNING_JOURNAL_MUST_BE_SEPARATE_DATABASE"
+                )
+            if getattr(signer, "root_id", None) != self.root_id:
+                raise TrustedUtcSourceSequenceWitnessIntegrityError(
+                    "RECOVERY_ROOT_SIGNER_JOURNAL_ROOT_ID_MISMATCH"
+                )
             self._signer = signer
             self.public_key = signer.public_key
         elif isinstance(signing_key, bytes):
@@ -523,6 +536,99 @@ class SQLiteWitnessRecoveryRoot:
             expected_root_sequence,
             expected_root_record_digest,
         )
+
+        # Phase 1: validate a consistent read snapshot and build the exact
+        # canonical payload. This transaction is read-only and is closed
+        # before any HSM/KMS network call is made.
+        preflight = self._connect()
+        try:
+            preflight.execute("BEGIN")
+            self._validate_config(preflight)
+            self._check_available()
+            current = self._validate_history(preflight, witness_id, namespace_id)
+            if current is None:
+                raise TrustedUtcSourceSequenceWitnessBootstrapRequired(
+                    "RECOVERY_ROOT_EXPLICIT_BOOTSTRAP_REQUIRED"
+                )
+            existing = preflight.execute(
+                "SELECT request_digest,root_sequence,root_record_digest,record_json "
+                "FROM root_records WHERE witness_id=? AND namespace_id=? AND request_id=?",
+                (witness_id, namespace_id, request_id),
+            ).fetchone()
+            if existing is not None:
+                if existing["request_digest"] != request_digest:
+                    raise TrustedUtcSourceSequenceWitnessConflict(
+                        "RECOVERY_ROOT_REQUEST_ID_REUSE"
+                    )
+                original_raw = bytes(existing["record_json"])
+                original = json.loads(original_raw.decode("utf-8"))
+                replay_head = WitnessRecoveryRootHead(
+                    root_id=self.root_id,
+                    witness_id=witness_id,
+                    namespace_id=namespace_id,
+                    root_sequence=int(existing["root_sequence"]),
+                    root_record_digest=existing["root_record_digest"],
+                    witness_sequence=int(original["witness_sequence"]),
+                    witness_record_digest=original["witness_record_digest"],
+                )
+                preflight.execute("COMMIT")
+                self._mark_signing_operation_committed(
+                    _ROOT_DOMAIN + original_raw, purpose="record"
+                )
+                return replay_head
+            if (
+                current.root_sequence != expected_root_sequence
+                or current.root_record_digest != expected_root_record_digest
+            ):
+                raise TrustedUtcSourceSequenceWitnessConflict(
+                    "RECOVERY_ROOT_EXPECTED_HEAD_MISMATCH"
+                )
+            if (
+                record.sequence != current.witness_sequence + 1
+                or record.previous_record_digest != current.witness_record_digest
+                or (current.witness_sequence == 0 and record.operation != "BOOTSTRAP")
+                or (current.witness_sequence > 0 and record.operation != "ADVANCE")
+            ):
+                raise TrustedUtcSourceSequenceWitnessConflict(
+                    "RECOVERY_ROOT_WITNESS_SUCCESSOR_INVALID"
+                )
+            preflight_root_sequence = current.root_sequence + 1
+            body = {
+                "format": _ROOT_FORMAT,
+                "root_id": self.root_id,
+                "witness_id": witness_id,
+                "namespace_id": namespace_id,
+                "root_sequence": preflight_root_sequence,
+                "witness_sequence": record.sequence,
+                "witness_record_digest": record.record_digest,
+                "witness_previous_record_digest": record.previous_record_digest,
+                "previous_root_record_digest": current.root_record_digest,
+                "request_id": request_id,
+            }
+            raw = rfc8785.dumps(body)
+            signed_message = _ROOT_DOMAIN + raw
+            root_record_digest = _sha256(raw)
+            preflight_head = current
+            preflight.execute("COMMIT")
+        except TrustedUtcSourceSequenceWitnessError:
+            if preflight.in_transaction:
+                preflight.execute("ROLLBACK")
+            raise
+        except sqlite3.Error as exc:
+            if preflight.in_transaction:
+                preflight.execute("ROLLBACK")
+            raise TrustedUtcSourceSequenceWitnessUnavailable(
+                "RECOVERY_ROOT_PREFLIGHT_UNAVAILABLE"
+            ) from exc
+        finally:
+            preflight.close()
+
+        # Phase 2: durable journal intent + provider I/O. For HSM/KMS mode
+        # this is deliberately outside every Root SQLite write transaction.
+        signature = self._sign_payload(signed_message, purpose="record")
+
+        # Phase 3: revalidate the head under the write lock, then atomically
+        # append the signed record and compare-and-swap the Root high-water.
         connection = self._connect()
         try:
             connection.execute("BEGIN IMMEDIATE")
@@ -554,22 +660,25 @@ class SQLiteWitnessRecoveryRoot:
                     witness_record_digest=original["witness_record_digest"],
                 )
                 connection.execute("COMMIT")
+                self._mark_signing_operation_committed(signed_message, purpose="record")
                 return replay_head
+            if (
+                current.root_sequence != preflight_head.root_sequence
+                or current.root_record_digest != preflight_head.root_record_digest
+                or current.witness_sequence != preflight_head.witness_sequence
+                or current.witness_record_digest != preflight_head.witness_record_digest
+            ):
+                raise TrustedUtcSourceSequenceWitnessConflict(
+                    "RECOVERY_ROOT_HEAD_CHANGED_DURING_EXTERNAL_SIGNING"
+                )
             if (
                 current.root_sequence != expected_root_sequence
                 or current.root_record_digest != expected_root_record_digest
+                or record.sequence != current.witness_sequence + 1
+                or record.previous_record_digest != current.witness_record_digest
             ):
                 raise TrustedUtcSourceSequenceWitnessConflict(
                     "RECOVERY_ROOT_EXPECTED_HEAD_MISMATCH"
-                )
-            if (
-                record.sequence != current.witness_sequence + 1
-                or record.previous_record_digest != current.witness_record_digest
-                or (current.witness_sequence == 0 and record.operation != "BOOTSTRAP")
-                or (current.witness_sequence > 0 and record.operation != "ADVANCE")
-            ):
-                raise TrustedUtcSourceSequenceWitnessConflict(
-                    "RECOVERY_ROOT_WITNESS_SUCCESSOR_INVALID"
                 )
             root_sequence = current.root_sequence + 1
             body = {
@@ -585,10 +694,11 @@ class SQLiteWitnessRecoveryRoot:
                 "request_id": request_id,
             }
             raw = rfc8785.dumps(body)
+            if raw != signed_message[len(_ROOT_DOMAIN):] or root_sequence != preflight_root_sequence:
+                raise TrustedUtcSourceSequenceWitnessConflict(
+                    "RECOVERY_ROOT_SIGNED_PAYLOAD_CHANGED"
+                )
             root_record_digest = _sha256(raw)
-            signature = self._sign_payload(
-                _ROOT_DOMAIN + raw, purpose="record"
-            )
             connection.execute(
                 "INSERT INTO root_records VALUES(?,?,?,?,?,?,?,?)",
                 (
@@ -642,6 +752,8 @@ class SQLiteWitnessRecoveryRoot:
             raise
         finally:
             connection.close()
+
+        self._mark_signing_operation_committed(signed_message, purpose="record")
         if self.after_commit_hook is not None:
             try:
                 self.after_commit_hook("ADVANCE")
@@ -652,6 +764,18 @@ class SQLiteWitnessRecoveryRoot:
         head = self.read(witness_id, namespace_id)
         assert head is not None
         return head
+
+    @staticmethod
+    def _signing_operation_id(message: bytes, *, purpose: str) -> str:
+        return f"recovery-root-{purpose}-{hashlib.sha256(message).hexdigest()}"
+
+    def _mark_signing_operation_committed(self, message: bytes, *, purpose: str) -> None:
+        if self._signer is None:
+            return
+        mark_committed = getattr(self._signer, "mark_committed", None)
+        if callable(mark_committed):
+            operation_id = self._signing_operation_id(message, purpose=purpose)
+            mark_committed(operation_id)
 
     def _sign_payload(self, message: bytes, *, purpose: str) -> bytes:
         """Sign once with the configured adapter and verify against the pinned key.
@@ -676,9 +800,7 @@ class SQLiteWitnessRecoveryRoot:
                 raise TrustedUtcSourceSequenceWitnessIntegrityError(
                     "RECOVERY_ROOT_TRUSTED_UTC_RESULT_INVALID"
                 )
-            operation_id = (
-                f"recovery-root-{purpose}-{hashlib.sha256(message).hexdigest()}"
-            )
+            operation_id = self._signing_operation_id(message, purpose=purpose)
             result = self._signer.sign(
                 message,
                 operation_id=operation_id,
@@ -707,10 +829,9 @@ class SQLiteWitnessRecoveryRoot:
 
     def sign_receipt(self, body: dict[str, Any]) -> str:
         """Sign a canonical transport receipt with the pinned Recovery Root key."""
-        signature = self._sign_payload(
-            _ROOT_RECEIPT_DOMAIN + rfc8785.dumps(dict(body)),
-            purpose="receipt",
-        )
+        signed_message = _ROOT_RECEIPT_DOMAIN + rfc8785.dumps(dict(body))
+        signature = self._sign_payload(signed_message, purpose="receipt")
+        self._mark_signing_operation_committed(signed_message, purpose="receipt")
         return base64.b64encode(signature).decode("ascii")
 
 

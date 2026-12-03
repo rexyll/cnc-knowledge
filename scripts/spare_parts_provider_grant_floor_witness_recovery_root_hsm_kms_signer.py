@@ -204,6 +204,26 @@ class VerifiedHsmKmsSignature:
 
 
 @runtime_checkable
+@dataclass(frozen=True)
+class ProviderOperationStatus:
+    """Strongly consistent lookup result for a previously dispatched operation."""
+
+    operation_id: str
+    status: str
+    result: ProviderSignature | None = None
+    failure_code: str | None = None
+    not_found_is_final: bool = False
+
+
+@dataclass(frozen=True)
+class VerifiedProviderOperationStatus:
+    operation_id: str
+    status: str
+    signature: VerifiedHsmKmsSignature | None = None
+    failure_code: str | None = None
+    not_found_is_final: bool = False
+
+
 class HsmKmsSigningProvider(Protocol):
     """Provider contract. Implementations must not expose private-key material."""
 
@@ -212,6 +232,11 @@ class HsmKmsSigningProvider(Protocol):
 
     def sign(self, key_ref: str, message: bytes, *, operation_id: str) -> ProviderSignature:
         """Sign the exact bytes once; do not substitute another key or software fallback."""
+
+    def get_operation_status(
+        self, key_ref: str, *, operation_id: str
+    ) -> ProviderOperationStatus:
+        """Look up an operation ID with strongly consistent terminal status semantics."""
 
 
 @runtime_checkable
@@ -455,6 +480,14 @@ class NonExportableEd25519HsmKmsSigningAdapter:
         self._max_message_bytes = _integer(max_message_bytes, "max_message_bytes", 1)
 
     @property
+    def provider_id(self) -> str:
+        return self._key_pin.provider_id
+
+    @property
+    def provider_account_id(self) -> str:
+        return self._key_pin.provider_account_id
+
+    @property
     def key_id(self) -> str:
         """Public identifier for the immutable signing-key pin."""
         return self._key_pin.key_id
@@ -490,6 +523,125 @@ class NonExportableEd25519HsmKmsSigningAdapter:
             raise HsmKmsKeyPinError("PROVIDER_PUBLIC_KEY_PIN_MISMATCH")
         if hashlib.sha256(metadata.public_key).hexdigest() != self._key_pin.public_key_sha256:
             raise HsmKmsKeyPinError("PROVIDER_PUBLIC_KEY_FINGERPRINT_MISMATCH")
+
+    def get_operation_status(
+        self,
+        message: bytes,
+        *,
+        operation_id: str,
+        trusted_now_utc: str,
+    ) -> VerifiedProviderOperationStatus:
+        """Reconcile a prior request without reissuing a signature operation.
+
+        Provider NOT_FOUND is actionable only when the provider guarantees a
+        strongly consistent, final absence result for the supplied operation ID.
+        """
+        if not isinstance(message, bytes) or not message:
+            raise HsmKmsSigningError("SIGNING_MESSAGE_MUST_BE_NONEMPTY_BYTES")
+        if len(message) > self._max_message_bytes:
+            raise HsmKmsSigningError("SIGNING_MESSAGE_EXCEEDS_LIMIT")
+        op_id = _identity(operation_id, "operation_id")
+        _parse_utc(trusted_now_utc, "trusted_now_utc")
+        lookup = getattr(self._provider, "get_operation_status", None)
+        if not callable(lookup):
+            raise HsmKmsProviderOutcomeUnknown("PROVIDER_OPERATION_LOOKUP_UNSUPPORTED")
+
+        metadata = self._provider.get_key_metadata(self._key_ref)
+        self._validate_provider_metadata(metadata)
+        attestation = self._attestation_verifier.verify(
+            metadata.attestation_envelope,
+            authority_pin=self._authority_pin,
+            key_pin=self._key_pin,
+            trusted_now_utc=trusted_now_utc,
+        )
+        expected_attestation = {
+            "authority_id": self._authority_pin.authority_id,
+            "authority_public_key_sha256": self._authority_pin.public_key_sha256,
+            "provider_id": self._key_pin.provider_id,
+            "provider_account_id": self._key_pin.provider_account_id,
+            "key_id": self._key_pin.key_id,
+            "key_version": self._key_pin.key_version,
+            "algorithm": self._key_pin.algorithm,
+            "public_key_sha256": self._key_pin.public_key_sha256,
+            "key_epoch": self._key_pin.key_epoch,
+            "protection_class": self._key_pin.protection_class,
+            "private_key_exportable": False,
+            "key_usage": ("SIGN",),
+            "verified": True,
+        }
+        for field, expected_value in expected_attestation.items():
+            if getattr(attestation, field, None) != expected_value:
+                raise HsmKmsAttestationError(
+                    f"VERIFIED_ATTESTATION_RESULT_MISMATCH:{field}"
+                )
+
+        status = lookup(self._key_ref, operation_id=op_id)
+        if not isinstance(status, ProviderOperationStatus) or status.operation_id != op_id:
+            raise HsmKmsProviderSignatureError("PROVIDER_OPERATION_STATUS_INVALID")
+        if status.status == "NOT_FOUND":
+            if status.result is not None or status.failure_code is not None or status.not_found_is_final is not True:
+                raise HsmKmsProviderSignatureError("PROVIDER_NOT_FOUND_NOT_FINAL")
+            return VerifiedProviderOperationStatus(
+                operation_id=op_id,
+                status="NOT_FOUND",
+                not_found_is_final=True,
+            )
+        if status.status == "PENDING":
+            if status.result is not None or status.failure_code is not None:
+                raise HsmKmsProviderSignatureError("PROVIDER_PENDING_STATUS_INVALID")
+            return VerifiedProviderOperationStatus(operation_id=op_id, status="PENDING")
+        if status.status == "FAILED":
+            if status.result is not None or not isinstance(status.failure_code, str) or not status.failure_code:
+                raise HsmKmsProviderSignatureError("PROVIDER_FAILED_STATUS_INVALID")
+            return VerifiedProviderOperationStatus(
+                operation_id=op_id, status="FAILED", failure_code=status.failure_code
+            )
+        if status.status != "SUCCEEDED" or status.failure_code is not None or not isinstance(status.result, ProviderSignature):
+            raise HsmKmsProviderSignatureError("PROVIDER_OPERATION_STATUS_INVALID")
+
+        provider_result = status.result
+        expected_response = {
+            "provider_id": self._key_pin.provider_id,
+            "provider_account_id": self._key_pin.provider_account_id,
+            "key_id": self._key_pin.key_id,
+            "key_version": self._key_pin.key_version,
+            "algorithm": self._key_pin.algorithm,
+            "key_epoch": self._key_pin.key_epoch,
+            "operation_id": op_id,
+        }
+        for field, expected_value in expected_response.items():
+            if getattr(provider_result, field) != expected_value:
+                raise HsmKmsProviderSignatureError(
+                    f"PROVIDER_SIGNATURE_RESPONSE_MISMATCH:{field}"
+                )
+        if not isinstance(provider_result.signature, bytes) or len(provider_result.signature) != 64:
+            raise HsmKmsProviderSignatureError("PROVIDER_SIGNATURE_BYTES_INVALID")
+        try:
+            Ed25519PublicKey.from_public_bytes(self._key_pin.public_key).verify(
+                provider_result.signature, message
+            )
+        except (InvalidSignature, ValueError) as exc:
+            raise HsmKmsProviderSignatureError("PROVIDER_SIGNATURE_INVALID") from exc
+        return VerifiedProviderOperationStatus(
+            operation_id=op_id,
+            status="SUCCEEDED",
+            signature=VerifiedHsmKmsSignature(
+                provider_id=self._key_pin.provider_id,
+                provider_account_id=self._key_pin.provider_account_id,
+                key_id=self._key_pin.key_id,
+                key_version=self._key_pin.key_version,
+                algorithm=self._key_pin.algorithm,
+                key_epoch=self._key_pin.key_epoch,
+                public_key_sha256=self._key_pin.public_key_sha256,
+                operation_id=op_id,
+                message_sha256=hashlib.sha256(message).hexdigest(),
+                signature_sha256=hashlib.sha256(provider_result.signature).hexdigest(),
+                signature=provider_result.signature,
+                attestation_id=attestation.attestation_id,
+                attestation_digest=attestation.attestation_digest,
+                attestation_authority_id=attestation.authority_id,
+            ),
+        )
 
     def sign(
         self,

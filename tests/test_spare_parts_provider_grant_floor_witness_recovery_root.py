@@ -34,12 +34,21 @@ from scripts.spare_parts_provider_grant_floor_witness_recovery_root import (
 from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_signer import (
     AttestationAuthorityPin,
     Ed25519SigningKeyAttestationVerifier,
+    HsmKmsProviderOutcomeUnknown,
+    HsmKmsProviderSignatureError,
     HsmKmsProviderUnavailable,
     NonExportableEd25519HsmKmsSigningAdapter,
     ProviderKeyMetadata,
+    ProviderOperationStatus,
     ProviderSignature,
     SigningKeyPin,
     signing_key_attestation_signing_bytes,
+)
+
+from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_operation_journal import (
+    DurableHsmKmsSigningCoordinator,
+    HsmKmsOperationJournalError,
+    HsmKmsSigningOperationJournal,
 )
 
 WITNESS_ID = "round140-witness"
@@ -114,6 +123,10 @@ class _SyntheticRootHsmProvider:
         self.sign_calls = 0
         self.sign_error = None
         self.last_operation_id = None
+        self.operation_results = {}
+        self.operation_status_override = None
+        self.lose_response_after_sign = False
+        self.before_sign_hook = None
 
     def get_key_metadata(self, key_ref):
         self.metadata_calls += 1
@@ -122,9 +135,11 @@ class _SyntheticRootHsmProvider:
     def sign(self, key_ref, message, *, operation_id):
         self.sign_calls += 1
         self.last_operation_id = operation_id
+        if self.before_sign_hook is not None:
+            self.before_sign_hook()
         if self.sign_error is not None:
             raise self.sign_error
-        return ProviderSignature(
+        result = ProviderSignature(
             provider_id=self.metadata.provider_id,
             provider_account_id=self.metadata.provider_account_id,
             key_id=self.metadata.key_id,
@@ -134,9 +149,30 @@ class _SyntheticRootHsmProvider:
             operation_id=operation_id,
             signature=self.private_key.sign(message),
         )
+        self.operation_results[operation_id] = result
+        if self.lose_response_after_sign:
+            self.lose_response_after_sign = False
+            raise HsmKmsProviderOutcomeUnknown("synthetic response lost after provider commit")
+        return result
+
+    def get_operation_status(self, key_ref, *, operation_id):
+        if self.operation_status_override is not None:
+            return self.operation_status_override
+        result = self.operation_results.get(operation_id)
+        if result is None:
+            return ProviderOperationStatus(
+                operation_id=operation_id,
+                status="NOT_FOUND",
+                not_found_is_final=True,
+            )
+        return ProviderOperationStatus(
+            operation_id=operation_id,
+            status="SUCCEEDED",
+            result=result,
+        )
 
 
-def _root_hsm_adapter():
+def _root_hsm_adapter(journal_path):
     signing_private = _key("round144 synthetic online root HSM key")
     authority_private = _key("round144 synthetic attestation authority")
     raw_public = signing_private.public_key().public_bytes(
@@ -196,16 +232,29 @@ def _root_hsm_adapter():
         attestation_envelope=envelope,
     )
     provider = _SyntheticRootHsmProvider(signing_private, metadata)
-    signer = NonExportableEd25519HsmKmsSigningAdapter(
+    adapter = NonExportableEd25519HsmKmsSigningAdapter(
         provider=provider,
-        key_ref="kms://round144/root/signing-key/1",
+        key_ref="kms://round145/root/signing-key/1",
         key_pin=pin,
         attestation_authority_pin=authority_pin,
         attestation_verifier=Ed25519SigningKeyAttestationVerifier(
             max_validity_seconds=86_400
         ),
     )
-    return signer, provider, pin
+    journal = HsmKmsSigningOperationJournal(
+        journal_path,
+        root_id=ROOT_ID,
+        key_id=pin.key_id,
+        key_version=pin.key_version,
+        key_epoch=pin.key_epoch,
+        public_key=pin.public_key,
+    )
+    signer = DurableHsmKmsSigningCoordinator(
+        adapter=adapter,
+        journal=journal,
+        root_id=ROOT_ID,
+    )
+    return signer, provider, pin, journal
 
 
 class WitnessRecoveryRootTests(unittest.TestCase):
@@ -258,7 +307,7 @@ class WitnessRecoveryRootTests(unittest.TestCase):
         return record, checkpoint
 
     def test_hsm_kms_signer_integrates_root_record_chain_and_receipt_signing(self):
-        signer, provider, pin = _root_hsm_adapter()
+        signer, provider, pin, journal = _root_hsm_adapter(self.directory / "round145-operation-journal.sqlite3")
         database = self.directory / "hsm-recovery-root.sqlite3"
         root = SQLiteWitnessRecoveryRoot(
             database,
@@ -311,8 +360,273 @@ class WitnessRecoveryRootTests(unittest.TestCase):
         )
         self.assertEqual(reopened.read(WITNESS_ID, NAMESPACE), head)
 
+    def test_hsm_signing_operation_response_loss_is_reconciled_without_resigning(self):
+        journal_path = self.directory / "round145-response-loss-journal.sqlite3"
+        signer, provider, pin, journal = _root_hsm_adapter(journal_path)
+        database = self.directory / "round145-response-loss-root.sqlite3"
+        root = SQLiteWitnessRecoveryRoot(
+            database,
+            root_id=ROOT_ID,
+            signing_key_id=pin.key_id,
+            signer=signer,
+            trusted_utc_now=lambda: "2026-12-03T05:00:00Z",
+        )
+        zero = root.bootstrap(WITNESS_ID, NAMESPACE)
+        record = self.witness.initialize(
+            _checkpoint(), request_id="round145-response-loss-witness-bootstrap"
+        )
+        provider.lose_response_after_sign = True
+        with self.assertRaises(HsmKmsProviderOutcomeUnknown):
+            root.advance(
+                record,
+                expected_root_sequence=zero.root_sequence,
+                expected_root_record_digest=zero.root_record_digest,
+                request_id="round145-response-loss-root-anchor",
+            )
+        operation_id = provider.last_operation_id
+        pending = journal.get(operation_id)
+        self.assertEqual(pending.state, "UNKNOWN")
+        self.assertEqual(provider.sign_calls, 1)
+        self.assertEqual(root.read(WITNESS_ID, NAMESPACE), zero)
+
+        recovered = root.advance(
+            record,
+            expected_root_sequence=zero.root_sequence,
+            expected_root_record_digest=zero.root_record_digest,
+            request_id="round145-response-loss-root-anchor",
+        )
+        self.assertEqual(recovered.witness_sequence, 1)
+        self.assertEqual(provider.sign_calls, 1)
+        self.assertEqual(journal.get(operation_id).state, "COMMITTED")
+        self.assertEqual(
+            [event["to_state"] for event in journal.events(operation_id)],
+            ["PREPARED", "DISPATCHING", "UNKNOWN", "SIGNED", "COMMITTED"],
+        )
+
+    def test_hsm_provider_call_occurs_outside_recovery_root_write_transaction(self):
+        signer, provider, pin, journal = _root_hsm_adapter(
+            self.directory / "round145-unlocked-signing-journal.sqlite3"
+        )
+        database = self.directory / "round145-unlocked-signing-root.sqlite3"
+        root = SQLiteWitnessRecoveryRoot(
+            database,
+            root_id=ROOT_ID,
+            signing_key_id=pin.key_id,
+            signer=signer,
+            trusted_utc_now=lambda: "2026-12-03T05:00:00Z",
+        )
+        zero = root.bootstrap(WITNESS_ID, NAMESPACE)
+        record = self.witness.initialize(
+            _checkpoint(), request_id="round145-unlocked-witness-bootstrap"
+        )
+
+        def acquire_root_writer_during_provider_io():
+            with sqlite3.connect(database, timeout=0.2, isolation_level=None) as db:
+                db.execute("BEGIN IMMEDIATE")
+                db.execute("ROLLBACK")
+
+        provider.before_sign_hook = acquire_root_writer_during_provider_io
+        head = root.advance(
+            record,
+            expected_root_sequence=zero.root_sequence,
+            expected_root_record_digest=zero.root_record_digest,
+            request_id="round145-unlocked-root-anchor",
+        )
+        self.assertEqual(head.witness_sequence, 1)
+        self.assertEqual(provider.sign_calls, 1)
+        self.assertEqual(journal.get(provider.last_operation_id).state, "COMMITTED")
+
+    def test_signing_journal_rejects_operation_id_payload_reuse(self):
+        signer, _provider, _pin, journal = _root_hsm_adapter(
+            self.directory / "round145-reuse-journal.sqlite3"
+        )
+        message = b"first operation payload"
+        operation_id = "recovery-root-record-" + hashlib.sha256(message).hexdigest()
+        journal.prepare(operation_id, "record", message)
+        with self.assertRaisesRegex(
+            HsmKmsOperationJournalError,
+            "OPERATION_ID_REUSE_WITH_DIFFERENT_PAYLOAD",
+        ):
+            journal.prepare(operation_id, "record", b"different payload")
+
+    def test_signing_journal_requires_explicit_rearm_after_definitive_not_found(self):
+        signer, provider, _pin, journal = _root_hsm_adapter(
+            self.directory / "round145-not-found-journal.sqlite3"
+        )
+        message = b"unknown operation that provider has not accepted"
+        operation_id = "recovery-root-record-" + hashlib.sha256(message).hexdigest()
+        journal.prepare(operation_id, "record", message)
+        self.assertTrue(journal.claim_dispatch(operation_id))
+        journal.mark_unknown(operation_id, "synthetic process crash after dispatch")
+
+        with self.assertRaises(HsmKmsProviderOutcomeUnknown):
+            signer.sign(
+                message,
+                operation_id=operation_id,
+                trusted_now_utc="2026-12-03T05:00:00Z",
+            )
+        self.assertEqual(journal.get(operation_id).state, "UNKNOWN")
+        self.assertEqual(provider.sign_calls, 0)
+
+        with self.assertRaisesRegex(
+            HsmKmsOperationJournalError,
+            "EXPLICIT_NOT_FOUND_CONFIRMATION_REQUIRED",
+        ):
+            journal.rearm_after_confirmed_not_found(
+                operation_id,
+                confirmed_not_found=False,
+                approval_ref="ticket-145-01",
+            )
+        signer.rearm_after_confirmed_not_found(
+            operation_id,
+            message=message,
+            trusted_now_utc="2026-12-03T05:00:00Z",
+            confirmed_not_found=True,
+            approval_ref="ticket-145-01",
+        )
+        result = signer.sign(
+            message,
+            operation_id=operation_id,
+            trusted_now_utc="2026-12-03T05:00:00Z",
+        )
+        self.assertEqual(result.operation_id, operation_id)
+        self.assertEqual(provider.sign_calls, 1)
+        self.assertEqual(journal.get(operation_id).state, "SIGNED")
+
+    def test_provider_pending_operation_is_unknown_and_never_resubmitted(self):
+        signer, provider, _pin, journal = _root_hsm_adapter(
+            self.directory / "round145-pending-journal.sqlite3"
+        )
+        message = b"provider operation remains pending"
+        operation_id = "recovery-root-record-" + hashlib.sha256(message).hexdigest()
+        journal.prepare(operation_id, "record", message)
+        self.assertTrue(journal.claim_dispatch(operation_id))
+        journal.mark_unknown(operation_id, "synthetic restart")
+        provider.operation_status_override = ProviderOperationStatus(
+            operation_id=operation_id, status="PENDING"
+        )
+        with self.assertRaises(HsmKmsProviderOutcomeUnknown):
+            signer.sign(
+                message,
+                operation_id=operation_id,
+                trusted_now_utc="2026-12-03T05:00:00Z",
+            )
+        self.assertEqual(journal.get(operation_id).state, "UNKNOWN")
+        self.assertEqual(provider.sign_calls, 0)
+
+    def test_provider_not_found_without_final_consistency_is_rejected(self):
+        signer, provider, _pin, journal = _root_hsm_adapter(
+            self.directory / "round145-nonfinal-not-found-journal.sqlite3"
+        )
+        message = b"provider lookup is eventually consistent"
+        operation_id = "recovery-root-record-" + hashlib.sha256(message).hexdigest()
+        journal.prepare(operation_id, "record", message)
+        self.assertTrue(journal.claim_dispatch(operation_id))
+        journal.mark_unknown(operation_id, "synthetic restart")
+        provider.operation_status_override = ProviderOperationStatus(
+            operation_id=operation_id,
+            status="NOT_FOUND",
+            not_found_is_final=False,
+        )
+        with self.assertRaisesRegex(
+            HsmKmsProviderSignatureError,
+            "PROVIDER_NOT_FOUND_NOT_FINAL",
+        ):
+            signer.sign(
+                message,
+                operation_id=operation_id,
+                trusted_now_utc="2026-12-03T05:00:00Z",
+            )
+        self.assertEqual(journal.get(operation_id).state, "UNKNOWN")
+        self.assertEqual(provider.sign_calls, 0)
+
+    def test_root_write_commit_response_loss_replays_without_resigning(self):
+        signer, provider, pin, journal = _root_hsm_adapter(
+            self.directory / "round145-root-response-journal.sqlite3"
+        )
+        database = self.directory / "round145-root-response-root.sqlite3"
+        root = SQLiteWitnessRecoveryRoot(
+            database,
+            root_id=ROOT_ID,
+            signing_key_id=pin.key_id,
+            signer=signer,
+            trusted_utc_now=lambda: "2026-12-03T05:00:00Z",
+        )
+        zero = root.bootstrap(WITNESS_ID, NAMESPACE)
+        record = self.witness.initialize(
+            _checkpoint(), request_id="round145-root-response-witness-bootstrap"
+        )
+
+        def lose_root_response(_operation):
+            raise OSError("synthetic response lost after Root database commit")
+
+        root.after_commit_hook = lose_root_response
+        with self.assertRaisesRegex(
+            TrustedUtcSourceSequenceWitnessUnavailable,
+            "RESPONSE_LOST_AFTER_COMMIT",
+        ):
+            root.advance(
+                record,
+                expected_root_sequence=zero.root_sequence,
+                expected_root_record_digest=zero.root_record_digest,
+                request_id="round145-root-response-anchor",
+            )
+        operation_id = provider.last_operation_id
+        self.assertEqual(journal.get(operation_id).state, "COMMITTED")
+        self.assertEqual(provider.sign_calls, 1)
+        root.after_commit_hook = None
+
+        replay = root.advance(
+            record,
+            expected_root_sequence=zero.root_sequence,
+            expected_root_record_digest=zero.root_record_digest,
+            request_id="round145-root-response-anchor",
+        )
+        self.assertEqual(replay.witness_sequence, 1)
+        self.assertEqual(provider.sign_calls, 1)
+        self.assertEqual(journal.get(operation_id).state, "COMMITTED")
+
+    def test_mtls_receipt_replay_reuses_durable_signature(self):
+        signer, provider, pin, journal = _root_hsm_adapter(
+            self.directory / "round145-receipt-replay-journal.sqlite3"
+        )
+        root = SQLiteWitnessRecoveryRoot(
+            self.directory / "round145-receipt-replay-root.sqlite3",
+            root_id=ROOT_ID,
+            signing_key_id=pin.key_id,
+            signer=signer,
+            trusted_utc_now=lambda: "2026-12-03T05:00:00Z",
+        )
+        body = {
+            "format": "round145-root-receipt-v1",
+            "root_id": ROOT_ID,
+            "witness_id": WITNESS_ID,
+            "namespace_id": NAMESPACE,
+            "nonce": "b" * 64,
+        }
+        first = root.sign_receipt(body)
+        second = root.sign_receipt(body)
+        self.assertEqual(first, second)
+        self.assertEqual(provider.sign_calls, 1)
+        self.assertEqual(journal.get(provider.last_operation_id).state, "COMMITTED")
+
+    def test_hsm_signing_journal_must_not_share_recovery_root_database(self):
+        database = self.directory / "round145-collocated.sqlite3"
+        signer, _provider, pin, _journal = _root_hsm_adapter(database)
+        with self.assertRaisesRegex(
+            TrustedUtcSourceSequenceWitnessIntegrityError,
+            "JOURNAL_MUST_BE_SEPARATE_DATABASE",
+        ):
+            SQLiteWitnessRecoveryRoot(
+                database,
+                root_id=ROOT_ID,
+                signing_key_id=pin.key_id,
+                signer=signer,
+                trusted_utc_now=lambda: "2026-12-03T05:00:00Z",
+            )
+
     def test_hsm_kms_signer_requires_explicit_trusted_utc_provider(self):
-        signer, _provider, pin = _root_hsm_adapter()
+        signer, _provider, pin, _journal = _root_hsm_adapter(self.directory / "round145-no-time-journal.sqlite3")
         with self.assertRaisesRegex(
             TrustedUtcSourceSequenceWitnessIntegrityError,
             "TRUSTED_UTC_PROVIDER_REQUIRED",
@@ -325,7 +639,9 @@ class WitnessRecoveryRootTests(unittest.TestCase):
             )
 
     def test_hsm_kms_signer_failure_does_not_fallback_or_commit_root_record(self):
-        signer, provider, pin = _root_hsm_adapter()
+        signer, provider, pin, journal = _root_hsm_adapter(
+            self.directory / "round145-provider-unavailable-journal.sqlite3"
+        )
         root = SQLiteWitnessRecoveryRoot(
             self.directory / "provider-unavailable.sqlite3",
             root_id=ROOT_ID,
@@ -349,7 +665,9 @@ class WitnessRecoveryRootTests(unittest.TestCase):
         self.assertEqual(root.read(WITNESS_ID, NAMESPACE), zero)
 
     def test_trusted_utc_provider_failure_blocks_hsm_call(self):
-        signer, provider, pin = _root_hsm_adapter()
+        signer, provider, pin, journal = _root_hsm_adapter(
+            self.directory / "round145-trusted-time-outage-journal.sqlite3"
+        )
         root = SQLiteWitnessRecoveryRoot(
             self.directory / "trusted-time-outage.sqlite3",
             root_id=ROOT_ID,

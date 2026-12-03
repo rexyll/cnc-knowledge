@@ -2906,3 +2906,16 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **交付物：** HSM/KMS adapter新增只读key_id/public_key/key_epoch；Recovery Root签名路径集成；4项Root-HSM专项测试；专题文档及resouces副本；CSV矩阵；KNOW-000084 / ASSET-000148 / REL-000256/000257；章节README、资源README、ASSET-INDEX、ENTITY-REGISTRY和当日TaskHistory更新。
 - **明确限制：** 不连接真实HSM/KMS或生产attestation；不实现provider operation journal、unknown outcome查询/恢复、key rotation/revoke或生产PKI；HSM网络签名当前发生在SQLite写事务内，真实Provider有界I/O与持久幂等协调设计是生产前置条件；离线OTR Manifest仍使用独立离线密钥，不可与在线Root signer混用。
 - **验收状态：** CI_PENDING；只可标记为LOCAL_SYNTHETIC_TEST / NOT_PRODUCTION_VALIDATION，待GitHub Actions全库与质量门禁完成后更新实际结果。
+
+
+### Round145-TAI-40 Phase C4 — Recovery Root HSM/KMS签名操作journal与unknown-outcome恢复（2026-12-03）
+
+- **目标：** 为Round144在线Recovery Root HSM/KMS签名路径增加持久化签名意图、Provider operation status查询、unknown-outcome对账与人工rearm门禁；保持Root record canonical body、签名域、mTLS receipt wire schema和在线/离线OTR key域隔离。
+- **持久化journal：** 新增`scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_operation_journal.py`，使用与Root数据库不同的SQLite文件，绑定root ID、key ID/version/epoch、公钥fingerprint、purpose、operation ID和精确message bytes。状态为PREPARED、DISPATCHING、UNKNOWN、SIGNED、COMMITTED、FAILED_FINAL，并保存追加式状态事件。
+- **Provider查询契约：** 扩展HsmKmsSigningProvider，增加按稳定operation ID查询操作结果；状态包含SUCCEEDED/PENDING/FAILED/NOT_FOUND。SUCCEEDED签名取回后必须由固定公钥重新验证；PENDING保持UNKNOWN；NOT_FOUND只有真实Provider保证强一致终态时才有效，且仍需显式operator confirmation与approval reference才能rearm。不得因timeout或unavailable自动重签。
+- **Root两阶段/三阶段调整：** advance先在只读快照中验证并构造签名message、结束该事务；之后将journal intent/dispatch claim持久化并执行Provider网络签名；最后重新开启Root BEGIN IMMEDIATE，复核预检head与CAS条件后追加record并更新Root head。Provider网络I/O不再持有Root SQLite写事务。
+- **恢复语义：** Provider已签名而response loss时按operation ID取回原签名；SIGNED但Root事务未提交时复用journal签名；Root已提交但COMMITTED状态未落盘时，利用Root request replay发现已存在记录并补标journal；相同receipt nonce/body重放时返回原签名。
+- **专项测试：** 新增9项Root/journal集成测试，覆盖response lost、Provider PENDING、非终态NOT_FOUND拒绝、显式rearm、operation ID payload reuse、Root write transaction lock隔离、Root commit-response-loss replay、receipt replay和journal/Root DB路径隔离；Round144既有HSM/Trusted UTC失败回归继续保留。
+- **测试资源：** ASSET-000149 / RHOJ-001～RHOJ-012；KNOW-000085；专题文档及资源副本、CSV矩阵、章节README、资源README、ASSET-INDEX、ENTITY-REGISTRY、TaskHistory同步更新。
+- **生产限制：** 当前journal是本地独立SQLite文件，不代表独立主机/磁盘/管理员故障域，亦不具备WORM/外部防回滚/加密或生产高可用；Synthetic Provider的操作状态为内存Fake，不证明供应商侧持久幂等或强一致NOT_FOUND语义。journal audit timestamp仅供审计，不是TrustedUtcSource。未连接真实HSM/KMS SDK或生产账本。
+- **验收状态：** CI_PENDING / LOCAL_SYNTHETIC_TEST / NOT_PRODUCTION_VALIDATION；以本轮提交对应的两个必需GitHub Actions Job、全库测试、CH17 fixture validator和strict knowledge lint为准。

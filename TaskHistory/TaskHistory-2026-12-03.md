@@ -109,3 +109,14 @@
 - **测试/资源：** 新增4项Recovery Root HSM集成测试与ASSET-000148 / RHKI-001～RHKI-010；新增KNOW-000084、REL-000256/000257、专题文档及资源副本。
 - **未完成项：** 没有真实HSM/KMS SDK或生产attestation；没有持久化provider operation journal/unknown-outcome reconciliation；Provider调用仍位于SQLite写事务中，生产前必须解决延迟/锁占用和有界I/O。离线OTR Manifest仍使用独立离线签名密钥，本轮不将在线Root signer复用到OTR信任域。
 - **验收状态：** CI_PENDING；所有自动化结果以新提交对应的GitHub Actions为准。LOCAL_SYNTHETIC_TEST / NOT_PRODUCTION_VALIDATION。
+
+
+## Round145-TAI-40 Phase C4 — Recovery Root HSM/KMS签名操作journal与unknown-outcome恢复
+
+- **基线：** Round144 main HEAD `69432d35dc58672656ca64209e1d0a1820bda2c1`，继续在`main`操作，不创建新分支。
+- **新增模块：** `scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_operation_journal.py`，持久化PREPARED/DISPATCHING/UNKNOWN/SIGNED/COMMITTED/FAILED_FINAL状态、operation ID、精确签名message、已验证签名和状态事件；journal使用独立SQLite路径并固定Root/key identity。
+- **Provider接口：** 扩展operation status lookup；SUCCEEDED复用并验签原签名，PENDING维持UNKNOWN，FAILED终态停止，NOT_FOUND必须具备Provider强一致终态保证且仍需人工审批才允许rearm；禁止因timeout/unavailable直接重签。
+- **Root调用顺序：** 改为只读预检→journal durable intent/Provider网络签名→Root写事务重新验证head并CAS提交；Provider网络调用不持有Root SQLite写事务。Root commit后若响应丢失，同request replay检查既有record并补齐journal COMMITTED。
+- **专项测试：** 新增9项集成测试；RHOJ-001～RHOJ-012矩阵映射包含unknown outcome、PENDING/non-final NOT_FOUND、rearm、provider response loss、Root commit-response-loss、receipt nonce重放、payload复用和Root/journal路径隔离。
+- **CI状态：** CI_PENDING；本轮新增代码与测试尚未由GitHub Actions验收。
+- **边界：** 本地SQLite journal不是生产外部审计账本或独立故障域；Synthetic Provider内存状态不证明真实供应商幂等/状态查询；不声明生产HSM/KMS、WORM、加密、密钥轮换/吊销或灾备能力。

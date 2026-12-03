@@ -1,0 +1,58 @@
+{
+  "entity_id": "ASSET-000149",
+  "entity_type": "asset_file",
+  "canonical_name": "Recovery Root HSM/KMS签名操作journal与unknown-outcome恢复验收矩阵v1",
+  "english_name": "Recovery Root HSM/KMS signing operation journal and unknown-outcome recovery matrix v1",
+  "aliases": [
+    "RHOJ-001～RHOJ-012",
+    "ASSET-000149"
+  ],
+  "description": "12项Round145场景，覆盖签名意图持久化、稳定operation ID、Provider operation status、PENDING/NOT_FOUND语义、显式rearm、Root写事务外调用、Root commit replay、receipt nonce重放及journal/Root数据库分离。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "测试矩阵"
+  ],
+  "tags": [
+    "CH17",
+    "Round145-TAI-40",
+    "RHOJ",
+    "HSM",
+    "KMS",
+    "Operation Journal",
+    "Test Matrix"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-03T18:00:00+08:00",
+  "updated_at": "2026-12-03T18:00:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "file_path": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-operation-journal-v1.csv",
+    "file_name": "provider-grant-floor-witness-recovery-root-hsm-kms-operation-journal-v1.csv",
+    "media_type": "data",
+    "mime_type": "text/csv",
+    "license_status": "project_original",
+    "chapter_owner": "CH17",
+    "related_knowledge_id": "KNOW-000085",
+    "generated_on": "2026-12-03",
+    "version": "1.0",
+    "authoring_method": "Project-authored operation journal conformance matrix mapped to local synthetic tests",
+    "scenario_count": 12,
+    "dedicated_test_method_count": 9,
+    "approval_status": "NOT_PRODUCTION_APPROVED",
+    "execution_status": "CI_PENDING",
+    "synthetic_only": true,
+    "production_validation": false
+  },
+  "notes": "本矩阵只验证本地SQLite journal与Synthetic Provider API；不证明真实Provider强一致状态查询、生产幂等、WORM或独立故障域。"
+}
