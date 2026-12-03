@@ -12,6 +12,8 @@
 
 ## 日期记录
 
+- [2026-12-03](TaskHistory-2026-12-03.md)：Round140最终验收归档；Round141 Phase B1远程mTLS服务与Phase B2签名备份/只读验证器的本地合成CI验收。
+
 - [2026-11-29](TaskHistory-2026-11-29.md)：Round 98 外部 Provider Grant Floor 检查点与最终CI结项。
 - [2026-11-28](TaskHistory-2026-11-28.md)：Round 98 计划登记与实现初版。
 

@@ -2858,7 +2858,7 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **兼容修正：** `RecoveryRootAnchoredTrustedUtcSourceSequenceCheckpointWitness`从SQLite具体类型检查改为固定的root身份/公钥/read/bootstrap/advance接口契约；本地同路径防误配检查仍保留。
 - **专项测试：** 新增`tests/test_spare_parts_provider_grant_floor_witness_recovery_root_service.py`，12项测试方法；新增ERRM-001～ERRM-018矩阵（18项场景，部分由同一测试覆盖）。
 - **文档：** `provider-grant-floor-witness-recovery-root-mtls-service.md`，与`resouces/17-operation-maintenance-and-repair/`同步归档。
-- **当前验收状态：** LOCAL_SYNTHETIC_TEST_PENDING；必须等待本次提交触发的Knowledge Quality CI结果后，才可更新实际测试计数/矩阵状态。未宣称生产mTLS、HSM/KMS、WORM或独立故障域验收。
+- **最终验收：** Knowledge Quality Run 47028924629 / head b12700316f632464c633ae40b1eb3c6c45bb7bc7通过；全库1797 tests / 41 skipped，12项专项方法通过，两个必需Job success，strict lint 0 errors，CH17离线30/30。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。Loopback mTLS不构成生产PKI或独立故障域证明。
 
 
 ### Phase B2 — Recovery Root离线OTR签名备份与只读恢复验证器（2026-12-03）
@@ -2871,4 +2871,4 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **明确限制：** 当前工具不做加密，不提供WORM/对象锁，不实现离线OTR custody或双人审批系统，不执行写入式restore；encryption key ID只是外部引用，不能作为加密证据。
 - **专项测试：** 新增 `tests/test_spare_parts_provider_grant_floor_witness_recovery_root_backup.py`，ERRB-001～ERRB-020矩阵，覆盖双层签名、key分离、Manifest链、SQLite snapshot、内部Root链、外部high-water、no-overwrite和只读行为。
 - **文档/登记：** KNOW-000081、ASSET-000145、REL-000253；专题文档与资源副本、CSV矩阵、章节README、资源README、ASSET-INDEX和ENTITY-REGISTRY同步。
-- **当前验收状态：** LOCAL_SYNTHETIC_TEST_PENDING；必须等最终Knowledge Quality CI完成后再更新矩阵与TaskHistory，不声称生产签名备份/恢复就绪。
+- **最终验收：** Knowledge Quality Run 47029828453 / head 88b46a7bac6bdb3f87c88d33f6f2ed584369c3db通过；全库1818 tests / 41 skipped，21项Recovery Root backup专项测试方法通过，ERRB-001～ERRB-020全部完成测试映射；两个必需Job success，fixture validator 0 errors / 5 warnings，strict lint 0 errors，CH17离线30/30。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。此结果不代表生产加密/WORM、离线OTR custody、写入式restore或独立故障域已完成。

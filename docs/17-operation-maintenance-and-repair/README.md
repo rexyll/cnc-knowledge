@@ -1361,4 +1361,6 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 
 新增 [Recovery Root签名备份与只读恢复验证器专题](./provider-grant-floor-witness-recovery-root-signed-backup-and-read-only-verifier.md) 与 [ERRB-001～ERRB-020矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-backup-v1.csv)。实现采用SQLite Online Backup API，一致性快照由独立OTR Ed25519 key签署Manifest；只读验证器要求域外OTR key pin、精确Manifest digest、前序digest及全部namespace高水位，不执行恢复、不改写Root状态。
 
-**当前状态：** LOCAL_SYNTHETIC_TEST_PENDING / NOT_PRODUCTION_VALIDATION。工具不执行加密、不提供WORM/对象锁、不证明OTR离线保管或双人审批，也不执行写入式restore。
+**最终验收：** [Knowledge Quality Run 47029828453](https://github.com/rexyll/cnc-knowledge/actions/runs/47029828453) completed/success；全库1818 tests / 41 skipped，21项新增专项测试通过，两个必需Job success，fixture validator 0 errors / 5 warnings，strict lint 0 errors，CH17离线30/30。ERRB-001～ERRB-020矩阵均已映射至自动化测试。
+
+**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。工具仍不执行加密、不提供WORM/对象锁、不证明OTR离线保管或双人审批，也不执行写入式restore。

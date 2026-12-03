@@ -73,7 +73,7 @@ Manifest的previous digest形成备份链提示，但只读验证器仍要求外
 
 验收矩阵为ASSET-000145，编号ERRB-001～ERRB-020。专项测试覆盖有效快照、双层签名分离、错误OTR pin、Manifest摘要/前序、签名和canonical JSON篡改、SQLite字节篡改、内部Root head篡改、Manifest namespace元数据篡改、域外high-water不匹配、Root key漂移、文件集合与覆盖保护、源数据库不变和显式外部信任输入。
 
-本轮测试只验证本机SQLite及合成Ed25519 key下的协议参考行为。测试运行结果必须以本轮Knowledge Quality CI为准，不能将尚未完成的矩阵提前标记为通过。
+本轮测试只验证本机SQLite及合成Ed25519 key下的协议参考行为。最终Knowledge Quality Run 47029828453 / head 88b46a7bac6bdb3f87c88d33f6f2ed584369c3db通过；21项专项测试方法与ERRB-001～ERRB-020矩阵全部完成映射并通过；全库1818 tests / 41 skipped，两个必需Job success。状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 ## 7. 明确未实现/未证明事项
 
@@ -84,4 +84,4 @@ Manifest的previous digest形成备份链提示，但只读验证器仍要求外
 - 未实现写入式恢复、服务切换、密钥轮换或灾备演练；验证PASS不等于允许生产解封。
 - 未证明RPO=0、业务RTO、真实生产恢复能力或机床现场运行。
 
-**当前结论：** Phase B2提供本地合成参考快照与只读验证器；生产放行仍必须完成独立OTR、加密WORM、线性一致Root服务、隔离恢复和双人批准的外部证据。
+**最终结论：** Phase B2提供已通过本地合成CI的参考快照与只读验证器；该结果不等于生产恢复就绪。生产放行仍必须完成独立OTR、加密WORM、线性一致Root服务、隔离恢复和双人批准的外部证据。

@@ -1125,4 +1125,6 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 新增场景矩阵：`provider-grant-floor-witness-recovery-root-backup-v1.csv`（ASSET-000145，ERRB-001～ERRB-020）。
 - 新增实现：`scripts/spare_parts_provider_grant_floor_witness_recovery_root_backup.py`；新增测试：`tests/test_spare_parts_provider_grant_floor_witness_recovery_root_backup.py`。
 - 设计要求：备份Manifest使用独立OTR Ed25519 signer；恢复验证必须接收域外Manifest digest、前序digest、Root公钥pin和逐namespace精确高水位。
-- **边界：** 当前为LOCAL_SYNTHETIC_TEST_PENDING；不加密、不提供WORM、不执行restore、不代表生产OTR/双人审批/独立故障域。
+- **验收：** [Knowledge Quality Run 47029828453](https://github.com/rexyll/cnc-knowledge/actions/runs/47029828453) completed/success；全库1818 tests / 41 skipped，21项专项测试通过，两个必需Job success，strict lint 0 errors，CH17离线30/30。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **生产边界：** 不加密、不提供WORM、不执行restore；不证明生产OTR离线custody、双人审批或独立故障域。

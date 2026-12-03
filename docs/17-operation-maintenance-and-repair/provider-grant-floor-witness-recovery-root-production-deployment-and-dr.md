@@ -120,3 +120,10 @@ OTR是Recovery Root自身的更高层信任来源，不应在线自动重建。�
 新增Recovery Root备份参考工具：通过SQLite Online Backup API创建一致性快照；Manifest绑定Root身份/key fingerprint、OTR key、snapshot SHA-256、schema/application ID、前序Manifest digest和逐namespace Root/Witness高水位；Manifest由独立OTR Ed25519 key签名。只读验证器必须从包外接收OTR公钥pin、精确Manifest digest、前序摘要及namespace high-water授权，重新验证SQLite内部Root签名链和head。
 
 当前仅为本地合成参考实现。工具不加密、不提供WORM、不证明OTR私钥真实离线、不执行restore；有效Manifest签名不自动证明备份最新。生产恢复仍须依赖独立OTR授权、加密WORM存储、双人审批、旧站点fencing和只读对账证据。
+
+
+## Phase B2本地合成验收记录（2026-12-03）
+
+[Knowledge Quality Run 47029828453](https://github.com/rexyll/cnc-knowledge/actions/runs/47029828453) completed/success：全库1818 tests / 41 skipped，21项备份/验证专项测试通过，CH12数值资源Job成功，CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。该验收仅覆盖本地SQLite Online Backup快照、合成OTR Ed25519 signer和只读校验逻辑。
+
+本验收**不改变本文生产设计状态**：OTR私钥离线保管、双人/多方审批、快照加密、WORM对象锁、独立主机/管理员/存储/备份域、线性一致Root集群、真实隔离恢复及RPO/RTO演练仍未实现或验证。

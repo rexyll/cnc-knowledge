@@ -60,12 +60,16 @@
 - **失败修正记录：** 首次提交导入路径错误（Run 47027137600）；导入修复后Run 47027828271暴露Round137 TimeAuthority并发终态事件竞态。通过同一BEGIN IMMEDIATE事务内的终态保护及迟到恢复事件回归测试修复；最终Run 47028924629通过。中间失败Run不作为验收证据。
 - **生产边界：** loopback mTLS与临时证书只验证本地合成协议；未部署生产PKI、HSM/KMS、WORM或独立主机/管理员/存储/备份故障域。无真实生产恢复演练或机床业务写操作。
 
-## Round141-TAI-36 — Recovery Root签名备份与只读恢复验证器（阶段B2实施候选）
+## Round141-TAI-36 — Recovery Root签名备份与只读恢复验证器（阶段B2结项记录）
 
 - **基线与分支：** 在`main`继续；无新分支。
 - **实现：** 新增`scripts/spare_parts_provider_grant_floor_witness_recovery_root_backup.py`。采用SQLite Online Backup API生成一致性快照；Manifest绑定Root ID/key ID/key fingerprint、OTR key ID/fingerprint、schema/application ID、快照长度/SHA-256、previous Manifest digest及全namespace Root/Witness high-water。
 - **信任分离：** Manifest必须由独立OTR Ed25519 key签名；代码拒绝OTR signer与Root online signer复用公钥。只读Verifier不从包内学习OTR key，要求域外精确Manifest digest、predecessor digest、Root key pin及逐namespace精确high-water。
 - **恢复边界：** 验证器只读取固定包文件与SQLite数据库，重新验证Root append-only记录链/签名/前驱/request digest/head；报告`restore_performed=false`。没有数据库恢复写入、服务启动或高水位自动重置。
 - **测试/资源：** 新增20项ERRB场景矩阵（ASSET-000145）、KNOW-000081、REL-000253、专题文档和资源副本、章节/资源README与ENTITY/ASSET索引。
-- **当前状态：** LOCAL_SYNTHETIC_TEST_PENDING；代码和专项测试已写入main，等待最终Knowledge Quality CI实际结果。此处不是PASS声明。
+- **最终CI：** [Knowledge Quality Run 47029828453](https://github.com/rexyll/cnc-knowledge/actions/runs/47029828453)，验证head `88b46a7bac6bdb3f87c88d33f6f2ed584369c3db`；Knowledge structure and data quality、CH12 numerical resource tests两个必需Job均completed/success。
+- **专项与全库测试：** 新增21项Recovery Root backup专项测试方法全部通过；ERRB-001～ERRB-020全部逐项映射自动化测试；全库1818 tests / 41 skipped。
+- **质量门禁：** CH17 fixture validator RESULT PASS (0 errors, 5 warnings)；strict knowledge lint RESULT PASS (0 errors)；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **中间失败与修复：** Run 47029757232验证旧版快照封装时，发现SQLite旁路WAL/SHM文件导致精确备份包文件集测试失败（10 failures / 2 errors）；最终实现先完成SQLite WAL checkpoint，再固定为DELETE journal，移除旁路文件，并通过immutable read-only验证方式避免重新生成sidecar。Run 47029828453在修复head上全绿；失败运行不计入通过证据。
+- **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。此结果仅证明本机SQLite/合成Ed25519参考实现；不证明生产加密、WORM、OTR离线custody/双人审批、写入式restore、独立故障域或RPO/RTO。
 - **生产边界：** 未实现快照加密、WORM/对象锁、HSM/KMS/远端OTR、OTR多方审批、生产故障域隔离或写入式restore；未证明RPO/RTO或生产恢复能力。
