@@ -627,12 +627,34 @@ class StatusProofArchiveWriter:
                 trust_anchor=self.trust_anchor,
                 additional_forbidden_public_keys=self.additional_forbidden_public_keys[1:],
             )
+            previous_raw = self.store.read(previous_head.object_sha256)
+            try:
+                previous_envelope = json.loads(previous_raw.decode("utf-8"))
+                previous_checkpoint_body = previous_envelope["body"]["pinset_checkpoint"]
+                previous_checkpoint = StatusAuthorityPinSetCheckpoint(
+                    sequence=previous_checkpoint_body["sequence"],
+                    digest=previous_checkpoint_body["digest"],
+                )
+            except Exception as exc:
+                raise StatusProofArchiveIntegrityError(
+                    "ARCHIVE_PREVIOUS_PINSET_CHECKPOINT_INVALID"
+                ) from exc
+            predecessor_pinset = pinsets.get(previous_checkpoint.sequence)
+            if (
+                previous_checkpoint.sequence > pinset_checkpoint.sequence
+                or predecessor_pinset is None
+                or predecessor_pinset.digest != previous_checkpoint.digest
+            ):
+                raise StatusProofArchiveIntegrityError(
+                    "ARCHIVE_NEW_PINSET_HISTORY_NOT_DESCENDANT_OF_PREVIOUS"
+                )
             previous_report, previous_records = previous_verifier.verify_chain(
                 previous_head,
                 expected_provider_id=scope["provider_id"],
                 expected_provider_account_id=scope["provider_account_id"],
                 expected_authority_id=scope["authority_id"],
                 expected_lookup_contract_id=scope["lookup_contract_id"],
+                expected_pinset_checkpoint=previous_checkpoint,
             )
             if previous_report.generation != previous_head.generation:
                 raise StatusProofArchiveIntegrityError("ARCHIVE_PREVIOUS_HEAD_GENERATION_MISMATCH")
@@ -786,6 +808,7 @@ class StatusProofArchiveVerifier:
         seen_nonces: set[str] = set()
         all_records: list[dict[str, Any]] = []
         manifest_count = 0
+        newer_pinsets: dict[int, StatusAuthorityPinSet] | None = None
         while True:
             if object_sha in seen_objects:
                 raise StatusProofArchiveIntegrityError("ARCHIVE_MANIFEST_CHAIN_CYCLE")
@@ -841,6 +864,19 @@ class StatusProofArchiveVerifier:
                 raise StatusProofArchiveIntegrityError("ARCHIVE_MANIFEST_SCOPE_OR_SIGNER_MISMATCH")
             _validate_retention_policy(body["retention_policy"])
             pinsets = _verify_pinset_history(body["pinset_history"], self.trust_anchor)
+            if newer_pinsets is not None:
+                for sequence, historical_pinset in pinsets.items():
+                    newer = newer_pinsets.get(sequence)
+                    if newer is None or newer.digest != historical_pinset.digest:
+                        raise StatusProofArchiveIntegrityError(
+                            "ARCHIVE_PINSET_HISTORY_PREFIX_CHANGED"
+                        )
+                if max(pinsets) > max(newer_pinsets):
+                    raise StatusProofArchiveIntegrityError(
+                        "ARCHIVE_PINSET_HISTORY_SEQUENCE_REGRESSED"
+                    )
+            else:
+                newer_pinsets = pinsets
             checkpoint_body = body["pinset_checkpoint"]
             if (
                 not isinstance(checkpoint_body, dict)
