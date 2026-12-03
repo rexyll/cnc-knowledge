@@ -83,4 +83,4 @@ RecoveryRootAnchoredTrustedUtcSourceSequenceCheckpointWitness包装Round139 Witn
 
 当前adapter不是分布式共识、不是remote HTTPS/mTLS Recovery Root server、不是HSM/KMS/WORM实现，也不能证明管理员/网络/存储/备份真正独立。它不实现Root signer轮换、离线OTR root ceremony、灾备多站点quorum或Recovery Root自身的第三层反回滚。以上事项必须在专门生产架构与独立验收中解决。
 
-**当前状态：** IN_PROGRESS / LOCAL_SYNTHETIC_TEST_PENDING / NOT_PRODUCTION_VALIDATION。
+**当前状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
