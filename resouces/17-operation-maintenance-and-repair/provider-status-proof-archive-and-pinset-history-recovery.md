@@ -197,3 +197,16 @@ Manifest显式保存policy ID/version、approval status、retain-until UTC和leg
 - 真实Provider Status Authority、生产PKI/HSM/KMS、WORM、跨区域多副本和灾备演练均未验证。
 
 **最终状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。** 本地Filesystem Store已通过重开与完整manifest链复验；不构成WORM或防回滚证明。
+
+
+## 11. D3C 本地文件持久归档 Store 扩展
+
+在保留 `InMemoryImmutableStatusProofArchiveStore` 作为测试替身的基础上，新增 `FileSystemImmutableStatusProofArchiveStore` 本地持久化参考实现。Writer/Verifier现在依赖 `ImmutableStatusProofArchiveStore` Protocol，可使用内存测试Store或本地文件Store，不改变proof、manifest和PinSet history wire format。
+
+文件Store以原始signed envelope的SHA-256作为对象名，使用create-only `O_EXCL` 防止API覆盖既有对象；对象写入后执行flush/fsync与read-back digest核验，目录权限为0700、对象权限为0600，并拒绝最终归档目录/对象符号链接。相同内容重复写入按content address幂等返回；文件字节被篡改后，读取和相同对象再次写入都必须报告digest mismatch。新实例可重开同一目录，继续读取并验证完整签名manifest链。
+
+新增两个场景 `FS-001～FS-002`，分别覆盖文件对象的跨实例持久化/篡改检测，以及FileSystem Store重开后对完整签名归档链、proof、PinSet和checkpoint的复核；对应两个新增专项测试方法。D3C总矩阵更新为22项场景/22项专项测试方法。
+
+**重要边界：** FileSystem Store只提供本地进程重启后的持久性和内容摘要检测，不是WORM/Object Lock，不具备rollback resistance，也不支持跨节点共享。拥有足够文件系统权限的管理员仍可从目录、卷、快照或备份层面替换、删除、恢复旧对象。外部archive head仍需由独立单调服务通过CAS/Quorum/Root-of-Roots提交；本轮未实现该服务，也未实现proof归档回写Operation Journal。
+
+**本地Store专项验收：** [Knowledge Quality Run 47084936051](https://github.com/rexyll/cnc-knowledge/actions/runs/47084936051) / tested head `34e4cc21f8c48193874c230fb9f8e2b7fadd15fd` completed/success；全库1956 tests / 41 skipped，两个必需Job成功，CH12成功，fixture 0 errors / 5 warnings，离线30/30，strict lint 0 errors。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

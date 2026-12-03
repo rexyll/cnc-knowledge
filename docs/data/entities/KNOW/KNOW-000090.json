@@ -10,7 +10,7 @@
     "StatusProofArchive",
     "OperationJournalSchemaV5"
   ],
-  "description": "实现Status Authority PinSet history导出、独立Trust Anchor验签和外部checkpoint约束下的空库恢复；Operation Journal schema v5提供可信verified_at_utc和只读proof inventory；StatusProofArchiveWriter支持schema v5 journal snapshot、逐proof签名验证、Ed25519签名manifest追加链和外部PinSet checkpoint绑定；Verifier只读校验完整archive chain。20项D3C专项测试通过。当前仅本地参考实现，不是生产WORM/对象存储/外部archive head服务，也不提供proof archive回写Operation Journal。",
+  "description": "实现Status Authority PinSet history导出、独立Trust Anchor验签和外部checkpoint约束下的空库恢复；Operation Journal schema v5提供可信verified_at_utc和只读proof inventory；StatusProofArchiveWriter支持schema v5 journal snapshot、逐proof签名验证、Ed25519签名manifest追加链和外部PinSet checkpoint绑定；Verifier只读校验完整archive chain。归档对象同时支持InMemory测试Store和本地FileSystem content-addressed持久化参考Store。22项D3C专项测试通过。当前仍不是生产WORM/对象存储/外部archive head服务，也不提供proof archive回写Operation Journal。",
   "primary_chapter": "CH17",
   "related_chapters": [
     "CH17"
@@ -36,7 +36,7 @@
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-12-03T18:25:00+08:00",
-  "updated_at": "2026-12-03T18:25:00+08:00",
+  "updated_at": "2026-12-03T18:26:01.483+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -72,21 +72,22 @@
     "retention_scheduler_implemented": false,
     "proof_archive_restore_to_operation_journal": false,
     "production_worm_store_implemented": false,
-    "archive_store_type": "InMemoryImmutableStatusProofArchiveStore_reference_only",
-    "matrix_scenario_count": 20,
-    "dedicated_test_method_count": 20,
+    "archive_store_type": "FileSystemImmutableStatusProofArchiveStore_local_reference_with_InMemory_test_double",
+    "matrix_scenario_count": 22,
+    "dedicated_test_method_count": 22,
     "test_breakdown": {
       "pinset_export_restore": 5,
       "proof_archive_writer_verifier": 12,
-      "journal_archive_integration": 3
+      "journal_archive_integration": 3,
+      "filesystem_archive_store": 2
     },
     "planning_status": "DONE",
     "implementation_status": "LOCAL_SYNTHETIC_TEST_PASS",
-    "ci_run_id": 47084069435,
-    "ci_head_sha": "b65fb495a2230c934a0ba28564c9a04831266a6f",
-    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/47084069435",
+    "ci_run_id": 47084936051,
+    "ci_head_sha": "34e4cc21f8c48193874c230fb9f8e2b7fadd15fd",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/47084936051",
     "ci_status": "completed/success",
-    "repository_test_count": 1954,
+    "repository_test_count": 1956,
     "repository_test_skipped": 41,
     "required_jobs_status": "success",
     "ch12_numerical_resource_tests": "success",
@@ -98,7 +99,17 @@
     "offline_external_connections": false,
     "offline_writes": false,
     "strict_knowledge_lint_errors": 0,
-    "production_validation": false
+    "production_validation": false,
+    "archive_store_filesystem_content_addressed": true,
+    "archive_store_filesystem_create_only": true,
+    "archive_store_filesystem_directory_mode": "0700",
+    "archive_store_filesystem_object_mode": "0600",
+    "archive_store_filesystem_fsync_readback": true,
+    "archive_store_filesystem_reopen_verification": true,
+    "archive_store_no_delete_api": true,
+    "archive_store_worm": false,
+    "archive_store_rollback_resistant": false,
+    "archive_store_cross_node_supported": false
   },
-  "notes": "D3C只导出/恢复PinSet history和只读验证signed proof archive；不实现Proof Archive到新Operation Journal的回写。Archive writer硬编码InMemoryImmutableStatusProofArchiveStore，非生产WORM；没有外部archive head CAS/Quorum提交、保留期调度、自动压缩/删除、真实对象存储或跨故障域灾备。外部PinSet checkpoint由调用方传入，生产必须从独立受保护单调服务获取。源journal记录不删除。"
+  "notes": "D3C包含PinSet history export/verify/restore、schema v5只读proof inventory和签名manifest链。现支持InMemory测试替身及FileSystemImmutableStatusProofArchiveStore本地持久化参考实现，后者通过SHA-256 content address、create-only object、0600对象/0700目录、fsync/readback及重开复核验证本地进程重启持久性；不具备WORM、rollback resistance或跨节点共享。没有外部archive head CAS/Quorum提交、生产对象存储、保留期调度/GC、自动压缩/删除或Proof Archive到Operation Journal恢复。PinSet checkpoint必须由独立受保护单调服务提供，源journal proof不删除。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。"
 }

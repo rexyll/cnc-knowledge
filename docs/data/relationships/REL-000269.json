@@ -7,7 +7,7 @@
     "article_path": "docs/17-operation-maintenance-and-repair/provider-status-proof-archive-and-pinset-history-recovery.md",
     "article_version": "1.0",
     "reference_role": "extends_d3b_status_authority_pinset_adapter_journal_and_nonce_coordinator_integration_with_pinset_history_export_restore_and_schema_v5_signed_status_proof_archival",
-    "relationship_scope": "Round148 Phase D3C adds PinSet history export, independent Trust Anchor verification and empty-target restore; schema v5 verified-time proof inventory; signed content-addressed archive manifests with external checkpoint and prefix continuity; read-only verification only. No production WORM or proof-journal restoration."
+    "relationship_scope": "Round148 Phase D3C adds PinSet history export, independent Trust Anchor verification and empty-target restore; schema v5 verified-time proof inventory; signed content-addressed archive manifests with external checkpoint and prefix continuity; read-only verification; and a local create-only filesystem content-addressed reference store with restart/readback verification. No production WORM, rollback resistance, external archive-head service or proof-journal restoration."
   },
   "source_ids": [],
   "verification_status": "in_review",
@@ -15,6 +15,6 @@
   "valid_from": null,
   "valid_to": null,
   "created_at": "2026-12-03T18:25:00+08:00",
-  "updated_at": "2026-12-03T18:25:00+08:00",
-  "notes": "表示D3C在D3B之上的本地参考实现扩展，不意味着生产WORM/外部archive head服务或Operation Journal恢复已实现。"
+  "updated_at": "2026-12-03T18:26:01.483+08:00",
+  "notes": "表示D3C在D3B之上的本地归档与PinSet恢复扩展，增加文件型content-addressed Store供进程重启后的只读复核；不意味着生产WORM、外部archive head服务或Operation Journal恢复已实现。"
 }

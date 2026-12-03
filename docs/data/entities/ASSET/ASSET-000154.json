@@ -9,7 +9,7 @@
     "JRN-001～JRN-003",
     "ASSET-000154"
   ],
-  "description": "20项D3C验收场景，覆盖PinSet history export/verify/restore、Status Proof signed archive manifest链、checkpoint/head/fork防护、历史key验签、retention policy门禁，以及Operation Journal schema v5只读proof inventory快照集成和v4迁移拒绝。",
+  "description": "22项D3C验收场景，覆盖PinSet history export/verify/restore、Status Proof signed archive manifest链、checkpoint/head/fork防护、历史key验签、retention policy门禁、Operation Journal schema v5 proof inventory快照，以及本地FileSystem content-addressed Store跨实例持久化、篡改检测和归档链重开复核。",
   "primary_chapter": "CH17",
   "related_chapters": [
     "CH17"
@@ -32,7 +32,7 @@
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-12-03T18:25:00+08:00",
-  "updated_at": "2026-12-03T18:25:00+08:00",
+  "updated_at": "2026-12-03T18:26:01.483+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -48,8 +48,8 @@
     "generated_on": "2026-12-03",
     "version": "1.0",
     "authoring_method": "Project-authored D3C conformance matrix mapped to local synthetic unittest cases",
-    "scenario_count": 20,
-    "dedicated_test_method_count": 20,
+    "scenario_count": 22,
+    "dedicated_test_method_count": 22,
     "pinset_export_restore_test_methods": 5,
     "archive_writer_verifier_test_methods": 12,
     "journal_archive_integration_test_methods": 3,
@@ -57,11 +57,11 @@
     "execution_status": "LOCAL_SYNTHETIC_TEST_PASS",
     "synthetic_only": true,
     "production_validation": false,
-    "ci_run_id": 47084069435,
-    "ci_head_sha": "b65fb495a2230c934a0ba28564c9a04831266a6f",
-    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/47084069435",
+    "ci_run_id": 47084936051,
+    "ci_head_sha": "34e4cc21f8c48193874c230fb9f8e2b7fadd15fd",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/47084936051",
     "ci_status": "completed/success",
-    "repository_test_count": 1954,
+    "repository_test_count": 1956,
     "repository_test_skipped": 41,
     "required_jobs_status": "success",
     "fixture_validator_status": "PASS",
@@ -69,7 +69,12 @@
     "fixture_warnings": 5,
     "offline_simulated_scenarios": 30,
     "offline_simulation_failed": 0,
-    "strict_knowledge_lint_errors": 0
+    "strict_knowledge_lint_errors": 0,
+    "filesystem_archive_store_test_methods": 2,
+    "filesystem_archive_store": true,
+    "filesystem_store_worm": false,
+    "filesystem_store_rollback_resistant": false,
+    "filesystem_store_cross_node_supported": false
   },
-  "notes": "矩阵仅覆盖本地InMemory archive store、synthetic Provider、SQLite schema v5 journal、Ed25519参考密钥和模拟checkpoint；不表示生产WORM对象存储、外部archive head CAS、高可用checkpoint、自动retention/compaction或proof-journal restore已上线。"
+  "notes": "矩阵覆盖PinSet历史恢复、signed proof archive、journal snapshot及本地FileSystem content-addressed Store跨实例重开/篡改回归。FileSystem Store只证明本地引用实现的进程重启持久性与digest检测，不等同WORM、Object Lock、防回滚、外部archive head高水位或多节点对象存储。未验证真实Provider/HSM/KMS、生产PKI或独立故障域。"
 }
