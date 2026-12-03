@@ -1,7 +1,7 @@
 # Provider Status Proof Archive独立Quorum与External Floor集成设计
 
 **阶段：** Round148-TAI-43 Phase D3D-B Design Gate  
-**状态：** DESIGN / NOT_IMPLEMENTED  
+**状态：** D3D-B1 IMPLEMENTED / LOCAL_SYNTHETIC_TEST_PASS；D3D-B2～B5 DESIGN / NOT_IMPLEMENTED  
 **前置：** D3D-A Scoped Archive Head Witness；D3C signed content-addressed archive  
 **范围：** CH17本地合成协议设计；不代表生产quorum、外部单调服务或WORM已部署。
 
@@ -134,6 +134,35 @@ Floor Authority固定自己的service ID/epoch/cluster/key/trust revision，并�
 
 真正跨主机线性一致性、独立管理员与签名/备份故障域、生产HSM/KMS、远程PKI/mTLS/RBAC、WORM/Object Lock、法律保留、灾备演练、生产容量/故障注入和外部minimum floor运营流程均需独立设计、审批与实测。SQLite/member replica和本地fake只证明合成契约与单机事务行为。
 
+
+## 11. D3D-B1实施记录
+
+已实现独立ArchiveHeadCheckpoint、固定5成员/3票StatusProofArchiveHeadQuorumMembership、domain-separated Ed25519 vote/certificate及SQLite单成员持久投票参考。实现由D3C verifier调用verify_chain并读取immutable store对象派生checkpoint，绑定archive_id和Provider scope；RootContinuityQuorumMembership不能传入archive quorum API。16项专项测试通过Knowledge Quality Run 47120352615（head 843349426899be2b02f876441ec9a6c41ceb05b9）：1988 tests / 41 skipped，两个必需Job success，CH12 success，fixture 0 errors / 5 warnings，offline 30/30，strict lint 0 errors。
+
+D3D-B2 Root-of-Roots typed checkpoint kind/record v2、B3 Archive External Floor typed Authority、B4 publication coordinator/catch-up、B5故障/并发/恢复扩展仍未实施。
+
+
+## 12. D3D-B2 Root-of-Roots Typed Checkpoint / Record v2实现记录
+
+已在 scripts/spare_parts_provider_grant_floor_witness_root_of_roots_typed.py 提供本地typed v2参考服务，独立定义ROOT_CONTINUITY与STATUS_PROOF_ARCHIVE_HEAD路由、request/record/receipt v2、checkpoint-kind registry、archive membership registry、namespace kind/archive scope pin、request ID/digest幂等、CAS、GetHead/GetRequest/GetRecord nonce-bound签名receipt。Root/Continuity路径仍调用既有verify_quorum_certificate；Archive路径只调用D3D-B1 verify_archive_head_quorum_certificate，拒绝跨类型复用。
+
+本轮额外强化typed record chain：非genesis记录必须同时具有非零previous checkpoint/record digest，且Archive checkpoint内的previous_archive_checkpoint_digest必须与typed record previous_checkpoint_digest一致；receipt outcome按operation精确约束，避免有效签名也可表达非法操作结果。
+
+- **代码：** scripts/spare_parts_provider_grant_floor_witness_root_of_roots_typed.py
+- **测试：** tests/test_spare_parts_provider_root_of_roots_typed.py；本轮新增3项前驱/receipt语义测试，专项方法共15项；Knowledge Quality Run 47129071534 completed/success，2005 tests / 41 skipped，CH12 143 tests success，CH17 fixture 0 errors / 5 warnings，离线模拟30/30、failed=0，strict lint 0 errors。
+- **矩阵：** resouces/17-operation-maintenance-and-repair/provider-status-proof-archive-root-of-roots-typed-v2-v1.csv；ASSET-000157；BTR-001～BTR-015。
+- **限制：** 当前仅InMemoryRootOfRootsTypedService，local_reference_only=true、cross_node_supported=false、rollback_resistant=false；没有持久化服务端journal、远端线性一致CAS或生产服务身份故障域。
+- **下一阶段：** D3D-B3 StatusProofArchiveExternalFloor typed authority与独立floor receipt/CAS/GetRequest/逐代catch-up；之后再做B4 coordinator与B5恢复矩阵。
+
+
+## 13. D3D-B3 Archive External Floor typed Authority设计门禁
+
+B3独立新增StatusProofArchiveExternalFloor，不复用RootOfRootsExternalFloor四字段。archive floor固定external_sequence、archive_generation、manifest_digest、object_sha256、archive_checkpoint_digest、root_record_digest六字段；推进必须同时验证external sequence、archive generation、manifest/object双前驱、Archive checkpoint前驱及Root typed record前驱。Authority trust pin同时固定Root-of-Roots typed service、archive quorum membership ID/epoch/digest、Provider/account/authority/lookup contract/archive scope与namespace。
+
+Mutation只接受D3D-B2 STATUS_PROOF_ARCHIVE_HEAD typed v2 COMMITTED receipt；拒绝Root/Continuity v1 receipt、错误kind、跨archive scope、membership drift和伪造record mapping。签名receipt绑定source typed receipt/record digest、request ID/digest、nonce、完整六字段floor。GetRequest使用原request ID/digest与新nonce恢复；catch-up逐条GetRecord并逐代推进；caller仍须提供域外minimum archive floor。
+
+B3实施切片：A schema/trust pin/typed receipt verifier；B SQLite本地reference与六字段CAS/journal；C GetFloor/GetRequest/GetRecord与catch-up；D安全负向/并发/回滚测试；E资源登记和CI。当前仅设计门禁，NOT IMPLEMENTED。
+
 ## 14. B3-C2 catch-up recovery and B3-C3 independent minimum comparison
 
 B3-C2在逐代catch-up验证器基础上补充断点续追语义：调用方只有在前一轮catch-up完整验证成功并持久化floor后，才能以该中间floor作为下一轮starting floor；后续请求必须从下一external_sequence开始，不能重复应用已完成记录或跳过剩余记录。新增测试覆盖从中间floor恢复、head nonce错误、record nonce错误及head低于starting floor。验证器仍为纯验证逻辑，不负责持久化或CAS。
@@ -155,3 +184,19 @@ B3-C3新增`compare_archive_external_floor_to_minimum(observed_floor, minimum_fl
 4. 只有完整追赶到签名head且observed floor确实位于该链上，才返回head floor供调用方后续CAS。
 
 新增正向测试验证observed中间floor位于完整链上，负向测试验证相同sequence但manifest digest被替换的observed floor被拒绝。此入口仍是纯验证函数：不读取SQLite、不持久化、不执行CAS，也不能证明minimum来源独立；部署方必须从独立保护域提供minimum。
+
+## 16. B3-C3 signed local floor read integration and SQLite CAS boundary
+
+新增SQLite侧组合入口 **verify_signed_local_floor_and_minimum_catch_up(...)**，把本地Authority读回执与前述minimum-bound Root typed chain verifier连接起来：
+
+1. 先使用Authority trust pin、GET_FLOOR operation和调用方nonce验证独立签名的read receipt；不直接信任SQLite裸行或未签名floor。
+2. 对NOT_INITIALIZED结果严格要求genesis六字段、零digest及空mutation/request/source evidence；对FLOOR结果重新规范化原始request，重算request digest，并核对request ID、sequence、source typed receipt、mutation receipt及六字段floor。
+3. 重新验证Authority mutation receipt的签名、nonce、operation、request ID/digest，并检查floor、previous_floor、source receipt digest和source record digest之间的绑定。
+4. 将经验证的observed floor交给 **verify_archive_floor_minimum_and_catch_up(...)**，从调用方独立提供的minimum开始逐代验证Root typed GET_HEAD/GET_RECORD，只有observed floor确实位于已验签链上才返回签名head floor。
+5. 此入口只负责验证与组合，不持久化catch-up结果、不自动生成Root mutation request、不执行CAS。调用方必须基于验证结果构造带有准确expected_floor和稳定request ID/digest的CAS请求。
+
+**SQLite CAS边界：** Authority的 _mutate 在 BEGIN IMMEDIATE 事务内重新读取并验证当前floor，再比较request.expected_floor与事务内current floor；检查、追加record/request/journal和更新head在同一SQLite事务内提交。并发请求若基于同一expected floor，单机SQLite参考实现应只允许一个请求提交，另一个以CAS conflict失败。该保证仅覆盖同一SQLite数据库/主机的事务竞争，不覆盖多节点、独立故障域或数据库快照回滚。
+
+新增测试覆盖：有效签名本地floor读回执进入minimum-bound链验证；读回执字段篡改时在调用Root链验证器前拒绝；以及两个advance请求竞争同一expected floor时只有一个COMMITTED、另一个CONFLICT，record/journal/head保持一致。
+
+**能力声明保持不变：** rollback_resistant=false、cross_node_supported=false。不得将本地CAS原子性描述为生产级防回滚或跨节点线性一致性。
