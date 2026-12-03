@@ -1700,5 +1700,217 @@ class WitnessRecoveryRootTests(unittest.TestCase):
             ).read(WITNESS_ID, other_namespace)
 
 
+    def _rotate_status_pinset(self, signer):
+        old_pinset = signer.synthetic_status_pinset_update_key
+        journal = signer.adapter.status_authority_pinset_journal
+        previous = journal.current
+        old = previous.keys[0]
+        old_overlap = replace(
+            old,
+            state="OVERLAP",
+            signing_not_after_utc="2026-12-03T05:00:00Z",
+            verification_not_after_utc="2026-12-03T05:05:00Z",
+        )
+        new_private = _key("round148 rotated status proof signing key")
+        new_public = new_private.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        )
+        new = StatusAuthorityKeyLifecyclePin(
+            provider_id=old.provider_id,
+            provider_account_id=old.provider_account_id,
+            authority_id=old.authority_id,
+            key_id="round148-status-proof-key-v4",
+            key_version="versions/4",
+            key_epoch=old.key_epoch + 1,
+            algorithm="Ed25519",
+            public_key=new_public,
+            max_validity_seconds=old.max_validity_seconds,
+            state="ACTIVE",
+            valid_from_utc="2026-12-03T05:00:00Z",
+        )
+        proposed = StatusAuthorityPinSet(
+            provider_id=previous.provider_id,
+            provider_account_id=previous.provider_account_id,
+            authority_id=previous.authority_id,
+            sequence=previous.sequence + 1,
+            previous_digest=previous.digest,
+            active_key_id=new.key_id,
+            keys=(old_overlap, new),
+        )
+        envelope = build_pinset_update_envelope(proposed, old_pinset)
+        checkpoint = journal.append_update(proposed, envelope)
+        self.assertEqual(checkpoint.sequence, 1)
+        return old, old_overlap, new, new_private, proposed
+
+    def test_lifecycle_pinset_rotation_verifies_new_key_and_persists_pinset_context(self):
+        signer, provider, _pin, journal = _root_hsm_adapter(
+            self.directory / "round148-lifecycle-rotation.sqlite3",
+            status_lifecycle=True,
+        )
+        message = b"round148 lifecycle rotated status proof"
+        operation_id = "recovery-root-record-" + hashlib.sha256(message).hexdigest()
+        journal.prepare(operation_id, "record", message)
+        self.assertTrue(journal.claim_dispatch(operation_id))
+        journal.mark_unknown(operation_id, "synthetic restart")
+        _old, _overlap, new, new_private, pinset = self._rotate_status_pinset(signer)
+        provider.status_private_key = new_private
+        provider.status_authority_pin = ProviderOperationStatusAuthorityPin(
+            provider_id=new.provider_id,
+            provider_account_id=new.provider_account_id,
+            authority_id=new.authority_id,
+            key_id=new.key_id,
+            key_version=new.key_version,
+            key_epoch=new.key_epoch,
+            algorithm=new.algorithm,
+            public_key=new.public_key,
+            max_validity_seconds=new.max_validity_seconds,
+        )
+        with self.assertRaises(HsmKmsProviderOutcomeUnknown):
+            signer.sign(
+                message,
+                operation_id=operation_id,
+                trusted_now_utc="2026-12-03T05:01:00Z",
+            )
+        proof = journal.status_proofs_for_operation(operation_id)[0]
+        self.assertEqual(journal.schema_version, 4)
+        self.assertEqual(proof.status_key_id, new.key_id)
+        self.assertEqual(proof.status_key_version, new.key_version)
+        self.assertEqual(proof.status_key_epoch, new.key_epoch)
+        self.assertEqual(proof.status_pinset_sequence, pinset.sequence)
+        self.assertEqual(proof.status_pinset_digest, pinset.digest)
+
+    def test_lifecycle_pinset_accepts_old_key_only_inside_signed_overlap_window(self):
+        signer, provider, _pin, journal = _root_hsm_adapter(
+            self.directory / "round148-lifecycle-overlap.sqlite3",
+            status_lifecycle=True,
+        )
+        message = b"round148 status proof with overlapping old key"
+        operation_id = "recovery-root-record-" + hashlib.sha256(message).hexdigest()
+        journal.prepare(operation_id, "record", message)
+        self.assertTrue(journal.claim_dispatch(operation_id))
+        journal.mark_unknown(operation_id, "synthetic restart")
+        old, _overlap, _new, _new_private, pinset = self._rotate_status_pinset(signer)
+        provider.status_private_key = signer.adapter.operation_lookup_contract_pin.status_authority_pin.public_key and _round147_status_private_key()
+        provider.status_authority_pin = ProviderOperationStatusAuthorityPin(
+            provider_id=old.provider_id,
+            provider_account_id=old.provider_account_id,
+            authority_id=old.authority_id,
+            key_id=old.key_id,
+            key_version=old.key_version,
+            key_epoch=old.key_epoch,
+            algorithm=old.algorithm,
+            public_key=old.public_key,
+            max_validity_seconds=old.max_validity_seconds,
+        )
+        with self.assertRaises(HsmKmsProviderOutcomeUnknown):
+            signer.sign(
+                message,
+                operation_id=operation_id,
+                trusted_now_utc="2026-12-03T05:01:00Z",
+            )
+        proof = journal.status_proofs_for_operation(operation_id)[0]
+        self.assertEqual(proof.status_key_id, old.key_id)
+        self.assertEqual(proof.status_pinset_sequence, pinset.sequence)
+        self.assertEqual(journal.get(operation_id).state, "UNKNOWN")
+
+    def test_lifecycle_emergency_revocation_rejects_old_status_key_and_nonce_stays_dispatched(self):
+        signer, provider, _pin, journal = _root_hsm_adapter(
+            self.directory / "round148-lifecycle-revoke.sqlite3",
+            status_lifecycle=True,
+            nonce_ledger_path=self.directory / "round148-lifecycle-revoke-nonce.sqlite3",
+        )
+        message = b"round148 revoked status authority key must fail closed"
+        operation_id = "recovery-root-record-" + hashlib.sha256(message).hexdigest()
+        journal.prepare(operation_id, "record", message)
+        self.assertTrue(journal.claim_dispatch(operation_id))
+        journal.mark_unknown(operation_id, "synthetic restart")
+        old, _overlap, new, _new_private, pinset = self._rotate_status_pinset(signer)
+        revoked_old = replace(
+            old,
+            state="REVOKED",
+            signing_not_after_utc=None,
+            verification_not_after_utc=None,
+            revoked_at_utc="2026-12-03T05:00:30Z",
+        )
+        current = signer.adapter.status_authority_pinset_journal.current
+        revoked_set = StatusAuthorityPinSet(
+            provider_id=current.provider_id,
+            provider_account_id=current.provider_account_id,
+            authority_id=current.authority_id,
+            sequence=current.sequence + 1,
+            previous_digest=current.digest,
+            active_key_id=new.key_id,
+            keys=(revoked_old, current.keys[1]),
+        )
+        signed = build_pinset_update_envelope(
+            revoked_set, signer.synthetic_status_pinset_update_key
+        )
+        signer.adapter.status_authority_pinset_journal.append_update(revoked_set, signed)
+        provider.status_private_key = _round147_status_private_key()
+        provider.status_authority_pin = ProviderOperationStatusAuthorityPin(
+            provider_id=old.provider_id,
+            provider_account_id=old.provider_account_id,
+            authority_id=old.authority_id,
+            key_id=old.key_id,
+            key_version=old.key_version,
+            key_epoch=old.key_epoch,
+            algorithm=old.algorithm,
+            public_key=old.public_key,
+            max_validity_seconds=old.max_validity_seconds,
+        )
+        with self.assertRaisesRegex(
+            HsmKmsProviderSignatureError, "STATUS_AUTHORITY_PINSET_KEY_OR_CHECKPOINT_REJECTED"
+        ):
+            signer.sign(
+                message,
+                operation_id=operation_id,
+                trusted_now_utc="2026-12-03T05:01:00Z",
+            )
+        ledger = signer.synthetic_status_nonce_ledger
+        self.assertEqual(len(ledger.nonces()), 1)
+        self.assertEqual(ledger.state(ledger.nonces()[0]), "DISPATCHED")
+        self.assertEqual(journal.status_proofs_for_operation(operation_id), ())
+        self.assertEqual(pinset.sequence, 1)
+
+    def test_coordinator_reserves_and_verifies_nonce_in_shared_ledger(self):
+        ledger_path = self.directory / "round148-nonce-coordinator.sqlite3"
+        signer, provider, _pin, journal = _root_hsm_adapter(
+            self.directory / "round148-nonce-coordinator.sqlite3.db",
+            status_lifecycle=True,
+            nonce_ledger_path=ledger_path,
+        )
+        message = b"round148 coordinator uses nonce ledger"
+        operation_id = "recovery-root-record-" + hashlib.sha256(message).hexdigest()
+        journal.prepare(operation_id, "record", message)
+        self.assertTrue(journal.claim_dispatch(operation_id))
+        journal.mark_unknown(operation_id, "synthetic restart")
+        with self.assertRaises(HsmKmsProviderOutcomeUnknown):
+            signer.sign(
+                message,
+                operation_id=operation_id,
+                trusted_now_utc="2026-12-03T05:01:00Z",
+            )
+        ledger = signer.synthetic_status_nonce_ledger
+        nonces = ledger.nonces()
+        self.assertEqual(len(nonces), 1)
+        self.assertEqual(ledger.state(nonces[0]), "VERIFIED")
+        events = ledger.events(nonces[0])
+        self.assertEqual(
+            [event["to_state"] for event in events],
+            ["RESERVED", "DISPATCHED", "VERIFIED"],
+        )
+        proof = journal.status_proofs_for_operation(operation_id)[0]
+        self.assertEqual(events[-1]["proof_digest"], proof.proof_digest)
+
+    def test_schema_v3_journal_requires_explicit_pinset_reconciliation(self):
+        path = self.directory / "round148-v3-to-v4-reconciliation.sqlite3"
+        _signer, _provider, _pin, _journal = _root_hsm_adapter(path)
+        with self.assertRaisesRegex(
+            HsmKmsOperationJournalError,
+            "LEGACY_JOURNAL_V3_REQUIRES_STATUS_PINSET_RECONCILIATION",
+        ):
+            _root_hsm_adapter(path, status_lifecycle=True)
+
+
 if __name__ == "__main__":
     unittest.main()
