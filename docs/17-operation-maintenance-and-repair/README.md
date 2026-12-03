@@ -1364,3 +1364,10 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 **最终验收：** [Knowledge Quality Run 47029828453](https://github.com/rexyll/cnc-knowledge/actions/runs/47029828453) completed/success；全库1818 tests / 41 skipped，21项新增专项测试通过，两个必需Job success，fixture validator 0 errors / 5 warnings，strict lint 0 errors，CH17离线30/30。ERRB-001～ERRB-020矩阵均已映射至自动化测试。
 
 **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。工具仍不执行加密、不提供WORM/对象锁、不证明OTR离线保管或双人审批，也不执行写入式restore。
+
+
+## Round142-TAI-37 Phase C1 — Recovery Root备份OTR多方审批
+
+新增 [Recovery Root备份OTR多方审批声明与签名验证](./provider-grant-floor-witness-recovery-root-backup-otr-approval.md) 与 [OTRA-001～OTRA-027矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-otr-approval-v1.csv)。实现复用既有TrustRootPinSet，增加备份Manifest/快照/namespace high-water绑定、策略digest、OTR审批序列/前驱、trusted UTC、签名成员唯一性和requester/approver逻辑分离。
+
+**当前状态：** IN_PROGRESS / LOCAL_SYNTHETIC_TEST_PENDING / NOT_PRODUCTION_VALIDATION。用途固定为BACKUP_ARCHIVE，不授权restore；真实离线custody、人员身份认证、审批账本、WORM和生产多方控制仍需外部部署。

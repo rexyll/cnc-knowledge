@@ -73,3 +73,13 @@
 - **中间失败与修复：** Run 47029757232验证旧版快照封装时，发现SQLite旁路WAL/SHM文件导致精确备份包文件集测试失败（10 failures / 2 errors）；最终实现先完成SQLite WAL checkpoint，再固定为DELETE journal，移除旁路文件，并通过immutable read-only验证方式避免重新生成sidecar。Run 47029828453在修复head上全绿；失败运行不计入通过证据。
 - **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。此结果仅证明本机SQLite/合成Ed25519参考实现；不证明生产加密、WORM、OTR离线custody/双人审批、写入式restore、独立故障域或RPO/RTO。
 - **生产边界：** 未实现快照加密、WORM/对象锁、HSM/KMS/远端OTR、OTR多方审批、生产故障域隔离或写入式restore；未证明RPO/RTO或生产恢复能力。
+
+
+## Round142-TAI-37 Phase C1 — Recovery Root备份OTR多方审批声明与签名验证（实施中）
+
+- **基线与分支：** 在`main`继续；不创建新分支。基线Round141最终main HEAD `b8ca1bc4662596f0912ef04ee4aae48efa862e33`，Phase B2核心验收Run 47029828453成功，最终文档状态Run 47030842139成功。
+- **设计复用：** 复用Round132 `TrustRootPinSet`、`OTRMemberPin`和Root Set严格多数阈值；不接受审批封套携带的新公钥。
+- **实现：** 新增`scripts/spare_parts_provider_grant_floor_witness_recovery_root_backup_otr_approval.py`，基于已只读验证的`RecoveryRootBackupVerificationReport`构建审批body，提供domain-separated signing bytes/digest与阈值验证；OTR私钥不传入模块。
+- **绑定/控制：** 精确绑定Manifest/previous digest、snapshot digest、Root身份与全namespace high-water；要求外部固定Root Set/policy/approval digest/sequence/predecessor/trusted UTC；默认requester不得同时计入approver。purpose固定BACKUP_ARCHIVE，restore_authorized=false。
+- **测试/资源：** 新增`tests/test_spare_parts_provider_grant_floor_witness_recovery_root_backup_otr_approval.py`、ASSET-000146 / OTRA-001～OTRA-027、KNOW-000082、REL-000254和docs/resouces完整文档副本。
+- **当前验收状态：** LOCAL_SYNTHETIC_TEST_PENDING；待本轮Knowledge Quality CI完成后更新矩阵和历史。该实现不证明离线OTR custody、人员身份认证、持久审批账本、HSM/KMS、WORM或生产独立故障域。

@@ -196,3 +196,7 @@
 - KNOW-000081 — Recovery Root离线OTR签名备份与只读恢复验证器（CH17，Round141-TAI-36 Phase B2；SQLite Online Backup API快照、独立OTR Ed25519 Manifest、精确Manifest/previous digest和逐namespace双层high-water域外pin、只读内部Root链重验；21项专项测试方法通过Knowledge Quality Run 47029828453 / head 88b46a7bac6bdb3f87c88d33f6f2ed584369c3db；全库1818 tests / 41 skipped，两个必需Job success；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；不执行加密/WORM/restore，不代表生产OTR离线保管或独立故障域）。
 - ASSET-000145 — Recovery Root签名备份与只读恢复验证场景矩阵v1（CH17；ERRB-001～ERRB-020逐项映射21项专项测试方法并通过Knowledge Quality Run 47029828453 / head 88b46a7bac6bdb3f87c88d33f6f2ed584369c3db；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
 - REL-000253 — KNOW-000081采用ASSET-000145验证Recovery Root离线签名备份、Manifest完整性与只读恢复门禁（CH17 / Round141-TAI-36 Phase B2）。
+
+- KNOW-000082 — Recovery Root备份OTR多方审批声明与签名验证（CH17，Round142-TAI-37 Phase C1；复用Round132 TrustRootPinSet/OTRMemberPin，为已验证备份绑定Manifest/previous digest、snapshot digest、全namespace high-water、Root identity、policy/root-set digest与approval sequence；固定BACKUP_ARCHIVE用途，restore_authorized=false；当前LOCAL_SYNTHETIC_TEST_PENDING，不证明真实OTR离线custody/人员身份/审批账本/WORM）。
+- ASSET-000146 — Recovery Root备份OTR多方审批验收矩阵v1（CH17；OTRA-001～OTRA-027，当前NOT_RUN / LOCAL_SYNTHETIC_TEST_PENDING）。
+- REL-000254 — KNOW-000082复用KNOW-000071的TrustRootPinSet验证KNOW-000081已核验备份的OTR阈值审批（CH17 / Round142-TAI-37 Phase C1）。

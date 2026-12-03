@@ -2872,3 +2872,15 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **专项测试：** 新增 `tests/test_spare_parts_provider_grant_floor_witness_recovery_root_backup.py`，ERRB-001～ERRB-020矩阵，覆盖双层签名、key分离、Manifest链、SQLite snapshot、内部Root链、外部high-water、no-overwrite和只读行为。
 - **文档/登记：** KNOW-000081、ASSET-000145、REL-000253；专题文档与资源副本、CSV矩阵、章节README、资源README、ASSET-INDEX和ENTITY-REGISTRY同步。
 - **最终验收：** Knowledge Quality Run 47029828453 / head 88b46a7bac6bdb3f87c88d33f6f2ed584369c3db通过；全库1818 tests / 41 skipped，21项Recovery Root backup专项测试方法通过，ERRB-001～ERRB-020全部完成测试映射；两个必需Job success，fixture validator 0 errors / 5 warnings，strict lint 0 errors，CH17离线30/30。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。此结果不代表生产加密/WORM、离线OTR custody、写入式restore或独立故障域已完成。
+
+
+### Phase C1 — Recovery Root备份OTR多方审批声明与签名验证（2026-12-03）
+
+- **目标：** 在Phase B2已验证备份之上增加独立OTR阈值审批声明，复用Round132既有`TrustRootPinSet`，不创建平行OTR根。
+- **新增模块：** `scripts/spare_parts_provider_grant_floor_witness_recovery_root_backup_otr_approval.py`；基于已只读验证的backup report生成审批body，提供domain-separated signing bytes/digest和阈值签名验证。OTR私钥不进入模块。
+- **审批绑定：** 精确绑定Manifest/previous digest、snapshot SHA-256、Root身份/key fingerprint、全namespace双层high-water digest、approval policy ID/revision/digest、OTR root-set authority/cluster/revision/digest、approval sequence/predecessor、requester/change ticket及可信UTC时间窗口。
+- **阈值与职责分离：** 策略threshold不得低于TrustRootPinSet既有strict-majority阈值；签名成员必须唯一、已pin且签名有效。默认requester不得同时计入approver。
+- **防重放：** verifier必须从备份包/审批封套外接收Root Set digest、policy digest、approval digest、expected sequence、previous approval digest及trusted UTC。审批封套不能建立自己的latest high-water。
+- **用途隔离：** purpose固定`BACKUP_ARCHIVE`；报告`restore_authorized=false`。不允许将归档审批解释为数据库restore、Root推进或站点解封许可。
+- **新增测试/资源：** 新增`tests/test_spare_parts_provider_grant_floor_witness_recovery_root_backup_otr_approval.py`；ASSET-000146 / OTRA-001～OTRA-027；KNOW-000082、REL-000254及docs/resouces文档副本。
+- **生产限制：** 未部署OTR离线密钥custody、人员身份认证、可信签名工作站、持久审批journal、HSM/KMS、WORM或独立故障域。当前等待CI验收，不声明生产多方审批已实现。
