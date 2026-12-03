@@ -1180,3 +1180,15 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - **验收：** [Knowledge Quality Run 47063874149](https://github.com/rexyll/cnc-knowledge/actions/runs/47063874149) completed/success；全库1903 tests / 41 skipped；两个必需Job成功；fixture validator 0 errors / 5 warnings；CH17离线30/30；strict lint 0 errors。
 - **边界：** 当前归一化状态响应不是Provider签名证明；pin是域外供应商资格配置。真实供应商一致性、持久幂等、状态保留及API身份认证尚未生产验证。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round147-TAI-42 Phase D2 — Provider Operation Status签名证明与Nonce防重放
+
+- 新增专题文档：`provider-grant-floor-witness-recovery-root-hsm-kms-operation-status-proof.md`，与docs专题同步。
+- 新增矩阵：`provider-grant-floor-witness-recovery-root-hsm-kms-operation-status-proof-v1.csv`（ASSET-000151，RSP-001～RSP-012）。
+- 实现：独立ProviderOperationStatusAuthorityPin、256-bit per-query nonce、canonical Ed25519 status proof；proof绑定provider/account/contract/operation/key epoch/message/status/finality/result digest/有效期。
+- Journal schema v3固定Provider与status authority身份，并保存已验签status proof正文/签名；写入边界再次验签并核对状态对象字段；旧v1/v2 fail-closed。
+- 新增8项专项测试方法，覆盖nonce重放、tamper、wrong status key、expired proof、success result digest、journal二次验签和旧schema拒绝。
+- **验收：** [Knowledge Quality Run 47069051898](https://github.com/rexyll/cnc-knowledge/actions/runs/47069051898) completed/success；全库1911 tests / 41 skipped；两个必需Job成功；fixture validator 0 errors / 5 warnings；CH17离线30/30；strict lint 0 errors。
+- **边界：** 当前为本地Synthetic Provider测试；真实供应商状态密钥custody、轮换/吊销、状态签名服务与后端数据库绑定尚未验收。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

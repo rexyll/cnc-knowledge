@@ -2931,3 +2931,16 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **文档/登记：** KNOW-000086、ASSET-000150、REL-000260/000261；专题文档及resouces副本、CSV矩阵、章节README、资源README、ASSET-INDEX、ENTITY-REGISTRY、关系README和TaskHistory同步。
 - **生产限制：** 当前Provider状态对象不是Provider签名的状态票据；响应真实性仍依赖真实SDK/API认证传输、端点身份校验和已资格化的供应商一致性合同。Synthetic Provider不证明供应商幂等、查询线性一致或保留窗口；未连接真实HSM/KMS/生产服务。journal本地SQLite亦不是WORM或独立故障域。
 - **最终验收：** [Knowledge Quality Run 47063874149](https://github.com/rexyll/cnc-knowledge/actions/runs/47063874149) / tested head `428752d7d3ce75b4a4c81229f4822c4477fb2a96` completed/success；两个必需Job success；全库1903 tests / 41 skipped；CH12成功；CH17 fixture validator 0 errors / 5 warnings；离线模拟30/30、failed=0、external_connections=NO、writes=NO；strict knowledge lint 0 errors。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+### Round147-TAI-42 Phase D2 — Provider Operation Status签名证明与Nonce防重放（2026-12-03）
+
+- **目标：** 在Round146 out-of-band lookup contract和响应字段绑定基础上，为Provider操作状态查询增加独立Ed25519签名证明；每次查询生成256-bit随机nonce，绑定状态正文、查询合同、Provider账户、业务key epoch、原始message摘要和成功签名摘要，并将证明持久保存到append-only journal。
+- **状态密钥：** 新增`ProviderOperationStatusAuthorityPin`，域外固定Provider/account、authority ID、status key ID/version/epoch、公钥和max validity；状态签名密钥必须独立于Root业务签名key与attestation authority key，算法限定Ed25519，证明有效期配置上限3600秒（默认300秒）。
+- **证明格式：** 新增JCS canonical status proof格式`cnc-hsm-kms-provider-operation-status-proof-v1`，使用独立签名domain和digest domain；proof body绑定proof ID、status authority身份、provider/account、lookup contract、operation ID、业务key ID/version/epoch、message SHA-256、status/failure/finality、result signature SHA-256、request nonce及issued/expires时间。Adapter以可信UTC校验时效，以status pin验签，再逐字段核对归一化对象；SUCCEEDED还需对业务原始message重新验签。
+- **持久化：** HSM/KMS operation journal升级schema v3；journal_config与每笔operation固定Provider ID/account、Root/key/lookup contract和Status Authority身份/公钥指纹；新增`operation_status_proofs`表保存proof ID、nonce、digest、status、authority、canonical body、signature和时间，nonce全局唯一，proof表UPDATE/DELETE拒绝。journal写入入口再次用固定Status Authority公钥验签，并核对对象字段与签名正文一致；证明入账生成同状态审计事件。
+- **迁移边界：** schema v1/v2均拒绝自动升级，分别返回`LEGACY_JOURNAL_V1_REQUIRES_STATUS_PROOF_RECONCILIATION`与`LEGACY_JOURNAL_V2_REQUIRES_STATUS_PROOF_RECONCILIATION`；须保留旧文件并对账UNKNOWN/DISPATCHING操作。
+- **专项测试/矩阵：** 新增8项专项测试方法；ASSET-000151 / RSP-001～RSP-012共12项场景，覆盖独立状态key、proof签名/nonce/时效/身份绑定、结果摘要、journal二次验签、对象字段篡改及v1/v2 fail-closed。
+- **文档/登记：** KNOW-000087、ASSET-000151、REL-000262/000263；专题文档及resouces副本、CSV矩阵、章节README、资源README、ASSET-INDEX、ENTITY-REGISTRY、关系README和TaskHistory同步。
+- **生产限制：** 当前使用软件Synthetic Provider与本地SQLite，不连接真实HSM/KMS或状态服务。Status Authority Pin只是域外公钥配置；真实Provider状态key托管、密钥轮换/吊销、状态签名服务与真实查询后端的绑定仍需供应商证据。状态签名证明本身不证明供应商数据库语义；LINEARIZABLE NOT_FOUND仍依赖Round146的合同资格。journal不是WORM/防回滚/跨故障域账本。
+- **最终验收：** [Knowledge Quality Run 47069051898](https://github.com/rexyll/cnc-knowledge/actions/runs/47069051898) / tested head `fc4845b8bec85d4143c8ab5c3548be4d1f5bea2e` completed/success；两个必需Job success；全库1911 tests / 41 skipped；CH12成功；CH17 fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

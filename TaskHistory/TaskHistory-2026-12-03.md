@@ -134,3 +134,14 @@
 - **CI：** [Knowledge Quality Run 47063874149](https://github.com/rexyll/cnc-knowledge/actions/runs/47063874149)验证tested head `428752d7d3ce75b4a4c81229f4822c4477fb2a96` completed/success；两个必需Job success；全库1903 tests / 41 skipped；CH12成功；CH17 fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **边界：** 查询资格pin是域外配置；当前状态响应不是Provider签名状态证明。真实Provider endpoint身份、幂等语义、LINEARIZABLE查询与状态保留仍需供应商证据/生产验收；本地SQLite不证明独立故障域或WORM。
+
+
+## Round147-TAI-42 Phase D2 — Provider Operation Status签名证明与Nonce防重放
+
+- **基线：** Round146最终文档main head `b5cd88510b2cb6b195e87005a013d65463998c3a`；Round147实现提交`0579b4b`，测试/写入边界修正提交`fc4845b`。
+- **实现：** 增加独立ProviderOperationStatusAuthorityPin；每次status query由Coordinator生成`secrets.token_hex(32)` nonce；Provider使用独立Ed25519 status key对canonical proof body签名。证明绑定provider/account、lookup contract、operation ID、key ID/version/epoch、message SHA-256、status/failure/finality、result signature SHA-256、nonce和有效期；adapter以Trusted UTC验证nonce/签名/上下文，SUCCEEDED时再验证业务签名。
+- **Journal：** schema v3固定Provider ID/account、Root和业务key identity、lookup contract、status authority/key/public-key fingerprint；新增append-only operation_status_proofs表。proof持久化入口再次验签、核对provider/account/contract/key/message和状态对象字段；v1/v2禁止自动升级。
+- **专项测试/资源：** 新增8项测试方法，ASSET-000151 / RSP-001～RSP-012。
+- **CI：** [Knowledge Quality Run 47069051898](https://github.com/rexyll/cnc-knowledge/actions/runs/47069051898)验证tested head `fc4845b8bec85d4143c8ab5c3548be4d1f5bea2e`，completed/success；两个必需Job success；全库1911 tests / 41 skipped；CH12 success；CH17 fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **边界：** Synthetic Provider不证明真实状态key的硬件保护、供应商状态服务与后端数据库的绑定或状态语义真实性；真实状态key lifecycle、Provider API/PKI和分布式防重放仍未部署。

@@ -1402,3 +1402,12 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 **最终验收：** [Knowledge Quality Run 47063874149](https://github.com/rexyll/cnc-knowledge/actions/runs/47063874149) completed/success；全库1903 tests / 41 skipped，两个必需Job成功；CH12成功，fixture validator 0 errors / 5 warnings，CH17离线30/30、failed=0、external_connections=NO、writes=NO，strict lint 0 errors。**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 **生产边界：** out-of-band pin不是自动供应商证明；状态响应尚无独立Provider签名证明，真实API身份认证、线性一致查询、持久幂等及保留窗口仍需供应商资格证据。Synthetic Provider与本地SQLite不代表生产验证/独立故障域。
+
+
+## Round147-TAI-42 Phase D2 — Provider Operation Status签名证明与Nonce防重放
+
+新增 [Provider Operation Status签名证明与Nonce防重放](./provider-grant-floor-witness-recovery-root-hsm-kms-operation-status-proof.md) 与 [RSP-001～RSP-012矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-operation-status-proof-v1.csv)。Round147增加独立Status Authority Pin及canonical Ed25519状态证明；每次查询生成256-bit nonce，证明绑定Provider/account、lookup contract、operation ID、key epoch、message摘要、status/finality和成功结果签名摘要。journal schema v3固定Provider及status key身份，并将已验签proof body/signature写入append-only proof表；旧v1/v2不自动迁移。
+
+**最终验收：** [Knowledge Quality Run 47069051898](https://github.com/rexyll/cnc-knowledge/actions/runs/47069051898) completed/success；全库1911 tests / 41 skipped，两个必需Job成功；CH12成功，fixture validator 0 errors / 5 warnings，CH17离线30/30、failed=0、external_connections=NO、writes=NO，strict lint 0 errors。**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+**生产边界：** 状态签名证明只证明受pin状态密钥对正文签名，不自动证明真实Provider数据库语义；供应商status key custody/rotation/revoke、API身份、状态服务与查询后端绑定仍未验收。本地SQLite不具备WORM或跨故障域能力。

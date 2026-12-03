@@ -1,0 +1,72 @@
+{
+  "entity_id": "ASSET-000151",
+  "entity_type": "asset_file",
+  "canonical_name": "Recovery Root HSM/KMS Provider Operation Status签名证明与Nonce防重放矩阵v1",
+  "english_name": "Recovery Root HSM/KMS Provider Operation Status Signed Proof and Nonce Replay Protection Matrix v1",
+  "aliases": [
+    "RSP-001～RSP-012",
+    "ASSET-000151"
+  ],
+  "description": "12项Round147场景，覆盖独立Status Authority Pin、Provider/account/lookup合同绑定、256-bit nonce、canonical Ed25519 proof、签名tamper/错误密钥/过期拒绝、成功结果签名摘要、journal v3 append-only proof记录与持久化入口二次验签、v1/v2 fail-closed。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "测试矩阵"
+  ],
+  "tags": [
+    "CH17",
+    "Round147-TAI-42",
+    "RSP",
+    "HSM",
+    "KMS",
+    "Status Proof",
+    "Nonce",
+    "Test Matrix"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-03T21:00:00+08:00",
+  "updated_at": "2026-12-03T21:00:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "file_path": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-operation-status-proof-v1.csv",
+    "file_name": "provider-grant-floor-witness-recovery-root-hsm-kms-operation-status-proof-v1.csv",
+    "media_type": "data",
+    "mime_type": "text/csv",
+    "license_status": "project_original",
+    "chapter_owner": "CH17",
+    "related_knowledge_id": "KNOW-000087",
+    "generated_on": "2026-12-03",
+    "version": "1.0",
+    "authoring_method": "Project-authored status proof conformance matrix mapped to local synthetic tests",
+    "scenario_count": 12,
+    "dedicated_test_method_count": 8,
+    "approval_status": "NOT_PRODUCTION_APPROVED",
+    "execution_status": "LOCAL_SYNTHETIC_TEST_PASS",
+    "synthetic_only": true,
+    "production_validation": false,
+    "ci_run_id": 47069051898,
+    "ci_head_sha": "fc4845b8bec85d4143c8ab5c3548be4d1f5bea2e",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/47069051898",
+    "ci_status": "completed/success",
+    "repository_test_count": 1911,
+    "repository_test_skipped": 41,
+    "required_jobs_status": "success",
+    "fixture_validator_status": "PASS",
+    "fixture_errors": 0,
+    "fixture_warnings": 5,
+    "offline_simulated_scenarios": 30,
+    "offline_simulation_failed": 0,
+    "strict_knowledge_lint_errors": 0
+  },
+  "notes": "仅验证本地proof协议、Synthetic Provider和journal v3持久化/二次验签路径；不证明真实Provider状态密钥硬件保护、供应商后端状态真实性或生产批准。"
+}

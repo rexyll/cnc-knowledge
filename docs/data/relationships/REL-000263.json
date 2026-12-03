@@ -1,0 +1,20 @@
+{
+  "relation_id": "REL-000263",
+  "subject_id": "KNOW-000087",
+  "predicate": "DERIVED_FROM",
+  "object_id": "KNOW-000086",
+  "qualifiers": {
+    "article_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-operation-status-proof.md",
+    "article_version": "1.0",
+    "reference_role": "extends_round146_lookup_contract_and_status_response_binding_with_independent_signed_status_proof_and_nonce_replay_protection",
+    "relationship_scope": "Round147 adds independent Ed25519 status authority pin, per-query 256-bit nonce, canonical status proof, trusted-time verification and journal schema v3 proof persistence/reverification; synthetic-only and not production validation"
+  },
+  "source_ids": [],
+  "verification_status": "in_review",
+  "confidence": "medium",
+  "valid_from": null,
+  "valid_to": null,
+  "created_at": "2026-12-03T21:00:00+08:00",
+  "updated_at": "2026-12-03T21:00:00+08:00",
+  "notes": "表示Round147在Round146 Provider Operation Lookup资格合同和状态响应绑定基础上的知识规则扩展，不表示真实Provider状态证明已通过供应商认证。"
+}
