@@ -13,6 +13,7 @@ from scripts.spare_parts_provider_status_proof_archive_external_floor import (
     StatusProofArchiveExternalFloorAuthorityTrustPin,
     StatusProofArchiveExternalFloorIntegrityError,
     archive_external_floor_digest,
+    compare_archive_external_floor_to_minimum,
     archive_external_floor_request_digest,
     archive_membership_digest,
     normalize_archive_external_floor,
@@ -177,6 +178,57 @@ class ArchiveExternalFloorSchemaTests(unittest.TestCase):
                 expected_operation="INITIALIZE_FLOOR", expected_request_id="request-1",
                 expected_request_digest="5" * 64,
             )
+
+
+    def test_out_of_band_minimum_comparison_accepts_exact_floor(self):
+        floor = StatusProofArchiveExternalFloor(
+            external_sequence=2, archive_generation=2,
+            manifest_digest="1" * 64, object_sha256="2" * 64,
+            archive_checkpoint_digest="3" * 64, root_record_digest="4" * 64,
+        )
+        self.assertEqual(
+            compare_archive_external_floor_to_minimum(floor, floor),
+            "EQUAL_TO_OUT_OF_BAND_MINIMUM",
+        )
+
+    def test_out_of_band_minimum_rejects_rollback(self):
+        minimum = StatusProofArchiveExternalFloor(
+            external_sequence=2, archive_generation=2,
+            manifest_digest="1" * 64, object_sha256="2" * 64,
+            archive_checkpoint_digest="3" * 64, root_record_digest="4" * 64,
+        )
+        with self.assertRaisesRegex(StatusProofArchiveExternalFloorIntegrityError, "BELOW_OUT_OF_BAND_MINIMUM"):
+            compare_archive_external_floor_to_minimum(StatusProofArchiveExternalFloor(), minimum)
+
+    def test_out_of_band_minimum_rejects_same_sequence_fork(self):
+        minimum = StatusProofArchiveExternalFloor(
+            external_sequence=2, archive_generation=2,
+            manifest_digest="1" * 64, object_sha256="2" * 64,
+            archive_checkpoint_digest="3" * 64, root_record_digest="4" * 64,
+        )
+        fork = StatusProofArchiveExternalFloor(
+            external_sequence=2, archive_generation=2,
+            manifest_digest="a" * 64, object_sha256="2" * 64,
+            archive_checkpoint_digest="3" * 64, root_record_digest="4" * 64,
+        )
+        with self.assertRaisesRegex(StatusProofArchiveExternalFloorIntegrityError, "FORK_AT_OUT_OF_BAND_MINIMUM"):
+            compare_archive_external_floor_to_minimum(fork, minimum)
+
+    def test_out_of_band_minimum_ahead_floor_requires_sequential_verification(self):
+        minimum = StatusProofArchiveExternalFloor(
+            external_sequence=1, archive_generation=1,
+            manifest_digest="1" * 64, object_sha256="2" * 64,
+            archive_checkpoint_digest="3" * 64, root_record_digest="4" * 64,
+        )
+        observed = StatusProofArchiveExternalFloor(
+            external_sequence=3, archive_generation=3,
+            manifest_digest="5" * 64, object_sha256="6" * 64,
+            archive_checkpoint_digest="7" * 64, root_record_digest="8" * 64,
+        )
+        self.assertEqual(
+            compare_archive_external_floor_to_minimum(observed, minimum),
+            "ABOVE_MINIMUM_REQUIRES_SEQUENTIAL_CHAIN_VERIFICATION",
+        )
 
 
 if __name__ == "__main__":
