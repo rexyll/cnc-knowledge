@@ -1243,3 +1243,10 @@ python scripts/spare_parts_fixture_validator.py --root . \
 ## Round148-TAI-43 Phase D3D-B — Archive Head Quorum / External Floor设计门禁
 
 新增 [Archive Head Quorum与External Floor typed integration设计](./provider-status-proof-archive-quorum-floor-integration-design.md)（资源副本位于resouces目录）。本设计明确现有Root/Continuity quorum证书和RootOfRootsExternalFloor不能直接充当archive head证明：旧证书绑定Root commit/Continuity entry，旧floor绑定Root-of-Roots record四字段。D3D-B采用独立ArchiveHeadCheckpoint、独立domain-separated 3-of-5 quorum、Root-of-Roots typed checkpoint kind/record v2（保留旧v1）、StatusProofArchiveExternalFloor typed authority及逐代catch-up coordinator。当前仅DESIGN / NOT_IMPLEMENTED。
+
+
+## Round148-TAI-43 Phase D3D-B1 — Archive Head独立3-of-5 Quorum参考实现
+
+新增 [Archive Head Quorum参考实现](./provider-status-proof-archive-head-quorum-reference.md) 与 [BQF-001～BQF-016矩阵](../../resouces/17-operation-maintenance-and-repair/provider-status-proof-archive-head-quorum-v1.csv)。实现ArchiveHeadCheckpoint、独立3-of-5 archive membership、domain-separated Ed25519 votes/certificate和单成员SQLite持久投票账本。Checkpoint由D3C verifier与immutable object store派生，并固定archive_id与Provider scope。16项专项测试通过Knowledge Quality Run 47120352615；全库1988 tests / 41 skipped，两个必需Job success，CH12 success，fixture 0 errors / 5 warnings，离线30/30，strict lint 0 errors。状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+**未完成边界：** 本轮没有实现Root-of-Roots typed checkpoint kind/record v2、Archive External Floor typed Authority或publication coordinator；SQLite成员副本不证明独立故障域或生产quorum。

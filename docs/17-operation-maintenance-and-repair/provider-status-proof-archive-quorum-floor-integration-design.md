@@ -1,7 +1,7 @@
 # Provider Status Proof Archive独立Quorum与External Floor集成设计
 
 **阶段：** Round148-TAI-43 Phase D3D-B Design Gate  
-**状态：** DESIGN / NOT_IMPLEMENTED  
+**状态：** D3D-B1 IMPLEMENTED / LOCAL_SYNTHETIC_TEST_PASS；D3D-B2～B5 DESIGN / NOT_IMPLEMENTED  
 **前置：** D3D-A Scoped Archive Head Witness；D3C signed content-addressed archive  
 **范围：** CH17本地合成协议设计；不代表生产quorum、外部单调服务或WORM已部署。
 
@@ -133,3 +133,10 @@ Floor Authority固定自己的service ID/epoch/cluster/key/trust revision，并�
 ## 10. 不在本阶段承诺
 
 真正跨主机线性一致性、独立管理员与签名/备份故障域、生产HSM/KMS、远程PKI/mTLS/RBAC、WORM/Object Lock、法律保留、灾备演练、生产容量/故障注入和外部minimum floor运营流程均需独立设计、审批与实测。SQLite/member replica和本地fake只证明合成契约与单机事务行为。
+
+
+## 11. D3D-B1实施记录
+
+已实现独立ArchiveHeadCheckpoint、固定5成员/3票StatusProofArchiveHeadQuorumMembership、domain-separated Ed25519 vote/certificate及SQLite单成员持久投票参考。实现由D3C verifier调用verify_chain并读取immutable store对象派生checkpoint，绑定archive_id和Provider scope；RootContinuityQuorumMembership不能传入archive quorum API。16项专项测试通过Knowledge Quality Run 47120352615（head 843349426899be2b02f876441ec9a6c41ceb05b9）：1988 tests / 41 skipped，两个必需Job success，CH12 success，fixture 0 errors / 5 warnings，offline 30/30，strict lint 0 errors。
+
+D3D-B2 Root-of-Roots typed checkpoint kind/record v2、B3 Archive External Floor typed Authority、B4 publication coordinator/catch-up、B5故障/并发/恢复扩展仍未实施。

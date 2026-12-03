@@ -3018,3 +3018,15 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **文档：** provider-status-proof-archive-quorum-floor-integration-design.md（docs/resouces双份）。
 - **实施计划：** B1 checkpoint/quorum；B2 Root-of-Roots typed record v2；B3 archive floor typed authority；B4 coordinator；B5 namespace/fork/rollback/concurrency/restart/unknown-outcome tests。
 - **状态：** DESIGN / NOT_IMPLEMENTED。禁止把本地SQLite/成员replica描述成生产quorum、独立故障域或防回滚服务。
+
+
+### Round148-TAI-43 Phase D3D-B1 — ArchiveHeadCheckpoint与独立3-of-5 Quorum参考实现
+
+- **实现：** scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_status_proof_archive_quorum.py，新增ArchiveHeadCheckpoint、StatusProofArchiveHeadQuorumMembership、domain-separated Ed25519 vote/certificate与SQLiteStatusProofArchiveHeadQuorumReplica。
+- **Checkpoint：** 由D3C StatusProofArchiveVerifier.verify_chain和immutable store read-back派生，绑定Provider/account/Authority/lookup contract/archive_id、generation、manifest/object digest及双前驱、PinSet checkpoint、archive signer fingerprint、retention policy digest、membership ID/epoch。
+- **Quorum：** 固定5成员/3票；独立checkpoint kind、digest/vote/certificate domain；拒绝RootContinuityQuorumMembership类型混用、重复key/voter、非成员、坏签名、旧epoch、错误前驱与archive scope错配。
+- **成员账本：** SQLite单成员WAL vote log，配置pin固定member/membership/epoch/key fingerprint；相同archive generation精确重放幂等，同代不同checkpoint拒绝equivocation；并发竞争单一赢家。
+- **测试/资源：** 16项专项测试方法；ASSET-000156 / BQF-001～BQF-016。
+- **CI：** Run 47120352615 / head 843349426899be2b02f876441ec9a6c41ceb05b9 completed/success；全库1988 tests / 41 skipped，两个必需Job success，CH12 success，fixture 0 errors / 5 warnings，离线30/30、failed=0、external_connections=NO、writes=NO，strict lint 0 errors。
+- **边界：** SQLite成员文件只模拟持久投票，不构成独立主机/管理员/备份故障域；Root-of-Roots typed record v2、Archive External Floor typed Authority及端到端Coordinator仍未实现。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

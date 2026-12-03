@@ -244,3 +244,8 @@
 - ASSET-000155 — Provider Status Proof Archive外部Head Authority验收矩阵v1（CH17；WHA-001～WHA-018共18项场景映射16项专项测试方法；PENDING_CI / NOT_PRODUCTION_VALIDATION）。
 - REL-000270 — KNOW-000091使用ASSET-000155登记Archive Head Authority验收矩阵（CH17 / Round148-TAI-43 Phase D3D-A）。
 - REL-000271 — KNOW-000091基于KNOW-000090扩展Provider Status Proof manifest归档的scoped external-head发布协议与本地单机参考Witness（CH17 / Round148-TAI-43 Phase D3D-A）。
+
+- KNOW-000092 — Recovery Root HSM/KMS Provider Status Proof Archive独立Quorum Checkpoint参考实现（CH17，Round148-TAI-43 Phase D3D-B1；新增ArchiveHeadCheckpoint typed schema、独立5成员/3票archive quorum membership、domain-separated Ed25519 vote/certificate、D3C verifier-derived checkpoint factory及SQLite单成员持久投票账本；BQF-001～BQF-016共16项场景映射16项专项测试方法；Knowledge Quality Run 47120352615 / tested head 843349426899be2b02f876441ec9a6c41ceb05b9 completed/success；全库1988 tests / 41 skipped，两个必需Job success，CH12 success，fixture 0 errors / 5 warnings，离线30/30，strict lint 0 errors；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；Root-of-Roots typed record v2、Archive External Floor Authority和端到端Coordinator尚未实现）。
+- ASSET-000156 — Provider Status Proof Archive独立Quorum Checkpoint验收矩阵v1（CH17；BQF-001～BQF-016共16项场景映射16项专项测试方法；Knowledge Quality Run 47120352615 completed/success；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
+- REL-000272 — KNOW-000092使用ASSET-000156登记Archive Head Quorum验收矩阵（CH17 / Round148-TAI-43 Phase D3D-B1）。
+- REL-000273 — KNOW-000092基于KNOW-000091扩展typed ArchiveHeadCheckpoint与独立3-of-5 quorum证书（CH17 / Round148-TAI-43 Phase D3D-B1）。

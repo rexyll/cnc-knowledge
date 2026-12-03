@@ -1,0 +1,73 @@
+{
+  "entity_id": "ASSET-000156",
+  "entity_type": "asset_file",
+  "canonical_name": "Provider Status Proof Archive独立Quorum Checkpoint验收矩阵v1",
+  "english_name": "Provider Status Proof Archive Independent Quorum Checkpoint Conformance Matrix v1",
+  "aliases": [
+    "BQF-001～BQF-016",
+    "ASSET-000156",
+    "D3D-B1"
+  ],
+  "description": "16项D3D-B1场景覆盖固定5成员/3票、重复公钥fingerprint、archive checkpoint kind与digest domain隔离、quorum签名证书、阈值/重复/非成员/坏签名拒绝、前驱generation和archive_id隔离、SQLite vote持久化/幂等/equivocation/并发竞争、RootContinuity membership类型隔离及D3C verifier manifest factory/scope mismatch。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "审计信任链与防回滚",
+    "归档与灾备测试矩阵"
+  ],
+  "tags": [
+    "CH17",
+    "Round148-TAI-43",
+    "D3C",
+    "Proof Archive",
+    "PinSet Restore",
+    "Journal v5",
+    "Retention"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-03T22:00:00+08:00",
+  "updated_at": "2026-12-03T22:00:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "file_path": "resouces/17-operation-maintenance-and-repair/provider-status-proof-archive-head-quorum-v1.csv",
+    "file_name": "provider-status-proof-archive-head-quorum-v1.csv",
+    "media_type": "data",
+    "mime_type": "text/csv",
+    "license_status": "project_original",
+    "chapter_owner": "CH17",
+    "related_knowledge_id": "KNOW-000092",
+    "generated_on": "2026-12-03",
+    "version": "1.0",
+    "authoring_method": "Project-authored D3D-B1 typed archive quorum conformance matrix mapped to local synthetic unittest cases",
+    "scenario_count": 16,
+    "dedicated_test_method_count": 16,
+    "approval_status": "NOT_PRODUCTION_APPROVED",
+    "execution_status": "LOCAL_SYNTHETIC_TEST_PASS",
+    "synthetic_only": true,
+    "production_validation": false,
+    "ci_run_id": 47120352615,
+    "ci_head_sha": "843349426899be2b02f876441ec9a6c41ceb05b9",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/47120352615",
+    "ci_status": "completed/success",
+    "repository_test_count": 1988,
+    "repository_test_skipped": 41,
+    "ch12_numerical_resource_tests": "success",
+    "fixture_validator_status": "PASS",
+    "fixture_errors": 0,
+    "fixture_warnings": 5,
+    "offline_simulated_scenarios": 30,
+    "offline_simulation_failed": 0,
+    "strict_knowledge_lint_errors": 0,
+    "cross_node_supported": false,
+    "rollback_resistant": false
+  },
+  "notes": "BQF-001～BQF-016共16项场景映射16项新增专项测试方法。Knowledge Quality Run 47120352615 completed/success；1988 tests / 41 skipped，两个必需Job success，CH12 success，fixture 0 errors / 5 warnings，离线30/30，strict lint 0 errors。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；不代表生产quorum或独立故障域。"
+}

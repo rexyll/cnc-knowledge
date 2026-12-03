@@ -227,3 +227,15 @@
 - **决策：** 设计ArchiveHeadCheckpoint独立schema/domain、3-of-5 archive quorum membership/vote、Root-of-Roots typed checkpoint kind与record v2（保持旧v1兼容）、StatusProofArchiveExternalFloor及逐代catch-up。
 - **设计文档：** docs/17-operation-maintenance-and-repair/provider-status-proof-archive-quorum-floor-integration-design.md；resouces同步。
 - **状态：** DESIGN / NOT_IMPLEMENTED；本轮只形成设计门禁，不改变Root/Continuity协议，不宣称生产quorum或anti-rollback。
+
+
+## Round148-TAI-43 Phase D3D-B1 — ArchiveHeadCheckpoint与独立3-of-5 Quorum参考实现
+
+- **实现提交：** 843349426899be2b02f876441ec9a6c41ceb05b；新增 scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_status_proof_archive_quorum.py 与 tests/test_spare_parts_provider_status_proof_archive_quorum.py。
+- **类型/协议：** ArchiveHeadCheckpoint绑定Provider/account/Authority/lookup contract/archive_id、generation、manifest/object digest与双前驱、PinSet checkpoint、archive signer fingerprint、retention policy digest、membership ID/epoch；独立checkpoint kind与digest domain。
+- **Quorum：** 固定5成员/3票；独立Ed25519 vote/certificate domain；拒绝RootContinuity membership复用、重复key/voter、非成员、坏签名、错误前驱和archive scope错配。
+- **成员账本：** SQLite单成员持久vote log；同一archive/generation精确重放幂等，同代不同checkpoint拒绝equivocation；并发冲突单一赢家。
+- **测试/矩阵：** 16项专项测试方法；ASSET-000156 / BQF-001～BQF-016；KNOW-000092 / REL-000272/273。
+- **CI：** Knowledge Quality Run 47120352615 completed/success；全库1988 tests / 41 skipped；CH12 success；CH17 fixture 0 errors / 5 warnings；离线模拟30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **边界：** SQLite member replicas不证明独立主机/管理员/备份故障域；Root-of-Roots typed record v2、Archive External Floor typed Authority、端到端Coordinator/catch-up尚未实现。

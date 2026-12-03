@@ -1,0 +1,20 @@
+{
+  "relation_id": "REL-000272",
+  "subject_id": "KNOW-000092",
+  "predicate": "HAS_ASSET",
+  "object_id": "ASSET-000156",
+  "qualifiers": {
+    "asset_role": "round148_d3d_b1_archive_head_quorum_conformance_matrix",
+    "article_path": "docs/17-operation-maintenance-and-repair/provider-status-proof-archive-head-quorum-reference.md",
+    "version": "1.0",
+    "scope": "BQF-001～BQF-016; typed archive head checkpoint, dedicated 3-of-5 quorum votes/certificate and local SQLite member vote ledger"
+  },
+  "source_ids": [],
+  "verification_status": "in_review",
+  "confidence": "medium",
+  "valid_from": null,
+  "valid_to": null,
+  "created_at": "2026-12-03T22:00:00+08:00",
+  "updated_at": "2026-12-03T22:00:00+08:00",
+  "notes": "登记D3D-B1 archive-specific checkpoint schema、独立quorum签名域、5成员/3票、vote/certificate验证和本地成员SQLite账本验收矩阵；不表示Root-of-Roots typed record v2或External Floor已实现。"
+}

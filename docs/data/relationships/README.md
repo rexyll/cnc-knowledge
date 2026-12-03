@@ -49,3 +49,8 @@
 ## Round148-TAI-43 Phase D3D-A
 
 新增REL-000270登记KNOW-000091与ASSET-000155的HAS_ASSET矩阵关系；新增REL-000271登记KNOW-000091对KNOW-000090的DERIVED_FROM扩展关系，qualifiers固定article_path、article_version、reference_role和relationship_scope。关系表达Head Witness API、完整archive scope pin、签名receipt、本地SQLite CAS/audit参考实现、Verifier-first发布和manifest predecessor分叉阻断；不表示Root-of-Roots/Quorum/External Floor typed adapter、远端LINEARIZABLE服务、WORM或生产anti-rollback已部署。
+
+
+## Round148-TAI-43 Phase D3D-B1
+
+新增REL-000272登记KNOW-000092与ASSET-000156的HAS_ASSET关系；新增REL-000273登记KNOW-000092对KNOW-000091的DERIVED_FROM关系。关系范围限定为archive-specific typed checkpoint、独立3-of-5 quorum、domain-separated vote/certificate和本地SQLite成员投票参考，不包含Root-of-Roots typed record v2或Archive External Floor Authority。
