@@ -129,9 +129,17 @@ def _decode_b64(value: Any, field: str, expected_length: int | None = None) -> b
 
 
 def _record_field(record: Any, name: str) -> Any:
+    aliases = {
+        "proof_issued_at_utc": "issued_at_utc",
+        "proof_expires_at_utc": "expires_at_utc",
+    }
     if isinstance(record, Mapping):
-        return record.get(name)
-    return getattr(record, name, None)
+        if name in record:
+            return record[name]
+        return record.get(aliases.get(name, name))
+    if hasattr(record, name):
+        return getattr(record, name)
+    return getattr(record, aliases.get(name, name), None)
 
 
 @dataclass(frozen=True)
