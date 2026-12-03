@@ -505,6 +505,77 @@ class StatusProofArchiveWriter:
             raise StatusProofArchivePolicyError("ARCHIVE_SIGNER_KEY_DOMAIN_COLLISION")
         self.additional_forbidden_public_keys = tuple(forbidden)
 
+    def append_journal_snapshot(
+        self,
+        journal: Any,
+        *,
+        pinset_checkpoint: StatusAuthorityPinSetCheckpoint,
+        archive_batch_id: str,
+        created_at_utc: str,
+        retention_policy: Mapping[str, Any],
+        previous_head: StatusProofArchiveHead | None = None,
+        max_records: int = 10_000,
+        max_batch_bytes: int = 32 * 1024 * 1024,
+    ) -> StatusProofArchiveHead:
+        """Archive an immutable proof inventory from a schema-v5 lifecycle journal.
+
+        The caller must supply the checkpoint obtained independently from the
+        trusted monotonic floor. This method reads but never mutates/deletes
+        source journal rows or commits the external archive-head pointer.
+        """
+        if getattr(journal, "schema_version", None) != 5:
+            raise StatusProofArchivePolicyError(
+                "STATUS_PROOF_ARCHIVE_REQUIRES_JOURNAL_SCHEMA_V5"
+            )
+        pinset_journal = getattr(journal, "status_authority_pinset_journal", None)
+        if not isinstance(pinset_journal, StatusAuthorityPinSetJournal):
+            raise StatusProofArchivePolicyError(
+                "STATUS_PROOF_ARCHIVE_REQUIRES_LIFECYCLE_PINSET_JOURNAL"
+            )
+        if (
+            pinset_journal.trust_anchor != self.trust_anchor
+            or getattr(journal, "provider_id", None) != self.trust_anchor.provider_id
+            or getattr(journal, "provider_account_id", None)
+            != self.trust_anchor.provider_account_id
+            or getattr(journal, "status_authority_id", None)
+            != self.trust_anchor.authority_id
+        ):
+            raise StatusProofArchiveIntegrityError(
+                "STATUS_PROOF_ARCHIVE_JOURNAL_TRUST_CONTEXT_MISMATCH"
+            )
+        if not callable(
+            getattr(journal, "status_authority_pinset_checkpoint_provider", None)
+        ):
+            raise StatusProofArchivePolicyError(
+                "STATUS_PROOF_ARCHIVE_EXTERNAL_CHECKPOINT_PROVIDER_REQUIRED"
+            )
+        if not isinstance(pinset_checkpoint, StatusAuthorityPinSetCheckpoint):
+            raise StatusProofArchiveIntegrityError(
+                "ARCHIVE_EXTERNAL_PINSET_CHECKPOINT_REQUIRED"
+            )
+        try:
+            pinset_history = pinset_journal.export_history(pinset_checkpoint)
+            records = journal.all_status_proofs()
+        except Exception as exc:
+            raise StatusProofArchiveIntegrityError(
+                "STATUS_PROOF_ARCHIVE_SOURCE_SNAPSHOT_FAILED"
+            ) from exc
+        if not records:
+            raise StatusProofArchivePolicyError(
+                "STATUS_PROOF_ARCHIVE_SOURCE_HAS_NO_PROOFS"
+            )
+        return self.append_batch(
+            records,
+            pinset_history=pinset_history,
+            archive_batch_id=archive_batch_id,
+            created_at_utc=created_at_utc,
+            retention_policy=retention_policy,
+            pinset_checkpoint=pinset_checkpoint,
+            previous_head=previous_head,
+            max_records=max_records,
+            max_batch_bytes=max_batch_bytes,
+        )
+
     def append_batch(
         self,
         records: Sequence[Any],
