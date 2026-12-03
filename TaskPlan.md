@@ -2259,3 +2259,13 @@
 - 六字段CAS必须同时检查manifest/object/Archive checkpoint/Root record前驱；支持原request ID unknown-outcome恢复、逐代GetRecord catch-up及caller域外minimum floor。
 - B3-A～B3-E依次完成协议、SQLite本地reference、读取/恢复、负向测试、知识登记与CI。
 - **当前状态：** DESIGN / NOT_IMPLEMENTED。
+
+
+## Round148-TAI-43 Phase D3D-B3-A — Archive External Floor typed schema与receipt verifier
+
+- 新增 scripts/spare_parts_provider_status_proof_archive_external_floor.py：六字段StatusProofArchiveExternalFloor、独立Authority trust pin、archive membership digest、JCS request/receipt、独立Ed25519 receipt domain。
+- 新增Root-of-Roots typed receipt adapter：只接受STATUS_PROOF_ARCHIVE_HEAD + COMMITTED，验证Root service trust pin、witness/namespace/archive scope、archive quorum membership pin、Provider/account/authority/lookup contract、manifest/object/Archive checkpoint/Root record前驱。
+- request固定operation、authority/archive/provider scope、namespace、request ID、nonce、完整expected floor及Root typed receipt；拒绝旧RootOfRootsExternalFloor四字段映射。
+- receipt绑定Authority trust revision、request digest/nonce、完整current/previous floor、source Root receipt digest与source record digest。
+- 测试：tests/test_spare_parts_provider_status_proof_archive_external_floor.py，9项schema、scope pin、JCS digest、nonce replay及signature tamper场景；矩阵ASSET-000158 / BFA-001～BFA-009。
+- **边界：** 本切片不含SQLite持久化/CAS/read API/catch-up；尚待CI验证。不是生产远端floor服务或anti-rollback部署。

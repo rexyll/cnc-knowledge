@@ -1265,3 +1265,7 @@ python scripts/spare_parts_fixture_validator.py --root . \
 ## Round148-TAI-43 Phase D3D-B3 — Archive External Floor typed Authority设计
 
 新增 [Archive External Floor typed Authority设计](./provider-status-proof-archive-external-floor-typed-authority-design.md)。B3将新增六字段StatusProofArchiveExternalFloor与独立Authority trust pin，固定Root-of-Roots typed service、archive quorum membership、Provider/archive scope和namespace；只接受D3D-B2 STATUS_PROOF_ARCHIVE_HEAD typed v2 receipt。推进校验manifest/object/Archive checkpoint/Root record四类前驱，支持原request ID unknown-outcome恢复与逐代catch-up。当前仅DESIGN / NOT_IMPLEMENTED，不复用RootOfRootsExternalFloor四字段。
+
+## Round148-TAI-43 Phase D3D-B3-A — Archive External Floor typed schema与receipt verifier
+
+新增 [B3-A参考实现说明](./provider-status-proof-archive-external-floor-typed-authority-reference.md) 与 [BFA-001～BFA-009验收矩阵](./provider-status-proof-archive-external-floor-typed-authority-v1.csv)。实现独立六字段floor、Authority trust pin、archive membership digest、JCS request/receipt及独立Ed25519签名域；Root receipt adapter仅接受Archive Head typed v2 COMMITTED receipt，并校验Provider/archive/namespace/membership scope和四类前驱。9项专项测试覆盖schema、类型隔离、membership epoch、nonce replay及签名篡改。当前B3-A待CI验收；SQLite持久化/CAS、恢复读取、逐代catch-up仍未实现，不构成生产anti-rollback服务。

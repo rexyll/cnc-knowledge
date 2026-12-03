@@ -1,0 +1,10 @@
+case_id,requirement,expected_result,test_method,status
+BFA-001,Genesis floor is all zero,accept,test_genesis_floor_is_exactly_six_zero_fields,implemented
+BFA-002,Partial genesis state is rejected,reject,test_genesis_floor_rejects_partial_nonzero_state,implemented
+BFA-003,Initialized sequence and generation must match,reject,test_initialized_floor_requires_all_digests_and_matching_sequence,implemented
+BFA-004,Legacy four-field Root floor cannot be coerced,reject,test_old_four_field_root_floor_is_not_accepted,implemented
+BFA-005,Archive membership digest pins epoch and member keys,detect_change,test_membership_digest_is_pinned_to_epoch_and_member_keys,implemented
+BFA-006,Mutation request requires exact fields and typed floor,reject,test_request_requires_exact_fields_and_typed_archive_floor,implemented
+BFA-007,Signed floor receipt verifies exact trust and request scope,accept,test_floor_authority_receipt_signature_and_scope_verify,implemented
+BFA-008,Nonce replay is rejected,reject,test_floor_authority_receipt_rejects_nonce_replay,implemented
+BFA-009,Receipt signature tampering is rejected,reject,test_floor_authority_receipt_rejects_signature_tampering,implemented

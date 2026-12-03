@@ -270,3 +270,11 @@
 - **恢复门禁：** 原request ID/digest加新nonce执行GetRequest；catch-up逐条GetRecord与CAS；caller提供域外minimum archive floor。共同快照回滚且无域外floor时不得声称可检测。
 - **设计文档：** docs/resouces专题同步；B3-A～B3-E实施切片已登记。
 - **状态：** DESIGN / NOT_IMPLEMENTED；本轮未新增代码、quorum或anti-rollback生产能力。
+
+## Round148-TAI-43 Phase D3D-B3-A — Archive External Floor typed schema与receipt verifier
+
+- **实现：** scripts/spare_parts_provider_status_proof_archive_external_floor.py，新增六字段StatusProofArchiveExternalFloor、独立Authority trust pin、archive membership digest、JCS request/receipt、独立Ed25519 receipt domain。
+- **来源证据适配：** 调用D3D-B2 verify_root_of_roots_typed_receipt，只接受STATUS_PROOF_ARCHIVE_HEAD typed v2 COMMITTED；验证Root service trust pin、witness/namespace/archive scope、archive membership ID/epoch/digest、Provider/account/authority/lookup contract及manifest/object/Archive checkpoint/Root record前驱。
+- **请求/回执：** request绑定operation、Authority/archive/provider scope、namespace、request ID、nonce、完整expected floor和source typed receipt；signed receipt绑定trust revision、request digest/nonce、current/previous floor及source receipt/record digest。
+- **测试/资源：** tests/test_spare_parts_provider_status_proof_archive_external_floor.py，9项专项测试；ASSET-000158 / BFA-001～BFA-009。
+- **状态：** B3-A实现已提交，CI待验收；本切片不含SQLite CAS、GetFloor/GetRequest/GetRecord、catch-up或生产anti-rollback能力。
