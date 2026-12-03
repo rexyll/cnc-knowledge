@@ -32,6 +32,7 @@ from scripts.spare_parts_provider_status_proof_archive_external_floor import (
     sign_archive_external_floor_receipt,
     verify_archive_external_floor_receipt,
     verify_archive_floor_source_receipt,
+    verify_archive_floor_minimum_and_catch_up,
 )
 from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_status_proof_archive_quorum import (
     StatusProofArchiveHeadQuorumMembership,
@@ -839,4 +840,100 @@ def verify_archive_external_floor_read_receipt(
     return MappingProxyType(receipt)
 
 
-__all__ = ["SQLiteStatusProofArchiveExternalFloorAuthority", "verify_archive_external_floor_read_receipt"]
+def verify_signed_local_floor_and_minimum_catch_up(
+    read_receipt: Mapping[str, Any] | bytes | str,
+    pin: StatusProofArchiveExternalFloorAuthorityTrustPin,
+    minimum_floor: StatusProofArchiveExternalFloor,
+    head_receipt: Mapping[str, Any] | bytes | str,
+    record_receipts: list[Mapping[str, Any] | bytes | str] | tuple[Mapping[str, Any] | bytes | str, ...],
+    root_pin,
+    membership: StatusProofArchiveHeadQuorumMembership,
+    *,
+    expected_read_nonce: str,
+    expected_head_nonce: str,
+    record_nonces: list[str] | tuple[str, ...],
+    witness_id: str,
+    namespace_id: str,
+    namespace_generation: str,
+    archive_id: str,
+) -> StatusProofArchiveExternalFloor:
+    """Verify a signed local SQLite floor read, then bind it to an out-of-band minimum and Root chain.
+
+    This is a verification-only composition. It does not persist the returned floor,
+    perform CAS, or turn the SQLite reference into a rollback-resistant authority.
+    """
+    observed = verify_archive_external_floor_read_receipt(
+        read_receipt, pin, expected_operation="GET_FLOOR",
+        expected_nonce=expected_read_nonce,
+    )
+    if observed["outcome"] == "NOT_INITIALIZED":
+        genesis = StatusProofArchiveExternalFloor()
+        if (
+            observed["floor"] != genesis.to_dict()
+            or observed["floor_record_digest"] != _ZERO
+            or observed["source_receipt_digest"] != _ZERO
+            or observed["source_record_digest"] != _ZERO
+            or observed["mutation_receipt"] is not None
+            or observed["request"] is not None
+            or observed["request_id"] is not None
+            or observed["request_digest"] is not None
+            or observed["source_root_typed_receipt"] is not None
+            or observed["external_sequence"] is not None
+        ):
+            raise StatusProofArchiveExternalFloorIntegrityError(
+                "SIGNED_LOCAL_GENESIS_READ_EVIDENCE_INVALID"
+            )
+        observed_floor = genesis
+    else:
+        if observed["outcome"] != "FLOOR":
+            raise StatusProofArchiveExternalFloorIntegrityError("SIGNED_LOCAL_FLOOR_OUTCOME_INVALID")
+        request = normalize_archive_external_floor_request(observed["request"])
+        request_digest = archive_external_floor_request_digest(request)
+        if (
+            observed["request_id"] != request["request_id"]
+            or observed["request_digest"] != request_digest
+            or observed["external_sequence"] != observed["floor"]["external_sequence"]
+            or observed["source_root_typed_receipt"] != request["root_typed_receipt"]
+            or observed["mutation_receipt"] is None
+        ):
+            raise StatusProofArchiveExternalFloorIntegrityError(
+                "SIGNED_LOCAL_FLOOR_REQUEST_BINDING_INVALID"
+            )
+        mutation = verify_archive_external_floor_receipt(
+            observed["mutation_receipt"], pin,
+            expected_nonce=request["nonce"],
+            expected_operation=request["operation"],
+            expected_request_id=request["request_id"],
+            expected_request_digest=request_digest,
+        )
+        if (
+            mutation["floor"] != observed["floor"]
+            or mutation["previous_floor"] != request["expected_floor"]
+            or mutation["source_receipt_digest"] != observed["source_receipt_digest"]
+            or mutation["source_record_digest"] != observed["source_record_digest"]
+            or observed["source_record_digest"] != observed["floor"]["root_record_digest"]
+            or observed["floor_record_digest"] == _ZERO
+            or observed["external_sequence"] < 1
+        ):
+            raise StatusProofArchiveExternalFloorIntegrityError(
+                "SIGNED_LOCAL_FLOOR_MUTATION_BINDING_INVALID"
+            )
+        observed_floor = StatusProofArchiveExternalFloor(**{
+            key: observed["floor"][key] for key in (
+                "external_sequence", "archive_generation", "manifest_digest",
+                "object_sha256", "archive_checkpoint_digest", "root_record_digest",
+            )
+        })
+    return verify_archive_floor_minimum_and_catch_up(
+        observed_floor, minimum_floor, head_receipt, record_receipts,
+        root_pin, membership,
+        expected_head_nonce=expected_head_nonce,
+        record_nonces=record_nonces,
+        witness_id=witness_id,
+        namespace_id=namespace_id,
+        namespace_generation=namespace_generation,
+        archive_id=archive_id,
+    )
+
+
+__all__ = ["SQLiteStatusProofArchiveExternalFloorAuthority", "verify_archive_external_floor_read_receipt", "verify_signed_local_floor_and_minimum_catch_up"]
