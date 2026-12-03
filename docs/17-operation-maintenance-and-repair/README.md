@@ -1336,7 +1336,7 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 
 ## Round140-TAI-35 — Witness自身防回滚与第二层恢复根
 
-新增 [Witness第二层Recovery Root与自身防回滚专题](./provider-grant-floor-witness-recovery-root-anti-rollback.md) 与 [ERRT-001～ERRT-022验收矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-anti-rollback-v1.csv)。Round140在Round139持久化Witness之上增加独立Recovery Root high-water、Root自己的签名append-only chain与CAS wrapper。缺少Root显式bootstrap时拒绝TOFU；每次操作前比对Root/Witness sequence和digest；本地恰好多一条且前驱匹配时可恢复，快照回滚、fork和多条gap fail-closed。
+新增 [Witness第二层Recovery Root与自身防回滚专题](./provider-grant-floor-witness-recovery-root-anti-rollback.md) 与 [ERRT-001～ERRT-023验收矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-anti-rollback-v1.csv)。Round140在Round139持久化Witness之上增加独立Recovery Root high-water、Root自己的签名append-only chain与CAS wrapper。缺少Root显式bootstrap时拒绝TOFU；每次操作前比对Root/Witness sequence和digest；本地恰好多一条且前驱匹配时可恢复，快照回滚、fork和多条gap fail-closed。另将Round137 TrustedUtcSource取证纳入同一SQLite writer reservation，防止并发Issuer实例的source sequence分配顺序与event提交顺序反转。
 
 **范围限制：** 当前仅有本地双SQLite文件reference adapter；不同文件路径不等于独立主机、管理员、存储或备份故障域。Recovery Root自身仍需更高层OTR/多方签名/WORM/独立外部高水位保护；未实现生产mTLS transport、HSM/KMS或灾备quorum。
 

@@ -115,3 +115,14 @@ GET、PUT、DELETE、PATCH返回405；未知路径返回404。服务端限制请
 - 生产仍需独立时间来源、硬件密钥保护、独立管理/网络/备份故障域、时钟漂移监控、审计与恢复演练。
 
 **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## 7. 多实例Source Sequence顺序与SQLite写锁
+
+跨Issuer实例发放时，必须避免source已经按sequence=1、2给出两份attestation，但Issuer数据库按sequence=2、1的反向顺序提交。若source调用位于数据库写事务外，这种调度在竞态下可能让后提交的sequence=1被正确拒绝，导致并发请求随机失败。
+
+当前实现将TrustedUtcSource.get_trusted_time()纳入同一数据库BEGIN IMMEDIATE写事务：先完整重验历史与request/nonce幂等性，再取得source attestation、检查source sequence严格递增、写入event及head并提交。相同SQLite数据库的多实例因此先取得写事务的一方先调用source，后取得者只能在前一请求提交后取下一source sequence。source不可用或attestation不合格时事务回滚，不分配Issuer sequence或event。
+
+**运行条件：** TrustedUtcSource实现必须为外部请求配置有限连接/读取deadline。该策略会在source请求期间持有SQLite writer reservation；多实例请求在该期间等待至配置的SQLite busy timeout，超时即fail-closed。跨主机共享文件系统仍不构成分布式共识。
+
+**回归测试：** test_two_issuer_instances_allocate_unique_monotonic_sequences在两个Issuer实例并发条件下验证数据库sequence和source sequence都严格递增。

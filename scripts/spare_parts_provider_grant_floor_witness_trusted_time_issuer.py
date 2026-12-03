@@ -710,50 +710,17 @@ class SQLiteTrustedTimeEvidenceIssuer:
         return None
 
     def get_time_evidence(self, challenge_value: Mapping[str, Any]) -> dict[str, Any]:
-        """Issue or exactly replay a response backed by a pinned source attestation."""
+        """Issue or exactly replay source-backed evidence under one serialized writer lease.
+
+        The BEGIN IMMEDIATE reservation is deliberately held while obtaining the
+        source attestation. Without this ordering, two issuer instances can obtain
+        source sequences 1 and 2 but persist them in reverse order, making the
+        later commit reject a valid response as a source-sequence regression.
+        TrustedUtcSource implementations must enforce bounded transport deadlines.
+        """
         challenge = _challenge_from_wire(challenge_value)
         challenge_wire = challenge.to_wire()
         request_digest = _request_digest(challenge)
-
-        with self._lock:
-            db = self._connect()
-            try:
-                db.execute("BEGIN IMMEDIATE")
-                self._assert_configuration(db)
-                self._refresh_and_validate_history(db)
-                existing = self._existing_response(db, challenge, request_digest)
-                db.execute("COMMIT")
-                if existing is not None:
-                    return existing
-            except sqlite3.Error as exc:
-                if db.in_transaction:
-                    db.execute("ROLLBACK")
-                raise TrustedTimeIssuerUnavailable(
-                    "TRUSTED_TIME_ISSUER_SQLITE_UNAVAILABLE"
-                ) from exc
-            except Exception:
-                if db.in_transaction:
-                    db.execute("ROLLBACK")
-                raise
-            finally:
-                db.close()
-
-        source_challenge = self._make_source_challenge(challenge)
-        source_challenge_wire = source_challenge.to_wire()
-        try:
-            raw_source_attestation = self.trusted_utc_source.get_trusted_time(
-                source_challenge_wire
-            )
-        except Exception as exc:
-            raise TrustedTimeIssuerUnavailable(
-                "TRUSTED_UTC_SOURCE_UNAVAILABLE"
-            ) from exc
-        source_evidence = self._normalise_source_evidence(
-            raw_source_attestation, challenge, source_challenge
-        )
-        source_valid_until = self._effective_source_valid_until(
-            source_evidence, challenge
-        )
 
         with self._lock:
             db = self._connect()
@@ -767,6 +734,23 @@ class SQLiteTrustedTimeEvidenceIssuer:
                 if existing is not None:
                     db.execute("COMMIT")
                     return existing
+
+                source_challenge = self._make_source_challenge(challenge)
+                source_challenge_wire = source_challenge.to_wire()
+                try:
+                    raw_source_attestation = self.trusted_utc_source.get_trusted_time(
+                        source_challenge_wire
+                    )
+                except Exception as exc:
+                    raise TrustedTimeIssuerUnavailable(
+                        "TRUSTED_UTC_SOURCE_UNAVAILABLE"
+                    ) from exc
+                source_evidence = self._normalise_source_evidence(
+                    raw_source_attestation, challenge, source_challenge
+                )
+                source_valid_until = self._effective_source_valid_until(
+                    source_evidence, challenge
+                )
 
                 if source_evidence.source_sequence <= previous_source_sequence:
                     raise TrustedTimeIssuerConflict(

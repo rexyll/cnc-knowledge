@@ -161,7 +161,7 @@ class WitnessRecoveryRootTests(unittest.TestCase):
         self.assertEqual(head.witness_sequence, 0)
         self.assertEqual(head.root_record_digest, ZERO)
         self.assertEqual(head.witness_record_digest, ZERO)
-        self.assertIsNone(self.root.read(WITNESS_ID, NAMESPACE))
+        self.assertEqual(self.root.read(WITNESS_ID, NAMESPACE), head)
 
     def test_root_database_uses_wal_full_sync_and_restrictive_permissions(self):
         with sqlite3.connect(self.root_database) as db:
@@ -327,6 +327,19 @@ class WitnessRecoveryRootTests(unittest.TestCase):
             expected_root_record_digest=zero.root_record_digest,
             request_id="round140-root-anchor-bootstrap",
         )
+        next_checkpoint = _successor(record.checkpoint, "after-root-bootstrap")
+        next_record = self.witness.advance(
+            next_checkpoint,
+            expected_sequence=record.sequence,
+            expected_record_digest=record.record_digest,
+            request_id="round140-after-root-bootstrap",
+        )
+        second = self.root.advance(
+            next_record,
+            expected_root_sequence=first.root_sequence,
+            expected_root_record_digest=first.root_record_digest,
+            request_id="round140-root-anchor-second-record",
+        )
         replay = self.root.advance(
             record,
             expected_root_sequence=zero.root_sequence,
@@ -334,6 +347,7 @@ class WitnessRecoveryRootTests(unittest.TestCase):
             request_id="round140-root-anchor-bootstrap",
         )
         self.assertEqual(first, replay)
+        self.assertEqual(self.root.read(WITNESS_ID, NAMESPACE), second)
 
     def test_recovery_root_request_id_cannot_be_reused_with_another_payload(self):
         zero = self.root.bootstrap(WITNESS_ID, NAMESPACE)
@@ -467,7 +481,7 @@ class WitnessRecoveryRootTests(unittest.TestCase):
         other_namespace = "cnc-cell-round140.other"
         self.assertIsNone(self.root.read(WITNESS_ID, other_namespace))
         with self.assertRaisesRegex(
-            TrustedUtcSourceSequenceWitnessRollbackDetected,
+            TrustedUtcSourceSequenceWitnessBootstrapRequired,
             "EXPLICIT_BOOTSTRAP_REQUIRED",
         ):
             RecoveryRootAnchoredTrustedUtcSourceSequenceCheckpointWitness(

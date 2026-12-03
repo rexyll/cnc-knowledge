@@ -73,7 +73,9 @@ RecoveryRootAnchoredTrustedUtcSourceSequenceCheckpointWitness包装Round139 Witn
 - 实现：scripts/spare_parts_provider_grant_floor_witness_recovery_root.py
 - 测试：tests/test_spare_parts_provider_grant_floor_witness_recovery_root.py
 - 资源：resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-anti-rollback-v1.csv
-- 22项自动化场景覆盖显式根bootstrap、签名根链、Witness回滚/分叉、pending catch-up、gap拒绝、outage、幂等、CAS、数据篡改和配置漂移。
+- 22项Round140专项测试覆盖显式根bootstrap、签名根链、Witness回滚/分叉、pending catch-up、gap拒绝、outage、幂等、CAS、数据篡改和配置漂移；另将Round137跨Issuer并发sequence回归纳入ERRT-023，共23项验收场景。
+- Recovery Root相同request ID的精确重放返回原始root head，即使之后已有更高root sequence。
+- Round137 Issuer source取证与sequence写入由同一SQLite BEGIN IMMEDIATE事务串行化；TrustedUtcSource实现必须有有限I/O deadline，避免持锁调用无限等待。
 - 状态在CI完成前保持NOT_RUN；最终状态与CI head/run必须在全部测试通过后更新。
 
 ## 7. 限制和非目标

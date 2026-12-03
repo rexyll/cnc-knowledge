@@ -149,7 +149,7 @@
 
 
 
-| provider-grant-floor-witness-recovery-root-anti-rollback-v1.csv | Witness第二层Recovery Root自身防回滚验收矩阵 / ASSET-000143 | 项目原创本地合成测试场景 | 2026-12-03 | 独立Root ID/key pin、signed append-only high-water、旧Witness快照回滚/分叉检测、single-pending catch-up和multi-gap fail-closed；当前待CI | CH17 / Round140-TAI-35 / KNOW-000079 | ERRT-001～ERRT-022共22项映射测试方法；当前NOT_RUN，等待Knowledge Quality CI。LOCAL_SYNTHETIC_TEST_PENDING / NOT_PRODUCTION_VALIDATION；本地双文件不证明独立故障域或Recovery Root自防回滚。 |
+| provider-grant-floor-witness-recovery-root-anti-rollback-v1.csv | Witness第二层Recovery Root自身防回滚验收矩阵 / ASSET-000143 | 项目原创本地合成测试场景 | 2026-12-03 | 独立Root ID/key pin、signed append-only high-water、旧Witness快照回滚/分叉检测、single-pending catch-up和multi-gap fail-closed；当前待CI | CH17 / Round140-TAI-35 / KNOW-000079 | ERRT-001～ERRT-023共23项映射场景（22项Round140专项方法+1项Round137并发Issuer回归）；当前NOT_RUN，等待Knowledge Quality CI。LOCAL_SYNTHETIC_TEST_PENDING / NOT_PRODUCTION_VALIDATION；本地双文件不证明独立故障域或Recovery Root自防回滚。 |
 
 ### ASSET-000092 supporting evidence — 第五十五轮
 

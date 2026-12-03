@@ -485,8 +485,8 @@ class SQLiteWitnessRecoveryRoot:
                     "RECOVERY_ROOT_EXPLICIT_BOOTSTRAP_REQUIRED"
                 )
             existing = connection.execute(
-                "SELECT request_digest FROM root_records "
-                "WHERE witness_id=? AND namespace_id=? AND request_id=?",
+                "SELECT request_digest,root_sequence,root_record_digest,record_json "
+                "FROM root_records WHERE witness_id=? AND namespace_id=? AND request_id=?",
                 (witness_id, namespace_id, request_id),
             ).fetchone()
             if existing is not None:
@@ -494,8 +494,18 @@ class SQLiteWitnessRecoveryRoot:
                     raise TrustedUtcSourceSequenceWitnessConflict(
                         "RECOVERY_ROOT_REQUEST_ID_REUSE"
                     )
+                original = json.loads(bytes(existing["record_json"]).decode("utf-8"))
+                replay_head = WitnessRecoveryRootHead(
+                    root_id=self.root_id,
+                    witness_id=witness_id,
+                    namespace_id=namespace_id,
+                    root_sequence=int(existing["root_sequence"]),
+                    root_record_digest=existing["root_record_digest"],
+                    witness_sequence=int(original["witness_sequence"]),
+                    witness_record_digest=original["witness_record_digest"],
+                )
                 connection.execute("COMMIT")
-                return current
+                return replay_head
             if (
                 current.root_sequence != expected_root_sequence
                 or current.root_record_digest != expected_root_record_digest
