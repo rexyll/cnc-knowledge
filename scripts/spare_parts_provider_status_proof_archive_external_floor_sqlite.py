@@ -1,12 +1,16 @@
 from __future__ import annotations
 
+import base64
 import hashlib
+import re
 import sqlite3
 from pathlib import Path
 from threading import RLock
 from typing import Any, Mapping
 
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from scripts.spare_parts_provider_status_proof_archive_external_floor import (
     StatusProofArchiveExternalFloor,
@@ -482,6 +486,261 @@ class SQLiteStatusProofArchiveExternalFloorAuthority:
             finally:
                 db.close()
 
+    def _read_receipt(self, body: Mapping[str, Any]) -> dict[str, Any]:
+        normalized = dict(body)
+        signature = self.signing_key.sign(
+            _READ_RECEIPT_DOMAIN + _canonical(normalized)
+        )
+        return {
+            **normalized,
+            "signature_base64": base64.b64encode(signature).decode("ascii"),
+        }
+
+    def _read_receipt_scope(self, operation: str, outcome: str, nonce: str, **values) -> dict[str, Any]:
+        return {
+            "format": _READ_RECEIPT_FORMAT,
+            "authority_id": self.pin.authority_id,
+            "authority_epoch": self.pin.authority_epoch,
+            "cluster_id": self.pin.cluster_id,
+            "key_id": self.pin.key_id,
+            "trust_revision": self.pin.trust_revision,
+            "operation": operation,
+            "outcome": outcome,
+            "archive_id": self.pin.archive_id,
+            "provider_id": self.pin.provider_id,
+            "provider_account_id": self.pin.provider_account_id,
+            "provider_authority_id": self.pin.provider_authority_id,
+            "lookup_contract_id": self.pin.lookup_contract_id,
+            "witness_id": self.pin.witness_id,
+            "namespace_id": self.pin.namespace_id,
+            "namespace_generation": self.pin.namespace_generation,
+            "nonce": nonce,
+            "floor": None,
+            "floor_record_digest": _ZERO,
+            "source_receipt_digest": _ZERO,
+            "source_record_digest": _ZERO,
+            "request_id": None,
+            "request_digest": None,
+            "request": None,
+            "mutation_receipt": None,
+            "external_sequence": None,
+            "record": None,
+            "previous_floor": None,
+            "previous_record_digest": None,
+            "source_root_typed_receipt": None,
+            "rollback_resistant": False,
+            "cross_node_supported": False,
+            **values,
+        }
+
+    @staticmethod
+    def _validate_read_nonce(nonce: str) -> None:
+        if not isinstance(nonce, str) or not re.fullmatch(r"[0-9a-f]{64}", nonce):
+            raise StatusProofArchiveExternalFloorIntegrityError("READ_NONCE_INVALID")
+
+    def get_floor(self, nonce: str) -> dict[str, Any]:
+        """Return a nonce-bound signed read receipt for the current local floor."""
+        self._validate_read_nonce(nonce)
+        with self._lock:
+            db = self._connect()
+            try:
+                db.execute("BEGIN")
+                self._assert_config(db)
+                floor = self._load_and_verify(db)
+                row = db.execute(
+                    "SELECT * FROM archive_floor_records WHERE external_sequence=?",
+                    (floor.external_sequence,),
+                ).fetchone() if floor.external_sequence else None
+                if row is None:
+                    body = self._read_receipt_scope(
+                        "GET_FLOOR", "NOT_INITIALIZED", nonce,
+                        floor=floor.to_dict(),
+                    )
+                else:
+                    request_row = db.execute(
+                        "SELECT request_json FROM archive_floor_requests WHERE request_id=?",
+                        (str(row["request_id"]),),
+                    ).fetchone()
+                    request = _decode_object(bytes(request_row["request_json"]), "persisted_request")
+                    mutation_receipt = _decode_object(bytes(row["receipt_json"]), "persisted_floor_receipt")
+                    body = self._read_receipt_scope(
+                        "GET_FLOOR", "FLOOR", nonce,
+                        floor=floor.to_dict(),
+                        floor_record_digest=str(row["record_digest"]),
+                        source_receipt_digest=mutation_receipt["source_receipt_digest"],
+                        source_record_digest=mutation_receipt["source_record_digest"],
+                        request_id=str(row["request_id"]),
+                        request_digest=str(row["request_digest"]),
+                        mutation_receipt=mutation_receipt,
+                        external_sequence=floor.external_sequence,
+                        source_root_typed_receipt=request["root_typed_receipt"],
+                    )
+                db.execute("COMMIT")
+                return self._read_receipt(body)
+            except sqlite3.Error as exc:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise StatusProofArchiveExternalFloorError("ARCHIVE_FLOOR_SQLITE_UNAVAILABLE") from exc
+            except Exception:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise
+            finally:
+                db.close()
+
+    def get_request(self, request_id: str, request_digest: str, nonce: str) -> dict[str, Any]:
+        """Resolve a mutation's outcome without changing the original request."""
+        if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,191}", request_id):
+            raise StatusProofArchiveExternalFloorIntegrityError("REQUEST_ID_INVALID")
+        if not isinstance(request_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", request_digest):
+            raise StatusProofArchiveExternalFloorIntegrityError("REQUEST_DIGEST_INVALID")
+        self._validate_read_nonce(nonce)
+        with self._lock:
+            db = self._connect()
+            try:
+                db.execute("BEGIN")
+                self._assert_config(db)
+                self._load_and_verify(db)
+                row = db.execute(
+                    """SELECT q.request_digest,q.request_json,q.receipt_json,q.external_sequence,
+                              r.floor_digest,r.record_digest
+                       FROM archive_floor_requests q
+                       JOIN archive_floor_records r ON r.external_sequence=q.external_sequence
+                       WHERE q.request_id=?""",
+                    (request_id,),
+                ).fetchone()
+                if row is None:
+                    body = self._read_receipt_scope(
+                        "GET_REQUEST", "NOT_FOUND", nonce,
+                        request_id=request_id, request_digest=request_digest,
+                    )
+                else:
+                    if str(row["request_digest"]) != request_digest:
+                        raise StatusProofArchiveExternalFloorConflict("IDEMPOTENCY_KEY_REUSE")
+                    request = _decode_object(bytes(row["request_json"]), "persisted_request")
+                    mutation_receipt = _decode_object(bytes(row["receipt_json"]), "persisted_floor_receipt")
+                    if archive_external_floor_request_digest(request) != request_digest:
+                        raise StatusProofArchiveExternalFloorIntegrityError("REQUEST_DIGEST_REVALIDATION_FAILED")
+                    body = self._read_receipt_scope(
+                        "GET_REQUEST", "COMMITTED", nonce,
+                        floor=mutation_receipt["floor"],
+                        floor_record_digest=str(row["record_digest"]),
+                        source_receipt_digest=mutation_receipt["source_receipt_digest"],
+                        source_record_digest=mutation_receipt["source_record_digest"],
+                        request_id=request_id,
+                        request_digest=request_digest,
+                        request=request,
+                        mutation_receipt=mutation_receipt,
+                        external_sequence=int(row["external_sequence"]),
+                        source_root_typed_receipt=request["root_typed_receipt"],
+                    )
+                db.execute("COMMIT")
+                return self._read_receipt(body)
+            except sqlite3.Error as exc:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise StatusProofArchiveExternalFloorError("ARCHIVE_FLOOR_SQLITE_UNAVAILABLE") from exc
+            except Exception:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise
+            finally:
+                db.close()
+
+    def get_record(self, external_sequence: int, nonce: str) -> dict[str, Any]:
+        """Return one verified historical floor record; gaps below head fail closed."""
+        if isinstance(external_sequence, bool) or not isinstance(external_sequence, int) or external_sequence < 1:
+            raise StatusProofArchiveExternalFloorIntegrityError("EXTERNAL_SEQUENCE_INVALID")
+        self._validate_read_nonce(nonce)
+        with self._lock:
+            db = self._connect()
+            try:
+                db.execute("BEGIN")
+                self._assert_config(db)
+                head = self._load_and_verify(db)
+                if external_sequence > head.external_sequence:
+                    body = self._read_receipt_scope(
+                        "GET_RECORD", "NOT_FOUND", nonce,
+                        external_sequence=external_sequence,
+                    )
+                else:
+                    row = db.execute(
+                        "SELECT * FROM archive_floor_records WHERE external_sequence=?",
+                        (external_sequence,),
+                    ).fetchone()
+                    if row is None:
+                        raise StatusProofArchiveExternalFloorIntegrityError("ARCHIVE_FLOOR_RECORD_GAP_BELOW_HEAD")
+                    request_row = db.execute(
+                        "SELECT request_json FROM archive_floor_requests WHERE request_id=?",
+                        (str(row["request_id"]),),
+                    ).fetchone()
+                    request = _decode_object(bytes(request_row["request_json"]), "persisted_request")
+                    mutation_receipt = _decode_object(bytes(row["receipt_json"]), "persisted_floor_receipt")
+                    if external_sequence == 1:
+                        previous_floor = StatusProofArchiveExternalFloor().to_dict()
+                    else:
+                        previous_row = db.execute(
+                            "SELECT floor_json FROM archive_floor_records WHERE external_sequence=?",
+                            (external_sequence - 1,),
+                        ).fetchone()
+                        if previous_row is None:
+                            raise StatusProofArchiveExternalFloorIntegrityError("ARCHIVE_FLOOR_RECORD_PREDECESSOR_MISSING")
+                        previous_floor = normalize_archive_external_floor(
+                            _decode_object(bytes(previous_row["floor_json"]), "previous_floor")
+                        )
+                    body = self._read_receipt_scope(
+                        "GET_RECORD", "RECORD", nonce,
+                        floor=_decode_object(bytes(row["floor_json"]), "persisted_floor"),
+                        floor_record_digest=str(row["record_digest"]),
+                        source_receipt_digest=mutation_receipt["source_receipt_digest"],
+                        source_record_digest=mutation_receipt["source_record_digest"],
+                        request_id=str(row["request_id"]),
+                        request_digest=str(row["request_digest"]),
+                        mutation_receipt=mutation_receipt,
+                        external_sequence=external_sequence,
+                        record={
+                            "external_sequence": external_sequence,
+                            "floor": _decode_object(bytes(row["floor_json"]), "persisted_floor"),
+                            "floor_digest": str(row["floor_digest"]),
+                            "record_digest": str(row["record_digest"]),
+                            "previous_record_digest": str(row["previous_record_digest"]),
+                        },
+                        previous_floor=previous_floor,
+                        previous_record_digest=str(row["previous_record_digest"]),
+                        source_root_typed_receipt=request["root_typed_receipt"],
+                    )
+                db.execute("COMMIT")
+                return self._read_receipt(body)
+            except sqlite3.Error as exc:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise StatusProofArchiveExternalFloorError("ARCHIVE_FLOOR_SQLITE_UNAVAILABLE") from exc
+            except Exception:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise
+            finally:
+                db.close()
+
+    def recover_unknown_outcome(self, original_request: Mapping[str, Any], recovery_nonce: str) -> dict[str, Any]:
+        """Query first; replay only an exact original request after signed NOT_FOUND."""
+        request = normalize_archive_external_floor_request(original_request)
+        digest = archive_external_floor_request_digest(request)
+        read_receipt = self.get_request(request["request_id"], digest, recovery_nonce)
+        verified = verify_archive_external_floor_read_receipt(
+            read_receipt, self.pin, expected_operation="GET_REQUEST",
+            expected_nonce=recovery_nonce, expected_request_id=request["request_id"],
+            expected_request_digest=digest,
+        )
+        if verified["outcome"] == "COMMITTED":
+            return dict(verified["mutation_receipt"])
+        if verified["outcome"] != "NOT_FOUND":
+            raise StatusProofArchiveExternalFloorIntegrityError("UNKNOWN_OUTCOME_READ_STATUS_INVALID")
+        # Preserve the original bytes, nonce, request ID and digest; do not mint a replacement request.
+        if request["operation"] == "INITIALIZE_FLOOR":
+            return self.initialize_floor(request)
+        return self.advance_floor_cas(request)
+
     def initialize_floor(self, request: Mapping[str, Any]) -> dict[str, Any]:
         return self._mutate(request, "INITIALIZE_FLOOR")
 
@@ -489,4 +748,91 @@ class SQLiteStatusProofArchiveExternalFloorAuthority:
         return self._mutate(request, "ADVANCE_FLOOR_CAS")
 
 
-__all__ = ["SQLiteStatusProofArchiveExternalFloorAuthority"]
+
+_READ_RECEIPT_FORMAT = "status-proof-archive-external-floor-read-receipt/v1"
+_READ_RECEIPT_DOMAIN = b"MCA/CH17/STATUS-PROOF-ARCHIVE-EXTERNAL-FLOOR-READ-RECEIPT/v1\0"
+
+
+def verify_archive_external_floor_read_receipt(
+    value: Mapping[str, Any] | bytes | str,
+    pin: StatusProofArchiveExternalFloorAuthorityTrustPin,
+    *,
+    expected_operation: str,
+    expected_nonce: str,
+    expected_request_id: str | None = None,
+    expected_request_digest: str | None = None,
+) -> Mapping[str, Any]:
+    receipt = _decode_object(value, "archive_floor_read_receipt")
+    signature_text = receipt.pop("signature_base64", None)
+    required = {
+        "format", "authority_id", "authority_epoch", "cluster_id", "key_id", "trust_revision",
+        "operation", "outcome", "archive_id", "provider_id", "provider_account_id",
+        "provider_authority_id", "lookup_contract_id", "witness_id", "namespace_id",
+        "namespace_generation", "nonce", "floor", "floor_record_digest",
+        "source_receipt_digest", "source_record_digest", "request_id", "request_digest",
+        "request", "mutation_receipt", "external_sequence", "record", "previous_floor",
+        "previous_record_digest", "source_root_typed_receipt", "rollback_resistant",
+        "cross_node_supported",
+    }
+    if set(receipt) != required or receipt["format"] != _READ_RECEIPT_FORMAT:
+        raise StatusProofArchiveExternalFloorIntegrityError("READ_RECEIPT_FIELDS_OR_FORMAT_INVALID")
+    if (
+        receipt["authority_id"], receipt["authority_epoch"], receipt["cluster_id"],
+        receipt["key_id"], receipt["trust_revision"], receipt["archive_id"],
+        receipt["provider_id"], receipt["provider_account_id"], receipt["provider_authority_id"],
+        receipt["lookup_contract_id"], receipt["witness_id"], receipt["namespace_id"],
+        receipt["namespace_generation"],
+    ) != (
+        pin.authority_id, pin.authority_epoch, pin.cluster_id, pin.key_id,
+        pin.trust_revision, pin.archive_id, pin.provider_id, pin.provider_account_id,
+        pin.provider_authority_id, pin.lookup_contract_id, pin.witness_id,
+        pin.namespace_id, pin.namespace_generation,
+    ):
+        raise StatusProofArchiveExternalFloorIntegrityError("READ_RECEIPT_TRUST_SCOPE_MISMATCH")
+    if (receipt["operation"], receipt["nonce"]) != (expected_operation, expected_nonce):
+        raise StatusProofArchiveExternalFloorIntegrityError("READ_RECEIPT_OPERATION_OR_NONCE_MISMATCH")
+    if receipt["request_id"] != expected_request_id or receipt["request_digest"] != expected_request_digest:
+        raise StatusProofArchiveExternalFloorIntegrityError("READ_RECEIPT_REQUEST_BINDING_MISMATCH")
+    if receipt["rollback_resistant"] is not False or receipt["cross_node_supported"] is not False:
+        raise StatusProofArchiveExternalFloorIntegrityError("READ_RECEIPT_CAPABILITY_CLAIM_INVALID")
+    allowed = {
+        "GET_FLOOR": {"FLOOR", "NOT_INITIALIZED"},
+        "GET_REQUEST": {"COMMITTED", "NOT_FOUND"},
+        "GET_RECORD": {"RECORD", "NOT_FOUND"},
+    }
+    if receipt["outcome"] not in allowed.get(expected_operation, set()):
+        raise StatusProofArchiveExternalFloorIntegrityError("READ_RECEIPT_OUTCOME_INVALID")
+    for field in ("floor_record_digest", "source_receipt_digest", "source_record_digest"):
+        if not isinstance(receipt[field], str) or not re.fullmatch(r"[0-9a-f]{64}", receipt[field]):
+            raise StatusProofArchiveExternalFloorIntegrityError("READ_RECEIPT_DIGEST_INVALID")
+    try:
+        signature = base64.b64decode(signature_text, validate=True)
+        Ed25519PublicKey.from_public_bytes(pin.public_key).verify(
+            signature, _READ_RECEIPT_DOMAIN + _canonical(receipt)
+        )
+    except (ValueError, TypeError, InvalidSignature) as exc:
+        raise StatusProofArchiveExternalFloorIntegrityError("READ_RECEIPT_SIGNATURE_INVALID") from exc
+    if receipt["floor"] is not None:
+        normalized_floor = normalize_archive_external_floor(receipt["floor"])
+        if normalized_floor != receipt["floor"]:
+            raise StatusProofArchiveExternalFloorIntegrityError("READ_RECEIPT_FLOOR_CANONICAL_INVALID")
+    if receipt["outcome"] == "COMMITTED":
+        if not isinstance(receipt["request"], Mapping) or not isinstance(receipt["mutation_receipt"], Mapping):
+            raise StatusProofArchiveExternalFloorIntegrityError("READ_RECEIPT_COMMITTED_EVIDENCE_MISSING")
+        request = normalize_archive_external_floor_request(receipt["request"])
+        if archive_external_floor_request_digest(request) != receipt["request_digest"]:
+            raise StatusProofArchiveExternalFloorIntegrityError("READ_RECEIPT_REQUEST_DIGEST_MISMATCH")
+        verify_archive_external_floor_receipt(
+            receipt["mutation_receipt"], pin, expected_nonce=request["nonce"],
+            expected_operation=request["operation"], expected_request_id=request["request_id"],
+            expected_request_digest=receipt["request_digest"],
+        )
+    if expected_operation == "GET_RECORD" and receipt["outcome"] == "RECORD":
+        if not isinstance(receipt["record"], Mapping) or not isinstance(receipt["previous_floor"], Mapping):
+            raise StatusProofArchiveExternalFloorIntegrityError("READ_RECEIPT_RECORD_EVIDENCE_MISSING")
+        if int(receipt["record"]["external_sequence"]) != receipt["external_sequence"]:
+            raise StatusProofArchiveExternalFloorIntegrityError("READ_RECEIPT_RECORD_SEQUENCE_MISMATCH")
+    return MappingProxyType(receipt)
+
+
+__all__ = ["SQLiteStatusProofArchiveExternalFloorAuthority", "verify_archive_external_floor_read_receipt"]
