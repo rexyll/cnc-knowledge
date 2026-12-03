@@ -124,17 +124,17 @@ class ArchiveHeadQuorumTests(unittest.TestCase):
             previous_archive_checkpoint_digest=previous_checkpoint,
         )
 
-    def _replica(self, member_id):
+    def _replica(self, member_id, namespace=""):
         return SQLiteStatusProofArchiveHeadQuorumReplica(
-            self.directory / f"{member_id}.sqlite3",
+            self.directory / f"{namespace}{member_id}.sqlite3",
             member_id=member_id,
             membership=self.membership,
             signing_key=self.private_keys[member_id],
         )
 
-    def _votes(self, checkpoint, count=3):
+    def _votes(self, checkpoint, count=3, namespace=""):
         return [
-            self._replica(member_id).vote(checkpoint)
+            self._replica(member_id, namespace=namespace).vote(checkpoint)
             for member_id in self.membership.member_ids[:count]
         ]
 
@@ -259,7 +259,7 @@ class ArchiveHeadQuorumTests(unittest.TestCase):
 
         fork = replace(candidate, previous_manifest_digest="7" * 64)
         fork_certificate = build_archive_head_quorum_certificate(
-            fork, self._votes(fork), self.membership
+            fork, self._votes(fork, namespace="fork"), self.membership
         )
         with self.assertRaises(StatusProofArchiveHeadQuorumConflict):
             verify_archive_head_quorum_certificate(
