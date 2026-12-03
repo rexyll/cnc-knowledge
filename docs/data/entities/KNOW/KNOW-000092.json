@@ -64,15 +64,15 @@
     "durable_vote_replay_idempotency": true,
     "same_generation_equivocation_rejected": true,
     "root_continuity_membership_reuse": false,
-    "scenario_count": 16,
-    "dedicated_test_method_count": 16,
+    "scenario_count": 18,
+    "dedicated_test_method_count": 18,
     "planning_status": "DONE",
     "implementation_status": "LOCAL_SYNTHETIC_TEST_PASS",
-    "ci_run_id": 47120352615,
-    "ci_head_sha": "843349426899be2b02f876441ec9a6c41ceb05b9",
-    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/47120352615",
+    "ci_run_id": 47122990774,
+    "ci_head_sha": "db1faa4d362010d8c03ff3799397a8feddb16bd5",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/47122990774",
     "ci_status": "completed/success",
-    "repository_test_count": 1988,
+    "repository_test_count": 1990,
     "repository_test_skipped": 41,
     "required_jobs_status": "success",
     "ch12_numerical_resource_tests": "success",
@@ -87,7 +87,12 @@
     "rollback_resistant": false,
     "root_of_roots_typed_record_v2": false,
     "archive_external_floor_authority": false,
-    "publication_coordinator_integration": false
+    "publication_coordinator_integration": false,
+    "canonical_json_enforced": true,
+    "typed_minimum_checkpoint_required": true,
+    "manifest_object_predecessors_checked": true,
+    "membership_digest_pinned": true,
+    "pinset_genesis_sequence_zero_supported": true
   },
-  "notes": "D3D-B1仅实现typed ArchiveHeadCheckpoint、独立3-of-5 quorum证书和本地SQLite成员投票参考。Knowledge Quality Run 47120352615 / head 843349426899be2b02f876441ec9a6c41ceb05b9 completed/success：1988 tests / 41 skipped，两个必需Job success，CH12 success，fixture 0 errors / 5 warnings，离线30/30，strict lint 0 errors。五份SQLite成员文件不证明独立主机/管理员/备份故障域。Root-of-Roots typed record v2、Archive External Floor Authority和publication coordinator未实现。"
+  "notes": "D3D-B1仅实现typed ArchiveHeadCheckpoint、独立3-of-5 quorum证书和本地SQLite成员投票参考。最终Knowledge Quality Run 47122990774 / head db1faa4d362010d8c03ff3799397a8feddb16bd5 completed/success：1990 tests / 41 skipped，两个必需Job success，CH12 success，fixture 0 errors / 5 warnings，离线30/30，strict lint 0 errors。BQF-001～BQF-018映射18项专项测试。五份SQLite成员文件不证明独立主机/管理员/备份故障域。Root-of-Roots typed record v2、Archive External Floor Authority和publication coordinator未实现。"
 }

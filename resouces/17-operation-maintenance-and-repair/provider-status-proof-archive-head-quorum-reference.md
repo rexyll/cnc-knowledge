@@ -44,9 +44,9 @@ SQLiteStatusProofArchiveHeadQuorumReplica为单成员提供文件型SQLite/WAL v
 
 ## 5. 专项测试与CI
 
-新增16项专项测试方法，映射BQF-001～BQF-016：5成员/3阈值、重复key fingerprint、checkpoint kind/domain隔离、3-of-5成功、阈值不足、重复/非成员投票者、坏签名、前驱generation、archive_id隔离、SQLite重启幂等、equivocation、并发竞争、RootContinuity membership类型隔离、manifest verifier factory及scope mismatch。
+新增18项专项测试方法，映射BQF-001～BQF-018：5成员/3阈值、重复key fingerprint、checkpoint kind/domain隔离、3-of-5成功、阈值不足、重复/非成员投票者、坏签名、前驱generation、archive_id隔离、SQLite重启幂等、equivocation、并发竞争、RootContinuity membership类型隔离、manifest verifier factory及scope mismatch；PinSet genesis sequence=0；类型化minimum checkpoint的manifest/object双前驱精确匹配。
 
-Knowledge Quality Run 47120352615 / tested head 843349426899be2b02f876441ec9a6c41ceb05b9 completed/success；全库1988 tests / 41 skipped，两个必需Job success，CH12 success，CH17 fixture 0 errors / 5 warnings，离线模拟30/30、failed=0、external_connections=NO、writes=NO，strict knowledge lint 0 errors。
+Knowledge Quality Run 47122990774 / tested head db1faa4d362010d8c03ff3799397a8feddb16bd5 completed/success；全库1990 tests / 41 skipped，两个必需Job success，CH12 success，CH17 fixture 0 errors / 5 warnings，离线模拟30/30、failed=0、external_connections=NO、writes=NO，strict knowledge lint 0 errors。
 
 ## 6. 尚未实现的边界
 

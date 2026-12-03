@@ -235,7 +235,16 @@
 - **类型/协议：** ArchiveHeadCheckpoint绑定Provider/account/Authority/lookup contract/archive_id、generation、manifest/object digest与双前驱、PinSet checkpoint、archive signer fingerprint、retention policy digest、membership ID/epoch；独立checkpoint kind与digest domain。
 - **Quorum：** 固定5成员/3票；独立Ed25519 vote/certificate domain；拒绝RootContinuity membership复用、重复key/voter、非成员、坏签名、错误前驱和archive scope错配。
 - **成员账本：** SQLite单成员持久vote log；同一archive/generation精确重放幂等，同代不同checkpoint拒绝equivocation；并发冲突单一赢家。
-- **测试/矩阵：** 16项专项测试方法；ASSET-000156 / BQF-001～BQF-016；KNOW-000092 / REL-000272/273。
+- **测试/矩阵：** 18项专项测试方法；ASSET-000156 / BQF-001～BQF-018；KNOW-000092 / REL-000272/273。
 - **CI：** Knowledge Quality Run 47120352615 completed/success；全库1988 tests / 41 skipped；CH12 success；CH17 fixture 0 errors / 5 warnings；离线模拟30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **边界：** SQLite member replicas不证明独立主机/管理员/备份故障域；Root-of-Roots typed record v2、Archive External Floor typed Authority、端到端Coordinator/catch-up尚未实现。
+
+
+## Round148-TAI-43 Phase D3D-B1 — 最终安全强化复验
+
+- **最终提交：** `db1faa4d362010d8c03ff3799397a8feddb16bd5`；相较初始B1提交增加JCS严格JSON解析、membership digest pin、类型化previous checkpoint和manifest/object双前驱核验、PinSet genesis sequence=0支持。
+- **负向测试夹具：** 使用隔离vote log构造有效签名的manifest predecessor fork，使quorum verifier可独立验证域外minimum checkpoint约束；成员主投票日志仍拒绝同代equivocation。
+- **专项测试：** 18项方法；BQF-001～BQF-018共18项矩阵场景。
+- **最终CI：** [Knowledge Quality Run 47122990774](https://github.com/rexyll/cnc-knowledge/actions/runs/47122990774) completed/success；1990 tests / 41 skipped；两个必需Job success；CH12 success；CH17 fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
+- **结论：** D3D-B1 DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。D3D-B2 Root-of-Roots typed record v2、B3 Archive External Floor、B4 publication coordinator仍待实施。

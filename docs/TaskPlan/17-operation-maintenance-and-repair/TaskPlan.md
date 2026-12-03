@@ -3026,7 +3026,16 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **Checkpoint：** 由D3C StatusProofArchiveVerifier.verify_chain和immutable store read-back派生，绑定Provider/account/Authority/lookup contract/archive_id、generation、manifest/object digest及双前驱、PinSet checkpoint、archive signer fingerprint、retention policy digest、membership ID/epoch。
 - **Quorum：** 固定5成员/3票；独立checkpoint kind、digest/vote/certificate domain；拒绝RootContinuityQuorumMembership类型混用、重复key/voter、非成员、坏签名、旧epoch、错误前驱与archive scope错配。
 - **成员账本：** SQLite单成员WAL vote log，配置pin固定member/membership/epoch/key fingerprint；相同archive generation精确重放幂等，同代不同checkpoint拒绝equivocation；并发竞争单一赢家。
-- **测试/资源：** 16项专项测试方法；ASSET-000156 / BQF-001～BQF-016。
-- **CI：** Run 47120352615 / head 843349426899be2b02f876441ec9a6c41ceb05b9 completed/success；全库1988 tests / 41 skipped，两个必需Job success，CH12 success，fixture 0 errors / 5 warnings，离线30/30、failed=0、external_connections=NO、writes=NO，strict lint 0 errors。
+- **测试/资源：** 18项专项测试方法；ASSET-000156 / BQF-001～BQF-018。
+- **CI：** Run 47122990774 / head db1faa4d362010d8c03ff3799397a8feddb16bd5 completed/success；全库1990 tests / 41 skipped，两个必需Job success，CH12 success，fixture 0 errors / 5 warnings，离线30/30、failed=0、external_connections=NO、writes=NO，strict lint 0 errors。
 - **边界：** SQLite成员文件只模拟持久投票，不构成独立主机/管理员/备份故障域；Root-of-Roots typed record v2、Archive External Floor typed Authority及端到端Coordinator仍未实现。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+### Round148-TAI-43 Phase D3D-B1 — 最终安全强化复验（2026-12-03）
+
+- **修复：** Checkpoint factory改为接收类型化previous ArchiveHeadCheckpoint；非genesis验证要求minimum checkpoint对象与digest一致，并同时匹配manifest/object前驱、archive scope及membership；成员SQLite配置固定完整membership digest；JSON解析拒绝重复键与非JCS编码；PinSet genesis sequence=0纳入支持。
+- **负向测试修正：** 分叉证书验证使用隔离的重置投票日志构造有效签名分叉，确保测试覆盖quorum verifier的域外minimum checkpoint拒绝，而不与replica自身的equivocation防护冲突。
+- **新增测试：** PinSet genesis sequence=0、类型化minimum checkpoint双前驱验证；专项方法总数18，矩阵扩展BQF-001～BQF-018。
+- **最终CI：** [Knowledge Quality Run 47122990774](https://github.com/rexyll/cnc-knowledge/actions/runs/47122990774) tested head `db1faa4d362010d8c03ff3799397a8feddb16bd5` completed/success；全库1990 tests / 41 skipped；CH12 success；CH17 fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
+- **最终状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；Root-of-Roots typed record v2、Archive External Floor和publisher coordinator仍待B2-B4。

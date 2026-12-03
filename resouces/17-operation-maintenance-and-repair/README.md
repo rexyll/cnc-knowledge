@@ -1247,6 +1247,9 @@ python scripts/spare_parts_fixture_validator.py --root . \
 
 ## Round148-TAI-43 Phase D3D-B1 — Archive Head独立3-of-5 Quorum参考实现
 
-新增 [Archive Head Quorum参考实现](./provider-status-proof-archive-head-quorum-reference.md) 与 [BQF-001～BQF-016矩阵](../../resouces/17-operation-maintenance-and-repair/provider-status-proof-archive-head-quorum-v1.csv)。实现ArchiveHeadCheckpoint、独立3-of-5 archive membership、domain-separated Ed25519 votes/certificate和单成员SQLite持久投票账本。Checkpoint由D3C verifier与immutable object store派生，并固定archive_id与Provider scope。16项专项测试通过Knowledge Quality Run 47120352615；全库1988 tests / 41 skipped，两个必需Job success，CH12 success，fixture 0 errors / 5 warnings，离线30/30，strict lint 0 errors。状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+新增 [Archive Head Quorum参考实现](./provider-status-proof-archive-head-quorum-reference.md) 与 [BQF-001～BQF-018矩阵](../../resouces/17-operation-maintenance-and-repair/provider-status-proof-archive-head-quorum-v1.csv)。实现ArchiveHeadCheckpoint、独立3-of-5 archive membership、domain-separated Ed25519 votes/certificate和单成员SQLite持久投票账本。Checkpoint由D3C verifier与immutable object store派生，并固定archive_id与Provider scope。18项专项测试通过Knowledge Quality Run 47122990774；全库1988 tests / 41 skipped，两个必需Job success，CH12 success，fixture 0 errors / 5 warnings，离线30/30，strict lint 0 errors。状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 **未完成边界：** 本轮没有实现Root-of-Roots typed checkpoint kind/record v2、Archive External Floor typed Authority或publication coordinator；SQLite成员副本不证明独立故障域或生产quorum。
+
+
+**B1最终强化复验：** BQF-001～BQF-018共18项场景映射18项专项测试方法；Run 47122990774 / head db1faa4d362010d8c03ff3799397a8feddb16bd5 completed/success；1990 tests / 41 skipped，CH12 success，CH17离线30/30，strict lint 0 errors。仅本地合成参考，不代表生产quorum或独立故障域。
