@@ -1,0 +1,18 @@
+{
+  "relation_id": "REL-000257",
+  "subject_id": "KNOW-000084",
+  "predicate": "DERIVED_FROM",
+  "object_id": "KNOW-000083",
+  "qualifiers": {
+    "reference_role": "extends_online_signing_integration_from_provider_neutral_signer_contract",
+    "scope": "Round144 integrates the Round143 signer contract into the online Recovery Root; it does not claim real HSM/KMS deployment"
+  },
+  "source_ids": [],
+  "verification_status": "verified",
+  "confidence": "high",
+  "valid_from": null,
+  "valid_to": null,
+  "created_at": "2026-12-03T15:00:00+08:00",
+  "updated_at": "2026-12-03T15:00:00+08:00",
+  "notes": "该关系表示知识条目在接口契约基础上扩展实现，不表示真实Provider可用或硬件不可导出已经验证。"
+}

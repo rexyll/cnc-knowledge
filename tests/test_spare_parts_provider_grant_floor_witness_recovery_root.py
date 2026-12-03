@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import os
 import shutil
@@ -9,7 +10,9 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+import rfc8785
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 from scripts.spare_parts_provider_grant_floor_witness_trusted_utc_source_sequence_witness import (
     InMemoryTrustedUtcSourceSequenceCheckpointWitness,
@@ -27,6 +30,16 @@ from scripts.spare_parts_provider_grant_floor_witness_trusted_utc_source_sequenc
 from scripts.spare_parts_provider_grant_floor_witness_recovery_root import (
     RecoveryRootAnchoredTrustedUtcSourceSequenceCheckpointWitness,
     SQLiteWitnessRecoveryRoot,
+)
+from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_signer import (
+    AttestationAuthorityPin,
+    Ed25519SigningKeyAttestationVerifier,
+    HsmKmsProviderUnavailable,
+    NonExportableEd25519HsmKmsSigningAdapter,
+    ProviderKeyMetadata,
+    ProviderSignature,
+    SigningKeyPin,
+    signing_key_attestation_signing_bytes,
 )
 
 WITNESS_ID = "round140-witness"
@@ -91,6 +104,110 @@ def _successor(previous: TrustedUtcSourceSequenceCheckpoint, marker: str):
     )
 
 
+class _SyntheticRootHsmProvider:
+    """Software Fake used only to test the online Root signer integration."""
+
+    def __init__(self, private_key, metadata):
+        self.private_key = private_key
+        self.metadata = metadata
+        self.metadata_calls = 0
+        self.sign_calls = 0
+        self.sign_error = None
+        self.last_operation_id = None
+
+    def get_key_metadata(self, key_ref):
+        self.metadata_calls += 1
+        return self.metadata
+
+    def sign(self, key_ref, message, *, operation_id):
+        self.sign_calls += 1
+        self.last_operation_id = operation_id
+        if self.sign_error is not None:
+            raise self.sign_error
+        return ProviderSignature(
+            provider_id=self.metadata.provider_id,
+            provider_account_id=self.metadata.provider_account_id,
+            key_id=self.metadata.key_id,
+            key_version=self.metadata.key_version,
+            algorithm=self.metadata.algorithm,
+            key_epoch=self.metadata.key_epoch,
+            operation_id=operation_id,
+            signature=self.private_key.sign(message),
+        )
+
+
+def _root_hsm_adapter():
+    signing_private = _key("round144 synthetic online root HSM key")
+    authority_private = _key("round144 synthetic attestation authority")
+    raw_public = signing_private.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    authority_public = authority_private.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    pin = SigningKeyPin(
+        provider_id="round144-synthetic-provider",
+        provider_account_id="round144-synthetic-account",
+        key_id="round144-online-root-key",
+        key_version="versions/1",
+        algorithm="Ed25519",
+        public_key=raw_public,
+        key_epoch=1,
+        protection_class="KMS",
+        attestation_authority_id="round144-attestation-authority",
+    )
+    authority_pin = AttestationAuthorityPin(
+        authority_id="round144-attestation-authority",
+        public_key=authority_public,
+    )
+    body = {
+        "format": "cnc-hsm-kms-ed25519-key-attestation-v1",
+        "attestation_id": "round144-attestation-1",
+        "authority_id": pin.attestation_authority_id,
+        "provider_id": pin.provider_id,
+        "provider_account_id": pin.provider_account_id,
+        "key_id": pin.key_id,
+        "key_version": pin.key_version,
+        "algorithm": pin.algorithm,
+        "public_key_sha256": pin.public_key_sha256,
+        "key_epoch": pin.key_epoch,
+        "protection_class": pin.protection_class,
+        "private_key_exportable": False,
+        "key_usage": ["SIGN"],
+        "issued_at_utc": "2026-12-03T04:55:00Z",
+        "not_before_utc": "2026-12-03T04:55:00Z",
+        "expires_at_utc": "2026-12-03T05:30:00Z",
+    }
+    envelope = {
+        "body": body,
+        "signature_base64": base64.b64encode(
+            authority_private.sign(signing_key_attestation_signing_bytes(body))
+        ).decode("ascii"),
+    }
+    metadata = ProviderKeyMetadata(
+        provider_id=pin.provider_id,
+        provider_account_id=pin.provider_account_id,
+        key_id=pin.key_id,
+        key_version=pin.key_version,
+        algorithm=pin.algorithm,
+        public_key=pin.public_key,
+        key_epoch=pin.key_epoch,
+        protection_class=pin.protection_class,
+        attestation_envelope=envelope,
+    )
+    provider = _SyntheticRootHsmProvider(signing_private, metadata)
+    signer = NonExportableEd25519HsmKmsSigningAdapter(
+        provider=provider,
+        key_ref="kms://round144/root/signing-key/1",
+        key_pin=pin,
+        attestation_authority_pin=authority_pin,
+        attestation_verifier=Ed25519SigningKeyAttestationVerifier(
+            max_validity_seconds=86_400
+        ),
+    )
+    return signer, provider, pin
+
+
 class WitnessRecoveryRootTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="ch17-round140-recovery-root-")
@@ -139,6 +256,121 @@ class WitnessRecoveryRootTests(unittest.TestCase):
             request_id=f"round140-witness-{marker}",
         )
         return record, checkpoint
+
+    def test_hsm_kms_signer_integrates_root_record_chain_and_receipt_signing(self):
+        signer, provider, pin = _root_hsm_adapter()
+        database = self.directory / "hsm-recovery-root.sqlite3"
+        root = SQLiteWitnessRecoveryRoot(
+            database,
+            root_id=ROOT_ID,
+            signing_key_id=pin.key_id,
+            signer=signer,
+            trusted_utc_now=lambda: "2026-12-03T05:00:00Z",
+        )
+        zero = root.bootstrap(WITNESS_ID, NAMESPACE)
+        record = self.witness.initialize(
+            _checkpoint(), request_id="round144-hsm-witness-bootstrap"
+        )
+        head = root.advance(
+            record,
+            expected_root_sequence=zero.root_sequence,
+            expected_root_record_digest=zero.root_record_digest,
+            request_id="round144-hsm-root-anchor",
+        )
+        self.assertEqual(head.witness_sequence, 1)
+        self.assertEqual(root.public_key, signer.public_key)
+        self.assertEqual(root.signing_key_id, signer.key_id)
+        self.assertEqual(provider.metadata_calls, 1)
+        self.assertEqual(provider.sign_calls, 1)
+        self.assertTrue(provider.last_operation_id.startswith("recovery-root-record-"))
+
+        receipt_body = {
+            "format": "synthetic-root-receipt-v1",
+            "root_id": ROOT_ID,
+            "witness_id": WITNESS_ID,
+            "namespace_id": NAMESPACE,
+            "nonce": "a" * 64,
+        }
+        receipt_signature = base64.b64decode(root.sign_receipt(receipt_body))
+        receipt_domain = bytes.fromhex(
+            "636e632d7769746e6573732d7265636f766572792d726f6f742d726563656970742d763100"
+        )
+        Ed25519PublicKey.from_public_bytes(pin.public_key).verify(
+            receipt_signature,
+            receipt_domain + rfc8785.dumps(receipt_body),
+        )
+        self.assertEqual(provider.sign_calls, 2)
+        self.assertTrue(provider.last_operation_id.startswith("recovery-root-receipt-"))
+
+        reopened = SQLiteWitnessRecoveryRoot(
+            database,
+            root_id=ROOT_ID,
+            signing_key_id=pin.key_id,
+            signer=signer,
+            trusted_utc_now=lambda: "2026-12-03T05:00:00Z",
+        )
+        self.assertEqual(reopened.read(WITNESS_ID, NAMESPACE), head)
+
+    def test_hsm_kms_signer_requires_explicit_trusted_utc_provider(self):
+        signer, _provider, pin = _root_hsm_adapter()
+        with self.assertRaisesRegex(
+            TrustedUtcSourceSequenceWitnessIntegrityError,
+            "TRUSTED_UTC_PROVIDER_REQUIRED",
+        ):
+            SQLiteWitnessRecoveryRoot(
+                self.directory / "no-trusted-clock.sqlite3",
+                root_id=ROOT_ID,
+                signing_key_id=pin.key_id,
+                signer=signer,
+            )
+
+    def test_hsm_kms_signer_failure_does_not_fallback_or_commit_root_record(self):
+        signer, provider, pin = _root_hsm_adapter()
+        root = SQLiteWitnessRecoveryRoot(
+            self.directory / "provider-unavailable.sqlite3",
+            root_id=ROOT_ID,
+            signing_key_id=pin.key_id,
+            signer=signer,
+            trusted_utc_now=lambda: "2026-12-03T05:00:00Z",
+        )
+        zero = root.bootstrap(WITNESS_ID, NAMESPACE)
+        record = self.witness.initialize(
+            _checkpoint(), request_id="round144-provider-outage-witness-init"
+        )
+        provider.sign_error = HsmKmsProviderUnavailable("synthetic provider outage")
+        with self.assertRaises(HsmKmsProviderUnavailable):
+            root.advance(
+                record,
+                expected_root_sequence=zero.root_sequence,
+                expected_root_record_digest=zero.root_record_digest,
+                request_id="round144-provider-outage-anchor",
+            )
+        self.assertEqual(provider.sign_calls, 1)
+        self.assertEqual(root.read(WITNESS_ID, NAMESPACE), zero)
+
+    def test_trusted_utc_provider_failure_blocks_hsm_call(self):
+        signer, provider, pin = _root_hsm_adapter()
+        root = SQLiteWitnessRecoveryRoot(
+            self.directory / "trusted-time-outage.sqlite3",
+            root_id=ROOT_ID,
+            signing_key_id=pin.key_id,
+            signer=signer,
+            trusted_utc_now=lambda: (_ for _ in ()).throw(RuntimeError("trusted UTC unavailable")),
+        )
+        zero = root.bootstrap(WITNESS_ID, NAMESPACE)
+        record = self.witness.initialize(
+            _checkpoint(), request_id="round144-trusted-time-outage-witness-init"
+        )
+        with self.assertRaisesRegex(RuntimeError, "trusted UTC unavailable"):
+            root.advance(
+                record,
+                expected_root_sequence=zero.root_sequence,
+                expected_root_record_digest=zero.root_record_digest,
+                request_id="round144-trusted-time-outage-anchor",
+            )
+        self.assertEqual(provider.metadata_calls, 0)
+        self.assertEqual(provider.sign_calls, 0)
+        self.assertEqual(root.read(WITNESS_ID, NAMESPACE), zero)
 
     def test_recovery_root_requires_explicit_bootstrap_and_never_tofu(self):
         with self.assertRaisesRegex(

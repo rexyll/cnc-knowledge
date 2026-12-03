@@ -1149,3 +1149,12 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - **验收：** [Knowledge Quality Run 47049476930](https://github.com/rexyll/cnc-knowledge/actions/runs/47049476930) completed/success；全库1882 tests / 41 skipped，两个必需Job成功，CH12成功，fixture 0 errors / 5 warnings，strict lint 0 errors，CH17离线30/30。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **生产边界：** 本地Synthetic provider/attestation issuer并非真实HSM/KMS；现有Recovery Root与Manifest signer还未切换到该接口；不证明硬件不可导出、生产attestation、密钥轮换/撤销或独立故障域。
+
+## Round144-TAI-39 Phase C3 — Recovery Root在线HSM/KMS签名集成
+
+- 新增完整专题：`provider-grant-floor-witness-recovery-root-hsm-kms-integration.md`，并同步存放在docs正文目录。
+- 新增验收矩阵：`provider-grant-floor-witness-recovery-root-hsm-kms-integration-v1.csv`（ASSET-000148，RHKI-001～RHKI-010）。
+- 修改实现：Recovery Root记录链与mTLS回执使用可注入HSM/KMS signer；密钥身份/公钥来自域外pin，HSM模式要求trusted UTC callback；公钥单独验证历史签名。
+- 新增4项Root-HSM集成专项测试，覆盖record、receipt、历史重验、trusted UTC门禁、provider故障回滚与无软件回退。
+- **安全边界：** 测试仍使用软件Fake；不等于真实硬件不可导出。不含持久operation journal/unknown outcome协调；provider调用位于SQLite写事务内。离线OTR Manifest仍使用独立key，不与在线Root signer混用。
+- **验收：** GitHub Actions CI pending；不得将本地/合成结果表述为生产验证。

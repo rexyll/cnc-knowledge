@@ -454,6 +454,21 @@ class NonExportableEd25519HsmKmsSigningAdapter:
         self._attestation_verifier = attestation_verifier
         self._max_message_bytes = _integer(max_message_bytes, "max_message_bytes", 1)
 
+    @property
+    def key_id(self) -> str:
+        """Public identifier for the immutable signing-key pin."""
+        return self._key_pin.key_id
+
+    @property
+    def public_key(self) -> bytes:
+        """Pinned Ed25519 public key; no private-key material is exposed."""
+        return self._key_pin.public_key
+
+    @property
+    def key_epoch(self) -> int:
+        """Monotonic key epoch from the out-of-band pin."""
+        return self._key_pin.key_epoch
+
     def _validate_provider_metadata(self, metadata: ProviderKeyMetadata) -> None:
         if not isinstance(metadata, ProviderKeyMetadata):
             raise HsmKmsKeyPinError("PROVIDER_KEY_METADATA_INVALID")

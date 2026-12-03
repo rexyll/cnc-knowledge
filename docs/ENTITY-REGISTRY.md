@@ -204,3 +204,8 @@
 - KNOW-000083 — Recovery Root HSM/KMS不可导出Ed25519签名Provider接口（CH17，Round143-TAI-38 Phase C2；provider-neutral metadata/sign protocol、out-of-band SigningKeyPin与独立AttestationAuthorityPin、签名attestation验证、公钥本地验签、key epoch pin及unknown-outcome no-retry；37项专项测试方法通过Knowledge Quality Run 47049476930 / head 331fef56ee3aa0adafb736edc390ab136576f37d，全库1882 tests / 41 skipped；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；不代表真实HSM/KMS或现有Root signer已集成）。
 - ASSET-000147 — Recovery Root HSM/KMS签名Provider接口验收矩阵v1（CH17；HKMS-001～HKMS-037共37项逐项映射专项测试全部通过Knowledge Quality Run 47049476930 / head 331fef56ee3aa0adafb736edc390ab136576f37d；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
 - REL-000255 — KNOW-000083定义供KNOW-000079/KNOW-000080 Recovery Root及签名服务后续接入的不可导出key Provider契约；当前未修改其私钥注入实现（CH17 / Round143-TAI-38 Phase C2）。
+
+- KNOW-000084 — Recovery Root在线HSM/KMS签名调用链集成（CH17，Round144-TAI-39 Phase C3；将Round143不可导出签名Provider接入在线Root record与mTLS receipt；固定公钥重验、显式trusted UTC callback、provider故障fail-closed与事务回滚；4项新增专项测试、RHKI-001～RHKI-010；CI_PENDING / LOCAL_SYNTHETIC_TEST / NOT_PRODUCTION_VALIDATION）。
+- ASSET-000148 — Recovery Root在线HSM/KMS签名调用链集成验收矩阵v1（CH17；RHKI-001～RHKI-010共10项场景映射；CI_PENDING / NOT_PRODUCTION_VALIDATION）。
+- REL-000256 — KNOW-000084使用ASSET-000148验证Recovery Root在线HSM/KMS签名集成（CH17 / Round144-TAI-39 Phase C3）。
+- REL-000257 — KNOW-000084基于KNOW-000083定义的provider-neutral HSM/KMS不可导出签名契约扩展在线Root调用链（CH17 / Round144-TAI-39 Phase C3）。

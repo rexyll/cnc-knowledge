@@ -2895,3 +2895,14 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **测试/资源：** 新增`tests/test_spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_signer.py`；37项专项测试方法全部通过，映射ASSET-000147 / HKMS-001～HKMS-037；KNOW-000083、REL-000255及docs/resouces专题文档。
 - **最终验收：** Knowledge Quality Run 47049476930 / head 331fef56ee3aa0adafb736edc390ab136576f37d; 37/37 HSM/KMS signer dedicated test methods passed; full suite 1882 tests / 41 skipped; both required jobs success; CH12 numerical resource tests success; CH17 offline 30/30, failed=0, business_test_status=NOT_RUN, external_connections=NO, writes=NO; fixture validator 0 errors / 5 warnings; strict knowledge lint 0 errors; LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **生产边界：** Synthetic provider/attestation issuer使用测试软件密钥，仅验证协议与验签路径，不证明硬件不可导出。当前SQLite Recovery Root和Round141 Manifest signer仍直接接收Ed25519PrivateKey；调用链集成留待后续。未部署云SDK、HSM/KMS、生产attestation、持久operation journal、rotation/revoke或真实故障域。
+
+### Phase C3 — Recovery Root在线HSM/KMS签名调用链集成（2026-12-03）
+
+- **目标：** 将Phase C2 provider-neutral non-exportable signer接入Recovery Root在线记录签名与mTLS receipt签名，确保现有Root记录格式、签名域、公钥pin、nonce绑定与wire schema不变。
+- **范围：** 修改`SQLiteWitnessRecoveryRoot`，增加provider-neutral signer与可信UTC回调注入；HSM模式不得同时提供software private key；启动时固定signer key ID与32字节Ed25519公钥；历史Root record使用公钥重验；Root record与receipt都通过单一签名适配函数执行。
+- **Trusted UTC：** 调用方必须注入可信时间回调，提供最新、可验证的UTC RFC3339值；禁止从Witness checkpoint推断时间，禁止使用系统时钟替代TrustedUtcSource。
+- **失败语义：** Provider metadata/attestation/key epoch/公钥pin/签名验证或trusted UTC失败时fail-closed；不自动重试、不fallback软件key；provider签名失败时Root SQLite事务回滚，Root head不得前移。
+- **验收矩阵：** ASSET-000148 / RHKI-001～RHKI-010，覆盖provider key pin、Root record签名、重启后公钥重验、mTLS receipt签名、可信UTC缺失/不可用、provider unavailable、无软件fallback、事务回滚及Legacy software reference兼容。
+- **交付物：** HSM/KMS adapter新增只读key_id/public_key/key_epoch；Recovery Root签名路径集成；4项Root-HSM专项测试；专题文档及resouces副本；CSV矩阵；KNOW-000084 / ASSET-000148 / REL-000256/000257；章节README、资源README、ASSET-INDEX、ENTITY-REGISTRY和当日TaskHistory更新。
+- **明确限制：** 不连接真实HSM/KMS或生产attestation；不实现provider operation journal、unknown outcome查询/恢复、key rotation/revoke或生产PKI；HSM网络签名当前发生在SQLite写事务内，真实Provider有界I/O与持久幂等协调设计是生产前置条件；离线OTR Manifest仍使用独立离线密钥，不可与在线Root signer混用。
+- **验收状态：** CI_PENDING；只可标记为LOCAL_SYNTHETIC_TEST / NOT_PRODUCTION_VALIDATION，待GitHub Actions全库与质量门禁完成后更新实际结果。

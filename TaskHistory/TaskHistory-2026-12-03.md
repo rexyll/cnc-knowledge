@@ -99,3 +99,13 @@
 - **质量门禁：** CH17 fixture validator RESULT PASS (0 errors, 5 warnings)；strict knowledge lint RESULT PASS (0 errors)；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
 - **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **重要限制：** Synthetic provider与attestation issuer仅是测试Fake；不证明真实硬件不可导出。当前`SQLiteWitnessRecoveryRoot`和Round141 Manifest signer仍直接注入Ed25519PrivateKey，调用链集成留待后续。无真实HSM/KMS SDK、供应商attestation、rotation/revoke或持久化operation journal。
+
+## Round144-TAI-39 Phase C3 — Recovery Root在线HSM/KMS签名调用链集成
+
+- **基线与分支：** 基于Round143 main HEAD `b9b0753e1cc21203428ac0be0d7d1aa3203e0193`；继续在`main`操作，不创建新分支。
+- **实现：** `SQLiteWitnessRecoveryRoot`新增provider-neutral signer注入及`trusted_utc_now`回调；Root record和mTLS nonce-bound receipt统一经`_sign_payload()`签名。历史Root record重验改为只使用固定Ed25519公钥，不再依赖私钥对象。
+- **Adapter：** Round143 HSM/KMS adapter新增只读`key_id`、`public_key`和`key_epoch`属性；Root校验signer key ID、公钥长度与接口，并将完整原始签名域消息、稳定operation ID和新鲜trusted UTC交给adapter；Root对返回签名再次本地验签。
+- **失败语义：** HSM/KMS signer与software private key二选一；HSM模式必须显式注入可信UTC provider。UTC/provider/attestation/key pin/signature故障均无软件fallback、无自动重试，Root advance事务回滚。mTLS服务通过既有`sign_receipt`自动使用同一Root signer，wire format不变。
+- **测试/资源：** 新增4项Recovery Root HSM集成测试与ASSET-000148 / RHKI-001～RHKI-010；新增KNOW-000084、REL-000256/000257、专题文档及资源副本。
+- **未完成项：** 没有真实HSM/KMS SDK或生产attestation；没有持久化provider operation journal/unknown-outcome reconciliation；Provider调用仍位于SQLite写事务中，生产前必须解决延迟/锁占用和有界I/O。离线OTR Manifest仍使用独立离线签名密钥，本轮不将在线Root signer复用到OTR信任域。
+- **验收状态：** CI_PENDING；所有自动化结果以新提交对应的GitHub Actions为准。LOCAL_SYNTHETIC_TEST / NOT_PRODUCTION_VALIDATION。

@@ -1378,3 +1378,9 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 新增 [Recovery Root HSM/KMS不可导出Ed25519签名Provider接口](./provider-grant-floor-witness-recovery-root-hsm-kms-signer.md) 与 [HKMS-001～HKMS-037矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-signer-v1.csv)。实现含provider-neutral key metadata/sign接口、域外SigningKeyPin与独立attestation authority pin、attestation verifier、Provider响应本地公钥验签、key epoch和无软件fallback/unknown-outcome边界。
 
 **最终验收：** [Knowledge Quality Run 47049476930](https://github.com/rexyll/cnc-knowledge/actions/runs/47049476930) completed/success；全库1882 tests / 41 skipped，37项HSM/KMS signer专项测试方法全部通过，两个必需Job成功，CH12成功，fixture validator 0 errors / 5 warnings，strict lint 0 errors，CH17离线30/30。HKMS-001～037全部完成自动化测试映射。**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。合成Fake不证明真实HSM/KMS不可导出；现有SQLite Recovery Root与备份Manifest签名调用链尚未接入本适配器。
+
+## Round144-TAI-39 Phase C3 — Recovery Root在线HSM/KMS签名集成
+
+新增 [Recovery Root在线HSM/KMS签名器集成专题](./provider-grant-floor-witness-recovery-root-hsm-kms-integration.md) 与 [RHKI-001～RHKI-010验收矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-integration-v1.csv)。Round144将Round143 provider-neutral signer接入Recovery Root append-only record和mTLS nonce-bound receipt；历史记录只使用固定公钥验证，在线签名必须提供独立可信UTC回调，provider故障时不软件回退、不自动重试并回滚Root事务。离线OTR Manifest签名仍保持独立key域。
+
+本轮用合成Provider验证接口集成，不连接真实HSM/KMS。持久operation journal、unknown outcome对账、provider有界I/O、密钥轮换/吊销和生产故障域仍是放行前置条件。

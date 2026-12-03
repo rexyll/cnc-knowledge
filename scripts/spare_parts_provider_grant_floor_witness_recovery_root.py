@@ -16,12 +16,12 @@ import sqlite3
 import threading
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Protocol, runtime_checkable
 
 import rfc8785
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 from scripts.spare_parts_provider_grant_floor_witness_trusted_utc_source_sequence_witness import (
     TrustedUtcSourceSequenceWitnessBootstrapRequired,
@@ -74,6 +74,23 @@ class WitnessRecoveryRootHead:
     witness_record_digest: str
 
 
+@runtime_checkable
+class RecoveryRootSigningAdapter(Protocol):
+    """Provider-neutral online Root signer backed by a pinned Ed25519 public key."""
+
+    key_id: str
+    public_key: bytes
+
+    def sign(
+        self,
+        message: bytes,
+        *,
+        operation_id: str,
+        trusted_now_utc: str,
+    ) -> Any:
+        """Sign one exact message; provider errors and unknown outcomes must propagate."""
+
+
 class SQLiteWitnessRecoveryRoot:
     """Signed append-only root ledger with explicit zero-floor provisioning.
 
@@ -91,7 +108,9 @@ class SQLiteWitnessRecoveryRoot:
         *,
         root_id: str,
         signing_key_id: str,
-        signing_key: Ed25519PrivateKey | bytes,
+        signing_key: Ed25519PrivateKey | bytes | None = None,
+        signer: RecoveryRootSigningAdapter | None = None,
+        trusted_utc_now: Callable[[], str] | None = None,
         timeout: float = 5.0,
     ) -> None:
         self.path = Path(database).expanduser()
@@ -101,22 +120,51 @@ class SQLiteWitnessRecoveryRoot:
             )
         self.root_id = _identity(root_id, "root_id")
         self.signing_key_id = _identity(signing_key_id, "signing_key_id")
-        if isinstance(signing_key, bytes):
+        if (signing_key is None) == (signer is None):
+            raise TrustedUtcSourceSequenceWitnessIntegrityError(
+                "RECOVERY_ROOT_EXACTLY_ONE_SIGNER_REQUIRED"
+            )
+
+        self._signer: RecoveryRootSigningAdapter | None = None
+        self._signing_key: Ed25519PrivateKey | None = None
+        self._trusted_utc_now = trusted_utc_now
+        if signer is not None:
+            if (
+                not isinstance(getattr(signer, "key_id", None), str)
+                or signer.key_id != self.signing_key_id
+                or not isinstance(getattr(signer, "public_key", None), bytes)
+                or len(signer.public_key) != 32
+                or not callable(getattr(signer, "sign", None))
+            ):
+                raise TrustedUtcSourceSequenceWitnessIntegrityError(
+                    "RECOVERY_ROOT_PROVIDER_SIGNER_PIN_OR_CONTRACT_INVALID"
+                )
+            if not callable(trusted_utc_now):
+                raise TrustedUtcSourceSequenceWitnessIntegrityError(
+                    "RECOVERY_ROOT_TRUSTED_UTC_PROVIDER_REQUIRED_FOR_HSM_KMS"
+                )
+            self._signer = signer
+            self.public_key = signer.public_key
+        elif isinstance(signing_key, bytes):
             if len(signing_key) != 32:
                 raise TrustedUtcSourceSequenceWitnessIntegrityError(
                     "RECOVERY_ROOT_SIGNING_KEY_LENGTH_INVALID"
                 )
             self._signing_key = Ed25519PrivateKey.from_private_bytes(signing_key)
+            self.public_key = self._signing_key.public_key().public_bytes(
+                serialization.Encoding.Raw,
+                serialization.PublicFormat.Raw,
+            )
         elif isinstance(signing_key, Ed25519PrivateKey):
             self._signing_key = signing_key
+            self.public_key = self._signing_key.public_key().public_bytes(
+                serialization.Encoding.Raw,
+                serialization.PublicFormat.Raw,
+            )
         else:
             raise TrustedUtcSourceSequenceWitnessIntegrityError(
                 "RECOVERY_ROOT_SIGNING_KEY_REQUIRED"
             )
-        self.public_key = self._signing_key.public_key().public_bytes(
-            serialization.Encoding.Raw,
-            serialization.PublicFormat.Raw,
-        )
         self.public_key_sha256 = hashlib.sha256(self.public_key).hexdigest()
         if (
             isinstance(timeout, bool)
@@ -333,7 +381,7 @@ class SQLiteWitnessRecoveryRoot:
                     raise ValueError("recovery root chain continuity invalid")
                 _digest(record["witness_record_digest"], "witness_record_digest")
                 signature = bytes(item["signature"])
-                self._signing_key.public_key().verify(
+                Ed25519PublicKey.from_public_bytes(self.public_key).verify(
                     signature, _ROOT_DOMAIN + raw
                 )
                 root_digest = _sha256(raw)
@@ -538,7 +586,9 @@ class SQLiteWitnessRecoveryRoot:
             }
             raw = rfc8785.dumps(body)
             root_record_digest = _sha256(raw)
-            signature = self._signing_key.sign(_ROOT_DOMAIN + raw)
+            signature = self._sign_payload(
+                _ROOT_DOMAIN + raw, purpose="record"
+            )
             connection.execute(
                 "INSERT INTO root_records VALUES(?,?,?,?,?,?,?,?)",
                 (
@@ -586,6 +636,10 @@ class SQLiteWitnessRecoveryRoot:
             raise TrustedUtcSourceSequenceWitnessUnavailable(
                 "RECOVERY_ROOT_ADVANCE_UNAVAILABLE"
             ) from exc
+        except Exception:
+            if connection.in_transaction:
+                connection.execute("ROLLBACK")
+            raise
         finally:
             connection.close()
         if self.after_commit_hook is not None:
@@ -599,10 +653,63 @@ class SQLiteWitnessRecoveryRoot:
         assert head is not None
         return head
 
+    def _sign_payload(self, message: bytes, *, purpose: str) -> bytes:
+        """Sign once with the configured adapter and verify against the pinned key.
+
+        The HSM/KMS path obtains fresh UTC from an injected trusted source. It
+        never falls back to the legacy software-key path or retries an unknown
+        provider outcome.
+        """
+        if not isinstance(message, bytes) or not message:
+            raise TrustedUtcSourceSequenceWitnessIntegrityError(
+                "RECOVERY_ROOT_SIGNING_MESSAGE_INVALID"
+            )
+        if self._signer is None:
+            if self._signing_key is None:
+                raise TrustedUtcSourceSequenceWitnessIntegrityError(
+                    "RECOVERY_ROOT_SOFTWARE_SIGNER_MISSING"
+                )
+            signature = self._signing_key.sign(message)
+        else:
+            trusted_now = self._trusted_utc_now()
+            if not isinstance(trusted_now, str):
+                raise TrustedUtcSourceSequenceWitnessIntegrityError(
+                    "RECOVERY_ROOT_TRUSTED_UTC_RESULT_INVALID"
+                )
+            operation_id = (
+                f"recovery-root-{purpose}-{hashlib.sha256(message).hexdigest()}"
+            )
+            result = self._signer.sign(
+                message,
+                operation_id=operation_id,
+                trusted_now_utc=trusted_now,
+            )
+            result_key_id = getattr(result, "key_id", None)
+            if result_key_id != self.signing_key_id:
+                raise TrustedUtcSourceSequenceWitnessIntegrityError(
+                    "RECOVERY_ROOT_PROVIDER_RESULT_KEY_ID_MISMATCH"
+                )
+            signature = getattr(result, "signature", None)
+
+        if not isinstance(signature, bytes) or len(signature) != 64:
+            raise TrustedUtcSourceSequenceWitnessIntegrityError(
+                "RECOVERY_ROOT_SIGNATURE_BYTES_INVALID"
+            )
+        try:
+            Ed25519PublicKey.from_public_bytes(self.public_key).verify(
+                signature, message
+            )
+        except (InvalidSignature, ValueError) as exc:
+            raise TrustedUtcSourceSequenceWitnessIntegrityError(
+                "RECOVERY_ROOT_PINNED_PUBLIC_KEY_SIGNATURE_INVALID"
+            ) from exc
+        return signature
+
     def sign_receipt(self, body: dict[str, Any]) -> str:
         """Sign a canonical transport receipt with the pinned Recovery Root key."""
-        signature = self._signing_key.sign(
-            _ROOT_RECEIPT_DOMAIN + rfc8785.dumps(dict(body))
+        signature = self._sign_payload(
+            _ROOT_RECEIPT_DOMAIN + rfc8785.dumps(dict(body)),
+            purpose="receipt",
         )
         return base64.b64encode(signature).decode("ascii")
 

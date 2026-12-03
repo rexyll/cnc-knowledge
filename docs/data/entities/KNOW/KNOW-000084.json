@@ -1,0 +1,59 @@
+{
+  "entity_id": "KNOW-000084",
+  "entity_type": "knowledge_article",
+  "canonical_name": "Recovery Root在线HSM/KMS签名调用链集成",
+  "english_name": "Recovery Root online HSM/KMS signing path integration",
+  "aliases": [
+    "Round144-TAI-39",
+    "RecoveryRootSigningAdapter",
+    "RHKI-001～RHKI-010"
+  ],
+  "description": "将Round143 provider-neutral HSM/KMS non-exportable Ed25519 signer接入Recovery Root append-only record与mTLS nonce-bound receipt；要求域外固定key ID/公钥pin及独立TrustedUtcSource回调；provider故障无软件fallback/自动重试并回滚Root事务。本地合成测试，不证明真实HSM/KMS或生产故障域。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "Recovery Root HSM/KMS Integration"
+  ],
+  "tags": [
+    "CH17",
+    "Round144-TAI-39",
+    "Recovery Root",
+    "HSM",
+    "KMS",
+    "Ed25519",
+    "Trusted UTC",
+    "mTLS"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-03T15:00:00+08:00",
+  "updated_at": "2026-12-03T15:00:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-integration.md",
+    "resource_document_path": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-integration.md",
+    "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-integration-v1.csv",
+    "implementation": "scripts/spare_parts_provider_grant_floor_witness_recovery_root.py",
+    "signer_adapter": "scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_signer.py",
+    "test_file": "tests/test_spare_parts_provider_grant_floor_witness_recovery_root.py",
+    "matrix_scenario_count": 10,
+    "dedicated_test_method_count": 4,
+    "planning_status": "IN_PROGRESS",
+    "implementation_status": "CI_PENDING",
+    "online_root_record_hsm_signing": true,
+    "mtls_receipt_hsm_signing": true,
+    "offline_otr_manifest_integrated": false,
+    "provider_operation_journal": false,
+    "production_validation": false
+  },
+  "notes": "本阶段只集成在线Recovery Root签名，不将在线signer复用于独立离线OTR Manifest。Provider调用暂在SQLite写事务中，unknown outcome journal与真实Provider有界I/O为生产前置门禁。"
+}

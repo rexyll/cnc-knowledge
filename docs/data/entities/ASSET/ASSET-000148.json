@@ -1,0 +1,57 @@
+{
+  "entity_id": "ASSET-000148",
+  "entity_type": "asset_file",
+  "canonical_name": "Recovery Root在线HSM/KMS签名调用链集成验收矩阵v1",
+  "english_name": "Recovery Root online HSM/KMS signing integration conformance matrix v1",
+  "aliases": [
+    "RHKI-001～RHKI-010",
+    "ASSET-000148"
+  ],
+  "description": "10项Round144验收场景，覆盖在线Root record和mTLS receipt的provider signing、固定公钥历史重验、trusted UTC callback和provider故障事务回滚/无软件fallback。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "测试矩阵"
+  ],
+  "tags": [
+    "CH17",
+    "Round144-TAI-39",
+    "RHKI",
+    "HSM",
+    "KMS",
+    "Test Matrix"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-03T15:00:00+08:00",
+  "updated_at": "2026-12-03T15:00:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "file_path": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-integration-v1.csv",
+    "file_name": "provider-grant-floor-witness-recovery-root-hsm-kms-integration-v1.csv",
+    "media_type": "data",
+    "mime_type": "text/csv",
+    "license_status": "project_original",
+    "chapter_owner": "CH17",
+    "related_knowledge_id": "KNOW-000084",
+    "generated_on": "2026-12-03",
+    "version": "1.0",
+    "authoring_method": "Project-authored matrix mapped to automated local synthetic tests",
+    "scenario_count": 10,
+    "dedicated_test_method_count": 4,
+    "approval_status": "NOT_PRODUCTION_APPROVED",
+    "execution_status": "CI_PENDING",
+    "synthetic_only": true,
+    "production_validation": false
+  },
+  "notes": "合成Provider/attestation issuer不证明硬件不可导出；持久operation journal、真实Provider和生产独立故障域未验证。"
+}
