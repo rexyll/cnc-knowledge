@@ -500,6 +500,50 @@ class StatusAuthorityPinSetJournal:
         self.current = current
         return current
 
+    def export_history(
+        self, checkpoint: StatusAuthorityPinSetCheckpoint
+    ) -> dict[str, Any]:
+        """Export a fully re-verified immutable history snapshot for backup/archive."""
+        self.refresh(checkpoint)
+        connection = self._connect()
+        try:
+            rows = connection.execute(
+                "SELECT sequence,digest,previous_digest,body_json,signature_base64,record_kind "
+                "FROM pinset_records ORDER BY sequence"
+            ).fetchall()
+        finally:
+            connection.close()
+        if not rows or int(rows[-1]["sequence"]) != self.current.sequence:
+            raise StatusLifecycleError("PINSET_EXPORT_HEAD_CHANGED")
+        updates = []
+        for row in rows[1:]:
+            if row["record_kind"] != "UPDATE":
+                raise StatusLifecycleError("PINSET_EXPORT_RECORD_KIND_INVALID")
+            body = json.loads(bytes(row["body_json"]).decode("utf-8"))
+            updates.append({
+                "body": body,
+                "signature_base64": row["signature_base64"],
+                "digest": row["digest"],
+                "previous_digest": row["previous_digest"],
+            })
+        return {
+            "format": "cnc-provider-status-authority-pinset-history-v1",
+            "provider_id": self.current.provider_id,
+            "provider_account_id": self.current.provider_account_id,
+            "authority_id": self.current.authority_id,
+            "update_signer_id": self.trust_anchor.update_signer_id,
+            "update_signer_public_key_base64": base64.b64encode(
+                self.trust_anchor.update_signer_public_key
+            ).decode("ascii"),
+            "update_signer_public_key_sha256": hashlib.sha256(
+                self.trust_anchor.update_signer_public_key
+            ).hexdigest(),
+            "genesis_pinset": self.genesis.body(),
+            "updates": updates,
+            "head_sequence": self.current.sequence,
+            "head_digest": self.current.digest,
+        }
+
     def append_update(self, proposed: StatusAuthorityPinSet, envelope: Mapping[str, Any]) -> StatusAuthorityPinSetCheckpoint:
         verify_pinset_update(previous=self.current, proposed=proposed, envelope=envelope, trust_anchor=self.trust_anchor)
         connection = self._connect()
