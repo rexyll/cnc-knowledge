@@ -2956,3 +2956,16 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **测试/矩阵：** 新增17项专项unittest方法；ASSET-000152 / SAL-001～SAL-016映射16项场景，覆盖签名更新、错误签名/sequence、epoch/key material复用、状态回滚、overlap窗口、暂停/撤销、外部checkpoint和nonce竞争/timeout。
 - **文档/登记：** KNOW-000088、ASSET-000152、REL-000264/000265；专题文档与resouces副本、CSV矩阵、章节README、资源README、ASSET-INDEX、ENTITY-REGISTRY、关系README和TaskHistory同步。
 - **最终验收：** [Knowledge Quality Run 47072911879](https://github.com/rexyll/cnc-knowledge/actions/runs/47072911879) / tested head `dd92841b5eff188d90b5898e990984fe9bf336bb` completed/success；两个必需Job success；全库1928 tests / 41 skipped；CH12 numerical resource tests success；CH17 fixture 0 errors / 5 warnings；CH17离线模拟30/30、failed=0、external_connections=NO、writes=NO；strict knowledge lint 0 errors。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+
+### Round148-TAI-43 Phase D3B — Provider Status Authority PinSet与Nonce账本端到端集成（2026-12-03）
+
+- **目标：** 将D3A的Status Authority签名PinSet生命周期与nonce账本接入Round147 Provider Operation Status proof Adapter、持久Operation Journal和Durable Coordinator，确保轮换/撤销策略在真实状态查询路径中生效，nonce只能在proof持久化后进入VERIFIED。
+- **Adapter集成：** 新增`status_authority_pinset_journal`和`status_authority_pinset_checkpoint_provider`注入项。每次status proof核验按外部checkpoint刷新并从genesis重验签名PinSet链；依proof的status key ID/version/epoch定位唯一key，执行ACTIVE/OVERLAP/SUSPENDED/REVOKED授权、Trusted UTC与proof有效期检查；状态key与业务key、Attestation Authority、PinSet Update Signer密钥域隔离。
+- **Journal schema v4：** 生命周期模式下固定PinSet genesis digest和Update Signer fingerprint；每条proof记录status key identity和PinSet sequence/digest；Journal写入边界再次读取外部checkpoint、重验PinSet链、授权key并二次验签，PinSet head变化时拒绝写入。schema v1/v2/v3不自动迁移；v3错误码为`LEGACY_JOURNAL_V3_REQUIRES_STATUS_PINSET_RECONCILIATION`，须保留旧日志并人工对账后新建v4。
+- **Coordinator nonce流程：** 新增可选nonce ledger与node_id；每次status lookup生成新的256-bit nonce和派生request ID；先RESERVED、再DISPATCHED、获取并验真proof、Journal durable insert后才VERIFIED并保存proof digest。异常/超时/未知结果保持RESERVED或DISPATCHED，不回收旧nonce，恢复使用新nonce。
+- **测试/矩阵：** 新增6项专项测试方法；ASSET-000153 / SLI-001～SLI-006覆盖新key轮换、旧keyoverlap、撤销拒绝、Coordinator nonce顺序、v3→v4显式reconciliation与Update Signer key-domain collision。
+- **文档/登记：** 新增KNOW-000089、ASSET-000153、REL-000266/000267；新增专题文档、resouces副本及CSV矩阵，更新章节README、资源README、ASSET-INDEX、ENTITY-REGISTRY、关系README和TaskHistory。
+- **生产限制：** 当前checkpoint provider和nonce ledger均通过接口接入，但具体测试使用同进程PinSet checkpoint callback和SQLite ledger。未连接生产Root-of-Roots/Quorum/External Floor、跨主机共享强一致nonce服务、真实Provider PKI/HSM/KMS、WORM、跨故障域归档或灾备。SQLite参考实现不能作为多主机全局防重放服务。
+- **最终验收：** [Knowledge Quality Run 47077236247](https://github.com/rexyll/cnc-knowledge/actions/runs/47077236247) / tested head `9cca69c90f0e4f8ac19223dbf08f82a8efb73a62` completed/success；两个必需Job success；全库1934 tests / 41 skipped；CH12 numerical resource tests success；CH17 fixture 0 errors / 5 warnings；离线模拟30/30、failed=0、external_connections=NO、writes=NO；strict knowledge lint 0 errors。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
