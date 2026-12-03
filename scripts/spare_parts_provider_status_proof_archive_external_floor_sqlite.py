@@ -791,7 +791,10 @@ def verify_archive_external_floor_read_receipt(
         raise StatusProofArchiveExternalFloorIntegrityError("READ_RECEIPT_TRUST_SCOPE_MISMATCH")
     if (receipt["operation"], receipt["nonce"]) != (expected_operation, expected_nonce):
         raise StatusProofArchiveExternalFloorIntegrityError("READ_RECEIPT_OPERATION_OR_NONCE_MISMATCH")
-    if receipt["request_id"] != expected_request_id or receipt["request_digest"] != expected_request_digest:
+    if (
+        (expected_request_id is not None and receipt["request_id"] != expected_request_id)
+        or (expected_request_digest is not None and receipt["request_digest"] != expected_request_digest)
+    ):
         raise StatusProofArchiveExternalFloorIntegrityError("READ_RECEIPT_REQUEST_BINDING_MISMATCH")
     if receipt["rollback_resistant"] is not False or receipt["cross_node_supported"] is not False:
         raise StatusProofArchiveExternalFloorIntegrityError("READ_RECEIPT_CAPABILITY_CLAIM_INVALID")
