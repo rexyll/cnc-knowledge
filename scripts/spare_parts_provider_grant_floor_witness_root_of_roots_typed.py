@@ -274,8 +274,19 @@ def _normalise_typed_record(value: Any) -> dict[str, Any]:
     _digest(record["request_digest"], "request_digest")
     if record["external_sequence"] != position:
         raise RootOfRootsTypedIntegrityError("RECORD_SEQUENCE_POSITION_MISMATCH")
-    if position == 1 and (previous_checkpoint != _ZERO or previous_record != _ZERO):
-        raise RootOfRootsTypedIntegrityError("RECORD_GENESIS_PREDECESSOR_INVALID")
+    if position == 1:
+        if previous_checkpoint != _ZERO or previous_record != _ZERO:
+            raise RootOfRootsTypedIntegrityError("RECORD_GENESIS_PREDECESSOR_INVALID")
+    else:
+        if previous_checkpoint == _ZERO or previous_record == _ZERO:
+            raise RootOfRootsTypedIntegrityError("RECORD_NON_GENESIS_PREDECESSOR_REQUIRED")
+        expected_previous = (
+            checkpoint.get("previous_archive_checkpoint_digest")
+            if record["checkpoint_kind"] == _ARCHIVE_HEAD
+            else checkpoint.get("previous_checkpoint_digest")
+        )
+        if expected_previous != previous_checkpoint:
+            raise RootOfRootsTypedIntegrityError("RECORD_CHECKPOINT_PREDECESSOR_MISMATCH")
     body = {key: record[key] for key in _RECORD_FIELDS}
     expected = _domain_digest(_RECORD_DOMAIN, body)
     if record["record_digest"] != expected:
@@ -328,7 +339,14 @@ def verify_root_of_roots_typed_receipt(
         raise RootOfRootsTypedIntegrityError("RECEIPT_NONCE_MISMATCH")
     if receipt["request_id"] != expected_request_id or receipt["request_digest"] != expected_request_digest:
         raise RootOfRootsTypedIntegrityError("RECEIPT_REQUEST_BINDING_MISMATCH")
-    if receipt["outcome"] not in {"COMMITTED", "HEAD", "NOT_FOUND", "NOT_INITIALIZED", "RECORD"}:
+    allowed_outcomes = {
+        "INITIALIZE": {"COMMITTED"},
+        "ADVANCE_CAS": {"COMMITTED"},
+        "GET_HEAD": {"HEAD", "NOT_INITIALIZED"},
+        "GET_REQUEST": {"COMMITTED", "NOT_FOUND"},
+        "GET_RECORD": {"RECORD"},
+    }
+    if receipt["outcome"] not in allowed_outcomes.get(expected_operation, set()):
         raise RootOfRootsTypedIntegrityError("RECEIPT_OUTCOME_INVALID")
     for field in ("record", "head"):
         if receipt[field] is not None:

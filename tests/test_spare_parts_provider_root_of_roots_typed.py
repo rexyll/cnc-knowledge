@@ -334,6 +334,65 @@ class TypedRootOfRootsTests(unittest.TestCase):
         self.assertEqual(record["outcome"], "RECORD")
         self.assertEqual(record["record"]["record_digest"], receipt["record"]["record_digest"])
 
+    def test_archive_record_requires_checkpoint_predecessor_to_match_record_chain(self):
+        first = self._archive_checkpoint()
+        first_request = self._request(self._archive_certificate(first, "chain-first"))
+        first_record = self.service.initialize_typed(first_request)["record"]
+        second = self._archive_checkpoint(2, first, "2")
+        second_request = self._request(
+            self._archive_certificate(second, "chain-second"),
+            operation="ADVANCE_CAS", request_id="chain-second-request",
+            nonce="7" * 64,
+            expected=(1, first_record["record_digest"], 1, first_record["checkpoint_digest"]),
+        )
+        second_record = self.service.advance_typed_cas(second_request)["record"]
+        malformed = dict(second_record)
+        malformed["previous_checkpoint_digest"] = "f" * 64
+        body = {key: malformed[key] for key in malformed if key != "record_digest"}
+        import rfc8785
+        malformed["record_digest"] = hashlib.sha256(
+            b"cnc-root-of-roots-record-v2\\0" + rfc8785.dumps(body)
+        ).hexdigest()
+        from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_typed import _normalise_typed_record
+        with self.assertRaisesRegex(RootOfRootsTypedIntegrityError, "RECORD_CHECKPOINT_PREDECESSOR_MISMATCH"):
+            _normalise_typed_record(malformed)
+
+    def test_non_genesis_record_requires_both_predecessor_digests(self):
+        first = self._archive_checkpoint()
+        first_request = self._request(self._archive_certificate(first, "pred-first"))
+        first_record = self.service.initialize_typed(first_request)["record"]
+        second = self._archive_checkpoint(2, first, "2")
+        second_request = self._request(
+            self._archive_certificate(second, "pred-second"),
+            operation="ADVANCE_CAS", request_id="pred-second-request",
+            nonce="8" * 64,
+            expected=(1, first_record["record_digest"], 1, first_record["checkpoint_digest"]),
+        )
+        record = dict(self.service.advance_typed_cas(second_request)["record"])
+        record["previous_record_digest"] = ZERO
+        import rfc8785
+        body = {key: record[key] for key in record if key != "record_digest"}
+        record["record_digest"] = hashlib.sha256(
+            b"cnc-root-of-roots-record-v2\\0" + rfc8785.dumps(body)
+        ).hexdigest()
+        from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_typed import _normalise_typed_record
+        with self.assertRaisesRegex(RootOfRootsTypedIntegrityError, "RECORD_NON_GENESIS_PREDECESSOR_REQUIRED"):
+            _normalise_typed_record(record)
+
+    def test_receipt_operation_must_match_outcome(self):
+        certificate = self._archive_certificate(self._archive_checkpoint(), "outcome-kind")
+        request = self._request(certificate)
+        receipt = self.service.initialize_typed(request)
+        malformed = dict(receipt)
+        malformed["outcome"] = "NOT_FOUND"
+        malformed.pop("signature_base64")
+        signature = self.service.signing_key.sign(
+            b"cnc-root-of-roots-typed-receipt-v2\\0" + __import__("rfc8785").dumps(malformed)
+        )
+        malformed["signature_base64"] = base64.b64encode(signature).decode("ascii")
+        with self.assertRaisesRegex(RootOfRootsTypedIntegrityError, "RECEIPT_OUTCOME_INVALID"):
+            self._verify(malformed, request, "INITIALIZE")
+
     def test_concurrent_cas_has_one_winner(self):
         first = self._archive_checkpoint()
         first_certificate = self._archive_certificate(first, "cas-first")
