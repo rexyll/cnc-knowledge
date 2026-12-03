@@ -501,5 +501,64 @@ class TypedRootOfRootsTests(unittest.TestCase):
         self.assertEqual(sorted(outcomes), ["COMMITTED", "CONFLICT"])
 
 
+    def test_archive_floor_catch_up_can_resume_from_verified_intermediate_floor(self):
+        starting, head, receipts = self._three_record_archive_chain_for_catch_up()
+        middle = receipts[0]["record"]
+        checkpoint = middle["checkpoint"]
+        resumed_floor = StatusProofArchiveExternalFloor(
+            external_sequence=middle["external_sequence"],
+            archive_generation=checkpoint["generation"],
+            manifest_digest=checkpoint["manifest_digest"],
+            object_sha256=checkpoint["object_sha256"],
+            archive_checkpoint_digest=middle["checkpoint_digest"],
+            root_record_digest=middle["record_digest"],
+        )
+        caught_up = verify_archive_floor_root_typed_catch_up(
+            head, receipts[1:], self.pin, self.archive_membership, resumed_floor,
+            expected_head_nonce="a" * 64, record_nonces=["c" * 64],
+            witness_id=self.witness, namespace_id=self.namespace,
+            namespace_generation=self.namespace_generation, archive_id="archive-1",
+        )
+        self.assertEqual(caught_up.external_sequence, 3)
+        self.assertEqual(caught_up.root_record_digest, receipts[-1]["record"]["record_digest"])
+
+    def test_archive_floor_catch_up_rejects_head_and_record_nonce_tampering(self):
+        starting, head, receipts = self._three_record_archive_chain_for_catch_up()
+        with self.assertRaises(StatusProofArchiveExternalFloorIntegrityError):
+            verify_archive_floor_root_typed_catch_up(
+                head, receipts, self.pin, self.archive_membership, starting,
+                expected_head_nonce="f" * 64, record_nonces=["b" * 64, "c" * 64],
+                witness_id=self.witness, namespace_id=self.namespace,
+                namespace_generation=self.namespace_generation, archive_id="archive-1",
+            )
+        with self.assertRaises(StatusProofArchiveExternalFloorIntegrityError):
+            verify_archive_floor_root_typed_catch_up(
+                head, receipts, self.pin, self.archive_membership, starting,
+                expected_head_nonce="a" * 64, record_nonces=["f" * 64, "c" * 64],
+                witness_id=self.witness, namespace_id=self.namespace,
+                namespace_generation=self.namespace_generation, archive_id="archive-1",
+            )
+
+    def test_archive_floor_catch_up_rejects_head_behind_starting_floor(self):
+        starting, head, receipts = self._three_record_archive_chain_for_catch_up()
+        middle = receipts[0]["record"]
+        checkpoint = middle["checkpoint"]
+        advanced_floor = StatusProofArchiveExternalFloor(
+            external_sequence=4,
+            archive_generation=4,
+            manifest_digest=checkpoint["manifest_digest"],
+            object_sha256=checkpoint["object_sha256"],
+            archive_checkpoint_digest=middle["checkpoint_digest"],
+            root_record_digest=middle["record_digest"],
+        )
+        with self.assertRaisesRegex(StatusProofArchiveExternalFloorIntegrityError, "HEAD_BELOW_EXTERNAL_FLOOR"):
+            verify_archive_floor_root_typed_catch_up(
+                head, [], self.pin, self.archive_membership, advanced_floor,
+                expected_head_nonce="a" * 64, record_nonces=[],
+                witness_id=self.witness, namespace_id=self.namespace,
+                namespace_generation=self.namespace_generation, archive_id="archive-1",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
