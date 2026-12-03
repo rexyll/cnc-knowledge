@@ -238,6 +238,40 @@ class SQLiteArchiveExternalFloorAuthorityTests(unittest.TestCase):
         with sqlite3.connect(self.database) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM archive_floor_records").fetchone()[0], 1)
 
+
+    def test_concurrent_advances_from_same_signed_expected_floor_have_single_cas_winner(self):
+        first = self._call(self._request("INITIALIZE_FLOOR", "initialize-advance-race"))
+        previous = StatusProofArchiveExternalFloor(
+            external_sequence=1, archive_generation=1,
+            manifest_digest=first["floor"]["manifest_digest"],
+            object_sha256=first["floor"]["object_sha256"],
+            archive_checkpoint_digest=first["floor"]["archive_checkpoint_digest"],
+            root_record_digest=first["floor"]["root_record_digest"],
+        )
+        requests = [
+            self._request("ADVANCE_FLOOR_CAS", "advance-race-a", previous, "e"),
+            self._request("ADVANCE_FLOOR_CAS", "advance-race-b", previous, "f"),
+        ]
+
+        def submit(request):
+            try:
+                return self.service.advance_floor_cas(request)["outcome"]
+            except StatusProofArchiveExternalFloorConflict:
+                return "CONFLICT"
+
+        with patch(
+            "scripts.spare_parts_provider_status_proof_archive_external_floor_sqlite.verify_archive_floor_source_receipt",
+            side_effect=self._source,
+        ):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                outcomes = list(pool.map(submit, requests))
+        self.assertEqual(sorted(outcomes), ["COMMITTED", "CONFLICT"])
+        with sqlite3.connect(self.database) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM archive_floor_records").fetchone()[0], 2)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM archive_floor_journal").fetchone()[0], 2)
+            self.assertEqual(db.execute("SELECT external_sequence FROM archive_floor_head").fetchone()[0], 2)
+
+
     def test_authority_signing_key_must_match_out_of_band_pin(self):
         with self.assertRaisesRegex(StatusProofArchiveExternalFloorIntegrityError, "AUTHORITY_SIGNING_KEY_DOES_NOT_MATCH_TRUST_PIN"):
             SQLiteStatusProofArchiveExternalFloorAuthority(
