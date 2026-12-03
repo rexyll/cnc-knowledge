@@ -203,7 +203,6 @@ class VerifiedHsmKmsSignature:
     cryptographic_signature_verified: bool = True
 
 
-@runtime_checkable
 @dataclass(frozen=True)
 class ProviderOperationStatus:
     """Strongly consistent lookup result for a previously dispatched operation."""
@@ -224,6 +223,7 @@ class VerifiedProviderOperationStatus:
     not_found_is_final: bool = False
 
 
+@runtime_checkable
 class HsmKmsSigningProvider(Protocol):
     """Provider contract. Implementations must not expose private-key material."""
 
