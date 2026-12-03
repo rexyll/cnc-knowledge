@@ -404,6 +404,92 @@ class StatusProofArchiveTests(unittest.TestCase):
                 batch="archive-batch-3",
             )
 
+    def test_archive_requires_external_pinset_checkpoint_to_match_exported_head(self):
+        record = _record(self.ctx, "proof-checkpoint-mismatch", "b" * 64)
+        wrong_checkpoint = StatusAuthorityPinSetCheckpoint(
+            sequence=1,
+            digest="c" * 64,
+        )
+        with self.assertRaisesRegex(
+            StatusProofArchiveIntegrityError,
+            "ARCHIVE_PINSET_EXTERNAL_CHECKPOINT_MISMATCH",
+        ):
+            self.writer.append_batch(
+                (record,),
+                pinset_history=self.ctx["history"],
+                archive_batch_id="archive-checkpoint-mismatch",
+                created_at_utc="2026-01-02T01:00:00Z",
+                retention_policy=self.retention_policy,
+                pinset_checkpoint=wrong_checkpoint,
+            )
+        self.assertEqual(self.store.object_count, 0)
+
+    def test_archive_chain_rejects_pinset_history_fork_between_generations(self):
+        def rotated_history(seed: str):
+            old_overlap = replace(
+                self.ctx["status_pin"],
+                state="OVERLAP",
+                signing_not_after_utc="2026-01-03T00:00:00Z",
+                verification_not_after_utc="2026-01-03T00:05:00Z",
+            )
+            status_key = _key(seed)
+            active = StatusAuthorityKeyLifecyclePin(
+                provider_id=PROVIDER,
+                provider_account_id=ACCOUNT,
+                authority_id=AUTHORITY,
+                key_id="archive-status-key-v2",
+                key_version="versions/2",
+                key_epoch=2,
+                algorithm="Ed25519",
+                public_key=_public(status_key),
+                max_validity_seconds=300,
+                valid_from_utc="2026-01-03T00:00:00Z",
+            )
+            proposed = StatusAuthorityPinSet(
+                provider_id=PROVIDER,
+                provider_account_id=ACCOUNT,
+                authority_id=AUTHORITY,
+                sequence=1,
+                previous_digest=self.ctx["genesis"].digest,
+                active_key_id=active.key_id,
+                keys=(old_overlap, active),
+            )
+            envelope = build_pinset_update_envelope(
+                proposed, self.ctx["update_key"]
+            )
+            history = dict(self.ctx["history"])
+            history["updates"] = [{
+                "body": proposed.body(),
+                "signature_base64": envelope["signature_base64"],
+                "digest": proposed.digest,
+                "previous_digest": self.ctx["genesis"].digest,
+            }]
+            history["head_sequence"] = 1
+            history["head_digest"] = proposed.digest
+            return history
+
+        first_history = rotated_history("archive pinset branch one")
+        second_history = rotated_history("archive pinset branch two")
+        self.assertNotEqual(
+            first_history["head_digest"], second_history["head_digest"]
+        )
+        first = self._append(
+            (_record(self.ctx, "proof-fork-first", "d" * 64),),
+            history=first_history,
+            batch="archive-fork-first",
+        )
+        with self.assertRaisesRegex(
+            StatusProofArchiveIntegrityError,
+            "ARCHIVE_NEW_PINSET_HISTORY_NOT_DESCENDANT_OF_PREVIOUS",
+        ):
+            self._append(
+                (_record(self.ctx, "proof-fork-second", "e" * 64),),
+                previous_head=first,
+                history=second_history,
+                batch="archive-fork-second",
+            )
+        self.assertEqual(self.store.object_count, 1)
+
     def test_archive_signer_must_be_separate_from_status_authority(self):
         status_signer = StatusProofArchiveWriter(
             self.store,
