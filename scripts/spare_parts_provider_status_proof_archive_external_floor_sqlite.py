@@ -74,21 +74,16 @@ CREATE TABLE IF NOT EXISTS archive_floor_head(
     record_digest TEXT NOT NULL,
     FOREIGN KEY(external_sequence) REFERENCES archive_floor_records(external_sequence)
 );
-CREATE TRIGGER IF NOT EXISTS archive_floor_records_no_update
-BEFORE UPDATE ON archive_floor_records BEGIN SELECT RAISE(ABORT,'ARCHIVE_FLOOR_RECORDS_APPEND_ONLY'); END;
-CREATE TRIGGER IF NOT EXISTS archive_floor_records_no_delete
-BEFORE DELETE ON archive_floor_records BEGIN SELECT RAISE(ABORT,'ARCHIVE_FLOOR_RECORDS_APPEND_ONLY'); END;
-CREATE TRIGGER IF NOT EXISTS archive_floor_requests_no_update
-BEFORE UPDATE ON archive_floor_requests BEGIN SELECT RAISE(ABORT,'ARCHIVE_FLOOR_REQUESTS_APPEND_ONLY'); END;
-CREATE TRIGGER IF NOT EXISTS archive_floor_requests_no_delete
-BEFORE DELETE ON archive_floor_requests BEGIN SELECT RAISE(ABORT,'ARCHIVE_FLOOR_REQUESTS_APPEND_ONLY'); END;
-CREATE TRIGGER IF NOT EXISTS archive_floor_journal_no_update
-BEFORE UPDATE ON archive_floor_journal BEGIN SELECT RAISE(ABORT,'ARCHIVE_FLOOR_JOURNAL_APPEND_ONLY'); END;
-CREATE TRIGGER IF NOT EXISTS archive_floor_journal_no_delete
-BEFORE DELETE ON archive_floor_journal BEGIN SELECT RAISE(ABORT,'ARCHIVE_FLOOR_JOURNAL_APPEND_ONLY'); END;
 """
 
-
+_TRIGGERS = (
+    "CREATE TRIGGER IF NOT EXISTS archive_floor_records_no_update BEFORE UPDATE ON archive_floor_records BEGIN SELECT RAISE(ABORT,'ARCHIVE_FLOOR_RECORDS_APPEND_ONLY'); END",
+    "CREATE TRIGGER IF NOT EXISTS archive_floor_records_no_delete BEFORE DELETE ON archive_floor_records BEGIN SELECT RAISE(ABORT,'ARCHIVE_FLOOR_RECORDS_APPEND_ONLY'); END",
+    "CREATE TRIGGER IF NOT EXISTS archive_floor_requests_no_update BEFORE UPDATE ON archive_floor_requests BEGIN SELECT RAISE(ABORT,'ARCHIVE_FLOOR_REQUESTS_APPEND_ONLY'); END",
+    "CREATE TRIGGER IF NOT EXISTS archive_floor_requests_no_delete BEFORE DELETE ON archive_floor_requests BEGIN SELECT RAISE(ABORT,'ARCHIVE_FLOOR_REQUESTS_APPEND_ONLY'); END",
+    "CREATE TRIGGER IF NOT EXISTS archive_floor_journal_no_update BEFORE UPDATE ON archive_floor_journal BEGIN SELECT RAISE(ABORT,'ARCHIVE_FLOOR_JOURNAL_APPEND_ONLY'); END",
+    "CREATE TRIGGER IF NOT EXISTS archive_floor_journal_no_delete BEFORE DELETE ON archive_floor_journal BEGIN SELECT RAISE(ABORT,'ARCHIVE_FLOOR_JOURNAL_APPEND_ONLY'); END",
+)
 class SQLiteStatusProofArchiveExternalFloorAuthority:
     """Single-host durable SQLite reference; not a remote or rollback-resistant authority."""
 
@@ -191,6 +186,8 @@ class SQLiteStatusProofArchiveExternalFloorAuthority:
             for statement in _SCHEMA.split(";"):
                 if statement.strip():
                     db.execute(statement)
+            for statement in _TRIGGERS:
+                db.execute(statement)
             if version == 0:
                 db.execute(f"PRAGMA user_version={_SCHEMA_VERSION}")
             db.execute("COMMIT")
