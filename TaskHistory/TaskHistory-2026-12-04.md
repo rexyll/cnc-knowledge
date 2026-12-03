@@ -9,3 +9,11 @@
 - **Documentation:** synchronized the integration design document under `docs/17-operation-maintenance-and-repair/` and its `resouces/` counterpart. The design explicitly states that minimum floor provenance is the caller's independent trust-domain responsibility and that a higher sequence alone is not continuity proof.
 - **Latest CI:** Run `47155070001` for the comparator code commit was cancelled while the branch advanced; the latest documentation/resource commit `fea1a361d61fa3fafd910c32f0db5d246b00e34e` triggered Run `47155294126` (queued at recording time). Do not mark the new comparator/test increment CI-accepted until that run completes successfully.
 - **Security limits:** the catch-up verifier is validation-only and does not persist/CAS. The minimum comparator cannot attest to the provenance of the supplied minimum; caller provisioning must place it in an independent trust domain. SQLite remains `rollback_resistant=false`, `cross_node_supported=false`; no production anti-rollback authority, cross-node linearizability, HSM/KMS, WORM, or independently administered failure domain is claimed.
+
+## B3-C3 — minimum-bound observed-floor verification entrypoint
+
+- **Implementation:** commit `eddbdb9812ed9fd1035e237471d03683988b1084` adds `verify_archive_floor_minimum_and_catch_up(...)`. It compares the locally observed floor with the caller-supplied out-of-band minimum, verifies every typed Root record from the minimum to the signed head, and requires any observed intermediate floor to match the exact six-field floor reconstructed from its corresponding verified record.
+- **Tests:** commit `64946330500fc7dba655dd8d7f2d9610250c0309` adds positive intermediate-floor binding and negative same-sequence/altered-manifest rejection tests.
+- **Documentation:** design doc and `resouces/` copy updated in commits `70d5e26c` and `689d834b`.
+- **Latest CI:** Run `47156936622` for test commit `64946330` was pending when checked; do not mark this increment accepted until the final branch-head workflow succeeds.
+- **Limits:** this remains validation-only. It does not read or mutate SQLite, persist state, or perform CAS. The caller must independently protect/provision the minimum floor; no anti-rollback or cross-node production claim is made.
