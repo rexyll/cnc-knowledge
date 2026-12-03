@@ -2832,3 +2832,19 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **专项测试结果：** Round140新增22个专项测试方法，另复用Round137跨Issuer并发source sequence回归测试1项；ERRT-001～ERRT-023全部映射到自动化测试并通过。全库1784 tests / 41 skipped。
 - **最终CI：** [Knowledge Quality Run 47020711249](https://github.com/rexyll/cnc-knowledge/actions/runs/47020711249)，测试head 3e6302a701d17643f863ddc038bb076b1b1a5962；Knowledge structure and data quality、CH12 numerical resource tests两个必需job均completed/success；strict knowledge lint 0 errors；CH17离线30/30，failed=0、external_connections=NO、writes=NO；business_test_status=NOT_RUN。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。本地双SQLite文件仅为synthetic reference，未证明生产独立主机/管理员/存储/备份故障域、Recovery Root自身更高层防回滚或真实机床/时间源运行。
+
+
+## 6.27 Round141-TAI-36 — Recovery Root生产独立故障域、离线信任根与灾难恢复
+
+- **问题与背景：** Round139/140已具备本地SQLite Witness、mTLS Witness transport和第二层Recovery Root reference adapter，但仍未形成可部署的生产信任拓扑。仅分离数据库文件路径无法抵抗同主机、同管理员、同存储、同备份账号或同云控制面的共同失陷；Recovery Root自身也存在密钥丢失、旧备份恢复、误操作和站点灾难风险。
+- **目标：** 定义可执行的生产部署基线与恢复操作流程，明确独立故障域、离线Root of Trust（OTR）、签名备份、恢复授权、多方审批、RPO/RTO和定期演练的边界；把软件检测能力与组织/基础设施控制分开验收。
+- **本轮阶段A交付：** 新增专题文档 \`provider-grant-floor-witness-recovery-root-production-deployment-and-dr.md\`，给出至少三个安全域：在线Witness域、独立在线Recovery Root域、离线OTR/备份恢复域；分别定义身份/网络/管理员/密钥/存储/备份隔离；明确Recovery Root不与Witness共用管理员、KMS权限、备份凭据、云账户或可写管理面。
+- **信任与密钥：** Recovery Root服务身份、签名key、客户端mTLS身份和OTR审批密钥分离；在线签名私钥优先HSM/KMS不可导出密钥；OTR采用离线多方阈值/多签授权，至少双人控制；轮换/吊销须有旧key与新key交叉签名、独立审批和单调key epoch；密钥遗失或疑似泄漏时禁止静默重建信任。
+- **备份与恢复：** 定义加密、签名、不可变/对象锁定的WORM备份；备份元数据包含root ID、namespace、root sequence、root head digest、schema version、signing key ID/epoch、备份时间声明、manifest digest与签名；备份本身不得成为新的信任来源，恢复前必须由在线Recovery Root或离线OTR认可其高水位。恢复必须先隔离网络和写入，再验证签名/manifest/schema/key epoch/high-water，执行恢复后只读对账，最后经双人审批解封。
+- **故障与灾难场景：** 至少覆盖Witness主机丢失、Recovery Root主机丢失、区域/账户级灾难、备份损坏或回滚、签名密钥泄漏/丢失、mTLS CA失陷、OTR审批材料不可用、Root与Witness状态不一致、网络分区与恢复过程二次中断。每个场景须定义检测信号、禁止操作、恢复决策、授权角色、恢复后验证和回滚路径。
+- **一致性与可用性：** 在线Recovery Root仍需单写者线性一致CAS；不得把异步复制或共享文件系统称为强一致。跨区域双活不是默认方案；如无经过验证的共识/quorum，不允许两个站点同时签发推进。主备切换必须由OTR授权新的active epoch/leader fencing token，旧站点恢复连接后必须被隔离并拒绝写入。
+- **运行控制：** 定义RPO=0（已向Issuer确认成功的Root推进不得丢失）作为目标，RTO需由业务方明确；在无法证明RPO=0时必须停写，不允许静默回退到本地Witness。监控Root高水位滞后、签名失败、key epoch漂移、备份年龄、复制延迟、CAS冲突、时间源异常和恢复演练逾期。
+- **演练矩阵：** 新增DR场景矩阵，至少覆盖备份manifest篡改、旧快照恢复、key epoch过期、双站点split-brain fencing、单事件commit-response-loss、Root不可达、Witness重建、OTR双人审批和恢复后高水位对账。所有自动化测试必须标注LOCAL_SYNTHETIC_TEST；真实故障域/组织审批/硬件安全模块验收必须留作PRODUCTION_OPERATIONAL_EVIDENCE，不得由单元测试替代。
+- **生产边界：** 当前只有文档与本地代码参考，不连接真实云、机房、HSM/KMS、WORM或生产PKI；不执行任何外部写入，不生成可用于生产的密钥或证书，不声称RPO/RTO达标。
+- **验收标准：** 威胁模型覆盖管理面、控制面、数据面和备份面；每个灾难场景具备检测/隔离/授权/恢复/验证步骤；备份manifest字段与签名/高水位校验规则无歧义；明确双活禁用与leader fencing；所有生产前置条件可追踪到责任角色和证据，不把架构建议写成已部署能力。
+- **当前状态：** IN_PROGRESS / DESIGN_ONLY / NOT_PRODUCTION_VALIDATION。阶段A只完成生产架构、DR runbook和验收门禁；后续阶段再实现远程Recovery Root mTLS服务与可验证备份工具。

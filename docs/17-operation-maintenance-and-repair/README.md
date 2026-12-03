@@ -1342,3 +1342,10 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 
 **最终验收：** [Knowledge Quality Run 47020711249](https://github.com/rexyll/cnc-knowledge/actions/runs/47020711249)，head 3e6302a701d17643f863ddc038bb076b1b1a5962；全库1784 tests / 41 skipped；两个必需job均success；CH12 success；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。business_test_status=NOT_RUN。
 **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。本地合成双SQLite文件不证明生产独立故障域或Recovery Root自身的更高层防回滚。
+
+
+## Round141-TAI-36 — Recovery Root生产独立故障域与灾难恢复设计
+
+新增 [Recovery Root生产部署、安全域隔离与灾难恢复专题](./provider-grant-floor-witness-recovery-root-production-deployment-and-dr.md)。本阶段定义在线Witness域、独立在线Recovery Root域和离线OTR/备份恢复域，明确Root signer、mTLS CA、备份加密key和OTR审批key分离；规定签名/WORM备份manifest、高水位恢复门禁、双人审批、leader fencing、RPO=0（已确认推进目标）和DR演练证据。该文档属于设计基线，不代表HSM/KMS、WORM、独立云账户或生产故障域已经部署。
+
+**当前状态：** IN_PROGRESS / DESIGN_ONLY / NOT_PRODUCTION_VALIDATION。

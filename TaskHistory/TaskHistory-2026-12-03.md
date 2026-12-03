@@ -29,3 +29,13 @@
 - **CH17离线自检：** simulated=30; failed=0; business_test_status=NOT_RUN; external_connections=NO; writes=NO。该记录仅表示合成离线情景模拟，不代表业务验收。
 - **安全边界：** 本地双SQLite文件、软件Ed25519 key及自动化合成测试不构成生产独立主机/管理员/存储/备份故障域证明；未实现生产Recovery Root mTLS transport、HSM/KMS、WORM、独立OTR更高层回滚锚和多站点quorum。Round140完成状态为LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **矩阵更新：** ASSET-000143 / ERRT-001～ERRT-023状态与证据按本次实际CI更新；22项Round140专项方法+1项Round137跨轮次回归，不把business_test_status=NOT_RUN改写成PASS。
+
+
+## Round141-TAI-36 — Recovery Root生产独立故障域与灾难恢复设计（阶段A）
+
+- **基线：** main HEAD 019c281f9355d2981b332ba9a58ccb026531691f；Round140最终代码/测试Run 47020711249 success，文档归档Run 47021428251 success。仅在main继续，无新分支。
+- **目标：** 把Round140本地双SQLite anti-rollback reference提升为可执行的生产安全拓扑、离线OTR和灾难恢复设计，避免把“路径分离”误认为“故障域独立”。
+- **阶段A交付：** 新增Recovery Root生产部署/DR专题文档；规定Witness、在线Recovery Root、离线OTR/备份三个安全域；定义Root signer/HSM、TLS CA、备份加密key、OTR审批key分离；设计WORM签名manifest、按namespace高水位校验、只读恢复、双人审批、active epoch/leader fencing、故障处置表、监控与生产放行门禁。
+- **关键安全要求：** RPO=0仅作为已确认推进的目标；若无法证明Root确认写入持久化且不会在故障切换中丢失，必须停写。业务RTO尚未确认，不自行编造。禁止无共识/quorum的双活写入和静默降级到本地Witness。
+- **阶段边界：** 当前只有设计文档，不连接真实云/HSM/KMS/WORM/PKI，不执行外部业务写入，不生成生产密钥，不声称生产独立故障域或RPO/RTO已达标。
+- **状态：** IN_PROGRESS / DESIGN_ONLY / NOT_PRODUCTION_VALIDATION；待继续补充远程Recovery Root API、签名备份manifest与只读恢复验证器的实现计划。
