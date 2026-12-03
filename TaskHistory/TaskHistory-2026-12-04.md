@@ -17,3 +17,13 @@
 - **Documentation:** design doc and `resouces/` copy updated in commits `70d5e26c` and `689d834b`.
 - **Latest CI:** Run `47156936622` for test commit `64946330` was pending when checked; do not mark this increment accepted until the final branch-head workflow succeeds.
 - **Limits:** this remains validation-only. It does not read or mutate SQLite, persist state, or perform CAS. The caller must independently protect/provision the minimum floor; no anti-rollback or cross-node production claim is made.
+
+## B3-C3 — signed local floor read integration and CAS boundary
+
+- **Integration entrypoint:** commit 3bdb31b1 adds verify_signed_local_floor_and_minimum_catch_up(...). It verifies the SQLite Authority's signed GET_FLOOR receipt, request/mutation-receipt bindings, and six-field observed floor before delegating to the minimum-bound Root typed chain verifier.
+- **Regression fix:** commit 84437610 fixes GET_FLOOR receipt construction to include the original normalized request in the signed receipt. The first integration CI run 47159649356 exposed the omission (1 error in 2049 tests); the corrected run 47160654259 completed successfully, with both required jobs successful.
+- **Tests:** commit 86c2bc6f adds valid-read integration and tampered-read-receipt rejection coverage. Commit f57eb72f adds a concurrent advance-CAS race: two requests using the same expected floor produce exactly one COMMITTED and one CONFLICT, with record/journal/head counts and sequence remaining consistent.
+- **CAS semantics:** SQLite BEGIN IMMEDIATE re-reads current floor inside the transaction and checks exact expected_floor before atomically appending record/request/journal and updating head. This is a single-database/single-host reference guarantee only; it does not imply multi-node linearizability or rollback resistance.
+- **Verification boundary:** the new composition remains validation-only. It does not persist the caught-up floor, create a Root mutation, or execute CAS. The caller must independently provision the minimum floor and submit a correctly bound CAS request.
+- **Capability limits:** rollback_resistant=false, cross_node_supported=false; no production anti-rollback root or production cross-node authority is claimed.
+- **Latest test commit:** f57eb72f is followed by documentation/resource/history synchronization; wait for the final branch-head Knowledge Quality workflow before marking this increment accepted.
