@@ -83,6 +83,30 @@ class StatusProofArchiveExternalFloor:
         }
 
 
+def compare_archive_external_floor_to_minimum(
+    observed_floor: StatusProofArchiveExternalFloor,
+    minimum_floor: StatusProofArchiveExternalFloor,
+) -> str:
+    """Compare a verified floor with a caller-supplied out-of-band lower bound.
+
+    The caller MUST obtain minimum_floor from a separately protected trust domain.
+    This function cannot establish that provenance. A higher observed sequence is
+    not proof of continuity: callers must still verify every intervening typed
+    Root record from minimum_floor before treating the observed head as caught up.
+    """
+    if not isinstance(observed_floor, StatusProofArchiveExternalFloor):
+        raise StatusProofArchiveExternalFloorIntegrityError("OBSERVED_TYPED_FLOOR_REQUIRED")
+    if not isinstance(minimum_floor, StatusProofArchiveExternalFloor):
+        raise StatusProofArchiveExternalFloorIntegrityError("OUT_OF_BAND_MINIMUM_FLOOR_REQUIRED")
+    if observed_floor.external_sequence < minimum_floor.external_sequence:
+        raise StatusProofArchiveExternalFloorIntegrityError("OBSERVED_FLOOR_BELOW_OUT_OF_BAND_MINIMUM")
+    if observed_floor.external_sequence == minimum_floor.external_sequence:
+        if observed_floor != minimum_floor:
+            raise StatusProofArchiveExternalFloorIntegrityError("FLOOR_FORK_AT_OUT_OF_BAND_MINIMUM")
+        return "EQUAL_TO_OUT_OF_BAND_MINIMUM"
+    return "ABOVE_MINIMUM_REQUIRES_SEQUENTIAL_CHAIN_VERIFICATION"
+
+
 def _identity(value: Any, field: str) -> str:
     if not isinstance(value, str) or not _ID_RE.fullmatch(value):
         raise StatusProofArchiveExternalFloorIntegrityError(f"{field.upper()}_INVALID")
