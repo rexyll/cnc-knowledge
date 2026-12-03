@@ -36,7 +36,7 @@
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-12-03T18:25:00+08:00",
-  "updated_at": "2026-12-03T18:26:01.483+08:00",
+  "updated_at": "2026-12-03T18:28:32.742+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -111,5 +111,5 @@
     "archive_store_rollback_resistant": false,
     "archive_store_cross_node_supported": false
   },
-  "notes": "D3C包含PinSet history export/verify/restore、schema v5只读proof inventory和签名manifest链。现支持InMemory测试替身及FileSystemImmutableStatusProofArchiveStore本地持久化参考实现，后者通过SHA-256 content address、create-only object、0600对象/0700目录、fsync/readback及重开复核验证本地进程重启持久性；不具备WORM、rollback resistance或跨节点共享。没有外部archive head CAS/Quorum提交、生产对象存储、保留期调度/GC、自动压缩/删除或Proof Archive到Operation Journal恢复。PinSet checkpoint必须由独立受保护单调服务提供，源journal proof不删除。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。"
+  "notes": "D3C包含PinSet history export/verify/restore、schema v5只读proof inventory和签名manifest链。现支持InMemory测试替身及FileSystemImmutableStatusProofArchiveStore本地持久化参考实现，后者通过SHA-256 content address、create-only object、0600对象/0700目录、fsync/readback及重开复核验证本地进程重启持久性；不具备WORM、rollback resistance或跨节点共享。没有外部archive head CAS/Quorum提交、保留期调度、自动压缩/删除或Proof Archive到新Operation Journal恢复。PinSet checkpoint必须由独立受保护单调服务提供，源journal proof不删除。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。"
 }

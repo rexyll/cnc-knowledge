@@ -15,6 +15,6 @@
   "valid_from": null,
   "valid_to": null,
   "created_at": "2026-12-03T18:25:00+08:00",
-  "updated_at": "2026-12-03T18:26:01.483+08:00",
+  "updated_at": "2026-12-03T18:28:32.742+08:00",
   "notes": "登记D3C PinSet history export/restore、status proof manifest archive、schema v5 Journal快照及FileSystem本地持久归档Store的22项本地合成验收场景；不表示WORM/防回滚/多节点归档服务已部署。"
 }
