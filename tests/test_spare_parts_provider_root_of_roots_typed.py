@@ -26,6 +26,7 @@ from scripts.spare_parts_provider_status_proof_archive_external_floor import (
     StatusProofArchiveExternalFloor,
     StatusProofArchiveExternalFloorIntegrityError,
     verify_archive_floor_root_typed_catch_up,
+    verify_archive_floor_minimum_and_catch_up,
 )
 from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_typed import (
     InMemoryRootOfRootsTypedService,
@@ -392,6 +393,47 @@ class TypedRootOfRootsTests(unittest.TestCase):
         self.assertEqual(caught_up.external_sequence, 3)
         self.assertEqual(caught_up.archive_generation, 3)
         self.assertEqual(caught_up.root_record_digest, receipts[-1]["record"]["record_digest"])
+
+
+    def test_minimum_floor_entrypoint_binds_observed_intermediate_floor(self):
+        minimum, head, receipts = self._three_record_archive_chain_for_catch_up()
+        record = receipts[0]["record"]
+        checkpoint = record["checkpoint"]
+        observed = StatusProofArchiveExternalFloor(
+            external_sequence=record["external_sequence"],
+            archive_generation=checkpoint["generation"],
+            manifest_digest=checkpoint["manifest_digest"],
+            object_sha256=checkpoint["object_sha256"],
+            archive_checkpoint_digest=record["checkpoint_digest"],
+            root_record_digest=record["record_digest"],
+        )
+        caught_up = verify_archive_floor_minimum_and_catch_up(
+            observed, minimum, head, receipts, self.pin, self.archive_membership,
+            expected_head_nonce="a" * 64, record_nonces=["b" * 64, "c" * 64],
+            witness_id=self.witness, namespace_id=self.namespace,
+            namespace_generation=self.namespace_generation, archive_id="archive-1",
+        )
+        self.assertEqual(caught_up.external_sequence, 3)
+
+    def test_minimum_floor_entrypoint_rejects_unrelated_observed_floor(self):
+        minimum, head, receipts = self._three_record_archive_chain_for_catch_up()
+        record = receipts[0]["record"]
+        checkpoint = record["checkpoint"]
+        fork = StatusProofArchiveExternalFloor(
+            external_sequence=record["external_sequence"],
+            archive_generation=checkpoint["generation"],
+            manifest_digest="f" * 64,
+            object_sha256=checkpoint["object_sha256"],
+            archive_checkpoint_digest=record["checkpoint_digest"],
+            root_record_digest=record["record_digest"],
+        )
+        with self.assertRaisesRegex(StatusProofArchiveExternalFloorIntegrityError, "OBSERVED_FLOOR_NOT_BOUND_TO_VERIFIED_CHAIN"):
+            verify_archive_floor_minimum_and_catch_up(
+                fork, minimum, head, receipts, self.pin, self.archive_membership,
+                expected_head_nonce="a" * 64, record_nonces=["b" * 64, "c" * 64],
+                witness_id=self.witness, namespace_id=self.namespace,
+                namespace_generation=self.namespace_generation, archive_id="archive-1",
+            )
 
     def test_archive_floor_catch_up_rejects_missing_intermediate_record(self):
         starting, head, receipts = self._three_record_archive_chain_for_catch_up()
