@@ -16,7 +16,13 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
+
+from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_status_lifecycle import (
+    StatusAuthorityPinSetCheckpoint,
+    StatusAuthorityPinSetJournal,
+    StatusLifecycleError,
+)
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
@@ -33,6 +39,7 @@ from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_sign
 
 _APPLICATION_ID = 0x43484A31
 _SCHEMA_VERSION = 3
+_STATUS_PINSET_SCHEMA_VERSION = 4
 _ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}\Z")
 _DIGEST_RE = re.compile(r"[0-9a-f]{64}\Z")
 _ALLOWED_PURPOSES = frozenset({"record", "receipt"})
@@ -81,6 +88,11 @@ class SigningOperationStatusProofRecord:
     issued_at_utc: str
     expires_at_utc: str
     recorded_at_utc: str
+    status_key_id: str = ""
+    status_key_version: str = ""
+    status_key_epoch: int = 0
+    status_pinset_sequence: int = 0
+    status_pinset_digest: str = ""
 
 
 def _identity(value: Any, field: str) -> str:
@@ -137,6 +149,10 @@ class HsmKmsSigningOperationJournal:
         status_key_version: str,
         status_key_epoch: int,
         status_public_key: bytes,
+        status_authority_pinset_journal: StatusAuthorityPinSetJournal | None = None,
+        status_authority_pinset_checkpoint_provider: Callable[
+            [], StatusAuthorityPinSetCheckpoint
+        ] | None = None,
         timeout: float = 5.0,
     ) -> None:
         self.path = Path(database).expanduser().resolve()
@@ -164,6 +180,40 @@ class HsmKmsSigningOperationJournal:
         self.status_key_epoch = status_key_epoch
         self.status_public_key = status_public_key
         self.status_public_key_sha256 = hashlib.sha256(status_public_key).hexdigest()
+        if status_authority_pinset_journal is None:
+            if status_authority_pinset_checkpoint_provider is not None:
+                raise HsmKmsOperationJournalError(
+                    "STATUS_PINSET_CHECKPOINT_PROVIDER_WITHOUT_JOURNAL"
+                )
+        else:
+            if not isinstance(status_authority_pinset_journal, StatusAuthorityPinSetJournal):
+                raise HsmKmsOperationJournalError("STATUS_AUTHORITY_PINSET_JOURNAL_REQUIRED")
+            if not callable(status_authority_pinset_checkpoint_provider):
+                raise HsmKmsOperationJournalError(
+                    "STATUS_AUTHORITY_PINSET_EXTERNAL_CHECKPOINT_PROVIDER_REQUIRED"
+                )
+            genesis_active = next(
+                (item for item in status_authority_pinset_journal.genesis.keys if item.state == "ACTIVE"),
+                None,
+            )
+            if (
+                status_authority_pinset_journal.genesis.provider_id != self.provider_id
+                or status_authority_pinset_journal.genesis.provider_account_id != self.provider_account_id
+                or status_authority_pinset_journal.genesis.authority_id != self.status_authority_id
+                or genesis_active is None
+                or genesis_active.key_id != self.status_key_id
+                or genesis_active.key_version != self.status_key_version
+                or genesis_active.key_epoch != self.status_key_epoch
+                or hashlib.sha256(genesis_active.public_key).hexdigest() != self.status_public_key_sha256
+            ):
+                raise HsmKmsOperationJournalError("STATUS_AUTHORITY_PINSET_GENESIS_IDENTITY_MISMATCH")
+        self.status_authority_pinset_journal = status_authority_pinset_journal
+        self.status_authority_pinset_checkpoint_provider = status_authority_pinset_checkpoint_provider
+        self.schema_version = (
+            _STATUS_PINSET_SCHEMA_VERSION
+            if status_authority_pinset_journal is not None
+            else _SCHEMA_VERSION
+        )
         if isinstance(key_epoch, bool) or not isinstance(key_epoch, int) or key_epoch < 1:
             raise HsmKmsOperationJournalError("KEY_EPOCH_INVALID")
         if not isinstance(public_key, bytes) or len(public_key) != 32:
@@ -332,11 +382,58 @@ class HsmKmsSigningOperationJournal:
                     ),
                 )
                 connection.commit()
+                if self.schema_version == _STATUS_PINSET_SCHEMA_VERSION:
+                    connection.execute(
+                        "ALTER TABLE journal_config ADD COLUMN status_pinset_genesis_digest "
+                        "TEXT NOT NULL DEFAULT ''"
+                    )
+                    connection.execute(
+                        "ALTER TABLE journal_config ADD COLUMN status_pinset_update_signer_sha256 "
+                        "TEXT NOT NULL DEFAULT ''"
+                    )
+                    connection.execute(
+                        "ALTER TABLE operation_status_proofs ADD COLUMN status_key_id "
+                        "TEXT NOT NULL DEFAULT ''"
+                    )
+                    connection.execute(
+                        "ALTER TABLE operation_status_proofs ADD COLUMN status_key_version "
+                        "TEXT NOT NULL DEFAULT ''"
+                    )
+                    connection.execute(
+                        "ALTER TABLE operation_status_proofs ADD COLUMN status_key_epoch "
+                        "INTEGER NOT NULL DEFAULT 0"
+                    )
+                    connection.execute(
+                        "ALTER TABLE operation_status_proofs ADD COLUMN status_pinset_sequence "
+                        "INTEGER NOT NULL DEFAULT 0"
+                    )
+                    connection.execute(
+                        "ALTER TABLE operation_status_proofs ADD COLUMN status_pinset_digest "
+                        "TEXT NOT NULL DEFAULT ''"
+                    )
+                    connection.execute(
+                        "UPDATE journal_config SET status_pinset_genesis_digest=?,"
+                        "status_pinset_update_signer_sha256=?,schema_version=? WHERE singleton=1",
+                        (
+                            self.status_authority_pinset_journal.genesis.digest,
+                            hashlib.sha256(
+                                self.status_authority_pinset_journal.trust_anchor.update_signer_public_key
+                            ).hexdigest(),
+                            _STATUS_PINSET_SCHEMA_VERSION,
+                        ),
+                    )
+                    connection.execute(f"PRAGMA user_version={_STATUS_PINSET_SCHEMA_VERSION}")
             elif version in {1, 2} and app_id == _APPLICATION_ID:
                 raise HsmKmsOperationJournalError(
                     f"LEGACY_JOURNAL_V{version}_REQUIRES_STATUS_PROOF_RECONCILIATION"
                 )
-            elif version != _SCHEMA_VERSION or app_id != _APPLICATION_ID:
+            elif version == _SCHEMA_VERSION and self.schema_version == _STATUS_PINSET_SCHEMA_VERSION:
+                raise HsmKmsOperationJournalError(
+                    "LEGACY_JOURNAL_V3_REQUIRES_STATUS_PINSET_RECONCILIATION"
+                )
+            elif version == _STATUS_PINSET_SCHEMA_VERSION and self.schema_version != _STATUS_PINSET_SCHEMA_VERSION:
+                raise HsmKmsOperationJournalError("STATUS_PINSET_JOURNAL_REQUIRED_FOR_SCHEMA_V4")
+            elif version != self.schema_version or app_id != _APPLICATION_ID:
                 raise HsmKmsOperationJournalError("SCHEMA_OR_APPLICATION_ID_INVALID")
             self._validate_config(connection)
         except Exception:
@@ -365,9 +462,19 @@ class HsmKmsSigningOperationJournal:
             or row["status_key_version"] != self.status_key_version
             or int(row["status_key_epoch"]) != self.status_key_epoch
             or row["status_public_key_sha256"] != self.status_public_key_sha256
-            or int(row["schema_version"]) != _SCHEMA_VERSION
+            or int(row["schema_version"]) != self.schema_version
         ):
             raise HsmKmsOperationJournalError("PINNED_JOURNAL_IDENTITY_DRIFT")
+        if self.schema_version == _STATUS_PINSET_SCHEMA_VERSION:
+            if (
+                row["status_pinset_genesis_digest"]
+                != self.status_authority_pinset_journal.genesis.digest
+                or row["status_pinset_update_signer_sha256"]
+                != hashlib.sha256(
+                    self.status_authority_pinset_journal.trust_anchor.update_signer_public_key
+                ).hexdigest()
+            ):
+                raise HsmKmsOperationJournalError("STATUS_PINSET_JOURNAL_IDENTITY_DRIFT")
 
     def _event(
         self,
@@ -630,6 +737,25 @@ class HsmKmsSigningOperationJournal:
             or status.key_id != self.key_id
             or status.key_version != self.key_version
             or status.key_epoch != self.key_epoch
+            or (
+                self.schema_version == _SCHEMA_VERSION
+                and (
+                    status.status_key_id != self.status_key_id
+                    or status.status_key_version != self.status_key_version
+                    or status.status_key_epoch != self.status_key_epoch
+                )
+            )
+            or (
+                self.schema_version == _STATUS_PINSET_SCHEMA_VERSION
+                and (
+                    not _DIGEST_RE.fullmatch(status.status_pinset_digest)
+                    or status.status_pinset_sequence < 0
+                    or not status.status_key_id
+                    or not status.status_key_version
+                    or status.status_key_epoch < 1
+                    or not status.verified_at_utc
+                )
+            )
             or not _DIGEST_RE.fullmatch(status.request_nonce)
             or not _DIGEST_RE.fullmatch(status.proof_digest)
             or not isinstance(status.proof_signature, bytes)
@@ -650,6 +776,18 @@ class HsmKmsSigningOperationJournal:
             or body.get("status") != status.status
             or body.get("message_sha256") != status.message_sha256
             or body.get("authority_id") != status.status_authority_id
+            or body.get("status_key_id") != (
+                status.status_key_id if self.schema_version == _STATUS_PINSET_SCHEMA_VERSION
+                else self.status_key_id
+            )
+            or body.get("status_key_version") != (
+                status.status_key_version if self.schema_version == _STATUS_PINSET_SCHEMA_VERSION
+                else self.status_key_version
+            )
+            or body.get("status_key_epoch") != (
+                status.status_key_epoch if self.schema_version == _STATUS_PINSET_SCHEMA_VERSION
+                else self.status_key_epoch
+            )
             or body.get("provider_id") != self.provider_id
             or body.get("provider_account_id") != self.provider_account_id
             or body.get("lookup_contract_id") != self.operation_lookup_contract_id
@@ -668,8 +806,31 @@ class HsmKmsSigningOperationJournal:
             or body.get("expires_at_utc") != status.proof_expires_at_utc
         ):
             raise HsmKmsOperationJournalError("STATUS_PROOF_BODY_DIGEST_MISMATCH")
+        proof_public_key = self.status_public_key
+        if self.schema_version == _STATUS_PINSET_SCHEMA_VERSION:
+            try:
+                pinset = self.status_authority_pinset_journal.refresh(
+                    self.status_authority_pinset_checkpoint_provider()
+                )
+                lifecycle_key = pinset.authorize_key(
+                    key_id=status.status_key_id,
+                    key_version=status.status_key_version,
+                    key_epoch=status.status_key_epoch,
+                    proof_issued_at_utc=status.proof_issued_at_utc,
+                    trusted_now_utc=status.verified_at_utc,
+                )
+            except Exception as exc:
+                raise HsmKmsOperationJournalError(
+                    "STATUS_PINSET_KEY_OR_CHECKPOINT_REVALIDATION_FAILED"
+                ) from exc
+            if (
+                pinset.sequence != status.status_pinset_sequence
+                or pinset.digest != status.status_pinset_digest
+            ):
+                raise HsmKmsOperationJournalError("STATUS_PINSET_HEAD_CHANGED_BEFORE_PROOF_INSERT")
+            proof_public_key = lifecycle_key.public_key
         try:
-            Ed25519PublicKey.from_public_bytes(self.status_public_key).verify(
+            Ed25519PublicKey.from_public_bytes(proof_public_key).verify(
                 status.proof_signature,
                 provider_operation_status_proof_signing_bytes(body),
             )
@@ -701,28 +862,43 @@ class HsmKmsSigningOperationJournal:
                 or int(operation["key_epoch"]) != self.key_epoch
             ):
                 raise HsmKmsOperationJournalError("STATUS_PROOF_OPERATION_CONTEXT_MISMATCH")
-            connection.execute(
-                "INSERT INTO operation_status_proofs VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                (
-                    status.proof_id,
-                    operation_id,
-                    status.request_nonce,
-                    status.proof_digest,
-                    status.status,
-                    status.status_authority_id,
-                    status.proof_body,
-                    status.proof_signature,
-                    status.proof_issued_at_utc,
-                    status.proof_expires_at_utc,
-                    recorded,
-                ),
-            )
+            if self.schema_version == _STATUS_PINSET_SCHEMA_VERSION:
+                connection.execute(
+                    "INSERT INTO operation_status_proofs("
+                    "proof_id,operation_id,request_nonce,proof_digest,status,status_authority_id,"
+                    "proof_body,proof_signature,issued_at_utc,expires_at_utc,recorded_at_utc,"
+                    "status_key_id,status_key_version,status_key_epoch,status_pinset_sequence,status_pinset_digest"
+                    ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        status.proof_id, operation_id, status.request_nonce, status.proof_digest,
+                        status.status, status.status_authority_id, status.proof_body,
+                        status.proof_signature, status.proof_issued_at_utc,
+                        status.proof_expires_at_utc, recorded, status.status_key_id,
+                        status.status_key_version, status.status_key_epoch,
+                        status.status_pinset_sequence, status.status_pinset_digest,
+                    ),
+                )
+            else:
+                connection.execute(
+                    "INSERT INTO operation_status_proofs VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        status.proof_id, operation_id, status.request_nonce, status.proof_digest,
+                        status.status, status.status_authority_id, status.proof_body,
+                        status.proof_signature, status.proof_issued_at_utc,
+                        status.proof_expires_at_utc, recorded,
+                    ),
+                )
             self._event(
                 connection,
                 operation_id,
                 operation["state"],
                 operation["state"],
-                f"STATUS_PROOF_RECORDED:{status.status}:{status.proof_id}",
+                (
+                    f"STATUS_PROOF_RECORDED:{status.status}:{status.proof_id}:"
+                    f"PINSET={status.status_pinset_sequence}:{status.status_pinset_digest[:16]}"
+                    if self.schema_version == _STATUS_PINSET_SCHEMA_VERSION
+                    else f"STATUS_PROOF_RECORDED:{status.status}:{status.proof_id}"
+                ),
             )
             connection.execute("COMMIT")
         except Exception:
@@ -762,6 +938,11 @@ class HsmKmsSigningOperationJournal:
                 issued_at_utc=row["issued_at_utc"],
                 expires_at_utc=row["expires_at_utc"],
                 recorded_at_utc=row["recorded_at_utc"],
+                status_key_id=row["status_key_id"] if "status_key_id" in row.keys() else self.status_key_id,
+                status_key_version=row["status_key_version"] if "status_key_version" in row.keys() else self.status_key_version,
+                status_key_epoch=int(row["status_key_epoch"]) if "status_key_epoch" in row.keys() else self.status_key_epoch,
+                status_pinset_sequence=int(row["status_pinset_sequence"]) if "status_pinset_sequence" in row.keys() else 0,
+                status_pinset_digest=row["status_pinset_digest"] if "status_pinset_digest" in row.keys() else "",
             )
         finally:
             connection.close()
@@ -856,6 +1037,8 @@ class DurableHsmKmsSigningCoordinator:
         adapter: NonExportableEd25519HsmKmsSigningAdapter,
         journal: HsmKmsSigningOperationJournal,
         root_id: str,
+        status_proof_nonce_ledger: Any | None = None,
+        node_id: str | None = None,
     ) -> None:
         self.adapter = adapter
         self.journal = journal
@@ -874,11 +1057,42 @@ class DurableHsmKmsSigningCoordinator:
             or journal.status_key_id != adapter.operation_lookup_contract_pin.status_authority_pin.key_id
             or journal.status_key_version != adapter.operation_lookup_contract_pin.status_authority_pin.key_version
             or journal.status_key_epoch != adapter.operation_lookup_contract_pin.status_authority_pin.key_epoch
-            or journal.status_public_key_sha256 != hashlib.sha256(
-                adapter.operation_lookup_contract_pin.status_authority_pin.public_key
-            ).hexdigest()
+            or (
+                adapter.status_authority_pinset_journal is None
+                and (
+                    journal.status_key_id != adapter.operation_lookup_contract_pin.status_authority_pin.key_id
+                    or journal.status_key_version != adapter.operation_lookup_contract_pin.status_authority_pin.key_version
+                    or journal.status_key_epoch != adapter.operation_lookup_contract_pin.status_authority_pin.key_epoch
+                    or journal.status_public_key_sha256 != hashlib.sha256(
+                        adapter.operation_lookup_contract_pin.status_authority_pin.public_key
+                    ).hexdigest()
+                )
+            )
+            or (
+                adapter.status_authority_pinset_journal is not None
+                and (
+                    journal.status_authority_pinset_journal is not adapter.status_authority_pinset_journal
+                    or journal.schema_version != _STATUS_PINSET_SCHEMA_VERSION
+                )
+            )
+            or (
+                adapter.status_authority_pinset_journal is None
+                and journal.status_authority_pinset_journal is not None
+            )
         ):
             raise HsmKmsOperationJournalError("ADAPTER_JOURNAL_PIN_MISMATCH")
+        if status_proof_nonce_ledger is not None:
+            for method in ("reserve", "mark_dispatched", "record_verified"):
+                if not callable(getattr(status_proof_nonce_ledger, method, None)):
+                    raise HsmKmsOperationJournalError("STATUS_PROOF_NONCE_LEDGER_INVALID")
+            if node_id is None:
+                raise HsmKmsOperationJournalError("STATUS_PROOF_NONCE_LEDGER_NODE_ID_REQUIRED")
+            self.node_id = _identity(node_id, "node_id")
+        else:
+            if node_id is not None:
+                raise HsmKmsOperationJournalError("NODE_ID_WITHOUT_STATUS_PROOF_NONCE_LEDGER")
+            self.node_id = None
+        self.status_proof_nonce_ledger = status_proof_nonce_ledger
         self.provider_id = adapter.provider_id
         self.provider_account_id = adapter.provider_account_id
         self.key_id = adapter.key_id
@@ -936,6 +1150,40 @@ class DurableHsmKmsSigningCoordinator:
             cryptographic_signature_verified=metadata["cryptographic_signature_verified"] is True,
         )
 
+    def _lookup_and_record_status(
+        self, message: bytes, *, operation_id: str, trusted_now_utc: str
+    ) -> VerifiedProviderOperationStatus:
+        request_nonce = secrets.token_hex(32)
+        ledger = self.status_proof_nonce_ledger
+        if ledger is not None:
+            request_id = hashlib.sha256(
+                f"{operation_id}:{request_nonce}".encode("utf-8")
+            ).hexdigest()
+            ledger.reserve(
+                nonce=request_nonce,
+                request_id=request_id,
+                operation_id=operation_id,
+                node_id=self.node_id,
+                occurred_at_utc=trusted_now_utc,
+            )
+            ledger.mark_dispatched(
+                request_nonce, occurred_at_utc=trusted_now_utc
+            )
+        status = self.adapter.get_operation_status(
+            message,
+            operation_id=operation_id,
+            trusted_now_utc=trusted_now_utc,
+            request_nonce=request_nonce,
+        )
+        self.journal.record_status_proof(operation_id, status)
+        if ledger is not None:
+            ledger.record_verified(
+                request_nonce,
+                proof_digest=status.proof_digest,
+                occurred_at_utc=trusted_now_utc,
+            )
+        return status
+
     def sign(
         self,
         message: bytes,
@@ -950,14 +1198,9 @@ class DurableHsmKmsSigningCoordinator:
             raise HsmKmsSigningError("JOURNALED_OPERATION_FAILED_FINAL")
 
         if prepared.state in {"DISPATCHING", "UNKNOWN"}:
-            request_nonce = secrets.token_hex(32)
-            status = self.adapter.get_operation_status(
-                message,
-                operation_id=operation_id,
-                trusted_now_utc=trusted_now_utc,
-                request_nonce=request_nonce,
+            status = self._lookup_and_record_status(
+                message, operation_id=operation_id, trusted_now_utc=trusted_now_utc
             )
-            self.journal.record_status_proof(operation_id, status)
             if status.status == "SUCCEEDED":
                 assert status.signature is not None
                 self.journal.mark_signed(operation_id, status.signature)
@@ -1002,14 +1245,9 @@ class DurableHsmKmsSigningCoordinator:
         confirmed_not_found: bool,
         approval_ref: str,
     ) -> None:
-        request_nonce = secrets.token_hex(32)
-        status = self.adapter.get_operation_status(
-            message,
-            operation_id=operation_id,
-            trusted_now_utc=trusted_now_utc,
-            request_nonce=request_nonce,
+        status = self._lookup_and_record_status(
+            message, operation_id=operation_id, trusted_now_utc=trusted_now_utc
         )
-        self.journal.record_status_proof(operation_id, status)
         if status.status != "NOT_FOUND" or status.not_found_is_final is not True:
             raise HsmKmsOperationJournalError("PROVIDER_NOT_FOUND_NOT_CONFIRMED")
         self.journal.rearm_after_confirmed_not_found(
