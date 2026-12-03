@@ -31,7 +31,7 @@
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-12-03T18:00:00+08:00",
-  "updated_at": "2026-12-03T18:00:00+08:00",
+  "updated_at": "2026-12-03T20:00:00+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -50,9 +50,22 @@
     "scenario_count": 12,
     "dedicated_test_method_count": 9,
     "approval_status": "NOT_PRODUCTION_APPROVED",
-    "execution_status": "CI_PENDING",
+    "execution_status": "LOCAL_SYNTHETIC_TEST_PASS",
     "synthetic_only": true,
-    "production_validation": false
+    "production_validation": false,
+    "ci_run_id": 47061735380,
+    "ci_head_sha": "50de023cb7688258d43749326ef6684722fd56c1",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/47061735380",
+    "ci_status": "completed/success",
+    "repository_test_count": 1895,
+    "repository_test_skipped": 41,
+    "required_jobs_status": "success",
+    "fixture_validator_status": "PASS",
+    "fixture_errors": 0,
+    "fixture_warnings": 5,
+    "offline_simulated_scenarios": 30,
+    "offline_simulation_failed": 0,
+    "strict_knowledge_lint_errors": 0
   },
-  "notes": "本矩阵只验证本地SQLite journal与Synthetic Provider API；不证明真实Provider强一致状态查询、生产幂等、WORM或独立故障域。"
+  "notes": "本矩阵只验证本地SQLite journal与Synthetic Provider API；不证明真实Provider强一致状态查询、生产幂等、WORM或独立故障域。 Round145 Knowledge Quality Run 47061735380通过：1895 tests / 41 skipped，两个必需Job成功，fixture 0 errors / 5 warnings，离线30/30，strict lint 0 errors；仍为合成本地验证，非生产批准。"
 }

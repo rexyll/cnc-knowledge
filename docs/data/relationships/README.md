@@ -17,4 +17,4 @@
 
 ## Round145-TAI-40
 
-新增REL-000258登记KNOW-000085与ASSET-000149验收矩阵的HAS_ASSET关系；新增REL-000259登记KNOW-000085对KNOW-000084在线Root HSM/KMS调用链的DERIVED_FROM关系。关系仅表达专题、验收资源和实现派生边界，不表示真实Provider或生产账本已经部署。
+新增REL-000258登记KNOW-000085与ASSET-000149验收矩阵的HAS_ASSET关系；新增REL-000259登记KNOW-000085对KNOW-000084在线Root HSM/KMS调用链的DERIVED_FROM关系。关系仅表达专题、验收资源和实现派生边界，不表示真实Provider或生产账本已经部署。Round145 Knowledge Quality Run 47061735380通过；此处验收仅为LOCAL_SYNTHETIC_TEST_PASS。

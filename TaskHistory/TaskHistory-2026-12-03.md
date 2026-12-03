@@ -118,5 +118,8 @@
 - **Provider接口：** 扩展operation status lookup；SUCCEEDED复用并验签原签名，PENDING维持UNKNOWN，FAILED终态停止，NOT_FOUND必须具备Provider强一致终态保证且仍需人工审批才允许rearm；禁止因timeout/unavailable直接重签。
 - **Root调用顺序：** 改为只读预检→journal durable intent/Provider网络签名→Root写事务重新验证head并CAS提交；Provider网络调用不持有Root SQLite写事务。Root commit后若响应丢失，同request replay检查既有record并补齐journal COMMITTED。
 - **专项测试：** 新增9项集成测试；RHOJ-001～RHOJ-012矩阵映射包含unknown outcome、PENDING/non-final NOT_FOUND、rearm、provider response loss、Root commit-response-loss、receipt nonce重放、payload复用和Root/journal路径隔离。
-- **CI状态：** CI_PENDING；本轮新增代码与测试尚未由GitHub Actions验收。
+- **最终CI：** [Knowledge Quality Run 47061735380](https://github.com/rexyll/cnc-knowledge/actions/runs/47061735380)验证tested head `50de023cb7688258d43749326ef6684722fd56c1`，completed/success；Round145实现提交为`a268dc4`，随后两次修正提交为`db9f262`（Provider status dataclass/Protocol装饰器归位）和`50de023`（补齐只读pinned key_version）。两个必需Job均success。
+- **全库测试：** 1895 tests / 41 skipped；CH12 numerical resource tests success。
+- **CH17门禁：** fixture validator 0 errors / 5 warnings；离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO；strict knowledge lint 0 errors。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **边界：** 本地SQLite journal不是生产外部审计账本或独立故障域；Synthetic Provider内存状态不证明真实供应商幂等/状态查询；不声明生产HSM/KMS、WORM、加密、密钥轮换/吊销或灾备能力。

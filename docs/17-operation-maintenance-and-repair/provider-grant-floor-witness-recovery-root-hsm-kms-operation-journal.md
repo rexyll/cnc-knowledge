@@ -87,7 +87,7 @@ Coordinator不会把网络timeout、进程崩溃或Provider unavailable解释为
 
 RHOJ-001～RHOJ-012覆盖意图持久化、稳定operation ID、Provider未知/待处理/终态缺失、显式rearm、签名结果复用、Root网络调用与写事务隔离、Root提交后响应丢失、receipt nonce重放和journal/Root数据库分离。新增9项专门集成测试方法；另保留Round144 Root signer兼容回归。
 
-最终状态以该提交对应的GitHub Actions两个必需Job、全库测试、CH17 fixture validator和strict knowledge lint为准。在CI终态成功前为CI_PENDING / LOCAL_SYNTHETIC_TEST / NOT_PRODUCTION_VALIDATION。
+**最终验收：** [Knowledge Quality Run 47061735380](https://github.com/rexyll/cnc-knowledge/actions/runs/47061735380) / tested head `50de023cb7688258d43749326ef6684722fd56c1` completed/success；两个必需Job均completed/success；全库1895 tests / 41 skipped；CH12 numerical resource tests success；CH17 fixture validator 0 errors / 5 warnings；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO；strict knowledge lint 0 errors。**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 ## 9. 明确未完成事项
 

@@ -1167,5 +1167,5 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 新增持久化实现：`scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_operation_journal.py`；扩展Provider operation status查询接口；Recovery Root签名网络调用移出Root SQLite写事务。
 - 新增9项专门集成测试，覆盖provider response loss、PENDING/non-final NOT_FOUND、operator rearm、Root commit response loss、receipt replay与独立journal路径门禁。
 - **边界：** journal是本地SQLite参考实现，synthetic provider status仅为内存Fake；不证明真实Provider持久幂等、强一致NOT_FOUND、生产独立故障域、WORM/加密或防篡改审计。
-- **验收：** CI_PENDING；以Round145提交对应的GitHub Actions为准。
-- **状态：** CI_PENDING / LOCAL_SYNTHETIC_TEST / NOT_PRODUCTION_VALIDATION。
+- **验收：** [Knowledge Quality Run 47061735380](https://github.com/rexyll/cnc-knowledge/actions/runs/47061735380) completed/success；tested head `50de023cb7688258d43749326ef6684722fd56c1`；全库1895 tests / 41 skipped；两个必需Job success；CH12 success；fixture validator 0 errors / 5 warnings；CH17离线30/30；strict lint 0 errors。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

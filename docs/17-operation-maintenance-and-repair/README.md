@@ -1390,4 +1390,6 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 
 新增 [Recovery Root HSM/KMS签名操作持久化与未知结果协调](./provider-grant-floor-witness-recovery-root-hsm-kms-operation-journal.md) 与 [RHOJ-001～RHOJ-012矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-operation-journal-v1.csv)。Round145新增本地独立签名操作journal和Provider operation status查询；Root采用只读预检、Provider签名、Root CAS提交的分段流程，避免网络签名占用Root SQLite写事务。Provider响应丢失后按稳定operation ID查询并复用签名；PENDING/非终态NOT_FOUND保持UNKNOWN，人工审批前不重签。
 
-**边界：** 本地SQLite journal不等于跨故障域账本；Synthetic Provider不证明真实供应商幂等或强一致operation lookup。真实Provider、独立journal服务、生产加密/防篡改审计、rotation/revoke和生产故障域仍未验证。**验收状态：** CI_PENDING / LOCAL_SYNTHETIC_TEST / NOT_PRODUCTION_VALIDATION。
+**最终验收：** [Knowledge Quality Run 47061735380](https://github.com/rexyll/cnc-knowledge/actions/runs/47061735380) completed/success；全库1895 tests / 41 skipped，两个必需Job success；CH12成功，fixture validator 0 errors / 5 warnings，CH17离线30/30、failed=0、external_connections=NO、writes=NO，strict lint 0 errors。**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+**边界：** 本地SQLite journal不等于跨故障域账本；Synthetic Provider不证明真实供应商幂等或强一致operation lookup。真实Provider、独立journal服务、生产加密/防篡改审计、rotation/revoke和生产故障域仍未验证。
