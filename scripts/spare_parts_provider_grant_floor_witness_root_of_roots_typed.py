@@ -263,9 +263,6 @@ def _normalise_typed_record(value: Any) -> dict[str, Any]:
             checkpoint.get("witness_id") != record["witness_id"]
             or checkpoint.get("namespace_id") != record["namespace_id"]
             or checkpoint.get("namespace_generation") != record["namespace_generation"]
-            or checkpoint.get("service_id") != record["service_id"]
-            or checkpoint.get("service_epoch") != record["service_epoch"]
-            or checkpoint.get("cluster_id") != record["cluster_id"]
         ):
             raise RootOfRootsTypedIntegrityError("ROOT_CONTINUITY_RECORD_SCOPE_MISMATCH")
     if calculated != record["checkpoint_digest"]:
