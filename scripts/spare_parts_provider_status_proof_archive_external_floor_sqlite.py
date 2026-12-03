@@ -572,6 +572,7 @@ class SQLiteStatusProofArchiveExternalFloorAuthority:
                         source_receipt_digest=mutation_receipt["source_receipt_digest"],
                         source_record_digest=mutation_receipt["source_record_digest"],
                         request_id=str(row["request_id"]),
+                        request=request,
                         request_digest=str(row["request_digest"]),
                         mutation_receipt=mutation_receipt,
                         external_sequence=floor.external_sequence,
