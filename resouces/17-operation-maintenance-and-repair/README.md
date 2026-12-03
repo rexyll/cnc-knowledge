@@ -1102,3 +1102,10 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 最终验收：[Knowledge Quality Run 47020711249](https://github.com/rexyll/cnc-knowledge/actions/runs/47020711249)，head 3e6302a701d17643f863ddc038bb076b1b1a5962；全库1784 tests / 41 skipped；22项Round140专项测试+1项Round137并发Issuer回归均通过；CH12 success；strict lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO；business_test_status=NOT_RUN。
 - 状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - 边界：仅本地合成双SQLite文件；不证明生产独立管理/存储/网络/备份故障域或Recovery Root自身防回滚。
+
+
+## Round141-TAI-36 — Recovery Root生产部署与灾难恢复设计文档
+
+- 完整文档：\`provider-grant-floor-witness-recovery-root-production-deployment-and-dr.md\`，与\`docs/17-operation-maintenance-and-repair/\`专题文档同步。
+- 内容包括三安全域、离线OTR、密钥分权、WORM备份manifest、恢复高水位门禁、split-brain fencing、故障处置、RPO/RTO与生产放行证据。
+- 状态：IN_PROGRESS / DESIGN_ONLY / NOT_PRODUCTION_VALIDATION；这是设计材料，不是生产部署证明。
