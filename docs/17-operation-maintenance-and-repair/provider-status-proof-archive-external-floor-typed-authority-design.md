@@ -1,6 +1,6 @@
 # Provider Status Proof Archive — Archive External Floor typed Authority设计
 
-> 状态：D3D-B3-A LOCAL SYNTHETIC TEST PASS（Run 47134917897）；D3D-B3-B IMPLEMENTED / CI PENDING；B3-C～B3-E NOT IMPLEMENTED  
+> 状态：D3D-B3-A LOCAL SYNTHETIC TEST PASS（Run 47134917897）；D3D-B3-B LOCAL SYNTHETIC TEST PASS（Run 47141363819）；B3-C DESIGN GATE / IMPLEMENTATION NOT STARTED；B3-D/E NOT IMPLEMENTED  
 > 目标：为D3D-B2 Root-of-Roots typed record v2增加archive专用外部单调floor；不得复用RootOfRootsExternalFloor四字段模型。
 
 ## 1. 背景与类型隔离
@@ -81,7 +81,7 @@ Root-of-Roots typed service领先于Archive External Floor时，Authority/Coordi
 
 - scripts/spare_parts_provider_status_proof_archive_external_floor.py：六字段floor、Authority trust pin、membership digest、request/receipt canonicalization、独立Ed25519签名域及Root typed receipt adapter。
 - tests/test_spare_parts_provider_status_proof_archive_external_floor.py：9项schema、floor类型隔离、membership epoch、nonce replay和签名篡改测试；矩阵ASSET-000158 / BFA-001～BFA-009。
-- 当前仅协议/schema/receipt verifier切片。SQLite事务CAS、append-only journal、只读恢复接口、catch-up和rollback测试未实现；不能声称外部floor已持久化或生产可用。
+- 当前仅协议/schema/receipt verifier切片。SQLite事务CAS、append-only journal已由B3-B实现并通过本地合成CI；只读恢复接口、catch-up和rollback测试由B3-C/D继续实现；不能声称生产anti-rollback已部署。
 
 ## 10. B3-B SQLite持久化参考服务
 

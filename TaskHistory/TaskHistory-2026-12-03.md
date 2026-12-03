@@ -286,3 +286,12 @@
 - **恢复验证：** 重启重新验证配置pin、canonical request、Root typed source receipt、Floor Authority签名receipt、source receipt/record digest、record hash chain、journal hash chain和head projection。
 - **测试/资源：** tests/test_spare_parts_provider_status_proof_archive_external_floor_sqlite.py，14项专项测试；ASSET-000159 / BFB-001～BFB-014。
 - **状态：** B3-B实现已提交，CI待验收；本地SQLite reference，rollback_resistant=false、cross_node_supported=false。B3-C只读恢复/catch-up/minimum floor未实现。
+
+
+### Round148-TAI-43 Phase D3D-B3-C — Archive External Floor recovery/read API/catch-up（设计门禁）
+
+- **前置完成：** B3-A/B在Run 47141363819通过Knowledge Quality CI；全仓2028 tests passed / 41 skipped，CH12 143 tests success。标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **设计：** 独立read-receipt v1签名域，不改变B3-A mutation receipt v1；GetFloor/GetRequest/GetRecord；unknown-outcome使用原request_id+原request_digest+新nonce查询，只有NOT_FOUND才重放完全相同request。
+- **追赶：** Root typed GET_HEAD后按external_sequence+1逐条GET_RECORD验签，逐条检查Archive manifest/object/checkpoint/Root record双链并执行单步Floor CAS；禁止直接复制head、跳代或越过缺失记录。
+- **minimum floor：** 仅接受调用方提供的域外独立minimum；本地低于minimum报ROLLBACK，同序号不同digest报FORK_OR_ROLLBACK；本地领先时读取历史对应record比较；未提供则显式minimum_floor_checked=false。
+- **矩阵：** BFC-001～BFC-018；DESIGN GATE / IMPLEMENTATION NOT STARTED。生产rollback resistance与cross-node支持仍false。

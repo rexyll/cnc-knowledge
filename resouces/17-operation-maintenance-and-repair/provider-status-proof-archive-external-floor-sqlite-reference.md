@@ -3,7 +3,7 @@
 **实现：** `scripts/spare_parts_provider_status_proof_archive_external_floor_sqlite.py`  
 **测试：** `tests/test_spare_parts_provider_status_proof_archive_external_floor_sqlite.py`  
 **矩阵：** `resouces/17-operation-maintenance-and-repair/provider-status-proof-archive-external-floor-sqlite-v1.csv`  
-**状态：** 本地实现切片；CI待验收；NOT PRODUCTION VALIDATION。
+**状态：** LOCAL_SYNTHETIC_TEST_PASS（Run 47141363819）；NOT PRODUCTION VALIDATION。
 
 ## 1. 数据库与事务边界
 
