@@ -1772,7 +1772,7 @@ class WitnessRecoveryRootTests(unittest.TestCase):
                 trusted_now_utc="2026-12-03T05:01:00Z",
             )
         proof = journal.status_proofs_for_operation(operation_id)[0]
-        self.assertEqual(journal.schema_version, 4)
+        self.assertEqual(journal.schema_version, 5)
         self.assertEqual(proof.status_key_id, new.key_id)
         self.assertEqual(proof.status_key_version, new.key_version)
         self.assertEqual(proof.status_key_epoch, new.key_epoch)
@@ -1901,6 +1901,22 @@ class WitnessRecoveryRootTests(unittest.TestCase):
         )
         proof = journal.status_proofs_for_operation(operation_id)[0]
         self.assertEqual(events[-1]["proof_digest"], proof.proof_digest)
+
+    def test_schema_v4_journal_requires_explicit_archive_time_reconciliation(self):
+        path = self.directory / "round148-v4-to-v5-archive-reconciliation.sqlite3"
+        signer, _provider, _pin, journal = _root_hsm_adapter(
+            path, status_lifecycle=True
+        )
+        self.assertEqual(journal.schema_version, 5)
+        with sqlite3.connect(path) as db:
+            db.execute("UPDATE journal_config SET schema_version=4")
+            db.execute("PRAGMA user_version=4")
+            db.commit()
+        with self.assertRaisesRegex(
+            HsmKmsOperationJournalError,
+            "LEGACY_JOURNAL_V4_REQUIRES_STATUS_PROOF_ARCHIVE_RECONCILIATION",
+        ):
+            _root_hsm_adapter(path, status_lifecycle=True)
 
     def test_pinset_update_signer_must_be_independent_from_attestation_authority(self):
         signer, provider, pin, _journal = _root_hsm_adapter(
