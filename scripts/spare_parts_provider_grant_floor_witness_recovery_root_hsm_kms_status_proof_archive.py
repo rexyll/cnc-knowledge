@@ -825,8 +825,8 @@ class StatusProofArchiveVerifier:
                 "previous_object_sha256", "provider_id", "provider_account_id",
                 "authority_id", "lookup_contract_id", "archive_signer_id",
                 "archive_signer_public_key_sha256", "pinset_history",
-                "pinset_head_sequence", "pinset_head_digest", "retention_policy",
-                "created_at_utc", "record_count", "records",
+                "pinset_head_sequence", "pinset_head_digest", "pinset_checkpoint",
+                "retention_policy", "created_at_utc", "record_count", "records",
             }
             if set(body) != required_fields or body.get("format") != _ARCHIVE_FORMAT:
                 raise StatusProofArchiveIntegrityError("ARCHIVE_MANIFEST_FIELDS_OR_FORMAT_INVALID")
@@ -841,6 +841,29 @@ class StatusProofArchiveVerifier:
                 raise StatusProofArchiveIntegrityError("ARCHIVE_MANIFEST_SCOPE_OR_SIGNER_MISMATCH")
             _validate_retention_policy(body["retention_policy"])
             pinsets = _verify_pinset_history(body["pinset_history"], self.trust_anchor)
+            checkpoint_body = body["pinset_checkpoint"]
+            if (
+                not isinstance(checkpoint_body, dict)
+                or set(checkpoint_body) != {"sequence", "digest"}
+                or checkpoint_body["sequence"] != body["pinset_head_sequence"]
+                or checkpoint_body["digest"] != body["pinset_head_digest"]
+                or checkpoint_body["sequence"] != body["pinset_history"]["head_sequence"]
+                or checkpoint_body["digest"] != body["pinset_history"]["head_digest"]
+            ):
+                raise StatusProofArchiveIntegrityError("ARCHIVE_PINSET_CHECKPOINT_BODY_MISMATCH")
+            if body["generation"] == head.generation and (
+                checkpoint_body["sequence"] != expected_pinset_checkpoint.sequence
+                or checkpoint_body["digest"] != expected_pinset_checkpoint.digest
+            ):
+                raise StatusProofArchiveIntegrityError("ARCHIVE_EXTERNAL_PINSET_CHECKPOINT_MISMATCH")
+            if body["generation"] != head.generation and (
+                checkpoint_body["sequence"] > expected_pinset_checkpoint.sequence
+                or (
+                    checkpoint_body["sequence"] == expected_pinset_checkpoint.sequence
+                    and checkpoint_body["digest"] != expected_pinset_checkpoint.digest
+                )
+            ):
+                raise StatusProofArchiveIntegrityError("ARCHIVE_PINSET_CHECKPOINT_ROLLBACK_OR_FORK")
             if any(
                 key.public_key == self.archive_signer_public_key
                 for pinset in pinsets.values()
