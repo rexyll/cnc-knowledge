@@ -133,3 +133,10 @@ OTR是Recovery Root自身的更高层信任来源，不应在线自动重建。�
 新增本地参考契约，调用方只持有域外key reference与public key pin；每次签名前读取Provider metadata并核验provider/account/key/version/algorithm/fingerprint/epoch/protection class，再验证独立attestation。签名时由Provider对原始bytes执行操作，适配器本地公钥重新验签。Provider不可用时不允许软件key fallback；签名结果unknown时不自动重试。
 
 当前仅验证接口和合成Ed25519路径。真实供应商attestation需要provider-specific verifier；Synthetic fake不是HSM/KMS硬件证明。现有SQLite Recovery Root和Round141 backup Manifest仍直接注入Ed25519PrivateKey，尚未接入本接口；Root/Manifest调用链改造、真实provider SDK、non-exportable配置证明、key rotation/revoke与operation journal仍是后续工作。本补充不改变本文DESIGN_ONLY / NOT_PRODUCTION_VALIDATION状态。
+
+
+## Phase C2本地合成验收记录（2026-12-03）
+
+[Knowledge Quality Run 47049476930](https://github.com/rexyll/cnc-knowledge/actions/runs/47049476930) completed/success：全库1882 tests / 41 skipped，37项HSM/KMS signer专项测试方法全部通过；CH12 numerical resource tests success；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO；fixture validator 0 errors / 5 warnings；strict knowledge lint 0 errors。
+
+本验收**不改变本文生产设计状态**：合成Provider/attestation issuer使用测试软件密钥；没有真实HSM/KMS、云SDK、供应商key attestation、不可导出配置证明或独立管理/存储故障域。SQLite Recovery Root和backup Manifest signer仍直接注入Ed25519PrivateKey；生产调用链集成与实际key rotation/revoke仍未完成。

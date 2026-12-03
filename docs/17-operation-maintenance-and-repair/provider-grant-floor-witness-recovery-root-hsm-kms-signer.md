@@ -3,7 +3,7 @@
 **知识编号：** KNOW-000083  
 **章节：** CH17 操作、维护与维修  
 **轮次：** Round143-TAI-38 / Phase C2  
-**状态：** IN_PROGRESS / LOCAL_SYNTHETIC_TEST_PENDING / NOT_PRODUCTION_VALIDATION
+**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION
 
 ## 1. 目标和非目标
 
@@ -59,7 +59,7 @@ Provider不可用时直接报错，不转用软件私钥。若签名调用结果
 
 验收矩阵ASSET-000147含HKMS-001～HKMS-037，37个场景逐项映射37个专项测试方法，覆盖有效签名、精确message/operation ID、provider/account/key/version/algorithm/epoch/protection class、公钥pin、attestation签名/authority/用途/不可导出声明、有效期、canonical JSON、响应字段篡改、错误签名、输入限额、Provider unavailable、unknown outcome no-retry以及key与attestation authority分离。
 
-测试中的`SyntheticHsmKmsProvider`使用进程内软件Ed25519私钥，attestation authority也由测试密钥模拟；它们只验证接口契约、验签路径与失败关闭逻辑。**测试签发的private_key_exportable=false是合成断言，不是硬件证明。** CI通过只能标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+测试中的`SyntheticHsmKmsProvider`使用进程内软件Ed25519私钥，attestation authority也由测试密钥模拟；它们只验证接口契约、验签路径与失败关闭逻辑。**测试签发的private_key_exportable=false是合成断言，不是硬件证明。** 最终Knowledge Quality Run 47049476930 / head 331fef56ee3aa0adafb736edc390ab136576f37d completed/success；两个必需Job全部成功；全库1882 tests / 41 skipped；37项专项测试方法全部通过；CH12成功；fixture validator 0 errors / 5 warnings；strict knowledge lint 0 errors；CH17离线30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。首次CI没有失败项。
 
 ## 7. 本轮未实现/后续集成
 

@@ -201,6 +201,6 @@
 - ASSET-000146 — Recovery Root备份OTR多方审批验收矩阵v1（CH17；OTRA-001～OTRA-027共27项逐项映射测试全部通过Knowledge Quality Run 47035664045 / head 77eb79e72368aaccbd31b01ded28163f25410714；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
 - REL-000254 — KNOW-000082复用KNOW-000071的TrustRootPinSet验证KNOW-000081已核验备份的OTR阈值审批（CH17 / Round142-TAI-37 Phase C1；本地合成阈值签名测试通过，不代表生产独立身份/审批域）。
 
-- KNOW-000083 — Recovery Root HSM/KMS不可导出Ed25519签名Provider接口（CH17，Round143-TAI-38 Phase C2；provider-neutral metadata/sign protocol、out-of-band SigningKeyPin与独立AttestationAuthorityPin、签名attestation验证、公钥本地验签、key epoch pin及unknown-outcome no-retry；37项专项测试待CI；不代表真实HSM/KMS或现有Root signer已集成）。
-- ASSET-000147 — Recovery Root HSM/KMS签名Provider接口验收矩阵v1（CH17；HKMS-001～HKMS-037，当前NOT_RUN / LOCAL_SYNTHETIC_TEST_PENDING）。
+- KNOW-000083 — Recovery Root HSM/KMS不可导出Ed25519签名Provider接口（CH17，Round143-TAI-38 Phase C2；provider-neutral metadata/sign protocol、out-of-band SigningKeyPin与独立AttestationAuthorityPin、签名attestation验证、公钥本地验签、key epoch pin及unknown-outcome no-retry；37项专项测试方法通过Knowledge Quality Run 47049476930 / head 331fef56ee3aa0adafb736edc390ab136576f37d，全库1882 tests / 41 skipped；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；不代表真实HSM/KMS或现有Root signer已集成）。
+- ASSET-000147 — Recovery Root HSM/KMS签名Provider接口验收矩阵v1（CH17；HKMS-001～HKMS-037共37项逐项映射专项测试全部通过Knowledge Quality Run 47049476930 / head 331fef56ee3aa0adafb736edc390ab136576f37d；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
 - REL-000255 — KNOW-000083定义供KNOW-000079/KNOW-000080 Recovery Root及签名服务后续接入的不可导出key Provider契约；当前未修改其私钥注入实现（CH17 / Round143-TAI-38 Phase C2）。

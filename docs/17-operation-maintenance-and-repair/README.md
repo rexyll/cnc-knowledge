@@ -1375,6 +1375,6 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 
 ## Round143-TAI-38 Phase C2 — Recovery Root HSM/KMS不可导出签名Provider接口
 
-新增 [Recovery Root HSM/KMS不可导出Ed25519签名Provider接口](./provider-grant-floor-witness-recovery-root-hsm-kms-signer.md) 与 [HKMS-001～HKMS-037矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-signer-v1.csv)。模块提供provider-neutral key metadata/sign接口、域外SigningKeyPin与独立attestation authority pin、attestation verifier、Provider响应本地公钥验签、key epoch和无软件fallback/unknown-outcome边界。
+新增 [Recovery Root HSM/KMS不可导出Ed25519签名Provider接口](./provider-grant-floor-witness-recovery-root-hsm-kms-signer.md) 与 [HKMS-001～HKMS-037矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-signer-v1.csv)。实现含provider-neutral key metadata/sign接口、域外SigningKeyPin与独立attestation authority pin、attestation verifier、Provider响应本地公钥验签、key epoch和无软件fallback/unknown-outcome边界。
 
-**当前状态：** IN_PROGRESS / LOCAL_SYNTHETIC_TEST_PENDING / NOT_PRODUCTION_VALIDATION。合成Fake只验证接口和失败关闭逻辑，不证明真实HSM/KMS不可导出；现有SQLite Recovery Root和备份Manifest签名调用链尚未接入本适配器。
+**最终验收：** [Knowledge Quality Run 47049476930](https://github.com/rexyll/cnc-knowledge/actions/runs/47049476930) completed/success；全库1882 tests / 41 skipped，37项HSM/KMS signer专项测试方法全部通过，两个必需Job成功，CH12成功，fixture validator 0 errors / 5 warnings，strict lint 0 errors，CH17离线30/30。HKMS-001～037全部完成自动化测试映射。**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。合成Fake不证明真实HSM/KMS不可导出；现有SQLite Recovery Root与备份Manifest签名调用链尚未接入本适配器。
