@@ -1,0 +1,68 @@
+{
+  "entity_id": "ASSET-000155",
+  "entity_type": "asset_file",
+  "canonical_name": "Provider Status Proof Archive外部Head Authority验收矩阵v1",
+  "english_name": "Provider Status Proof Archive External Head Authority Conformance Matrix v1",
+  "aliases": [
+    "WHA-001～WHA-018",
+    "ASSET-000155",
+    "D3D-A"
+  ],
+  "description": "18项D3D-A验收场景覆盖空head/genesis、generation+1 CAS、request ID精确幂等与冲突、unknown-outcome恢复、nonce和域外minimum floor、签名audit/trust status、重启、trust pin、篡改检测、head/audit一致性、并发单赢家、Verifier门禁、scope隔离与manifest predecessor分叉阻断。映射16项专项测试方法。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "审计信任链与防回滚",
+    "归档与灾备测试矩阵"
+  ],
+  "tags": [
+    "CH17",
+    "Round148-TAI-43",
+    "D3C",
+    "Proof Archive",
+    "PinSet Restore",
+    "Journal v5",
+    "Retention"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-03T21:00:00+08:00",
+  "updated_at": "2026-12-03T21:00:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "file_path": "resouces/17-operation-maintenance-and-repair/provider-status-proof-archive-external-head-authority-v1.csv",
+    "file_name": "provider-status-proof-archive-external-head-authority-v1.csv",
+    "media_type": "data",
+    "mime_type": "text/csv",
+    "license_status": "project_original",
+    "chapter_owner": "CH17",
+    "related_knowledge_id": "KNOW-000091",
+    "generated_on": "2026-12-03",
+    "version": "1.0",
+    "authoring_method": "Project-authored D3D-A conformance matrix mapped to local synthetic unittest cases",
+    "scenario_count": 18,
+    "dedicated_test_method_count": 16,
+    "approval_status": "NOT_PRODUCTION_APPROVED",
+    "execution_status": "PENDING_CI",
+    "synthetic_only": true,
+    "production_validation": false,
+    "ci_run_id": 47110137434,
+    "ci_head_sha": "56691779567d3b62d043ca1948d9457dfe586ed8",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/47110137434",
+    "ci_status": "completed/failure",
+    "repository_test_count": 1972,
+    "ch12_numerical_resource_tests": "success",
+    "strict_knowledge_lint_errors": 3,
+    "sqlite_local_reference": true,
+    "rollback_resistant": false,
+    "cross_node_supported": false
+  },
+  "notes": "18项场景由16项新增专项测试方法覆盖；CI Run 47110137434的CH12和全库单元测试成功，strict lint因KNOW-000091及ASSET-000155未登记到docs/data/entities结构化实体库而失败。修复后需重新执行完整Knowledge Quality门禁。"
+}
