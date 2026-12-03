@@ -10,7 +10,7 @@
     "StatusAuthorityPinSet",
     "SQLiteStatusProofNonceLedger"
   ],
-  "description": "增加Status Authority key lifecycle PinSet签名更新链、单向epoch/state演进、双截止时间轮换重叠窗口、SUSPENDED/REVOKED fail-closed、外部高水位checkpoint核验，以及事务化SQLite nonce reservation与追加事件状态机。新增17项测试方法映射16项SAL场景。仅为本地参考实现；未接入Round147 Adapter/operation journal，也不是多主机共享强一致nonce服务或生产防回滚服务。",
+  "description": "定义Status Authority key lifecycle PinSet签名更新链、单向epoch/state演进、双截止时间轮换重叠窗口、SUSPENDED/REVOKED fail-closed、外部高水位checkpoint核验，以及事务化SQLite nonce reservation与追加事件状态机。D3A新增17项测试方法映射16项SAL场景；后续D3B由KNOW-000089将该基础组件接入Round147 Adapter、Journal schema v4和Durable Coordinator。仍不等于多主机共享强一致Nonce服务或生产防回滚服务。",
   "primary_chapter": "CH17",
   "related_chapters": [
     "CH17"
@@ -36,7 +36,7 @@
   "lifecycle_status": "active",
   "verification_status": "in_review",
   "created_at": "2026-12-03T17:12:44+08:00",
-  "updated_at": "2026-12-03T17:12:44+08:00",
+  "updated_at": "2026-12-03T17:42:00+08:00",
   "verified_at": null,
   "valid_from": null,
   "valid_to": null,
@@ -66,8 +66,8 @@
     "nonce_ledger_append_only_events": true,
     "sqlite_transactional_reservation": true,
     "shared_multi_host_nonce_backend_connected": false,
-    "round147_adapter_integrated": false,
-    "round147_operation_journal_schema": "v3_unchanged",
+    "round147_adapter_integrated": true,
+    "round147_operation_journal_schema": "v4_optional_pinset_lifecycle_mode",
     "ci_run_id": 47072911879,
     "ci_head_sha": "dd92841b5eff188d90b5898e990984fe9bf336bb",
     "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/47072911879",
@@ -84,7 +84,10 @@
     "offline_external_connections": false,
     "offline_writes": false,
     "strict_knowledge_lint_errors": 0,
-    "production_validation": false
+    "production_validation": false,
+    "integration_extension_knowledge_id": "KNOW-000089",
+    "integration_extension_ci_run_id": 47077236247,
+    "integration_extension_ci_status": "completed/success"
   },
-  "notes": "D3A仅实现独立参考组件和本地合成测试。SQLite ledger只保证同一事务数据库域中的原子唯一性，不是多主机共享强一致服务；外部checkpoint需独立高水位服务，本地PinSetJournal明确rollback_resistant=false。Round147 Adapter仍固定单一Status Authority pin，operation journal schema v3未集成轮换PinSet。无真实HSM/KMS、Provider状态服务、生产PKI、WORM或跨故障域灾备验证。"
+  "notes": "D3A基础组件已由后续Round148 Phase D3B（KNOW-000089）接入Adapter、Operation Journal schema v4和Durable Coordinator。此条目仍描述独立PinSet与SQLite nonce基础实现；集成与端到端验证细节见KNOW-000089。SQLite ledger只保证同一事务数据库域中的原子唯一性，不是多主机共享强一致服务；本地PinSetJournal明确rollback_resistant=false。无真实HSM/KMS、Provider状态服务、生产PKI、WORM或跨故障域灾备验证。"
 }
