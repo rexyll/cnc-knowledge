@@ -172,3 +172,16 @@
 - **CI：** [Knowledge Quality Run 47077236247](https://github.com/rexyll/cnc-knowledge/actions/runs/47077236247)测试head `9cca69c90f0e4f8ac19223dbf08f82a8efb73a62` completed/success；两个必需Job均success；全库1934 tests / 41 skipped；CH12 success；CH17 fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **明确遗留：** 尚未连接生产外部checkpoint服务、跨主机共享强一致nonce ledger、真实Status Authority PKI/HSM/KMS、WORM或独立灾备故障域；proof retention/归档/压缩与恢复演练仍待D3C。SQLite ledger不可视为生产多节点全局防重放服务。
+
+
+## Round148-TAI-43 Phase D3C — Provider Status Proof归档与PinSet历史恢复
+
+- **基线：** D3B在main完成并通过Run 47077236247；本阶段继续只在`main`执行，不创建新分支。
+- **归档链：** PinSet history导出完整genesis、update signature、predecessor/digest和head；依赖out-of-band Trust Anchor及精确外部checkpoint做独立验签和空库恢复。Operation Journal schema v5只读proof inventory增加verified_at_utc，禁止为旧v4 proof补造历史验证时间。
+- **签名Archive：** StatusProofArchiveWriter把schema v5 proof和PinSet history封装为独立Ed25519签名、JCS canonical、content-addressed manifest追加链；Verifier只读验证proof、PinSet历史、external checkpoint、prefix continuity和跨代nonce/proof唯一性。源proof rows不删除，Writer不提交external archive head。
+- **Filesystem Store：** 新增`FileSystemImmutableStatusProofArchiveStore`，支持SHA-256对象寻址、O_EXCL create-only、0700目录/0600对象、fsync/read-back与摘要检测；新Store实例重开后成功复验完整signed manifest chain。InMemory Store继续作为测试替身。它只是本地持久参考实现，不是WORM/Object Lock、防回滚或跨节点对象存储。
+- **矩阵/登记：** ASSET-000154 / PHR-001～005、PPA-001～012、JRN-001～003、FS-001～002共22项场景，22项专项测试方法；KNOW-000090、REL-000268/269。同步docs和resouces专题、章节/资源README、ASSET-INDEX、ENTITY-REGISTRY、relationships README及TaskPlan。
+- **CI：** [Knowledge Quality Run 47084936051](https://github.com/rexyll/cnc-knowledge/actions/runs/47084936051)测试head `34e4cc21f8c48193874c230fb9f8e2b7fadd15fd` completed/success；两个必需Job success；全库1956 tests / 41 skipped；CH12 success；fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **明确遗留：** 外部archive head仍未接Root-of-Roots/Quorum/External Floor；未部署WORM/对象锁或独立故障域远程对象存储；无retention scheduler/legal hold/GC/compaction、Operation Journal恢复执行器和跨故障域灾备。保留原始proof journal，不做自动删除。
+- **完成时间（项目时区）：** 2026-12-03T18:29:15.467+08:00。

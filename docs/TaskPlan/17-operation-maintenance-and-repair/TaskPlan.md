@@ -2969,3 +2969,16 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **文档/登记：** 新增KNOW-000089、ASSET-000153、REL-000266/000267；新增专题文档、resouces副本及CSV矩阵，更新章节README、资源README、ASSET-INDEX、ENTITY-REGISTRY、关系README和TaskHistory。
 - **生产限制：** 当前checkpoint provider和nonce ledger均通过接口接入，但具体测试使用同进程PinSet checkpoint callback和SQLite ledger。未连接生产Root-of-Roots/Quorum/External Floor、跨主机共享强一致nonce服务、真实Provider PKI/HSM/KMS、WORM、跨故障域归档或灾备。SQLite参考实现不能作为多主机全局防重放服务。
 - **最终验收：** [Knowledge Quality Run 47077236247](https://github.com/rexyll/cnc-knowledge/actions/runs/47077236247) / tested head `9cca69c90f0e4f8ac19223dbf08f82a8efb73a62` completed/success；两个必需Job success；全库1934 tests / 41 skipped；CH12 numerical resource tests success；CH17 fixture 0 errors / 5 warnings；离线模拟30/30、failed=0、external_connections=NO、writes=NO；strict knowledge lint 0 errors。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+### Round148-TAI-43 Phase D3C — Provider Status Proof归档与PinSet历史恢复（2026-12-03）
+
+- **目标：** 在D3B生命周期PinSet/nonce coordinator集成基础上，完成PinSet历史导出/恢复、schema v5签名status proof archive、归档链只读验证和本地持久归档对象的进程重启验证。
+- **PinSet历史：** 导出genesis与每条签名update、predecessor/digest和Trust Anchor身份；独立验证时不得信任导出包自带公钥。restore_history仅在目标路径不存在、导出包签名链有效且外部checkpoint精确匹配时重建新空PinSet Journal。
+- **Operation Journal v5：** 保存proof key身份、PinSet sequence/digest、proof issued/expires/recorded时间和trusted verified_at_utc；all_status_proofs为只读inventory。v4缺少历史可信验证时间，不自动补造，必须显式reconciliation。
+- **Signed Proof Archive：** Writer对schema v5 journal snapshot逐条复验canonical proof body、status proof signature、历史PinSet授权、nonce唯一性和checkpoint；创建JCS canonical、domain-separated、独立Ed25519签名content-addressed manifest chain；Verifier只读核验完整链、历史前缀、签名、PinSet checkpoint和跨代proof/nonce唯一。
+- **Filesystem Store：** 新增`FileSystemImmutableStatusProofArchiveStore`，提供本地SHA-256 content-addressed create-only object，0700目录/0600文件、O_EXCL、fsync/read-back，拒绝最终目录/对象symlink；新实例重开后验证对象摘要并复验完整签名manifest链。InMemory Store保留为测试替身。
+- **测试/矩阵：** 新增2项filesystem专项测试方法，FS-001/FS-002；D3C总计22项场景、22项专项测试方法，ASSET-000154。
+- **文档/登记：** KNOW-000090、ASSET-000154、REL-000268/000269；docs/resouces正文、CSV、章节README、资源README、ASSET-INDEX、ENTITY-REGISTRY、关系README和当日TaskHistory同步。
+- **最终验收：** [Knowledge Quality Run 47084936051](https://github.com/rexyll/cnc-knowledge/actions/runs/47084936051) / tested head `34e4cc21f8c48193874c230fb9f8e2b7fadd15fd` completed/success；两个必需Job success；全库1956 tests / 41 skipped；CH12 numerical resource tests success；fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict knowledge lint 0 errors。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **生产限制：** Filesystem Store仅提供本地进程重启持久性和SHA-256篡改检测，不是WORM/Object Lock、rollback-resistant或跨节点服务；高权限文件系统管理员仍能替换/删除/回滚目录、卷和快照。未实现独立archive-head CAS/Quorum服务、生产远程对象存储、retention scheduler/legal hold/GC/compaction、Proof Archive回写Operation Journal、跨故障域归档或生产灾备。源proof journal不删除。
