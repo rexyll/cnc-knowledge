@@ -122,8 +122,9 @@ def _fsync_directory(path: Path) -> None:
         os.close(descriptor)
 
 
-def _sqlite_uri_read_only(path: Path) -> str:
-    return path.resolve().as_uri() + "?mode=ro"
+def _sqlite_uri_read_only(path: Path, *, immutable: bool = False) -> str:
+    uri = path.resolve().as_uri() + "?mode=ro"
+    return uri + "&immutable=1" if immutable else uri
 
 
 def _inspect_root_database(path: Path) -> tuple[
@@ -134,7 +135,7 @@ def _inspect_root_database(path: Path) -> tuple[
         raise RecoveryRootBackupError("SNAPSHOT_FILE_INVALID")
     try:
         connection = sqlite3.connect(
-            _sqlite_uri_read_only(path), uri=True, timeout=5.0
+            _sqlite_uri_read_only(path, immutable=True), uri=True, timeout=5.0
         )
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA query_only=ON")
@@ -315,10 +316,25 @@ def _copy_sqlite_snapshot(source: Path, destination: Path) -> None:
         destination_connection = sqlite3.connect(str(destination), timeout=15.0)
         source_connection.backup(destination_connection, pages=256, sleep=0.01)
         destination_connection.commit()
+        checkpoint = destination_connection.execute(
+            "PRAGMA wal_checkpoint(TRUNCATE)"
+        ).fetchone()
+        if checkpoint is not None and int(checkpoint[0]) != 0:
+            raise RecoveryRootBackupError("SNAPSHOT_WAL_CHECKPOINT_FAILED")
+        journal_mode = destination_connection.execute(
+            "PRAGMA journal_mode=DELETE"
+        ).fetchone()
+        if journal_mode is None or str(journal_mode[0]).lower() != "delete":
+            raise RecoveryRootBackupError("SNAPSHOT_DELETE_JOURNAL_REQUIRED")
+        destination_connection.commit()
         destination_connection.close()
         destination_connection = None
         source_connection.close()
         source_connection = None
+        for suffix in ("-wal", "-shm"):
+            sidecar = Path(str(destination) + suffix)
+            if sidecar.exists():
+                sidecar.unlink()
         with destination.open("r+b") as stream:
             os.fsync(stream.fileno())
         os.chmod(destination, 0o600)
