@@ -325,6 +325,20 @@ class RecoveryRootBackupTests(unittest.TestCase):
             )
         self.assertFalse(destination.exists())
 
+    def test_otr_signer_must_be_independent_from_online_root_signer(self):
+        with self.assertRaisesRegex(RecoveryRootBackupError, "OTR_SIGNER_MUST_BE_INDEPENDENT"):
+            create_recovery_root_backup(
+                self.root_database,
+                self.directory / "shared-key",
+                root_id=ROOT_ID,
+                root_signing_key_id=ROOT_KEY_ID,
+                root_public_key_sha256=self.root.public_key_sha256,
+                otr_key_id="misconfigured-same-key",
+                otr_signing_key=self.root_key,
+                backup_id="shared-key",
+            )
+        self.assertFalse((self.directory / "shared-key").exists())
+
     def test_backup_requires_explicit_otr_signing_key(self):
         with self.assertRaisesRegex(RecoveryRootBackupError, "OTR_ED25519_SIGNER_REQUIRED"):
             create_recovery_root_backup(
