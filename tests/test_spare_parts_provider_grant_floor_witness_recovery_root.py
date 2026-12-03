@@ -1902,6 +1902,33 @@ class WitnessRecoveryRootTests(unittest.TestCase):
         proof = journal.status_proofs_for_operation(operation_id)[0]
         self.assertEqual(events[-1]["proof_digest"], proof.proof_digest)
 
+    def test_status_proof_inventory_exports_trusted_verification_time_for_archive(self):
+        signer, provider, _pin, journal = _root_hsm_adapter(
+            self.directory / "round148-proof-archive-inventory.sqlite3",
+            status_lifecycle=True,
+        )
+        message = b"round148 verified status proof archive inventory"
+        operation_id = "recovery-root-record-" + hashlib.sha256(message).hexdigest()
+        provider.operation_status_override = {
+            "status": "NOT_FOUND",
+            "not_found_is_final": True,
+        }
+        journal.prepare(operation_id, "record", message)
+        self.assertTrue(journal.claim_dispatch(operation_id))
+        journal.mark_unknown(operation_id, "synthetic restart")
+        with self.assertRaises(HsmKmsProviderOutcomeUnknown):
+            signer.sign(
+                message,
+                operation_id=operation_id,
+                trusted_now_utc="2026-12-03T05:01:00Z",
+            )
+        proofs = journal.all_status_proofs()
+        self.assertEqual(len(proofs), 1)
+        self.assertEqual(proofs[0].status, "NOT_FOUND")
+        self.assertEqual(proofs[0].verified_at_utc, "2026-12-03T05:01:00Z")
+        self.assertEqual(proofs[0].status_pinset_sequence, 0)
+        self.assertEqual(proofs[0].status_pinset_digest, signer.adapter.status_authority_pinset_journal.current.digest)
+
     def test_schema_v4_journal_requires_explicit_archive_time_reconciliation(self):
         path = self.directory / "round148-v4-to-v5-archive-reconciliation.sqlite3"
         signer, _provider, _pin, journal = _root_hsm_adapter(
