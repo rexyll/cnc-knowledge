@@ -55,6 +55,15 @@ from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_oper
     HsmKmsOperationJournalError,
     HsmKmsSigningOperationJournal,
 )
+from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_status_lifecycle import (
+    SQLiteStatusProofNonceLedger,
+    StatusAuthorityKeyLifecyclePin,
+    StatusAuthorityPinSet,
+    StatusAuthorityPinSetCheckpoint,
+    StatusAuthorityPinSetJournal,
+    StatusAuthorityPinSetTrustAnchor,
+    build_pinset_update_envelope,
+)
 
 WITNESS_ID = "round140-witness"
 WITNESS_KEY_ID = "round140-witness-key"
@@ -292,7 +301,13 @@ class _SyntheticRootHsmProvider:
         )
 
 
-def _root_hsm_adapter(journal_path, lookup_contract_pin=None):
+def _root_hsm_adapter(
+    journal_path,
+    lookup_contract_pin=None,
+    *,
+    status_lifecycle=False,
+    nonce_ledger_path=None,
+):
     signing_private = _key("round144 synthetic online root HSM key")
     authority_private = _key("round144 synthetic attestation authority")
     raw_public = signing_private.public_key().public_bytes(
@@ -370,6 +385,56 @@ def _root_hsm_adapter(journal_path, lookup_contract_pin=None):
         status_authority_pin=status_authority_pin,
     )
     status_authority_pin = contract_pin.status_authority_pin
+    status_authority_pinset_journal = None
+    status_authority_pinset_checkpoint_provider = None
+    synthetic_pinset_update_key = None
+    if status_lifecycle:
+        synthetic_pinset_update_key = _key("round148 synthetic pinset update signer")
+        update_public = synthetic_pinset_update_key.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        )
+        trust_anchor = StatusAuthorityPinSetTrustAnchor(
+            provider_id=pin.provider_id,
+            provider_account_id=pin.provider_account_id,
+            authority_id=status_authority_pin.authority_id,
+            update_signer_id="round148-synthetic-pinset-update-authority",
+            update_signer_public_key=update_public,
+        )
+        genesis_status_key = StatusAuthorityKeyLifecyclePin(
+            provider_id=pin.provider_id,
+            provider_account_id=pin.provider_account_id,
+            authority_id=status_authority_pin.authority_id,
+            key_id=status_authority_pin.key_id,
+            key_version=status_authority_pin.key_version,
+            key_epoch=status_authority_pin.key_epoch,
+            algorithm=status_authority_pin.algorithm,
+            public_key=status_authority_pin.public_key,
+            max_validity_seconds=status_authority_pin.max_validity_seconds,
+            state="ACTIVE",
+            valid_from_utc="2026-01-01T00:00:00Z",
+        )
+        genesis_pinset = StatusAuthorityPinSet(
+            provider_id=pin.provider_id,
+            provider_account_id=pin.provider_account_id,
+            authority_id=status_authority_pin.authority_id,
+            sequence=0,
+            previous_digest="0" * 64,
+            active_key_id=genesis_status_key.key_id,
+            keys=(genesis_status_key,),
+        )
+        pinset_database = Path(journal_path).with_name(
+            Path(journal_path).stem + "-status-pinset.sqlite3"
+        )
+        status_authority_pinset_journal = StatusAuthorityPinSetJournal(
+            pinset_database,
+            trust_anchor=trust_anchor,
+            genesis_pinset=genesis_pinset,
+            checkpoint=StatusAuthorityPinSetCheckpoint(0, genesis_pinset.digest),
+        )
+        status_authority_pinset_journal.synthetic_update_private_key = synthetic_pinset_update_key
+        status_authority_pinset_checkpoint_provider = (
+            lambda: status_authority_pinset_journal.checkpoint
+        )
     provider = _SyntheticRootHsmProvider(
         signing_private, metadata, status_private, status_authority_pin
     )
@@ -384,6 +449,8 @@ def _root_hsm_adapter(journal_path, lookup_contract_pin=None):
             max_validity_seconds=86_400
         ),
         operation_lookup_contract_pin=contract_pin,
+        status_authority_pinset_journal=status_authority_pinset_journal,
+        status_authority_pinset_checkpoint_provider=status_authority_pinset_checkpoint_provider,
     )
     journal = HsmKmsSigningOperationJournal(
         journal_path,
@@ -400,12 +467,22 @@ def _root_hsm_adapter(journal_path, lookup_contract_pin=None):
         status_key_version=status_authority_pin.key_version,
         status_key_epoch=status_authority_pin.key_epoch,
         status_public_key=status_authority_pin.public_key,
+        status_authority_pinset_journal=status_authority_pinset_journal,
+        status_authority_pinset_checkpoint_provider=status_authority_pinset_checkpoint_provider,
+    )
+    nonce_ledger = (
+        SQLiteStatusProofNonceLedger(nonce_ledger_path)
+        if nonce_ledger_path is not None else None
     )
     signer = DurableHsmKmsSigningCoordinator(
         adapter=adapter,
         journal=journal,
         root_id=ROOT_ID,
+        status_proof_nonce_ledger=nonce_ledger,
+        node_id="round148-synthetic-node" if nonce_ledger is not None else None,
     )
+    signer.synthetic_status_pinset_update_key = synthetic_pinset_update_key
+    signer.synthetic_status_nonce_ledger = nonce_ledger
     return signer, provider, pin, journal
 
 
