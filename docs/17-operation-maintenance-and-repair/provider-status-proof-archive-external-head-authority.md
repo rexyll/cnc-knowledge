@@ -1,6 +1,6 @@
 # Provider Status Proof Archive External Head Authority — Phase D3D Design
 
-**Status:** PLANNED / DESIGN BASELINE ONLY  
+**Status:** IMPLEMENTATION SLICE COMMITTED / PENDING CI / NOT_PRODUCTION_VALIDATION  
 **Program:** Round148-TAI-43, Phase D3D  
 **Predecessor:** Phase D3C, main @ `ed5a3d1d72d253d7aba1379c46eba5f536261741`  
 **Branch policy:** `main` only; do not create a branch.
@@ -98,3 +98,21 @@ Before implementation is marked DONE:
 - TaskPlan and TaskHistory record commit and CI evidence;
 - status remains `LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION` unless independent production evidence exists.
 
+
+
+## 9. D3D implementation slice A — local scoped Head Witness reference
+
+本轮已在 main 实现D3D第一段，不把这一段描述为完整生产Head Authority：
+
+- 新增 scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_status_proof_archive_head.py，包含transport-neutral StatusProofArchiveHeadWitness protocol、StatusProofArchiveHeadWitnessTrustPin、StatusProofArchiveHeadFloor、签名receipt verifier、SQLite reference adapter和publication coordinator。
+- Witness trust pin固定 service_id/service_epoch/cluster_id/key_id/trust_revision 以及 provider_id/provider_account_id/authority_id/lookup_contract_id/archive_id；请求与receipt均绑定完整scope。
+- SQLite使用 BEGIN IMMEDIATE 对generation/head三元组执行CAS；初始generation必须为1，后续严格递增1；request ID与canonical request digest绑定。精确重放返回原提交结果，不增加重复audit event；payload复用冲突。
+- GetHead、GetRequest、GetAudit、GetTrustStatus均返回Ed25519 nonce-bound signed receipt。客户端对receipt进行带外key pin、service epoch、scope、nonce、request digest及签名验证；GetAudit额外校验事件链与head的一致性；GetTrustStatus明确报告本地参考能力。
+- StatusProofArchiveHeadWitnessCoordinator先运行D3C StatusProofArchiveVerifier.verify_chain，再验证候选manifest的直接前驱与当前Witness head精确相同，最后执行CAS；unknown outcome使用原request ID/digest和新的recovery nonce调用GetRequest。验证器scope必须与Witness scope一致。
+- D3C StatusProofArchiveVerificationReport新增只读 previous_head，由最新manifest的predecessor字段提取，并在完整manifest链验签成功后提供给Coordinator作分叉阻断依据。
+- 新增 tests/test_spare_parts_provider_status_proof_archive_head.py，16项专项测试方法覆盖WHA-001～WHA-018共18项场景，包括空head/genesis、CAS、幂等/冲突、未知结果恢复、nonce与域外minimum floor、GetAudit/GetTrustStatus、重启、trust pin、audit篡改、head/audit不一致、并发单赢家、Verifier失败、前驱分叉和scope mismatch。
+- 资源矩阵：resouces/17-operation-maintenance-and-repair/provider-status-proof-archive-external-head-authority-v1.csv；ASSET-000155。
+
+**本段的明确限制：** SQLiteStatusProofArchiveHeadWitness是单机持久化参考适配器，rollback_resistant=false、cross_node_supported=false。minimum_head由调用方提供，本模块不创建或推进域外floor。D3D设计要求的Root-of-Roots/Quorum/External Floor typed adapter、真正跨主机LINEARIZABLE服务、独立签名/管理员/备份故障域、mTLS/RBAC、WORM/Object Lock、client publication journal及完整灾备仍未完成。不能把SQLite audit链或签名receipt解释为生产防回滚证明。
+
+**当前验收状态：** IMPLEMENTED / PENDING_CI / NOT_PRODUCTION_VALIDATION。只有当前提交对应的Knowledge Quality CI成功后，才能标记为本地合成测试通过。

@@ -239,3 +239,8 @@
 - ASSET-000154 — Recovery Root HSM/KMS Provider Status Proof归档与PinSet历史恢复验收矩阵v1（CH17；PHR-001～005、PPA-001～012、JRN-001～003、FS-001～002共22项场景映射22项专项测试方法；Knowledge Quality Run 47084936051 / tested head 34e4cc21f8c48193874c230fb9f8e2b7fadd15fd completed/success；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
 - REL-000268 — KNOW-000090使用ASSET-000154登记Provider Status Proof归档与PinSet恢复矩阵（CH17 / Round148-TAI-43 Phase D3C）。
 - REL-000269 — KNOW-000090基于KNOW-000089扩展PinSet历史恢复、schema v5签名proof归档和本地持久Filesystem Store重开复验（CH17 / Round148-TAI-43 Phase D3C）。
+
+- KNOW-000091 — Recovery Root HSM/KMS Provider Status Proof Archive Head Authority协议与本地SQLite参考实现（CH17，Round148-TAI-43 Phase D3D-A；新增StatusProofArchiveHeadWitness transport-neutral API、固定服务及Provider/account/authority/lookup contract/archive_id scope、Ed25519 nonce-bound receipt、generation+1 CAS、durable request ID幂等、GetRequest unknown-outcome恢复、签名GetAudit/GetTrustStatus、audit/head一致性检测及Verifier-first发布Coordinator；D3C VerificationReport增加previous_head用于直接前驱比较；WHA-001～WHA-018共18项场景映射16项专项测试方法；PENDING_CI / NOT_PRODUCTION_VALIDATION；SQLite仅单机reference，不是生产LINEARIZABLE服务/quorum/WORM/anti-rollback）。
+- ASSET-000155 — Provider Status Proof Archive外部Head Authority验收矩阵v1（CH17；WHA-001～WHA-018共18项场景映射16项专项测试方法；PENDING_CI / NOT_PRODUCTION_VALIDATION）。
+- REL-000270 — KNOW-000091使用ASSET-000155登记Archive Head Authority验收矩阵（CH17 / Round148-TAI-43 Phase D3D-A）。
+- REL-000271 — KNOW-000091基于KNOW-000090扩展Provider Status Proof manifest归档的scoped external-head发布协议与本地单机参考Witness（CH17 / Round148-TAI-43 Phase D3D-A）。

@@ -1,0 +1,20 @@
+{
+  "relation_id": "REL-000271",
+  "subject_id": "KNOW-000091",
+  "predicate": "DERIVED_FROM",
+  "object_id": "KNOW-000090",
+  "qualifiers": {
+    "article_path": "docs/17-operation-maintenance-and-repair/provider-status-proof-archive-external-head-authority.md",
+    "article_version": "1.0",
+    "reference_role": "extends_d3c_signed_content_addressed_status_proof_archive_with_a_scoped_monotonic_head_witness_protocol_and_verified_publication_coordinator",
+    "relationship_scope": "Round148 Phase D3D-A adds transport-neutral archive head witness API, signed nonce-bound receipts, archive scope including archive_id, generation CAS, durable request idempotency, audit/trust-status reads, out-of-band minimum-floor checking, verifier-first publication and immediate predecessor fork protection. SQLite is a local single-host reference only; no Root-of-Roots typed adapter, remote linearizable quorum, WORM or production anti-rollback."
+  },
+  "source_ids": [],
+  "verification_status": "in_review",
+  "confidence": "medium",
+  "valid_from": null,
+  "valid_to": null,
+  "created_at": "2026-12-03T20:19:00+08:00",
+  "updated_at": "2026-12-03T20:19:00+08:00",
+  "notes": "表示D3D-A在D3C归档链基础上的head发布与见证协议第一段；不表示生产外部head authority部署或Operation Journal灾备恢复完成。"
+}

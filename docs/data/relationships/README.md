@@ -44,3 +44,8 @@
 ## Round148-TAI-43 Phase D3C
 
 新增REL-000268登记KNOW-000090与ASSET-000154的HAS_ASSET矩阵关系；新增REL-000269登记KNOW-000090对KNOW-000089的DERIVED_FROM扩展关系，qualifiers固定article_path、article_version、reference_role和relationship_scope。两条关系涵盖PinSet history导出/恢复、schema v5 proof inventory、签名manifest链以及本地Filesystem content-addressed Store持久重开验证；不表示生产WORM、外部archive head或Proof Archive回写Operation Journal已部署。
+
+
+## Round148-TAI-43 Phase D3D-A
+
+新增REL-000270登记KNOW-000091与ASSET-000155的HAS_ASSET矩阵关系；新增REL-000271登记KNOW-000091对KNOW-000090的DERIVED_FROM扩展关系，qualifiers固定article_path、article_version、reference_role和relationship_scope。关系表达Head Witness API、完整archive scope pin、签名receipt、本地SQLite CAS/audit参考实现、Verifier-first发布和manifest predecessor分叉阻断；不表示Root-of-Roots/Quorum/External Floor typed adapter、远端LINEARIZABLE服务、WORM或生产anti-rollback已部署。

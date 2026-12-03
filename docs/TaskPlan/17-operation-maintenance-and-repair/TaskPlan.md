@@ -2992,4 +2992,17 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - 实施测试覆盖并发CAS、fork/rollback、request幂等、响应丢失/重启恢复、external floor回退、namespace隔离、receipt验签、对象写入与head提交之间的崩溃窗口。
 - 本地fake/SQLite只可标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；不声称生产quorum/WORM/跨主机linearizability。不得删除源proof rows或自动GC。
 - 设计文档：`provider-status-proof-archive-external-head-authority.md`；资源副本：`resouces/17-operation-maintenance-and-repair/provider-status-proof-archive-external-head-authority.md`。
-- 当前状态：PLANNED / DESIGN BASELINE ONLY。
+- 当前状态：D3D设计基线已形成；第一段SQLite Head Witness参考实现已提交，PENDING_CI / NOT_PRODUCTION_VALIDATION。Root-of-Roots/Quorum/External Floor typed adapter仍待后续实施。
+
+
+### Round148-TAI-43 Phase D3D-A — Scoped Archive Head Witness本地参考实现
+
+- **实现：** 新增 scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_status_proof_archive_head.py，定义transport-neutral protocol、固定service/scope trust pin、Ed25519 nonce-bound receipt、SQLite reference adapter和Verifier-first publication Coordinator。
+- **Scope：** 固定Provider/account/Status Authority/lookup contract/archive_id；请求及签名receipt均绑定scope与service epoch/key/trust revision。
+- **持久状态：** BEGIN IMMEDIATE head CAS，generation严格+1；request ID绑定canonical request digest；append-only audit hash chain；重启后重验配置、audit和head一致性。
+- **接口：** GetHead、PublishHeadCAS、GetRequest、GetAudit、GetTrustStatus；lost response按原request ID/digest和新recovery nonce查回。
+- **防分叉：** 扩展D3C VerificationReport.previous_head；Coordinator先验证完整archive chain，再要求候选manifest直接前驱精确匹配当前head；验证器scope必须等于Witness pin。
+- **测试/资源：** tests/test_spare_parts_provider_status_proof_archive_head.py，16项专项测试方法；ASSET-000155 / WHA-001～WHA-018共18项场景。
+- **登记：** KNOW-000091、REL-000270/000271；同步docs/resouces专题、矩阵、README、ASSET-INDEX与TaskHistory。
+- **边界：** 当前SQLite仅单机reference，rollback_resistant=false、cross_node_supported=false；minimum_head由调用方域外提供；尚无Root-of-Roots/Quorum/External Floor typed adapter、remote LINEARIZABLE/mTLS/RBAC/WORM或独立灾备。
+- **状态：** IMPLEMENTED / PENDING_CI / NOT_PRODUCTION_VALIDATION。

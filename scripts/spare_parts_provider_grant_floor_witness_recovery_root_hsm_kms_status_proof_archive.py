@@ -174,6 +174,7 @@ class StatusProofArchiveVerificationReport:
     proof_ids: tuple[str, ...]
     proof_digests: tuple[str, ...]
     read_only: bool = True
+    previous_head: StatusProofArchiveHead | None = None
 
 
 @runtime_checkable
@@ -1069,6 +1070,7 @@ class StatusProofArchiveVerifier:
         seen_nonces: set[str] = set()
         all_records: list[dict[str, Any]] = []
         manifest_count = 0
+        predecessor_head: StatusProofArchiveHead | None = None
         newer_pinsets: dict[int, StatusAuthorityPinSet] | None = None
         while True:
             if object_sha in seen_objects:
@@ -1184,6 +1186,21 @@ class StatusProofArchiveVerifier:
                 seen_proof_ids.add(checked["proof_id"])
                 seen_nonces.add(checked["request_nonce"])
                 all_records.append(dict(record))
+            if manifest_count == 0 and expected_generation > 1:
+                previous_digest = body["previous_manifest_digest"]
+                previous_object = body["previous_object_sha256"]
+                if (
+                    not isinstance(previous_digest, str)
+                    or not _HEX_RE.fullmatch(previous_digest)
+                    or not isinstance(previous_object, str)
+                    or not _HEX_RE.fullmatch(previous_object)
+                ):
+                    raise StatusProofArchiveIntegrityError("ARCHIVE_PREDECESSOR_POINTER_INVALID")
+                predecessor_head = StatusProofArchiveHead(
+                    generation=expected_generation - 1,
+                    manifest_digest=previous_digest,
+                    object_sha256=previous_object,
+                )
             manifest_count += 1
             previous_digest = body["previous_manifest_digest"]
             previous_object = body["previous_object_sha256"]
@@ -1211,5 +1228,6 @@ class StatusProofArchiveVerifier:
             head=head,
             proof_ids=tuple(item["proof_id"] for item in all_records),
             proof_digests=tuple(item["proof_digest"] for item in all_records),
+            previous_head=predecessor_head,
         )
         return report, tuple(all_records)

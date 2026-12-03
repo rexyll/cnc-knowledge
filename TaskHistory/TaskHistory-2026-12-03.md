@@ -193,3 +193,15 @@
 - **D3C状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。FileSystem archive store仅提供本地持久对象与摘要核验，不能防止管理员从卷/快照/备份层回滚；external archive head尚未受独立单调服务保护。
 - **D3D设计：** 新增外部archive head authority设计基线，定义archive scope、generation/predecessor、manifest/object digest、PinSet checkpoint、signer/retention binding、linearizable CAS、durable request idempotency、unknown-outcome recovery及Root-of-Roots/Quorum/External Floor typed adapter边界。
 - **明确状态：** 仅完成设计基线登记，尚无D3D实现、专项测试、矩阵或生产服务。下一实施增量必须先实现transport-neutral protocol与test fake，再进行Root-of-Roots typed integration；本地模型不得标记为production anti-rollback。
+
+
+## Round148-TAI-43 Phase D3D-A — Provider Status Proof Archive Head Witness本地参考实现（CI待验收）
+
+- **基线：** main @ d98c893dedebc65e3b4603d7d4275be608414209；继续仅在main操作，不创建新分支。
+- **实现：** 新增 scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_status_proof_archive_head.py，定义transport-neutral StatusProofArchiveHeadWitness、固定service/provider/account/authority/lookup contract/archive_id scope、Ed25519 nonce-bound receipt verifier、SQLite reference adapter与publication coordinator。
+- **接口与状态：** GetHead、PublishHeadCAS、GetRequest、GetAudit、GetTrustStatus；SQLite BEGIN IMMEDIATE generation+1 CAS、durable request ID精确幂等、append-only audit hash chain、重启配置pin/audit/head校验；lost response按原request ID/digest和新recovery nonce读取原结果。
+- **发布安全：** Coordinator先运行D3C完整archive chain verifier；D3C VerificationReport增加previous_head，Coordinator要求候选manifest直接前驱与Witness当前head相同；Verifier预期scope必须与Witness trust pin完全一致，阻断跨Provider/Account/Authority/lookup contract误发布。
+- **测试/矩阵：** 新增16项专项测试方法；ASSET-000155 / WHA-001～WHA-018共18项场景；含scope mismatch、manifest fork、head/audit独立改写、并发CAS、unknown-outcome恢复和Verifier门禁。
+- **同步：** docs/resouces专题、CSV矩阵、CH17 docs/resource README、ASSET-INDEX、ENTITY-REGISTRY、REL-000270/271、章节TaskPlan与根TaskPlan。
+- **边界：** SQLite是单机持久参考，rollback_resistant=false、cross_node_supported=false；minimum_head由域外调用方提供；Root-of-Roots/Quorum/External Floor typed adapter、真正远端LINEARIZABLE服务、mTLS/RBAC、WORM和独立灾备未实现。
+- **当前状态：** IMPLEMENTED / PENDING_CI / NOT_PRODUCTION_VALIDATION；以本提交对应Knowledge Quality Run验收为准。

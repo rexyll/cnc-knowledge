@@ -1444,3 +1444,12 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 **验收：** [Knowledge Quality Run 47084936051](https://github.com/rexyll/cnc-knowledge/actions/runs/47084936051) / tested head `34e4cc21f8c48193874c230fb9f8e2b7fadd15fd` completed/success；全库1956 tests / 41 skipped，两个必需Job成功，CH12成功，CH17 fixture 0 errors / 5 warnings，离线30/30、failed=0、external_connections=NO、writes=NO，strict lint 0 errors。状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 **边界：** FileSystem Store只验证本地进程重启后的持久读取与摘要篡改检测；不具备WORM/Object Lock、rollback resistance或跨节点共享能力。高权限文件系统管理员仍能从卷、目录、快照或备份层面替换/删除/回滚对象。外部archive head尚未接入Root-of-Roots/Quorum/External Floor；没有retention scheduler/GC/compaction或Proof Archive到Operation Journal回写恢复器；源proof rows保持不删除。
+
+
+## Round148-TAI-43 Phase D3D-A — Provider Status Proof Archive Head Witness
+
+新增 [Provider Status Proof Archive外部Head Authority协议与参考实现](./provider-status-proof-archive-external-head-authority.md) 及 [WHA-001～WHA-018矩阵](../../resouces/17-operation-maintenance-and-repair/provider-status-proof-archive-external-head-authority-v1.csv)。D3D-A实现transport-neutral Head Witness、scope固定（含archive_id）、签名receipt、SQLite单机持久参考、generation CAS、request ID精确幂等、GetRequest unknown-outcome recovery、GetAudit/GetTrustStatus和Verifier-first发布Coordinator。D3C verifier report增加previous_head，发布前要求候选manifest直接前驱与当前Witness head精确相同；Verifier的Provider/account/authority/lookup contract scope必须与Witness pin一致。
+
+**实现与测试：** 16项专项测试方法覆盖18项WHA场景，ASSET-000155 / KNOW-000091。当前状态：IMPLEMENTED / PENDING_CI / NOT_PRODUCTION_VALIDATION。
+
+**生产边界：** SQLite仅为单机参考适配器（rollback_resistant=false、cross_node_supported=false）；域外minimum_head由调用方提供。Root-of-Roots/Quorum/External Floor typed adapter、远端LINEARIZABLE服务、mTLS/RBAC、WORM和独立故障域尚未实现。
