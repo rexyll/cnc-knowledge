@@ -1,0 +1,20 @@
+{
+  "relation_id": "REL-000255",
+  "subject_id": "KNOW-000083",
+  "predicate": "HAS_ASSET",
+  "object_id": "ASSET-000147",
+  "qualifiers": {
+    "asset_role": "round143_recovery_root_hsm_kms_signer_provider_contract_conformance_matrix",
+    "article_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-signer.md",
+    "version": "1.0",
+    "scope": "HKMS-001～HKMS-037; local synthetic provider protocol coverage only"
+  },
+  "source_ids": [],
+  "verification_status": "verified",
+  "confidence": "high",
+  "valid_from": null,
+  "valid_to": null,
+  "created_at": "2026-12-03T14:21:00+08:00",
+  "updated_at": "2026-12-03T14:21:00+08:00",
+  "notes": "本关系登记Round143专题与37项Provider契约验收矩阵；不表示真实HSM/KMS已部署或硬件不可导出已证明。"
+}

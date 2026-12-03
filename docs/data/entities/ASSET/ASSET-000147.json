@@ -1,0 +1,61 @@
+{
+  "entity_id": "ASSET-000147",
+  "entity_type": "asset_file",
+  "canonical_name": "Recovery Root HSM/KMS签名Provider接口验收矩阵v1",
+  "english_name": "Recovery Root HSM/KMS signing provider interface conformance matrix v1",
+  "aliases": [
+    "HKMS-001～HKMS-037",
+    "ASSET-000147"
+  ],
+  "description": "37项Round143 HSM/KMS signer场景，覆盖provider/account/key/version/algorithm/public key/key epoch/protection class pin、attestation authority签名与有效期、non-exportable和SIGN-only证明、Provider response本地验签、operation ID/trusted UTC、unavailable/unknown outcome及no software fallback。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "测试矩阵"
+  ],
+  "tags": [
+    "CH17",
+    "Round143-TAI-38",
+    "HKMS",
+    "HSM",
+    "KMS",
+    "Test Matrix"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-03T14:21:00+08:00",
+  "updated_at": "2026-12-03T14:21:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "file_path": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-signer-v1.csv",
+    "file_name": "provider-grant-floor-witness-recovery-root-hsm-kms-signer-v1.csv",
+    "media_type": "data",
+    "mime_type": "text/csv",
+    "license_status": "project_original",
+    "chapter_owner": "CH17",
+    "related_knowledge_id": "KNOW-000083",
+    "generated_on": "2026-12-03",
+    "version": "1.0",
+    "authoring_method": "Project-authored provider protocol conformance matrix mapped to automated local synthetic tests",
+    "scenario_count": 37,
+    "dedicated_test_method_count": 37,
+    "approval_status": "NOT_PRODUCTION_APPROVED",
+    "execution_status": "LOCAL_SYNTHETIC_TEST_PASS",
+    "synthetic_only": true,
+    "production_validation": false,
+    "ci_run_id": 47049476930,
+    "ci_head_sha": "331fef56ee3aa0adafb736edc390ab136576f37d",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/47049476930",
+    "ci_status": "completed/success"
+  },
+  "notes": "矩阵测试只验证Synthetic provider与软件attestation authority；不证明真实HSM/KMS设备、硬件密钥不可导出、生产attestation或独立故障域。"
+}

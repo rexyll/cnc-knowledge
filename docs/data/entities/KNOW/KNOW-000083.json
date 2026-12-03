@@ -1,0 +1,62 @@
+{
+  "entity_id": "KNOW-000083",
+  "entity_type": "knowledge_article",
+  "canonical_name": "Recovery Root HSM/KMS不可导出Ed25519签名Provider接口",
+  "english_name": "Recovery Root non-exportable Ed25519 HSM/KMS signing provider contract",
+  "aliases": [
+    "Round143-TAI-38",
+    "NonExportableEd25519HsmKmsSigningAdapter",
+    "HKMS-001～HKMS-037"
+  ],
+  "description": "定义不接收私钥bytes的provider-neutral Ed25519签名接口、域外SigningKeyPin和独立AttestationAuthorityPin；每次签名重新验证Provider key metadata、key version/epoch、公钥指纹、non-exportable/SIGN-only证明和attestation有效期，并对Provider签名结果执行固定公钥验签。Synthetic provider仅验证协议参考实现，不证明真实硬件不可导出。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "备件系统验收与测试数据治理",
+    "审计信任链与防回滚",
+    "HSM KMS Provider Signing"
+  ],
+  "tags": [
+    "CH17",
+    "Round143-TAI-38",
+    "HSM",
+    "KMS",
+    "Ed25519",
+    "Non-exportable",
+    "Attestation",
+    "Signing Provider"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-03T14:21:00+08:00",
+  "updated_at": "2026-12-03T14:21:00+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "document_path": "docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-signer.md",
+    "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-signer-v1.csv",
+    "implementation": "scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_signer.py",
+    "test_file": "tests/test_spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_signer.py",
+    "matrix_scenario_count": 37,
+    "dedicated_test_method_count": 37,
+    "planning_status": "DONE",
+    "implementation_status": "LOCAL_SYNTHETIC_TEST_PASS",
+    "provider_neutral_signer_contract": true,
+    "real_hsm_kms_connected": false,
+    "hardware_non_exportability_proven": false,
+    "production_validation": false,
+    "ci_run_id": 47049476930,
+    "ci_head_sha": "331fef56ee3aa0adafb736edc390ab136576f37d",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/47049476930",
+    "ci_status": "completed/success",
+    "repository_test_count": 1882,
+    "repository_test_skipped": 41
+  },
+  "notes": "Synthetic provider/attestation issuer使用测试软件密钥，仅验证接口和签名校验路径，不证明硬件不可导出。provider operation unknown outcome不自动重试；真实SDK、operation journal、rotation/revoke和生产故障域未部署。"
+}
