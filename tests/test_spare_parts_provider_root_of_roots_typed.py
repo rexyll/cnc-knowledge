@@ -22,6 +22,11 @@ from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_stat
     archive_head_checkpoint_digest,
     build_archive_head_quorum_certificate,
 )
+from scripts.spare_parts_provider_status_proof_archive_external_floor import (
+    StatusProofArchiveExternalFloor,
+    StatusProofArchiveExternalFloorIntegrityError,
+    verify_archive_floor_root_typed_catch_up,
+)
 from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_typed import (
     InMemoryRootOfRootsTypedService,
     RootOfRootsTypedConflict,
@@ -333,6 +338,80 @@ class TypedRootOfRootsTests(unittest.TestCase):
         )
         self.assertEqual(record["outcome"], "RECORD")
         self.assertEqual(record["record"]["record_digest"], receipt["record"]["record_digest"])
+
+
+    def _three_record_archive_chain_for_catch_up(self):
+        checkpoints = []
+        records = []
+        previous = None
+        for generation, digit in ((1, "1"), (2, "2"), (3, "3")):
+            checkpoint = self._archive_checkpoint(generation, previous, digit)
+            certificate = self._archive_certificate(checkpoint, f"catch-up-{generation}")
+            operation = "INITIALIZE" if generation == 1 else "ADVANCE_CAS"
+            expected = (0, ZERO, 0, ZERO) if generation == 1 else (
+                records[-1]["external_sequence"], records[-1]["record_digest"],
+                records[-1]["checkpoint_position"], records[-1]["checkpoint_digest"],
+            )
+            request = self._request(
+                certificate, operation=operation, request_id=f"catch-up-request-{generation}",
+                nonce=str(generation) * 64, expected=expected,
+            )
+            receipt = self.service.initialize_typed(request) if generation == 1 else self.service.advance_typed_cas(request)
+            records.append(receipt["record"])
+            checkpoints.append(checkpoint)
+            previous = checkpoint
+        first = records[0]
+        starting = StatusProofArchiveExternalFloor(
+            external_sequence=1, archive_generation=1,
+            manifest_digest=checkpoints[0].manifest_digest,
+            object_sha256=checkpoints[0].object_sha256,
+            archive_checkpoint_digest=first["checkpoint_digest"],
+            root_record_digest=first["record_digest"],
+        )
+        head = self.service.get_typed_head(
+            self.witness, self.namespace, self.namespace_generation,
+            ARCHIVE_KIND, "archive-1", "a" * 64,
+        )
+        receipts = [
+            self.service.get_typed_record(
+                self.witness, self.namespace, self.namespace_generation,
+                ARCHIVE_KIND, "archive-1", sequence, nonce,
+            )
+            for sequence, nonce in ((2, "b" * 64), (3, "c" * 64))
+        ]
+        return starting, head, receipts
+
+    def test_archive_floor_catch_up_verifies_every_intermediate_typed_record(self):
+        starting, head, receipts = self._three_record_archive_chain_for_catch_up()
+        caught_up = verify_archive_floor_root_typed_catch_up(
+            head, receipts, self.pin, self.archive_membership, starting,
+            expected_head_nonce="a" * 64, record_nonces=["b" * 64, "c" * 64],
+            witness_id=self.witness, namespace_id=self.namespace,
+            namespace_generation=self.namespace_generation, archive_id="archive-1",
+        )
+        self.assertEqual(caught_up.external_sequence, 3)
+        self.assertEqual(caught_up.archive_generation, 3)
+        self.assertEqual(caught_up.root_record_digest, receipts[-1]["record"]["record_digest"])
+
+    def test_archive_floor_catch_up_rejects_missing_intermediate_record(self):
+        starting, head, receipts = self._three_record_archive_chain_for_catch_up()
+        with self.assertRaisesRegex(StatusProofArchiveExternalFloorIntegrityError, "EVERY_INTERMEDIATE_RECORD"):
+            verify_archive_floor_root_typed_catch_up(
+                head, receipts[:1], self.pin, self.archive_membership, starting,
+                expected_head_nonce="a" * 64, record_nonces=["b" * 64],
+                witness_id=self.witness, namespace_id=self.namespace,
+                namespace_generation=self.namespace_generation, archive_id="archive-1",
+            )
+
+    def test_archive_floor_catch_up_rejects_reordered_record_receipts(self):
+        starting, head, receipts = self._three_record_archive_chain_for_catch_up()
+        with self.assertRaises(StatusProofArchiveExternalFloorIntegrityError):
+            verify_archive_floor_root_typed_catch_up(
+                head, list(reversed(receipts)), self.pin, self.archive_membership, starting,
+                expected_head_nonce="a" * 64, record_nonces=["b" * 64, "c" * 64],
+                witness_id=self.witness, namespace_id=self.namespace,
+                namespace_generation=self.namespace_generation, archive_id="archive-1",
+            )
 
     def test_archive_record_requires_checkpoint_predecessor_to_match_record_chain(self):
         first = self._archive_checkpoint()
