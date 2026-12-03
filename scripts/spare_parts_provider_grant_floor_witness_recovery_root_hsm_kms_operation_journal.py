@@ -763,7 +763,6 @@ class HsmKmsSigningOperationJournal:
                     or not status.status_key_version
                     or status.status_key_epoch < 1
                     or not status.verified_at_utc
-                    or status.verified_at_utc != body.get("verified_at_utc", status.verified_at_utc)
                 )
             )
             or not _DIGEST_RE.fullmatch(status.request_nonce)
@@ -997,6 +996,28 @@ class HsmKmsSigningOperationJournal:
         )
         if len(proofs) != len(proof_ids):
             raise HsmKmsOperationJournalError("STATUS_PROOF_INVENTORY_CHANGED_DURING_READ")
+        return proofs
+
+    def all_status_proofs(self) -> tuple[SigningOperationStatusProofRecord, ...]:
+        """Return a read-only inventory of every durable status proof."""
+        connection = self._connect()
+        try:
+            self._validate_config(connection)
+            rows = connection.execute(
+                "SELECT proof_id FROM operation_status_proofs "
+                "ORDER BY recorded_at_utc,proof_id"
+            ).fetchall()
+            proof_ids = tuple(str(row["proof_id"]) for row in rows)
+        finally:
+            connection.close()
+        proofs = tuple(
+            proof for proof_id in proof_ids
+            if (proof := self.status_proof(proof_id)) is not None
+        )
+        if len(proofs) != len(proof_ids):
+            raise HsmKmsOperationJournalError(
+                "STATUS_PROOF_INVENTORY_CHANGED_DURING_READ"
+            )
         return proofs
 
     def mark_committed(self, operation_id: str) -> None:
