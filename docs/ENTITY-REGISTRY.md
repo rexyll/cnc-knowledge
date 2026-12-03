@@ -224,3 +224,8 @@
 - ASSET-000151 — Recovery Root HSM/KMS Provider Operation Status签名证明与Nonce防重放矩阵v1（CH17；RSP-001～RSP-012共12项场景映射8项新增专项测试方法；Knowledge Quality Run 47069051898 / tested head fc4845b8bec85d4143c8ab5c3548be4d1f5bea2e completed/success；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
 - REL-000262 — KNOW-000087使用ASSET-000151登记Provider Operation Status签名证明与Nonce防重放验收矩阵（CH17 / Round147-TAI-42 Phase D2）。
 - REL-000263 — KNOW-000087基于KNOW-000086扩展独立状态签名证明、per-query nonce和journal schema v3证明持久化（CH17 / Round147-TAI-42 Phase D2）。
+
+- KNOW-000088 — Recovery Root HSM/KMS Provider状态Authority密钥生命周期与Nonce共享账本参考实现（CH17，Round148-TAI-43 Phase D3A；新增签名Status Authority PinSet更新链、key version/epoch与fingerprint不可变、ACTIVE/OVERLAP/SUSPENDED/REVOKED单向状态、最大proof有效期覆盖检查、外部checkpoint链核验及SQLite nonce reserve/dispatch/verified/rejected追加账本；SAL-001～SAL-016共16项场景、17项专项测试方法；Knowledge Quality Run 47072911879 / tested head dd92841b5eff188d90b5898e990984fe9bf336bb completed/success；全库1928 tests / 41 skipped，两个必需Job success，fixture 0 errors / 5 warnings，CH17离线30/30，strict lint 0 errors；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；Round147 Adapter/journal schema v3未集成，跨主机共享强一致nonce服务未实现）。
+- ASSET-000152 — Recovery Root HSM/KMS Provider状态Authority密钥生命周期与Nonce共享账本矩阵v1（CH17；SAL-001～SAL-016共16项场景映射17项专项测试方法；Knowledge Quality Run 47072911879 / tested head dd92841b5eff188d90b5898e990984fe9bf336bb completed/success；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
+- REL-000264 — KNOW-000088使用ASSET-000152登记Provider Status Authority生命周期与Nonce账本验收矩阵（CH17 / Round148-TAI-43 Phase D3A）。
+- REL-000265 — KNOW-000088基于KNOW-000087扩展签名状态证明的密钥生命周期、外部checkpoint及事务化nonce账本（CH17 / Round148-TAI-43 Phase D3A）。

@@ -28,3 +28,8 @@
 ## Round147-TAI-42
 
 新增REL-000262登记KNOW-000087与ASSET-000151的HAS_ASSET矩阵关系；新增REL-000263登记KNOW-000087对KNOW-000086的DERIVED_FROM知识扩展关系，qualifiers固定article_path、article_version、reference_role和relationship_scope。关系表达Round147专题、资源矩阵及Round146规则扩展，不表示真实Provider状态密钥或生产HSM/KMS已经部署。
+
+
+## Round148-TAI-43 Phase D3A
+
+新增REL-000264登记KNOW-000088与ASSET-000152的HAS_ASSET矩阵关系；新增REL-000265登记KNOW-000088对KNOW-000087的DERIVED_FROM扩展关系，qualifiers固定article_path、article_version、reference_role和relationship_scope。两条关系表达状态密钥生命周期、外部checkpoint与本地nonce账本参考实现，不表示Round147 Adapter已集成、跨主机共享强一致服务或生产HSM/KMS已部署。

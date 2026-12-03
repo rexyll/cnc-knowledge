@@ -1192,3 +1192,15 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - **验收：** [Knowledge Quality Run 47069051898](https://github.com/rexyll/cnc-knowledge/actions/runs/47069051898) completed/success；全库1911 tests / 41 skipped；两个必需Job成功；fixture validator 0 errors / 5 warnings；CH17离线30/30；strict lint 0 errors。
 - **边界：** 当前为本地Synthetic Provider测试；真实供应商状态密钥custody、轮换/吊销、状态签名服务与后端数据库绑定尚未验收。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round148-TAI-43 Phase D3A — Provider Status Authority密钥生命周期与Nonce共享账本基础组件
+
+- 新增专题文档：`provider-status-authority-key-lifecycle-and-shared-nonce-ledger.md`，与docs专题同步。
+- 新增矩阵：`provider-status-authority-lifecycle-and-shared-nonce-ledger-v1.csv`（ASSET-000152，SAL-001～SAL-016，16项场景/17项专项测试方法）。
+- 实现：新增`scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_status_lifecycle.py`，包括签名Status Authority PinSet更新链、key ID/version/epoch和fingerprint不可变约束、ACTIVE/OVERLAP/SUSPENDED/REVOKED单向状态机、双截止轮换窗口及最大proof有效期覆盖检查。
+- 防回滚：PinSet本地append-only SQLite journal重验从genesis到head的签名链，并要求带外checkpoint精确匹配；本地实现明确`rollback_resistant=False`。
+- Nonce：SQLite事务账本使用唯一nonce/request ID和追加式RESERVED/DISPATCHED/VERIFIED/REJECTED事件；超时后DISPATCHED nonce不回收。同一数据库事务域内跨连接并发单赢家。
+- **验收：** [Knowledge Quality Run 47072911879](https://github.com/rexyll/cnc-knowledge/actions/runs/47072911879) tested head `dd92841b5eff188d90b5898e990984fe9bf336bb` completed/success；全库1928 tests / 41 skipped；两个必需Job成功；CH12成功；fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
+- **边界：** D3A组件尚未接入Round147 Adapter、Durable Coordinator或journal schema v3；本地SQLite不是多主机共享强一致服务，外部checkpoint也未接入生产Root-of-Roots/Quorum/External Floor。未验证生产Status Authority密钥托管、Provider PKI/HSM/KMS、WORM或灾备。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；D3B端到端集成待继续。

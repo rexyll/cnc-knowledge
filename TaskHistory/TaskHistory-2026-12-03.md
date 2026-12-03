@@ -145,3 +145,16 @@
 - **CI：** [Knowledge Quality Run 47069051898](https://github.com/rexyll/cnc-knowledge/actions/runs/47069051898)验证tested head `fc4845b8bec85d4143c8ab5c3548be4d1f5bea2e`，completed/success；两个必需Job success；全库1911 tests / 41 skipped；CH12 success；CH17 fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **边界：** Synthetic Provider不证明真实状态key的硬件保护、供应商状态服务与后端数据库的绑定或状态语义真实性；真实状态key lifecycle、Provider API/PKI和分布式防重放仍未部署。
+
+
+## Round148-TAI-43 Phase D3A — Provider Status Authority密钥生命周期与Nonce共享账本基础组件
+
+- **基线：** Round147文档main head `88c1881c02c3c896b4a4e91871f7fa896725d270`；本轮始终在`main`执行，未创建新分支。
+- **实现提交：** `c19c5f367dcba13b06a994e32044e0af719a6aca`新增Status Authority lifecycle/PinSet/nonce ledger参考模块；`66b89b891aa24fd265f96abf9e236a8f90baabbc`新增16项初始专项测试；`dd92841b5eff188d90b5898e990984fe9bf336bb`增加overlap verification window至少覆盖max proof validity的强制约束和第17项回归测试。
+- **关键机制：** Signed PinSet update chain固定Provider/account/authority和历史key身份；sequence/predecessor digest、单调epoch与单向状态迁移；旧key使用signing/verification双截止窗口；SUSPENDED/REVOKED立即fail-closed；独立外部checkpoint用于检测pinset history rollback。
+- **Nonce账本：** SQLite唯一nonce/request ID reservation与追加式事件；状态RESERVED→DISPATCHED→VERIFIED/REJECTED；timeout后DISPATCHED nonce不回收。测试覆盖跨连接重复预留和并发单赢家。
+- **资源/登记：** 新增KNOW-000088、ASSET-000152、REL-000264/000265；新增专题文档、resouces同步副本及SAL-001～SAL-016矩阵，更新CH17 README/Resource README/ASSET-INDEX/TaskPlan/ENTITY-REGISTRY/relationship README。
+- **CI：** [Knowledge Quality Run 47072911879](https://github.com/rexyll/cnc-knowledge/actions/runs/47072911879)验证tested head `dd92841b5eff188d90b5898e990984fe9bf336bb`，completed/success；两个必需Job success；全库1928 tests / 41 skipped；CH12 success；CH17 fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **明确遗留：** Round147 Adapter与Coordinator未切换到PinSet/nonce ledger，operation journal schema v3保持原样；未实现多主机共享强一致nonce服务、真实外部checkpoint服务、proof retention/compaction/WORM、生产Status Authority PKI/HSM/KMS及独立故障域灾备。下一步Phase D3B完成端到端集成和恢复演练。
+- **完成时间（项目时区）：** 2026-12-03T17:12:43.992+08:00。

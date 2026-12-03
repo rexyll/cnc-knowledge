@@ -1411,3 +1411,14 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 **最终验收：** [Knowledge Quality Run 47069051898](https://github.com/rexyll/cnc-knowledge/actions/runs/47069051898) completed/success；全库1911 tests / 41 skipped，两个必需Job成功；CH12成功，fixture validator 0 errors / 5 warnings，CH17离线30/30、failed=0、external_connections=NO、writes=NO，strict lint 0 errors。**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 **生产边界：** 状态签名证明只证明受pin状态密钥对正文签名，不自动证明真实Provider数据库语义；供应商status key custody/rotation/revoke、API身份、状态服务与查询后端绑定仍未验收。本地SQLite不具备WORM或跨故障域能力。
+
+
+## Round148-TAI-43 Phase D3A — Provider Status Authority密钥生命周期与Nonce共享账本基础组件
+
+新增 [Provider Status Authority密钥生命周期与Nonce共享账本参考实现](./provider-status-authority-key-lifecycle-and-shared-nonce-ledger.md) 和 [SAL-001～SAL-016矩阵](../../resouces/17-operation-maintenance-and-repair/provider-status-authority-lifecycle-and-shared-nonce-ledger-v1.csv)。新增签名PinSet更新链，约束Status Authority key的provider/account/authority、key version/epoch、公钥fingerprint与单向生命周期状态；轮换旧key采用signing/verification双截止窗口，并要求验证重叠窗口覆盖最大proof有效期；SUSPENDED/REVOKED立即fail-closed。PinSet本地SQLite journal逐条校验签名链并要求独立外部高水位checkpoint。
+
+另新增事务化SQLite nonce ledger，使用unique nonce/request ID及RESERVED→DISPATCHED→VERIFIED/REJECTED追加事件；timeout后DISPATCHED nonce不回收。新增17项专项测试方法映射16项SAL场景。
+
+**最终验收：** [Knowledge Quality Run 47072911879](https://github.com/rexyll/cnc-knowledge/actions/runs/47072911879) tested head `dd92841b5eff188d90b5898e990984fe9bf336bb` completed/success；全库1928 tests / 41 skipped，两个必需Job成功，CH12成功，CH17 fixture 0 errors / 5 warnings，离线30/30、failed=0、external_connections=NO、writes=NO，strict lint 0 errors。状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+**集成与生产边界：** 本轮是D3A基础组件，Round147 Adapter仍使用单一固定Status Authority pin，operation journal schema v3未变更，nonce账本尚未接入Coordinator；本地SQLite只覆盖同一事务数据库域，跨主机共享强一致后端、外部checkpoint服务、WORM/独立故障域、Provider PKI/HSM/KMS和生产灾备均未实现或验证。后续D3B负责端到端集成。

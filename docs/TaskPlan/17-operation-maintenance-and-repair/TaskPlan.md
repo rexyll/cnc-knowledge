@@ -2944,3 +2944,15 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **文档/登记：** KNOW-000087、ASSET-000151、REL-000262/000263；专题文档及resouces副本、CSV矩阵、章节README、资源README、ASSET-INDEX、ENTITY-REGISTRY、关系README和TaskHistory同步。
 - **生产限制：** 当前使用软件Synthetic Provider与本地SQLite，不连接真实HSM/KMS或状态服务。Status Authority Pin只是域外公钥配置；真实Provider状态key托管、密钥轮换/吊销、状态签名服务与真实查询后端的绑定仍需供应商证据。状态签名证明本身不证明供应商数据库语义；LINEARIZABLE NOT_FOUND仍依赖Round146的合同资格。journal不是WORM/防回滚/跨故障域账本。
 - **最终验收：** [Knowledge Quality Run 47069051898](https://github.com/rexyll/cnc-knowledge/actions/runs/47069051898) / tested head `fc4845b8bec85d4143c8ab5c3548be4d1f5bea2e` completed/success；两个必需Job success；全库1911 tests / 41 skipped；CH12成功；CH17 fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+### Round148-TAI-43 Phase D3A — Provider Status Authority密钥生命周期与Nonce共享账本基础组件（2026-12-03）
+
+- **目标：** 扩展Round147独立Status Authority key pin与per-query nonce机制，建立key rotation/version/epoch lineage、overlap windows、suspension/revocation、pin-set anti-rollback checkpoint和事务化nonce防重放ledger的可测试基础组件。
+- **生命周期模型：** 新增`scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_status_lifecycle.py`；StatusAuthorityKeyLifecyclePin固定Provider/account/authority、key ID/version/epoch、Ed25519公钥/fingerprint、max proof validity及ACTIVE/OVERLAP/SUSPENDED/REVOKED状态。状态单向迁移、历史key不删除、epoch严格递增；旧key轮换采用signing/verification双截止时间，且verification窗口必须覆盖signing截止后最大proof有效期。
+- **PinSet更新链：** StatusAuthorityPinSet使用sequence/previous digest/full key set；独立Ed25519 update signer签署JCS canonical body及domain-separated digest/signature。校验update signer独立、历史key材料不可变、状态不可回滚、active key唯一和新epoch单调。
+- **Checkpoint与恢复边界：** StatusAuthorityPinSetJournal本地SQLite追加式保存完整更新链，重开时从genesis重新验签，并要求独立外部StatusAuthorityPinSetCheckpoint与head精确匹配；本地journal明确`rollback_resistant=False`。数据库和外部checkpoint若同故障域共同回滚，本地模型无法检测；checkpoint服务尚未接入既有Root-of-Roots/Quorum/External Floor。
+- **Nonce ledger：** SQLiteStatusProofNonceLedger将nonce（64 lower-hex）、request ID、operation ID、node ID固定写入唯一reservation；事件状态RESERVED→DISPATCHED→VERIFIED或REJECTED；查询timeout保持DISPATCHED且不回收nonce。SQLite事务只保证同一事务数据库域的跨连接/进程唯一性，不是跨主机全局共识或多节点强一致存储。
+- **测试/矩阵：** 新增17项专项unittest方法；ASSET-000152 / SAL-001～SAL-016映射16项场景，覆盖签名更新、错误签名/sequence、epoch/key material复用、状态回滚、overlap窗口、暂停/撤销、外部checkpoint和nonce竞争/timeout。
+- **文档/登记：** KNOW-000088、ASSET-000152、REL-000264/000265；专题文档与resouces副本、CSV矩阵、章节README、资源README、ASSET-INDEX、ENTITY-REGISTRY、关系README和TaskHistory同步。
+- **最终验收：** [Knowledge Quality Run 47072911879](https://github.com/rexyll/cnc-knowledge/actions/runs/47072911879) / tested head `dd92841b5eff188d90b5898e990984fe9bf336bb` completed/success；两个必需Job success；全库1928 tests / 41 skipped；CH12 numerical resource tests success；CH17 fixture 0 errors / 5 warnings；CH17离线模拟30/30、failed=0、external_connections=NO、writes=NO；strict knowledge lint 0 errors。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
