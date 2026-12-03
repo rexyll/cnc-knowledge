@@ -137,12 +137,18 @@ class RecoveryRootBackupOtrApprovalTests(unittest.TestCase):
         }
 
     def _verify(self, envelope, **overrides):
+        expected_approval_digest = overrides.pop("expected_approval_digest", None)
+        if expected_approval_digest is None:
+            if isinstance(envelope, dict):
+                expected_approval_digest = envelope["approval_digest"]
+            else:
+                expected_approval_digest = self._envelope()["approval_digest"]
         args = {
             "otr_root_set": self.root_set,
             "approval_policy": self.policy,
             "expected_otr_root_set_digest": self.root_set.digest,
             "expected_policy_digest": self.policy.digest,
-            "expected_approval_digest": envelope["approval_digest"],
+            "expected_approval_digest": expected_approval_digest,
             "expected_approval_sequence": 12,
             "expected_previous_approval_digest": PREVIOUS_APPROVAL,
             "trusted_now_utc": TRUSTED_NOW,
