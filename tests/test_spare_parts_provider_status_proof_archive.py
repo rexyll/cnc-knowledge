@@ -366,9 +366,8 @@ class StatusProofArchiveTests(unittest.TestCase):
         record = _record(self.ctx, "proof-falsely-claims-new-pinset", "6" * 64)
         record.status_pinset_sequence = 1
         record.status_pinset_digest = proposed.digest
-        head = self._append((record,), history=history)
         with self.assertRaises(StatusProofArchiveIntegrityError):
-            self._verify(head)
+            self._append((record,), history=history)
 
     def test_manifest_chain_is_append_only_and_rejects_nonce_reuse(self):
         first = self._append(
