@@ -2992,7 +2992,7 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - 实施测试覆盖并发CAS、fork/rollback、request幂等、响应丢失/重启恢复、external floor回退、namespace隔离、receipt验签、对象写入与head提交之间的崩溃窗口。
 - 本地fake/SQLite只可标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；不声称生产quorum/WORM/跨主机linearizability。不得删除源proof rows或自动GC。
 - 设计文档：`provider-status-proof-archive-external-head-authority.md`；资源副本：`resouces/17-operation-maintenance-and-repair/provider-status-proof-archive-external-head-authority.md`。
-- 当前状态：D3D设计基线已形成；第一段SQLite Head Witness参考实现已提交，PENDING_CI / NOT_PRODUCTION_VALIDATION。Root-of-Roots/Quorum/External Floor typed adapter仍待后续实施。
+- 当前状态：D3D-A SQLite Head Witness参考实现已提交并通过Knowledge Quality Run 47114916898；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。Root-of-Roots/Quorum/External Floor typed adapter仍待后续实施。
 
 
 ### Round148-TAI-43 Phase D3D-A — Scoped Archive Head Witness本地参考实现
@@ -3005,4 +3005,5 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **测试/资源：** tests/test_spare_parts_provider_status_proof_archive_head.py，16项专项测试方法；ASSET-000155 / WHA-001～WHA-018共18项场景。
 - **登记：** KNOW-000091、REL-000270/000271；同步docs/resouces专题、矩阵、README、ASSET-INDEX与TaskHistory。
 - **边界：** 当前SQLite仅单机reference，rollback_resistant=false、cross_node_supported=false；minimum_head由调用方域外提供；尚无Root-of-Roots/Quorum/External Floor typed adapter、remote LINEARIZABLE/mTLS/RBAC/WORM或独立灾备。
-- **状态：** IMPLEMENTED / PENDING_CI / NOT_PRODUCTION_VALIDATION。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **CI：** Run 47114916898 / head b6652ea449b6aa5fa368175f1aa394bea5afe359 completed/success；全库1972 tests / 41 skipped；两个必需Job success；CH12 success；fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。

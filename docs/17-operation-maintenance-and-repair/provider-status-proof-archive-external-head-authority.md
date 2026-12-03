@@ -115,4 +115,4 @@ Before implementation is marked DONE:
 
 **本段的明确限制：** SQLiteStatusProofArchiveHeadWitness是单机持久化参考适配器，rollback_resistant=false、cross_node_supported=false。minimum_head由调用方提供，本模块不创建或推进域外floor。D3D设计要求的Root-of-Roots/Quorum/External Floor typed adapter、真正跨主机LINEARIZABLE服务、独立签名/管理员/备份故障域、mTLS/RBAC、WORM/Object Lock、client publication journal及完整灾备仍未完成。不能把SQLite audit链或签名receipt解释为生产防回滚证明。
 
-**当前验收状态：** IMPLEMENTED / PENDING_CI / NOT_PRODUCTION_VALIDATION。只有当前提交对应的Knowledge Quality CI成功后，才能标记为本地合成测试通过。
+**当前验收状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。Knowledge Quality Run 47114916898 / tested head b6652ea449b6aa5fa368175f1aa394bea5afe359 completed/success；全库1972 tests / 41 skipped，两个必需Job success，CH12 numerical resource tests success，CH17 fixture 0 errors / 5 warnings，离线模拟30/30且failed=0、external_connections=NO、writes=NO，strict knowledge lint 0 errors。 该结果仅证明本地合成测试通过，不构成生产防回滚/多主机一致性/Quorum/WORM验证。

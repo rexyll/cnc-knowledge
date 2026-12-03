@@ -50,19 +50,25 @@
     "scenario_count": 18,
     "dedicated_test_method_count": 16,
     "approval_status": "NOT_PRODUCTION_APPROVED",
-    "execution_status": "PENDING_CI",
+    "execution_status": "LOCAL_SYNTHETIC_TEST_PASS",
     "synthetic_only": true,
     "production_validation": false,
-    "ci_run_id": 47110137434,
-    "ci_head_sha": "56691779567d3b62d043ca1948d9457dfe586ed8",
-    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/47110137434",
-    "ci_status": "completed/failure",
+    "ci_run_id": 47114916898,
+    "ci_head_sha": "b6652ea449b6aa5fa368175f1aa394bea5afe359",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/47114916898",
+    "ci_status": "completed/success",
     "repository_test_count": 1972,
     "ch12_numerical_resource_tests": "success",
-    "strict_knowledge_lint_errors": 3,
+    "strict_knowledge_lint_errors": 0,
     "sqlite_local_reference": true,
     "rollback_resistant": false,
-    "cross_node_supported": false
+    "cross_node_supported": false,
+    "repository_test_skipped": 41,
+    "fixture_validator_status": "PASS",
+    "fixture_errors": 0,
+    "fixture_warnings": 5,
+    "offline_simulated_scenarios": 30,
+    "offline_simulation_failed": 0
   },
-  "notes": "18项场景由16项新增专项测试方法覆盖；CI Run 47110137434的CH12和全库单元测试成功，strict lint因KNOW-000091及ASSET-000155未登记到docs/data/entities结构化实体库而失败。修复后需重新执行完整Knowledge Quality门禁。"
+  "notes": "18项场景由16项新增专项测试方法覆盖。Knowledge Quality Run 47114916898 / head b6652ea449b6aa5fa368175f1aa394bea5afe359 completed/success；全库1972 tests / 41 skipped，CH12和两个必需Job success，fixture 0 errors / 5 warnings，离线30/30，strict lint 0 errors。仅LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；SQLite不具备WORM/防回滚/跨节点能力。"
 }

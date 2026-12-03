@@ -1450,6 +1450,6 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 
 新增 [Provider Status Proof Archive外部Head Authority协议与参考实现](./provider-status-proof-archive-external-head-authority.md) 及 [WHA-001～WHA-018矩阵](../../resouces/17-operation-maintenance-and-repair/provider-status-proof-archive-external-head-authority-v1.csv)。D3D-A实现transport-neutral Head Witness、scope固定（含archive_id）、签名receipt、SQLite单机持久参考、generation CAS、request ID精确幂等、GetRequest unknown-outcome recovery、GetAudit/GetTrustStatus和Verifier-first发布Coordinator。D3C verifier report增加previous_head，发布前要求候选manifest直接前驱与当前Witness head精确相同；Verifier的Provider/account/authority/lookup contract scope必须与Witness pin一致。
 
-**实现与测试：** 16项专项测试方法覆盖18项WHA场景，ASSET-000155 / KNOW-000091。当前状态：IMPLEMENTED / PENDING_CI / NOT_PRODUCTION_VALIDATION。
+**实现与测试：** 16项专项测试方法覆盖18项WHA场景，ASSET-000155 / KNOW-000091。Knowledge Quality Run 47114916898 / head b6652ea449b6aa5fa368175f1aa394bea5afe359 completed/success；全库1972 tests / 41 skipped，CH12 success，fixture 0 errors / 5 warnings，离线30/30，strict lint 0 errors。状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 **生产边界：** SQLite仅为单机参考适配器（rollback_resistant=false、cross_node_supported=false）；域外minimum_head由调用方提供。Root-of-Roots/Quorum/External Floor typed adapter、远端LINEARIZABLE服务、mTLS/RBAC、WORM和独立故障域尚未实现。

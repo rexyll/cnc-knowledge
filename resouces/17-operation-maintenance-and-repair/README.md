@@ -1236,5 +1236,5 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 新增StatusProofArchiveHeadWitness protocol、SQLite单机持久reference、Ed25519签名receipt、GetHead/PublishHeadCAS/GetRequest/GetAudit/GetTrustStatus。
 - 固定Provider/account/authority/lookup contract/archive_id及service/key/trust revision；generation+1 CAS、request ID精确幂等、append-only audit hash chain、unknown outcome恢复。
 - Coordinator先验完整D3C manifest/proof/PinSet链，再比较manifest previous_head与当前Witness head，并阻断scope mismatch/fork。
-- **测试：** 16项新增专项测试方法；当前IMPLEMENTED / PENDING_CI。
+- **测试：** 16项新增专项测试方法；Knowledge Quality Run 47114916898 / head b6652ea449b6aa5fa368175f1aa394bea5afe359 completed/success；全库1972 tests / 41 skipped，CH12 success，fixture 0 errors / 5 warnings，离线30/30，strict lint 0 errors。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **边界：** rollback_resistant=false、cross_node_supported=false；尚无Root-of-Roots/Quorum/External Floor typed adapter、远端LINEARIZABLE服务、mTLS/RBAC、WORM或生产灾备。

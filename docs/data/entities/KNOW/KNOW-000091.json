@@ -62,11 +62,11 @@
     "matrix_scenario_count": 18,
     "dedicated_test_method_count": 16,
     "planning_status": "IMPLEMENTED",
-    "implementation_status": "PENDING_CI",
-    "ci_run_id": 47110137434,
-    "ci_head_sha": "56691779567d3b62d043ca1948d9457dfe586ed8",
-    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/47110137434",
-    "ci_status": "completed/failure",
+    "implementation_status": "LOCAL_SYNTHETIC_TEST_PASS",
+    "ci_run_id": 47114916898,
+    "ci_head_sha": "b6652ea449b6aa5fa368175f1aa394bea5afe359",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/47114916898",
+    "ci_status": "completed/success",
     "repository_test_count": 1972,
     "production_validation": false,
     "sqlite_local_reference": true,
@@ -75,7 +75,18 @@
     "root_of_roots_quorum_adapter": false,
     "external_floor_typed_adapter": false,
     "remote_linearizable_service": false,
-    "worm_object_lock": false
+    "worm_object_lock": false,
+    "repository_test_skipped": 41,
+    "required_jobs_status": "success",
+    "ch12_numerical_resource_tests": "success",
+    "fixture_validator_status": "PASS",
+    "fixture_errors": 0,
+    "fixture_warnings": 5,
+    "offline_simulated_scenarios": 30,
+    "offline_simulation_failed": 0,
+    "offline_external_connections": false,
+    "offline_writes": false,
+    "strict_knowledge_lint_errors": 0
   },
-  "notes": "D3D-A第一段仅实现本地SQLite参考Witness。minimum_head由调用方域外提供；SQLite audit hash chain和签名receipt不是生产防回滚证明。Root-of-Roots/Quorum/External Floor typed adapter、远端LINEARIZABLE服务、mTLS/RBAC、WORM/Object Lock及独立故障域尚未实现。Knowledge Quality Run 47110137434中CH12成功、全库单测成功后strict knowledge lint因缺失结构化KNOW/ASSET实体记录而失败；修复后需重新验收。"
+  "notes": "D3D-A本地SQLite参考Witness通过Knowledge Quality Run 47114916898（head b6652ea449b6aa5fa368175f1aa394bea5afe359）：全库1972 tests / 41 skipped，两个必需Job success，CH12 success，CH17 fixture 0 errors / 5 warnings，离线模拟30/30、无外部连接/写入，strict lint 0 errors。仍非生产验证；SQLite不具备rollback resistance或跨节点能力。"
 }

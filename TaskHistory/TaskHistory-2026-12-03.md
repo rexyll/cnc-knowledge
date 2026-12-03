@@ -205,3 +205,16 @@
 - **同步：** docs/resouces专题、CSV矩阵、CH17 docs/resource README、ASSET-INDEX、ENTITY-REGISTRY、REL-000270/271、章节TaskPlan与根TaskPlan。
 - **边界：** SQLite是单机持久参考，rollback_resistant=false、cross_node_supported=false；minimum_head由域外调用方提供；Root-of-Roots/Quorum/External Floor typed adapter、真正远端LINEARIZABLE服务、mTLS/RBAC、WORM和独立灾备未实现。
 - **当前状态：** IMPLEMENTED / PENDING_CI / NOT_PRODUCTION_VALIDATION；以本提交对应Knowledge Quality Run验收为准。
+
+
+## Round148-TAI-43 Phase D3D-A — CI修复与验收完成
+
+- **提交序列：** D3D-A实现 2ec05a466ec40a67783dacda2e23f515c9e99ece；receipt archive_id字段及fixture修复 243a71b48cb9c6deb76e45b21d583ba77af1b107；GetAudit解析/验证顺序修复 56691779567d3b62d043ca1948d9457dfe586ed8；结构化实体库补齐KNOW-000091与ASSET-000155 b6652ea449b6aa5fa368175f1aa394bea5afe359。
+- **CI：** Knowledge Quality Run 47114916898 completed/success；两个必需Job均success。
+- **单元测试：** 1972 tests，41 skipped，OK。
+- **CH12：** numerical resource tests success。
+- **CH17 fixture：** PASS，0 errors / 5 warnings。
+- **离线模拟：** 30/30，failed=0；external_connections=NO；writes=NO。
+- **严格知识校验：** 0 errors。
+- **结果：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **范围限制：** 仅本地SQLite单机参考实现；rollback_resistant=false、cross_node_supported=false；生产Root-of-Roots/Quorum/External Floor、remote LINEARIZABLE、mTLS/RBAC、WORM/Object Lock及独立故障域仍未实现。

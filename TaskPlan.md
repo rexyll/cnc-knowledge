@@ -2200,13 +2200,13 @@
 - **关键要求：** archive scope绑定Provider/account/Status Authority/lookup contract/archive ID；head绑定generation、manifest/object digest、predecessor、PinSet checkpoint、signer trust与retention policy；支持LINEARIZABLE GetHead、PublishHeadCAS、GetRequest、GetAudit和trust status。发布请求必须持久化精确字节与request digest，lost response按原request ID恢复，禁止盲目重发。
 - **安全边界：** 本地fake/SQLite仅作合成参考实现；不得宣称生产quorum、WORM、跨主机线性一致性或独立故障域。不得删除源proof rows或自动GC归档对象。
 - **设计文档：** `docs/17-operation-maintenance-and-repair/provider-status-proof-archive-external-head-authority.md`，同步副本位于`resouces/17-operation-maintenance-and-repair/`。
-- **状态：** PLANNED / DESIGN BASELINE ONLY；下一实施增量完成后再登记矩阵、实体和CI证据。
+- **状态：** D3D-A本地SQLite Head Witness参考实现已完成并通过Knowledge Quality Run 47114916898；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。生产Root-of-Roots/Quorum/External Floor typed adapter及远端LINEARIZABLE/WORM仍待实施。
 
 
-## Round148-TAI-43 Phase D3D — Provider Status Proof Archive Head Authority（本地参考实现，CI待验收）
+## Round148-TAI-43 Phase D3D — Provider Status Proof Archive Head Authority（D3D-A本地参考实现已通过合成CI）
 
 - 新增Archive Head Witness协议与SQLite单机参考适配器，固定service与Provider archive scope（含archive_id），签名receipt绑定nonce/request/head/audit high-water。
 - 实现GetHead、PublishHeadCAS、GetRequest、GetAudit、GetTrustStatus；CAS严格generation+1，持久request ID幂等，hash-chained audit，unknown outcome按原request恢复。
 - Coordinator发布前验证完整D3C archive chain，并校验manifest直接前驱与当前head相同、Verifier scope与Witness trust pin一致。
 - 新增16项专项测试方法、WHA-001～WHA-018共18项矩阵场景、ASSET-000155 / KNOW-000091 / REL-000270/271。
-- 仅为本地SQLite reference slice，PENDING_CI / NOT_PRODUCTION_VALIDATION；Root-of-Roots/Quorum/External Floor typed adapter、远端LINEARIZABLE服务、WORM和独立故障域仍未实现。
+- 仅为本地SQLite reference slice；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。Knowledge Quality Run 47114916898 / tested head b6652ea449b6aa5fa368175f1aa394bea5afe359 completed/success；全库1972 tests / 41 skipped，两个必需Job success，CH12 numerical resource tests success，CH17 fixture 0 errors / 5 warnings，离线模拟30/30且failed=0、external_connections=NO、writes=NO，strict knowledge lint 0 errors。 Root-of-Roots/Quorum/External Floor typed adapter、远端LINEARIZABLE服务、WORM和独立故障域仍未实现。
