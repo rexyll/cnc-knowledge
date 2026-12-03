@@ -26,6 +26,7 @@ from scripts.spare_parts_provider_status_proof_archive_external_floor import (
 )
 from scripts.spare_parts_provider_status_proof_archive_external_floor_sqlite import (
     SQLiteStatusProofArchiveExternalFloorAuthority,
+    verify_archive_external_floor_read_receipt,
 )
 
 ZERO = "0" * 64
@@ -272,6 +273,130 @@ class SQLiteArchiveExternalFloorAuthorityTests(unittest.TestCase):
         with sqlite3.connect(self.database) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM archive_floor_records").fetchone()[0], 0)
             self.assertEqual(db.execute("SELECT COUNT(*) FROM archive_floor_requests").fetchone()[0], 0)
+
+
+
+    def test_get_floor_returns_signed_genesis_and_initialized_receipts(self):
+        genesis = self.service.get_floor("1" * 64)
+        verified_genesis = verify_archive_external_floor_read_receipt(
+            genesis, self.pin, expected_operation="GET_FLOOR", expected_nonce="1" * 64,
+        )
+        self.assertEqual(verified_genesis["outcome"], "NOT_INITIALIZED")
+        self.assertEqual(verified_genesis["floor"], StatusProofArchiveExternalFloor().to_dict())
+        self.assertFalse(verified_genesis["rollback_resistant"])
+        self.assertFalse(verified_genesis["cross_node_supported"])
+
+        self._call(self._request("INITIALIZE_FLOOR", "read-floor-1"))
+        with patch(
+            "scripts.spare_parts_provider_status_proof_archive_external_floor_sqlite.verify_archive_floor_source_receipt",
+            side_effect=self._source,
+        ):
+            initialized = self.service.get_floor("2" * 64)
+        verified = verify_archive_external_floor_read_receipt(
+            initialized, self.pin, expected_operation="GET_FLOOR", expected_nonce="2" * 64,
+        )
+        self.assertEqual(verified["outcome"], "FLOOR")
+        self.assertEqual(verified["floor"]["external_sequence"], 1)
+        self.assertEqual(verified["external_sequence"], 1)
+        self.assertEqual(verified["source_record_digest"], verified["floor"]["root_record_digest"])
+
+    def test_get_request_binds_committed_and_not_found_outcomes(self):
+        request = self._request("INITIALIZE_FLOOR", "read-request-1")
+        digest = __import__(
+            "scripts.spare_parts_provider_status_proof_archive_external_floor",
+            fromlist=["archive_external_floor_request_digest"],
+        ).archive_external_floor_request_digest(request)
+        self._call(request)
+        with patch(
+            "scripts.spare_parts_provider_status_proof_archive_external_floor_sqlite.verify_archive_floor_source_receipt",
+            side_effect=self._source,
+        ):
+            committed = self.service.get_request(request["request_id"], digest, "3" * 64)
+            missing = self.service.get_request("never-committed", "a" * 64, "4" * 64)
+        verified = verify_archive_external_floor_read_receipt(
+            committed, self.pin, expected_operation="GET_REQUEST", expected_nonce="3" * 64,
+            expected_request_id=request["request_id"], expected_request_digest=digest,
+        )
+        self.assertEqual(verified["outcome"], "COMMITTED")
+        self.assertEqual(verified["request"], request)
+        self.assertEqual(verified["mutation_receipt"]["outcome"], "COMMITTED")
+        missing_verified = verify_archive_external_floor_read_receipt(
+            missing, self.pin, expected_operation="GET_REQUEST", expected_nonce="4" * 64,
+            expected_request_id="never-committed", expected_request_digest="a" * 64,
+        )
+        self.assertEqual(missing_verified["outcome"], "NOT_FOUND")
+        self.assertIsNone(missing_verified["mutation_receipt"])
+
+    def test_get_request_rejects_existing_request_id_with_different_digest(self):
+        request = self._request("INITIALIZE_FLOOR", "read-request-conflict")
+        self._call(request)
+        with patch(
+            "scripts.spare_parts_provider_status_proof_archive_external_floor_sqlite.verify_archive_floor_source_receipt",
+            side_effect=self._source,
+        ):
+            with self.assertRaisesRegex(StatusProofArchiveExternalFloorConflict, "IDEMPOTENCY_KEY_REUSE"):
+                self.service.get_request(request["request_id"], "f" * 64, "5" * 64)
+
+    def test_get_record_returns_historical_proof_and_future_not_found(self):
+        self._call(self._request("INITIALIZE_FLOOR", "read-record-1"))
+        with patch(
+            "scripts.spare_parts_provider_status_proof_archive_external_floor_sqlite.verify_archive_floor_source_receipt",
+            side_effect=self._source,
+        ):
+            record = self.service.get_record(1, "6" * 64)
+            future = self.service.get_record(2, "7" * 64)
+        verified = verify_archive_external_floor_read_receipt(
+            record, self.pin, expected_operation="GET_RECORD", expected_nonce="6" * 64,
+        )
+        self.assertEqual(verified["outcome"], "RECORD")
+        self.assertEqual(verified["record"]["external_sequence"], 1)
+        self.assertEqual(verified["previous_floor"], StatusProofArchiveExternalFloor().to_dict())
+        future_verified = verify_archive_external_floor_read_receipt(
+            future, self.pin, expected_operation="GET_RECORD", expected_nonce="7" * 64,
+        )
+        self.assertEqual(future_verified["outcome"], "NOT_FOUND")
+
+    def test_read_receipt_signature_and_nonce_tampering_fail_closed(self):
+        receipt = self.service.get_floor("8" * 64)
+        tampered = dict(receipt, floor_record_digest="f" * 64)
+        with self.assertRaisesRegex(StatusProofArchiveExternalFloorIntegrityError, "READ_RECEIPT_SIGNATURE_INVALID"):
+            verify_archive_external_floor_read_receipt(
+                tampered, self.pin, expected_operation="GET_FLOOR", expected_nonce="8" * 64,
+            )
+        with self.assertRaisesRegex(StatusProofArchiveExternalFloorIntegrityError, "READ_RECEIPT_OPERATION_OR_NONCE_MISMATCH"):
+            verify_archive_external_floor_read_receipt(
+                receipt, self.pin, expected_operation="GET_FLOOR", expected_nonce="9" * 64,
+            )
+
+    def test_unknown_outcome_recovery_does_not_duplicate_committed_mutation(self):
+        request = self._request("INITIALIZE_FLOOR", "unknown-outcome-committed")
+        first = self._call(request)
+        with patch(
+            "scripts.spare_parts_provider_status_proof_archive_external_floor_sqlite.verify_archive_floor_source_receipt",
+            side_effect=self._source,
+        ):
+            recovered = self.service.recover_unknown_outcome(request, "a" * 64)
+        self.assertEqual(recovered, first)
+        with sqlite3.connect(self.database) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM archive_floor_records").fetchone()[0], 1)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM archive_floor_journal").fetchone()[0], 1)
+
+    def test_unknown_outcome_not_found_replays_exact_original_request(self):
+        request = self._request("INITIALIZE_FLOOR", "unknown-outcome-not-found", nonce_char="b")
+        with patch(
+            "scripts.spare_parts_provider_status_proof_archive_external_floor_sqlite.verify_archive_floor_source_receipt",
+            side_effect=self._source,
+        ):
+            recovered = self.service.recover_unknown_outcome(request, "c" * 64)
+        self.assertEqual(recovered["outcome"], "COMMITTED")
+        self.assertEqual(recovered["request_id"], request["request_id"])
+        with sqlite3.connect(self.database) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM archive_floor_records").fetchone()[0], 1)
+            stored = db.execute("SELECT request_json FROM archive_floor_requests").fetchone()[0]
+        self.assertEqual(bytes(stored), __import__(
+            "scripts.spare_parts_provider_status_proof_archive_external_floor",
+            fromlist=["_canonical"],
+        )._canonical(request))
 
 
 if __name__ == "__main__":
