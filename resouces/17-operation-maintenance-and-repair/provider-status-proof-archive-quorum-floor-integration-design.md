@@ -133,3 +133,15 @@ Floor Authority固定自己的service ID/epoch/cluster/key/trust revision，并�
 ## 10. 不在本阶段承诺
 
 真正跨主机线性一致性、独立管理员与签名/备份故障域、生产HSM/KMS、远程PKI/mTLS/RBAC、WORM/Object Lock、法律保留、灾备演练、生产容量/故障注入和外部minimum floor运营流程均需独立设计、审批与实测。SQLite/member replica和本地fake只证明合成契约与单机事务行为。
+
+## 14. B3-C2 catch-up recovery and B3-C3 independent minimum comparison
+
+B3-C2在逐代catch-up验证器基础上补充断点续追语义：调用方只有在前一轮catch-up完整验证成功并持久化floor后，才能以该中间floor作为下一轮starting floor；后续请求必须从下一external_sequence开始，不能重复应用已完成记录或跳过剩余记录。新增测试覆盖从中间floor恢复、head nonce错误、record nonce错误及head低于starting floor。验证器仍为纯验证逻辑，不负责持久化或CAS。
+
+B3-C3新增`compare_archive_external_floor_to_minimum(observed_floor, minimum_floor)`，minimum_floor必须由调用方从独立信任域提供，不能从被检查的SQLite数据库、同一备份/快照或当前Authority响应中学习。比较结果严格区分：
+- `OBSERVED_FLOOR_BELOW_OUT_OF_BAND_MINIMUM`：观察值低于域外minimum，拒绝回滚。
+- `FLOOR_FORK_AT_OUT_OF_BAND_MINIMUM`：sequence相同但六字段不完全相同，拒绝分叉。
+- `EQUAL_TO_OUT_OF_BAND_MINIMUM`：六字段完全一致。
+- `ABOVE_MINIMUM_REQUIRES_SEQUENTIAL_CHAIN_VERIFICATION`：观察值更高，但比较器不把更高sequence视为连续性证明；调用方仍必须从minimum逐条验证每个Root typed record直至head。
+
+**安全边界：** 比较器不能证明minimum_floor来源确实独立；这是调用方部署/信任配置责任。高于minimum的floor也不能仅凭sequence通过，必须执行逐代typed record验证。SQLite Authority仍明确`rollback_resistant=false`、`cross_node_supported=false`；该代码不构成生产anti-rollback根。
