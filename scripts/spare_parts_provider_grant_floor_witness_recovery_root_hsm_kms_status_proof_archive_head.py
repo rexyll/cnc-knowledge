@@ -288,6 +288,33 @@ def verify_status_proof_archive_head_witness_receipt(
         raise StatusProofArchiveHeadWitnessIntegrityError("RECEIPT_REQUEST_BINDING_MISMATCH")
     if receipt["outcome"] not in {"COMMITTED", "HEAD", "NOT_INITIALIZED", "NOT_FOUND"}:
         raise StatusProofArchiveHeadWitnessIntegrityError("RECEIPT_OUTCOME_INVALID")
+    _integer(receipt["event_sequence"], "event_sequence")
+    _digest(receipt["event_digest"], "event_digest")
+    if not isinstance(signature_text, str):
+        raise StatusProofArchiveHeadWitnessIntegrityError("RECEIPT_SIGNATURE_INVALID")
+    try:
+        signature = base64.b64decode(signature_text, validate=True)
+        if len(signature) != 64 or base64.b64encode(signature).decode("ascii") != signature_text:
+            raise ValueError("noncanonical signature")
+        Ed25519PublicKey.from_public_bytes(pin.public_key).verify(
+            signature, _RECEIPT_DOMAIN + _canonical(receipt)
+        )
+    except (InvalidSignature, ValueError) as exc:
+        raise StatusProofArchiveHeadWitnessIntegrityError("RECEIPT_SIGNATURE_INVALID") from exc
+
+    head = _head_dict(receipt["head"], "receipt_head")
+    observed = _head_dict(receipt["observed_head"], "receipt_observed_head")
+    if receipt["outcome"] in {"COMMITTED", "HEAD"} and head is None:
+        raise StatusProofArchiveHeadWitnessIntegrityError("RECEIPT_HEAD_REQUIRED")
+    if receipt["outcome"] == "NOT_INITIALIZED" and (head is not None or observed is not None):
+        raise StatusProofArchiveHeadWitnessIntegrityError("RECEIPT_EMPTY_HEAD_MISMATCH")
+    if observed is not None and head is not None and observed["generation"] < head["generation"]:
+        raise StatusProofArchiveHeadWitnessIntegrityError("RECEIPT_OBSERVED_HEAD_BEHIND_RESULT")
+    if minimum_head is not None:
+        if observed is None or observed["generation"] < minimum_head.generation:
+            raise StatusProofArchiveHeadWitnessIntegrityError("ARCHIVE_HEAD_BELOW_OUT_OF_BAND_FLOOR")
+        if observed["generation"] == minimum_head.generation and observed != minimum_head.to_dict():
+            raise StatusProofArchiveHeadWitnessIntegrityError("ARCHIVE_HEAD_FORK_AT_OUT_OF_BAND_FLOOR")
     if receipt["operation"] == "GET_AUDIT":
         events = receipt["audit_events"]
         if not isinstance(events, list):
@@ -347,33 +374,6 @@ def verify_status_proof_archive_head_witness_receipt(
             raise StatusProofArchiveHeadWitnessIntegrityError("RECEIPT_UNEXPECTED_AUDIT_EVENTS")
     elif receipt["trust_status"] is not None:
         raise StatusProofArchiveHeadWitnessIntegrityError("RECEIPT_UNEXPECTED_TRUST_STATUS")
-    _integer(receipt["event_sequence"], "event_sequence")
-    _digest(receipt["event_digest"], "event_digest")
-    if not isinstance(signature_text, str):
-        raise StatusProofArchiveHeadWitnessIntegrityError("RECEIPT_SIGNATURE_INVALID")
-    try:
-        signature = base64.b64decode(signature_text, validate=True)
-        if len(signature) != 64 or base64.b64encode(signature).decode("ascii") != signature_text:
-            raise ValueError("noncanonical signature")
-        Ed25519PublicKey.from_public_bytes(pin.public_key).verify(
-            signature, _RECEIPT_DOMAIN + _canonical(receipt)
-        )
-    except (InvalidSignature, ValueError) as exc:
-        raise StatusProofArchiveHeadWitnessIntegrityError("RECEIPT_SIGNATURE_INVALID") from exc
-
-    head = _head_dict(receipt["head"], "receipt_head")
-    observed = _head_dict(receipt["observed_head"], "receipt_observed_head")
-    if receipt["outcome"] in {"COMMITTED", "HEAD"} and head is None:
-        raise StatusProofArchiveHeadWitnessIntegrityError("RECEIPT_HEAD_REQUIRED")
-    if receipt["outcome"] == "NOT_INITIALIZED" and (head is not None or observed is not None):
-        raise StatusProofArchiveHeadWitnessIntegrityError("RECEIPT_EMPTY_HEAD_MISMATCH")
-    if observed is not None and head is not None and observed["generation"] < head["generation"]:
-        raise StatusProofArchiveHeadWitnessIntegrityError("RECEIPT_OBSERVED_HEAD_BEHIND_RESULT")
-    if minimum_head is not None:
-        if observed is None or observed["generation"] < minimum_head.generation:
-            raise StatusProofArchiveHeadWitnessIntegrityError("ARCHIVE_HEAD_BELOW_OUT_OF_BAND_FLOOR")
-        if observed["generation"] == minimum_head.generation and observed != minimum_head.to_dict():
-            raise StatusProofArchiveHeadWitnessIntegrityError("ARCHIVE_HEAD_FORK_AT_OUT_OF_BAND_FLOOR")
     verified_head = StatusProofArchiveHead(**head) if head is not None else None
     verified_observed = StatusProofArchiveHead(**observed) if observed is not None else None
     return VerifiedStatusProofArchiveHeadWitnessReceipt(
