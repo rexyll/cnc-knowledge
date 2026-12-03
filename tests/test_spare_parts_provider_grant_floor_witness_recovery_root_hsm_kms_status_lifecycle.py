@@ -1,3 +1,4 @@
+import copy
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -17,6 +18,7 @@ from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_stat
     _ZERO,
     build_pinset_update_envelope,
     verify_pinset_update,
+    verify_status_authority_pinset_history_export,
 )
 
 
@@ -314,6 +316,127 @@ class StatusAuthorityLifecycleTests(unittest.TestCase):
                 genesis_pinset=self.genesis,
                 checkpoint=genesis_checkpoint,
             )
+
+    def test_export_history_is_complete_and_reverifies_signed_update_chain(self):
+        path = self.directory / "pinset-export-source.sqlite3"
+        genesis_checkpoint = StatusAuthorityPinSetCheckpoint(0, self.genesis.digest)
+        journal = StatusAuthorityPinSetJournal(
+            path,
+            trust_anchor=self.anchor,
+            genesis_pinset=self.genesis,
+            checkpoint=genesis_checkpoint,
+        )
+        proposed = self.rotated()
+        envelope = build_pinset_update_envelope(proposed, self.update_key)
+        final_checkpoint = journal.append_update(proposed, envelope)
+        exported = journal.export_history(final_checkpoint)
+        genesis, updates = verify_status_authority_pinset_history_export(
+            exported, trust_anchor=self.anchor
+        )
+        self.assertEqual(genesis.digest, self.genesis.digest)
+        self.assertEqual(len(updates), 1)
+        self.assertEqual(updates[0][0].digest, final_checkpoint.digest)
+        self.assertEqual(exported["head_sequence"], 1)
+        self.assertEqual(exported["head_digest"], final_checkpoint.digest)
+
+    def test_exported_pinset_history_tampering_is_rejected(self):
+        path = self.directory / "pinset-export-tamper.sqlite3"
+        genesis_checkpoint = StatusAuthorityPinSetCheckpoint(0, self.genesis.digest)
+        journal = StatusAuthorityPinSetJournal(
+            path,
+            trust_anchor=self.anchor,
+            genesis_pinset=self.genesis,
+            checkpoint=genesis_checkpoint,
+        )
+        proposed = self.rotated()
+        envelope = build_pinset_update_envelope(proposed, self.update_key)
+        final_checkpoint = journal.append_update(proposed, envelope)
+        exported = journal.export_history(final_checkpoint)
+        tampered = copy.deepcopy(exported)
+        tampered["updates"][0]["signature_base64"] = "A" * 88
+        with self.assertRaises(StatusLifecycleError):
+            verify_status_authority_pinset_history_export(
+                tampered, trust_anchor=self.anchor
+            )
+
+    def test_restore_history_rebuilds_chain_and_checks_external_head(self):
+        source = self.directory / "pinset-restore-source.sqlite3"
+        genesis_checkpoint = StatusAuthorityPinSetCheckpoint(0, self.genesis.digest)
+        journal = StatusAuthorityPinSetJournal(
+            source,
+            trust_anchor=self.anchor,
+            genesis_pinset=self.genesis,
+            checkpoint=genesis_checkpoint,
+        )
+        proposed = self.rotated()
+        envelope = build_pinset_update_envelope(proposed, self.update_key)
+        final_checkpoint = journal.append_update(proposed, envelope)
+        exported = journal.export_history(final_checkpoint)
+        restored = StatusAuthorityPinSetJournal.restore_history(
+            self.directory / "pinset-restore-target.sqlite3",
+            trust_anchor=self.anchor,
+            exported=exported,
+            external_checkpoint=final_checkpoint,
+        )
+        reopened = StatusAuthorityPinSetJournal(
+            restored.path,
+            trust_anchor=self.anchor,
+            genesis_pinset=self.genesis,
+            checkpoint=final_checkpoint,
+        )
+        self.assertEqual(reopened.current.digest, final_checkpoint.digest)
+        self.assertEqual(reopened.current.sequence, final_checkpoint.sequence)
+
+    def test_restore_history_rejects_checkpoint_mismatch_before_creating_target(self):
+        source = self.directory / "pinset-restore-bad-checkpoint-source.sqlite3"
+        genesis_checkpoint = StatusAuthorityPinSetCheckpoint(0, self.genesis.digest)
+        journal = StatusAuthorityPinSetJournal(
+            source,
+            trust_anchor=self.anchor,
+            genesis_pinset=self.genesis,
+            checkpoint=genesis_checkpoint,
+        )
+        proposed = self.rotated()
+        envelope = build_pinset_update_envelope(proposed, self.update_key)
+        final_checkpoint = journal.append_update(proposed, envelope)
+        exported = journal.export_history(final_checkpoint)
+        target = self.directory / "pinset-restore-checkpoint-mismatch.sqlite3"
+        with self.assertRaisesRegex(
+            StatusLifecycleError, "PINSET_RESTORE_EXTERNAL_CHECKPOINT_MISMATCH"
+        ):
+            StatusAuthorityPinSetJournal.restore_history(
+                target,
+                trust_anchor=self.anchor,
+                exported=exported,
+                external_checkpoint=genesis_checkpoint,
+            )
+        self.assertFalse(target.exists())
+
+    def test_restore_history_refuses_nonempty_target(self):
+        source = self.directory / "pinset-restore-nonempty-source.sqlite3"
+        genesis_checkpoint = StatusAuthorityPinSetCheckpoint(0, self.genesis.digest)
+        journal = StatusAuthorityPinSetJournal(
+            source,
+            trust_anchor=self.anchor,
+            genesis_pinset=self.genesis,
+            checkpoint=genesis_checkpoint,
+        )
+        exported = journal.export_history(genesis_checkpoint)
+        target = self.directory / "pinset-restore-nonempty-target.sqlite3"
+        target.write_text("preserve existing recovery evidence", encoding="utf-8")
+        with self.assertRaisesRegex(
+            StatusLifecycleError, "PINSET_RESTORE_TARGET_NOT_EMPTY"
+        ):
+            StatusAuthorityPinSetJournal.restore_history(
+                target,
+                trust_anchor=self.anchor,
+                exported=exported,
+                external_checkpoint=genesis_checkpoint,
+            )
+        self.assertEqual(
+            target.read_text(encoding="utf-8"),
+            "preserve existing recovery evidence",
+        )
 
     def test_missing_history_cannot_satisfy_advanced_checkpoint(self):
         checkpoint = StatusAuthorityPinSetCheckpoint(1, "a" * 64)

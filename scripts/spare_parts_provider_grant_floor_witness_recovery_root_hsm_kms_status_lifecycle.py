@@ -385,6 +385,99 @@ def verify_pinset_update(
         raise StatusLifecycleError("PINSET_UPDATE_SIGNATURE_INVALID") from exc
 
 
+def verify_status_authority_pinset_history_export(
+    exported: Mapping[str, Any],
+    *,
+    trust_anchor: StatusAuthorityPinSetTrustAnchor,
+) -> tuple[StatusAuthorityPinSet, tuple[tuple[StatusAuthorityPinSet, dict[str, Any]], ...]]:
+    """Verify a portable PinSet history export against an out-of-band update signer pin."""
+    fields = {
+        "format", "provider_id", "provider_account_id", "authority_id",
+        "update_signer_id", "update_signer_public_key_base64",
+        "update_signer_public_key_sha256", "genesis_pinset", "updates",
+        "head_sequence", "head_digest",
+    }
+    if not isinstance(exported, Mapping) or set(exported) != fields:
+        raise StatusLifecycleError("PINSET_HISTORY_EXPORT_FIELDS_INVALID")
+    if exported.get("format") != "cnc-provider-status-authority-pinset-history-v1":
+        raise StatusLifecycleError("PINSET_HISTORY_EXPORT_FORMAT_INVALID")
+    identity = (
+        exported.get("provider_id"),
+        exported.get("provider_account_id"),
+        exported.get("authority_id"),
+        exported.get("update_signer_id"),
+    )
+    trusted_identity = (
+        trust_anchor.provider_id,
+        trust_anchor.provider_account_id,
+        trust_anchor.authority_id,
+        trust_anchor.update_signer_id,
+    )
+    if identity != trusted_identity:
+        raise StatusLifecycleError("PINSET_HISTORY_EXPORT_TRUST_IDENTITY_MISMATCH")
+    encoded_public_key = exported.get("update_signer_public_key_base64")
+    if not isinstance(encoded_public_key, str):
+        raise StatusLifecycleError("PINSET_HISTORY_EXPORT_SIGNER_ENCODING_INVALID")
+    try:
+        exported_public_key = base64.b64decode(encoded_public_key, validate=True)
+    except (ValueError, TypeError) as exc:
+        raise StatusLifecycleError("PINSET_HISTORY_EXPORT_SIGNER_ENCODING_INVALID") from exc
+    if (
+        base64.b64encode(exported_public_key).decode("ascii") != encoded_public_key
+        or exported_public_key != trust_anchor.update_signer_public_key
+        or hashlib.sha256(exported_public_key).hexdigest()
+        != exported.get("update_signer_public_key_sha256")
+    ):
+        raise StatusLifecycleError("PINSET_HISTORY_EXPORT_SIGNER_PIN_MISMATCH")
+    genesis_body = exported.get("genesis_pinset")
+    if not isinstance(genesis_body, Mapping):
+        raise StatusLifecycleError("PINSET_HISTORY_EXPORT_GENESIS_INVALID")
+    genesis = StatusAuthorityPinSet.from_body(genesis_body)
+    if genesis.sequence != 0 or genesis.previous_digest != _ZERO:
+        raise StatusLifecycleError("PINSET_HISTORY_EXPORT_GENESIS_INVALID")
+    if (
+        genesis.provider_id != trust_anchor.provider_id
+        or genesis.provider_account_id != trust_anchor.provider_account_id
+        or genesis.authority_id != trust_anchor.authority_id
+        or any(key.public_key == trust_anchor.update_signer_public_key for key in genesis.keys)
+    ):
+        raise StatusLifecycleError("PINSET_HISTORY_EXPORT_GENESIS_TRUST_MISMATCH")
+    updates = exported.get("updates")
+    if not isinstance(updates, list):
+        raise StatusLifecycleError("PINSET_HISTORY_EXPORT_UPDATES_INVALID")
+    current = genesis
+    verified_updates: list[tuple[StatusAuthorityPinSet, dict[str, Any]]] = []
+    for record in updates:
+        if not isinstance(record, Mapping) or set(record) != {
+            "body", "signature_base64", "digest", "previous_digest"
+        }:
+            raise StatusLifecycleError("PINSET_HISTORY_EXPORT_UPDATE_FIELDS_INVALID")
+        body = record.get("body")
+        if not isinstance(body, Mapping):
+            raise StatusLifecycleError("PINSET_HISTORY_EXPORT_UPDATE_BODY_INVALID")
+        proposed = StatusAuthorityPinSet.from_body(body)
+        envelope = {"body": dict(body), "signature_base64": record.get("signature_base64")}
+        if (
+            record.get("previous_digest") != current.digest
+            or record.get("digest") != proposed.digest
+        ):
+            raise StatusLifecycleError("PINSET_HISTORY_EXPORT_DIGEST_CHAIN_INVALID")
+        verify_pinset_update(
+            previous=current,
+            proposed=proposed,
+            envelope=envelope,
+            trust_anchor=trust_anchor,
+        )
+        verified_updates.append((proposed, envelope))
+        current = proposed
+    sequence = exported.get("head_sequence")
+    if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence != current.sequence:
+        raise StatusLifecycleError("PINSET_HISTORY_EXPORT_HEAD_SEQUENCE_MISMATCH")
+    if exported.get("head_digest") != current.digest:
+        raise StatusLifecycleError("PINSET_HISTORY_EXPORT_HEAD_DIGEST_MISMATCH")
+    return genesis, tuple(verified_updates)
+
+
 class StatusAuthorityPinSetJournal:
     """Append-only signed pin-set history checked against an external high-water mark."""
 
@@ -526,7 +619,7 @@ class StatusAuthorityPinSetJournal:
                 "digest": row["digest"],
                 "previous_digest": row["previous_digest"],
             })
-        return {
+        exported = {
             "format": "cnc-provider-status-authority-pinset-history-v1",
             "provider_id": self.current.provider_id,
             "provider_account_id": self.current.provider_account_id,
@@ -543,6 +636,54 @@ class StatusAuthorityPinSetJournal:
             "head_sequence": self.current.sequence,
             "head_digest": self.current.digest,
         }
+        _genesis, verified_updates = verify_status_authority_pinset_history_export(
+            exported, trust_anchor=self.trust_anchor
+        )
+        if not verified_updates and self.current.sequence != 0:
+            raise StatusLifecycleError("PINSET_EXPORT_VERIFICATION_FAILED")
+        if verified_updates and verified_updates[-1][0].digest != self.current.digest:
+            raise StatusLifecycleError("PINSET_EXPORT_HEAD_CHANGED")
+        return exported
+
+    @classmethod
+    def restore_history(
+        cls,
+        database: str | Path,
+        *,
+        trust_anchor: StatusAuthorityPinSetTrustAnchor,
+        exported: Mapping[str, Any],
+        external_checkpoint: StatusAuthorityPinSetCheckpoint,
+        timeout: float = 5.0,
+    ) -> "StatusAuthorityPinSetJournal":
+        """Restore a verified export into a new empty journal, then compare the external head."""
+        genesis, updates = verify_status_authority_pinset_history_export(
+            exported, trust_anchor=trust_anchor
+        )
+        expected_head = StatusAuthorityPinSetCheckpoint(
+            exported["head_sequence"], exported["head_digest"]
+        )
+        if external_checkpoint != expected_head:
+            raise StatusLifecycleError("PINSET_RESTORE_EXTERNAL_CHECKPOINT_MISMATCH")
+        path = Path(database).expanduser().resolve()
+        if path.exists():
+            raise StatusLifecycleError("PINSET_RESTORE_TARGET_NOT_EMPTY")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        genesis_checkpoint = StatusAuthorityPinSetCheckpoint(
+            genesis.sequence, genesis.digest
+        )
+        journal = cls(
+            path,
+            trust_anchor=trust_anchor,
+            genesis_pinset=genesis,
+            checkpoint=genesis_checkpoint,
+            timeout=timeout,
+        )
+        for proposed, envelope in updates:
+            journal.append_update(proposed, envelope)
+        restored_head = journal.refresh(external_checkpoint)
+        if restored_head.sequence != expected_head.sequence or restored_head.digest != expected_head.digest:
+            raise StatusLifecycleError("PINSET_RESTORE_HEAD_VERIFICATION_FAILED")
+        return journal
 
     def append_update(self, proposed: StatusAuthorityPinSet, envelope: Mapping[str, Any]) -> StatusAuthorityPinSetCheckpoint:
         verify_pinset_update(previous=self.current, proposed=proposed, envelope=envelope, trust_anchor=self.trust_anchor)
