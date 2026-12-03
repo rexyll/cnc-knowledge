@@ -186,6 +186,6 @@
 - ASSET-000142 — TrustedUtcSource序列Witness持久化与mTLS远程服务验收矩阵v1（CH17；ETSR-001～ETSR-020全部逐项测试映射通过Knowledge Quality Run 46922825096；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，不代表生产独立故障域或Witness自身anti-rollback）。
 
 
-- KNOW-000079 — TrustedUtcSource序列Witness第二层Recovery Root与自身防回滚（CH17，Round140-TAI-35；独立Recovery Root高水位、签名append-only root chain、双层sequence/digest比对、single-pending catch-up及rollback/fork/multi-gap fail-closed；22项Round140专项测试+1项Round137并发Issuer回归待CI，IN_PROGRESS / NOT_PRODUCTION_VALIDATION；本地SQLite参考实现不证明生产独立故障域或Recovery Root自身防回滚）。
-- ASSET-000143 — TrustedUtcSource序列Witness Recovery Root自身防回滚验收矩阵v1（CH17；ERRT-001～ERRT-023共23项逐项自动化测试映射，当前NOT_RUN，等待Knowledge Quality CI）。
+- KNOW-000079 — TrustedUtcSource序列Witness第二层Recovery Root与自身防回滚（CH17，Round140-TAI-35；独立Recovery Root高水位、签名append-only root chain、双层sequence/digest比对、single-pending catch-up及rollback/fork/multi-gap fail-closed；22项Round140专项测试+1项Round137并发Issuer回归全部通过Knowledge Quality Run 47020711249 / head 3e6302a701d17643f863ddc038bb076b1b1a5962；全库1784 tests / 41 skipped；两个必需job success、CH12 success、strict lint 0 errors、CH17离线30/30。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；本地SQLite参考实现不证明生产独立故障域或Recovery Root自身防回滚）。
+- ASSET-000143 — TrustedUtcSource序列Witness Recovery Root自身防回滚验收矩阵v1（CH17；ERRT-001～ERRT-023共23项逐项自动化测试映射全部通过Knowledge Quality Run 47020711249 / head 3e6302a701d17643f863ddc038bb076b1b1a5962）。
 - REL-000251 — KNOW-000079采用ASSET-000143进行第二层Recovery Root自身防回滚验证（CH17 / Round140-TAI-35）。

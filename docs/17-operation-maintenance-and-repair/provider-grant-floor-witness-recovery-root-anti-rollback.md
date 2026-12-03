@@ -2,8 +2,8 @@
 
 **任务：** Round140-TAI-35  
 **知识实体：** KNOW-000079  
-**验收资源：** ASSET-000143 / ERRT-001～ERRT-022  
-**状态：** IN_PROGRESS / LOCAL_SYNTHETIC_TEST_PENDING / NOT_PRODUCTION_VALIDATION
+**验收资源：** ASSET-000143 / ERRT-001～ERRT-023  
+**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION
 
 ## 1. 为什么Round139还不够
 
@@ -76,7 +76,8 @@ RecoveryRootAnchoredTrustedUtcSourceSequenceCheckpointWitness包装Round139 Witn
 - 22项Round140专项测试覆盖显式根bootstrap、签名根链、Witness回滚/分叉、pending catch-up、gap拒绝、outage、幂等、CAS、数据篡改和配置漂移；另将Round137跨Issuer并发sequence回归纳入ERRT-023，共23项验收场景。
 - Recovery Root相同request ID的精确重放返回原始root head，即使之后已有更高root sequence。
 - Round137 Issuer source取证与sequence写入由同一SQLite BEGIN IMMEDIATE事务串行化；TrustedUtcSource实现必须有有限I/O deadline，避免持锁调用无限等待。
-- 状态在CI完成前保持NOT_RUN；最终状态与CI head/run必须在全部测试通过后更新。
+- 最终验收：[Knowledge Quality Run 47020711249](https://github.com/rexyll/cnc-knowledge/actions/runs/47020711249)，head 3e6302a701d17643f863ddc038bb076b1b1a5962；全库1784 tests / 41 skipped；22项Round140专项测试与1项Round137并发Issuer回归全部通过；Knowledge structure and data quality、CH12 numerical resource tests两个必需job均success；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO；business_test_status=NOT_RUN。
+- 状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 ## 7. 限制和非目标
 

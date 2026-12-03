@@ -1340,4 +1340,5 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 
 **范围限制：** 当前仅有本地双SQLite文件reference adapter；不同文件路径不等于独立主机、管理员、存储或备份故障域。Recovery Root自身仍需更高层OTR/多方签名/WORM/独立外部高水位保护；未实现生产mTLS transport、HSM/KMS或灾备quorum。
 
-**状态：** IN_PROGRESS / LOCAL_SYNTHETIC_TEST_PENDING / NOT_PRODUCTION_VALIDATION。
+**最终验收：** [Knowledge Quality Run 47020711249](https://github.com/rexyll/cnc-knowledge/actions/runs/47020711249)，head 3e6302a701d17643f863ddc038bb076b1b1a5962；全库1784 tests / 41 skipped；两个必需job均success；CH12 success；strict knowledge lint 0 errors；CH17离线30/30、failed=0、external_connections=NO、writes=NO。business_test_status=NOT_RUN。
+**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。本地合成双SQLite文件不证明生产独立故障域或Recovery Root自身的更高层防回滚。

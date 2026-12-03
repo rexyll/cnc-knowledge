@@ -2829,4 +2829,6 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **交付物：** 新增恢复根实现与22项unittest；专题文档docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-anti-rollback.md；矩阵resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-anti-rollback-v1.csv；登记KNOW-000079 / ASSET-000143 / REL-000251；更新章节README、资源README、ASSET-INDEX、ENTITY-REGISTRY和TaskHistory。
 - **生产边界：** 本轮只做本地synthetic reference验证，不部署第二台独立主机、生产mTLS Recovery Root transport、HSM/KMS、WORM、OTR恢复根或独立备份域；不得将“两个文件路径不同”写成“生产独立故障域已成立”。机床现场连接、真实时间源验证及生产业务写入均不在本轮范围。
 - **验收标准：** 23项ERRT场景逐项映射自动化测试；Witness本地快照回滚/删除/分叉可被仍然存在的Recovery Root检测；单事件commit-response-loss可恢复且exact retry不重复推进；多事件gap、根不可用和根未bootstrap均fail-closed；全库Knowledge Quality、CH12数值资源和strict lint通过。
-- **状态：** IN_PROGRESS；CI与最终证据待归档。
+- **专项测试结果：** Round140新增22个专项测试方法，另复用Round137跨Issuer并发source sequence回归测试1项；ERRT-001～ERRT-023全部映射到自动化测试并通过。全库1784 tests / 41 skipped。
+- **最终CI：** [Knowledge Quality Run 47020711249](https://github.com/rexyll/cnc-knowledge/actions/runs/47020711249)，测试head 3e6302a701d17643f863ddc038bb076b1b1a5962；Knowledge structure and data quality、CH12 numerical resource tests两个必需job均completed/success；strict knowledge lint 0 errors；CH17离线30/30，failed=0、external_connections=NO、writes=NO；business_test_status=NOT_RUN。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。本地双SQLite文件仅为synthetic reference，未证明生产独立主机/管理员/存储/备份故障域、Recovery Root自身更高层防回滚或真实机床/时间源运行。

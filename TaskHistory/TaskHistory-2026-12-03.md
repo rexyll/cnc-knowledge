@@ -18,3 +18,14 @@
 - **跨轮次Issuer并发修复：** 首轮还暴露既有Round137 test_two_issuer_instances_allocate_unique_monotonic_sequences竞态。原逻辑在BEGIN IMMEDIATE事务外取得source sequence，source先后顺序与SQLite event提交顺序可反转。现把source attestation调用、sequence检查、Issuer event/head更新与COMMIT置于同一BEGIN IMMEDIATE事务中，使共享数据库的Issuer实例先后取得writer reservation后按相同顺序调用source并提交。Source adapter必须配置有限I/O deadline；持锁期间其他writer按busy timeout等待，失败即fail-closed。
 - **幂等响应强化：** Recovery Root旧request exact replay必须返回该request原始root head，而不是后来推进后的当前head；扩展测试为后续再推进一个root记录后重放旧request，仍返回原响应。
 - **下一轮证据：** 本修复后的最终CI run/head待生成；首次失败run不作为验收证据。
+
+
+## Round140-TAI-35 — 最终验收与证据归档
+
+- **最终代码/测试head：** 3e6302a701d17643f863ddc038bb076b1b1a5962（main；fix(ch17): serialize trusted time source and anchor replay）。无新分支。
+- **最终CI：** [Knowledge Quality Run 47020711249](https://github.com/rexyll/cnc-knowledge/actions/runs/47020711249)，status=completed / conclusion=success；Knowledge structure and data quality、CH12 numerical resource tests两个必需job均completed/success。
+- **全库测试：** 1784 tests / 41 skipped，结果OK；Round140 Recovery Root 22个专项方法全部通过，ERRT-023复用Round137 test_two_issuer_instances_allocate_unique_monotonic_sequences并发source/issuer sequence回归亦通过。
+- **知识质量：** strict scripts/knowledge_lint.py --strict 输出 RESULT: PASS (0 errors)；Knowledge structure/data quality validator RESULT: PASS (0 errors)；CH12 numerical resource tests job success。
+- **CH17离线自检：** simulated=30; failed=0; business_test_status=NOT_RUN; external_connections=NO; writes=NO。该记录仅表示合成离线情景模拟，不代表业务验收。
+- **安全边界：** 本地双SQLite文件、软件Ed25519 key及自动化合成测试不构成生产独立主机/管理员/存储/备份故障域证明；未实现生产Recovery Root mTLS transport、HSM/KMS、WORM、独立OTR更高层回滚锚和多站点quorum。Round140完成状态为LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **矩阵更新：** ASSET-000143 / ERRT-001～ERRT-023状态与证据按本次实际CI更新；22项Round140专项方法+1项Round137跨轮次回归，不把business_test_status=NOT_RUN改写成PASS。

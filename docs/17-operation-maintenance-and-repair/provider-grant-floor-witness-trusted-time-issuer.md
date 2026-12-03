@@ -126,3 +126,8 @@ GET、PUT、DELETE、PATCH返回405；未知路径返回404。服务端限制请
 **运行条件：** TrustedUtcSource实现必须为外部请求配置有限连接/读取deadline。该策略会在source请求期间持有SQLite writer reservation；多实例请求在该期间等待至配置的SQLite busy timeout，超时即fail-closed。跨主机共享文件系统仍不构成分布式共识。
 
 **回归测试：** test_two_issuer_instances_allocate_unique_monotonic_sequences在两个Issuer实例并发条件下验证数据库sequence和source sequence都严格递增。
+
+
+## 8. Round140跨实例并发回归验收
+
+Round140将source取证调用与Issuer event/head提交纳入同一SQLite BEGIN IMMEDIATE写事务，并通过两个Issuer实例并发测试验证source sequence与Issuer sequence单调一致。该回归随全库套件通过 [Knowledge Quality Run 47020711249](https://github.com/rexyll/cnc-knowledge/actions/runs/47020711249)，测试head 3e6302a701d17643f863ddc038bb076b1b1a5962：1784 tests / 41 skipped；两个必需job success；CH12 success；strict knowledge lint 0 errors。该顺序修正要求TrustedUtcSource adapter为外部I/O配置有限deadline；写锁期间其他writer受SQLite busy timeout约束，超时则fail-closed。
