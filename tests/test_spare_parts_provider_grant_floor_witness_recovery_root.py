@@ -56,7 +56,9 @@ from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_oper
     HsmKmsSigningOperationJournal,
 )
 from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_status_proof_archive import (
+    FileSystemImmutableStatusProofArchiveStore,
     InMemoryImmutableStatusProofArchiveStore,
+    StatusProofArchiveIntegrityError,
     StatusProofArchiveVerifier,
     StatusProofArchiveWriter,
 )
@@ -2008,6 +2010,116 @@ class WitnessRecoveryRootTests(unittest.TestCase):
         self.assertEqual(
             records[0]["verified_at_utc"], "2026-12-03T05:02:00Z"
         )
+        self.assertEqual(len(journal.all_status_proofs()), 1)
+        self.assertFalse(writer.deletes_source_rows)
+        self.assertFalse(writer.commits_external_head)
+
+    def test_filesystem_archive_store_persists_content_addressed_objects_and_rejects_tampering(self):
+        with tempfile.TemporaryDirectory(prefix="round148-proof-archive-store-") as temp:
+            root = Path(temp) / "objects"
+            store = FileSystemImmutableStatusProofArchiveStore(root)
+            payload = b"canonical archive object survives process restart"
+            object_sha256 = store.put_immutable(payload)
+            self.assertEqual(store.object_count, 1)
+
+            reopened = FileSystemImmutableStatusProofArchiveStore(root)
+            self.assertEqual(reopened.read(object_sha256), payload)
+            self.assertEqual(reopened.put_immutable(payload), object_sha256)
+            self.assertEqual(reopened.object_count, 1)
+            self.assertEqual((root / object_sha256).stat().st_mode & 0o777, 0o600)
+
+            (root / object_sha256).write_bytes(b"tampered archive object")
+            with self.assertRaisesRegex(
+                StatusProofArchiveIntegrityError,
+                "ARCHIVE_OBJECT_DIGEST_MISMATCH",
+            ):
+                FileSystemImmutableStatusProofArchiveStore(root).read(object_sha256)
+            with self.assertRaisesRegex(
+                StatusProofArchiveIntegrityError,
+                "ARCHIVE_OBJECT_DIGEST_MISMATCH",
+            ):
+                FileSystemImmutableStatusProofArchiveStore(root).put_immutable(payload)
+
+    def test_filesystem_archive_store_reopens_and_verifies_signed_snapshot_chain(self):
+        signer, provider, pin, journal = _root_hsm_adapter(
+            self.directory / "round148-filesystem-proof-archive.sqlite3",
+            status_lifecycle=True,
+        )
+        message = b"round148 filesystem archive survives process restart"
+        operation_id = "recovery-root-record-" + hashlib.sha256(message).hexdigest()
+        provider.operation_status_override = {
+            "status": "NOT_FOUND",
+            "not_found_is_final": True,
+        }
+        journal.prepare(operation_id, "record", message)
+        self.assertTrue(journal.claim_dispatch(operation_id))
+        journal.mark_unknown(operation_id, "synthetic restart")
+        with self.assertRaises(HsmKmsProviderOutcomeUnknown):
+            signer.sign(
+                message,
+                operation_id=operation_id,
+                trusted_now_utc="2026-12-03T05:02:00Z",
+            )
+
+        pinset_journal = journal.status_authority_pinset_journal
+        checkpoint = journal.status_authority_pinset_checkpoint_provider()
+        archive_key = _key("round148 independent durable filesystem archive signer")
+        archive_directory = self.directory / "durable-status-proof-archive"
+        first_store = FileSystemImmutableStatusProofArchiveStore(archive_directory)
+        writer = StatusProofArchiveWriter(
+            first_store,
+            archive_signer_id="round148-durable-proof-archive",
+            archive_signing_key=archive_key,
+            trust_anchor=pinset_journal.trust_anchor,
+            additional_forbidden_public_keys=(
+                pin.public_key,
+                signer.adapter._authority_pin.public_key,
+            ),
+        )
+        retention_policy = {
+            "policy_id": "not-approved-yet",
+            "policy_version": "draft-1",
+            "approval_status": "NOT_APPROVED",
+            "retain_until_utc": None,
+            "legal_hold": False,
+        }
+        head = writer.append_journal_snapshot(
+            journal,
+            pinset_checkpoint=checkpoint,
+            archive_batch_id="round148-durable-journal-archive-001",
+            created_at_utc="2026-12-03T05:03:00Z",
+            retention_policy=retention_policy,
+        )
+
+        reopened_store = FileSystemImmutableStatusProofArchiveStore(archive_directory)
+        verifier = StatusProofArchiveVerifier(
+            reopened_store,
+            archive_signer_id="round148-durable-proof-archive",
+            archive_signer_public_key=archive_key.public_key().public_bytes(
+                serialization.Encoding.Raw, serialization.PublicFormat.Raw
+            ),
+            trust_anchor=pinset_journal.trust_anchor,
+            additional_forbidden_public_keys=(
+                pin.public_key,
+                signer.adapter._authority_pin.public_key,
+            ),
+        )
+        report, records = verifier.verify_chain(
+            head,
+            expected_provider_id=journal.provider_id,
+            expected_provider_account_id=journal.provider_account_id,
+            expected_authority_id=journal.status_authority_id,
+            expected_lookup_contract_id=journal.operation_lookup_contract_id,
+            expected_pinset_checkpoint=checkpoint,
+        )
+        self.assertEqual(report.generation, 1)
+        self.assertEqual(report.manifest_count, 1)
+        self.assertEqual(report.proof_count, 1)
+        self.assertEqual(records[0]["status"], "NOT_FOUND")
+        self.assertEqual(
+            records[0]["verified_at_utc"], "2026-12-03T05:02:00Z"
+        )
+        self.assertEqual(reopened_store.object_count, 1)
         self.assertEqual(len(journal.all_status_proofs()), 1)
         self.assertFalse(writer.deletes_source_rows)
         self.assertFalse(writer.commits_external_head)

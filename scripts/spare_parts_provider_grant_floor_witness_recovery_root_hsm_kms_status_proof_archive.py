@@ -10,10 +10,13 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import re
+import stat
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Mapping, Sequence
+from pathlib import Path
+from typing import Any, Mapping, Protocol, Sequence, runtime_checkable
 
 import rfc8785
 from cryptography.exceptions import InvalidSignature
@@ -171,6 +174,184 @@ class StatusProofArchiveVerificationReport:
     proof_ids: tuple[str, ...]
     proof_digests: tuple[str, ...]
     read_only: bool = True
+
+
+@runtime_checkable
+class ImmutableStatusProofArchiveStore(Protocol):
+    """Minimal content-addressed immutable object-store contract."""
+
+    def put_immutable(self, payload: bytes) -> str:
+        """Create an object if absent and return its SHA-256 address."""
+
+    def read(self, object_sha256: str) -> bytes:
+        """Read an object by its SHA-256 address."""
+
+
+class FileSystemImmutableStatusProofArchiveStore:
+    """Durable local content-addressed reference store with create-only objects.
+
+    Files are created with O_EXCL and mode 0600 and are never overwritten or
+    deleted through this API. Reopening the store verifies the digest on read.
+    The implementation is not WORM, not rollback-resistant, and not a remote
+    multi-node storage service; privileged filesystem administrators can still
+    replace or remove objects and the containing directory.
+    """
+
+    reference_only = True
+    durable_local_storage = True
+    immutable_objects = True
+    no_delete_api = True
+    rollback_resistant = False
+    cross_node_supported = False
+
+    def __init__(self, directory: str | Path) -> None:
+        requested = Path(directory).expanduser()
+        if requested.exists() and requested.is_symlink():
+            raise StatusProofArchivePolicyError("ARCHIVE_STORAGE_DIRECTORY_SYMLINK_FORBIDDEN")
+        try:
+            created = False
+            if not requested.exists():
+                requested.mkdir(parents=True, exist_ok=False, mode=0o700)
+                created = True
+            self.directory = requested.resolve(strict=True)
+            info = self.directory.stat()
+            if not stat.S_ISDIR(info.st_mode):
+                raise StatusProofArchivePolicyError("ARCHIVE_STORAGE_DIRECTORY_REQUIRED")
+            if created:
+                os.chmod(self.directory, 0o700)
+            if stat.S_IMODE(self.directory.stat().st_mode) & 0o077:
+                raise StatusProofArchivePolicyError(
+                    "ARCHIVE_STORAGE_DIRECTORY_PERMISSIONS_UNSAFE"
+                )
+        except StatusProofArchiveError:
+            raise
+        except OSError as exc:
+            raise StatusProofArchiveUnavailableError(
+                "ARCHIVE_STORAGE_DIRECTORY_UNAVAILABLE"
+            ) from exc
+
+    @staticmethod
+    def _directory_flags() -> int:
+        return os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+
+    @staticmethod
+    def _file_flags() -> int:
+        return os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+
+    def _open_directory(self) -> int:
+        try:
+            return os.open(self.directory, self._directory_flags())
+        except OSError as exc:
+            raise StatusProofArchiveUnavailableError(
+                "ARCHIVE_STORAGE_DIRECTORY_OPEN_FAILED"
+            ) from exc
+
+    def put_immutable(self, payload: bytes) -> str:
+        if not isinstance(payload, bytes) or not payload:
+            raise StatusProofArchivePolicyError(
+                "ARCHIVE_OBJECT_MUST_BE_NONEMPTY_BYTES"
+            )
+        object_sha256 = hashlib.sha256(payload).hexdigest()
+        directory_fd = self._open_directory()
+        flags = (
+            os.O_WRONLY
+            | os.O_CREAT
+            | os.O_EXCL
+            | getattr(os, "O_NOFOLLOW", 0)
+        )
+        try:
+            try:
+                file_fd = os.open(
+                    object_sha256, flags, 0o600, dir_fd=directory_fd
+                )
+            except FileExistsError:
+                existing = self.read(object_sha256)
+                if existing != payload:
+                    raise StatusProofArchiveIntegrityError(
+                        "ARCHIVE_CONTENT_ADDRESS_COLLISION"
+                    )
+                return object_sha256
+            try:
+                with os.fdopen(file_fd, "wb") as stream:
+                    stream.write(payload)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.fsync(directory_fd)
+            except OSError as exc:
+                raise StatusProofArchiveUnavailableError(
+                    "ARCHIVE_OBJECT_DURABLE_WRITE_FAILED"
+                ) from exc
+        except StatusProofArchiveError:
+            raise
+        except OSError as exc:
+            raise StatusProofArchiveUnavailableError(
+                "ARCHIVE_OBJECT_CREATE_FAILED"
+            ) from exc
+        finally:
+            os.close(directory_fd)
+
+        readback = self.read(object_sha256)
+        if readback != payload or hashlib.sha256(readback).hexdigest() != object_sha256:
+            raise StatusProofArchiveIntegrityError(
+                "ARCHIVE_OBJECT_READBACK_MISMATCH"
+            )
+        return object_sha256
+
+    def read(self, object_sha256: str) -> bytes:
+        _digest(object_sha256, "archive_object_sha256")
+        directory_fd = self._open_directory()
+        try:
+            try:
+                file_fd = os.open(
+                    object_sha256, self._file_flags(), dir_fd=directory_fd
+                )
+            except FileNotFoundError as exc:
+                raise StatusProofArchiveIntegrityError(
+                    "ARCHIVE_POINTER_REFERENCES_MISSING_OBJECT"
+                ) from exc
+            except OSError as exc:
+                raise StatusProofArchiveIntegrityError(
+                    "ARCHIVE_OBJECT_OPEN_OR_SYMLINK_REJECTED"
+                ) from exc
+            try:
+                info = os.fstat(file_fd)
+                if not stat.S_ISREG(info.st_mode):
+                    raise StatusProofArchiveIntegrityError(
+                        "ARCHIVE_OBJECT_NOT_REGULAR_FILE"
+                    )
+                if stat.S_IMODE(info.st_mode) & 0o077:
+                    raise StatusProofArchiveIntegrityError(
+                        "ARCHIVE_OBJECT_PERMISSIONS_UNSAFE"
+                    )
+                with os.fdopen(file_fd, "rb") as stream:
+                    payload = stream.read()
+            except StatusProofArchiveError:
+                os.close(file_fd)
+                raise
+            except OSError as exc:
+                raise StatusProofArchiveUnavailableError(
+                    "ARCHIVE_OBJECT_READ_FAILED"
+                ) from exc
+        finally:
+            os.close(directory_fd)
+        if not payload or hashlib.sha256(payload).hexdigest() != object_sha256:
+            raise StatusProofArchiveIntegrityError(
+                "ARCHIVE_OBJECT_DIGEST_MISMATCH"
+            )
+        return payload
+
+    @property
+    def object_count(self) -> int:
+        directory_fd = self._open_directory()
+        try:
+            names = os.listdir(directory_fd)
+        except OSError as exc:
+            raise StatusProofArchiveUnavailableError(
+                "ARCHIVE_STORAGE_DIRECTORY_LIST_FAILED"
+            ) from exc
+        finally:
+            os.close(directory_fd)
+        return sum(1 for name in names if _HEX_RE.fullmatch(name))
 
 
 class InMemoryImmutableStatusProofArchiveStore:
@@ -478,7 +659,7 @@ class StatusProofArchiveWriter:
 
     def __init__(
         self,
-        store: InMemoryImmutableStatusProofArchiveStore,
+        store: ImmutableStatusProofArchiveStore,
         *,
         archive_signer_id: str,
         archive_signing_key: Ed25519PrivateKey,
@@ -487,7 +668,7 @@ class StatusProofArchiveWriter:
     ) -> None:
         if not isinstance(trust_anchor, StatusAuthorityPinSetTrustAnchor):
             raise StatusProofArchivePolicyError("PINSET_TRUST_ANCHOR_REQUIRED")
-        if not isinstance(store, InMemoryImmutableStatusProofArchiveStore):
+        if not isinstance(store, ImmutableStatusProofArchiveStore):
             raise StatusProofArchivePolicyError("IMMUTABLE_ARCHIVE_STORE_REQUIRED")
         if not isinstance(archive_signing_key, Ed25519PrivateKey):
             raise StatusProofArchivePolicyError("ARCHIVE_ED25519_SIGNER_REQUIRED")
@@ -825,14 +1006,14 @@ class StatusProofArchiveVerifier:
 
     def __init__(
         self,
-        store: InMemoryImmutableStatusProofArchiveStore,
+        store: ImmutableStatusProofArchiveStore,
         *,
         archive_signer_id: str,
         archive_signer_public_key: bytes,
         trust_anchor: StatusAuthorityPinSetTrustAnchor,
         additional_forbidden_public_keys: Sequence[bytes] = (),
     ) -> None:
-        if not isinstance(store, InMemoryImmutableStatusProofArchiveStore):
+        if not isinstance(store, ImmutableStatusProofArchiveStore):
             raise StatusProofArchivePolicyError("IMMUTABLE_ARCHIVE_STORE_REQUIRED")
         self.store = store
         self.archive_signer_id = _identity(archive_signer_id, "archive_signer_id")
