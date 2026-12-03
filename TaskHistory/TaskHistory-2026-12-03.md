@@ -185,3 +185,11 @@
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **明确遗留：** 外部archive head仍未接Root-of-Roots/Quorum/External Floor；未部署WORM/对象锁或独立故障域远程对象存储；无retention scheduler/legal hold/GC/compaction、Operation Journal恢复执行器和跨故障域灾备。保留原始proof journal，不做自动删除。
 - **完成时间（项目时区）：** 2026-12-03T18:29:15.467+08:00。
+
+
+## Round148-TAI-43 Phase D3D — Provider Status Proof Archive外部Head Authority协议（设计基线）
+
+- **核查基线：** main HEAD `ed5a3d1d72d253d7aba1379c46eba5f536261741`；最新提交为D3C文档索引扩展。Knowledge Quality Run 47086571524 completed/success，Knowledge structure and data quality、CH12 numerical resource tests两个Job均success。
+- **D3C状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。FileSystem archive store仅提供本地持久对象与摘要核验，不能防止管理员从卷/快照/备份层回滚；external archive head尚未受独立单调服务保护。
+- **D3D设计：** 新增外部archive head authority设计基线，定义archive scope、generation/predecessor、manifest/object digest、PinSet checkpoint、signer/retention binding、linearizable CAS、durable request idempotency、unknown-outcome recovery及Root-of-Roots/Quorum/External Floor typed adapter边界。
+- **明确状态：** 仅完成设计基线登记，尚无D3D实现、专项测试、矩阵或生产服务。下一实施增量必须先实现transport-neutral protocol与test fake，再进行Root-of-Roots typed integration；本地模型不得标记为production anti-rollback。

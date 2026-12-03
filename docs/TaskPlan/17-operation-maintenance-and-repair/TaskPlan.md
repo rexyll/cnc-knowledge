@@ -2982,3 +2982,14 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **文档/登记：** KNOW-000090、ASSET-000154、REL-000268/000269；docs/resouces正文、CSV、章节README、资源README、ASSET-INDEX、ENTITY-REGISTRY、关系README和当日TaskHistory同步。
 - **最终验收：** [Knowledge Quality Run 47084936051](https://github.com/rexyll/cnc-knowledge/actions/runs/47084936051) / tested head `34e4cc21f8c48193874c230fb9f8e2b7fadd15fd` completed/success；两个必需Job success；全库1956 tests / 41 skipped；CH12 numerical resource tests success；fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict knowledge lint 0 errors。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **生产限制：** Filesystem Store仅提供本地进程重启持久性和SHA-256篡改检测，不是WORM/Object Lock、rollback-resistant或跨节点服务；高权限文件系统管理员仍能替换/删除/回滚目录、卷和快照。未实现独立archive-head CAS/Quorum服务、生产远程对象存储、retention scheduler/legal hold/GC/compaction、Proof Archive回写Operation Journal、跨故障域归档或生产灾备。源proof journal不删除。
+
+
+## Round148-TAI-43 Phase D3D — Provider Status Proof Archive外部Head Authority协议（计划）
+
+- 目标：为D3C manifest chain引入独立单调archive head发布协议，分离content-addressed object store与head authority。
+- 先定义transport-neutral `StatusProofArchiveHeadAuthority`、LINEARIZABLE GetHead、PublishHeadCAS、GetRequest、GetAudit、GetTrustStatus、签名receipt、精确请求journal及unknown-outcome恢复；随后以typed adapter集成Root-of-Roots/Quorum/External Floor，禁止跨namespace混用Root/Continuity记录。
+- Head必须绑定archive scope、generation、manifest/object digest、predecessor、PinSet checkpoint、signer trust、retention policy和publication request；发布前先验证对象及整条manifest/proof链。
+- 实施测试覆盖并发CAS、fork/rollback、request幂等、响应丢失/重启恢复、external floor回退、namespace隔离、receipt验签、对象写入与head提交之间的崩溃窗口。
+- 本地fake/SQLite只可标记LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；不声称生产quorum/WORM/跨主机linearizability。不得删除源proof rows或自动GC。
+- 设计文档：`provider-status-proof-archive-external-head-authority.md`；资源副本：`resouces/17-operation-maintenance-and-repair/provider-status-proof-archive-external-head-authority.md`。
+- 当前状态：PLANNED / DESIGN BASELINE ONLY。

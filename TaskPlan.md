@@ -2190,3 +2190,14 @@
 - **测试矩阵：** ASSET-000127 / TAIDTR-001～TAIDTR-018。
 - **生产限制：** SQLite不是域外独立Trust Registry；外部minimum revision必须由独立单调锚提供才具防回滚意义。无真实OCSP/CRL服务、HSM/KMS、WORM、生产Gateway、跨主机线性一致、独立备份/灾备验证。
 - **验收结果：** 实现/测试提交 `8be0ff23cee8b70f5cd7b82fdae73002b32a7e35`；18项TAIDTR测试通过。Knowledge Quality Run [46612757602](https://github.com/rexyll/cnc-knowledge/actions/runs/46612757602)与文档归档Run [46613050989](https://github.com/rexyll/cnc-knowledge/actions/runs/46613050989)两个必需Job均成功；全库1382 tests / 40 skipped，CH12 143/143，CH17离线30/30，严格知识校验0 errors，结构/数据质量0 errors/5 warnings。
+
+
+## Round148-TAI-43 Phase D3D — Provider Status Proof Archive外部Head Authority协议（计划）
+
+- **前置基线：** Phase D3C已在main完成；最新基线 `ed5a3d1d72d253d7aba1379c46eba5f536261741`，Knowledge Quality Run 47086571524 completed/success，两个必需Job均成功。
+- **目标：** 为D3C签名manifest追加链增加独立、单调、线性一致的archive head发布协议；将对象持久化与head权威分离，解决whole-chain pointer rollback及并发发布问题。
+- **执行边界：** 先建立transport-neutral Head Authority协议、签名receipt、CAS与unknown-outcome恢复契约，再实现Root-of-Roots/Quorum/External Floor typed adapter；不得把现有Root/Continuity checkpoint直接解释为archive head，不得跨namespace复用请求或nonce。
+- **关键要求：** archive scope绑定Provider/account/Status Authority/lookup contract/archive ID；head绑定generation、manifest/object digest、predecessor、PinSet checkpoint、signer trust与retention policy；支持LINEARIZABLE GetHead、PublishHeadCAS、GetRequest、GetAudit和trust status。发布请求必须持久化精确字节与request digest，lost response按原request ID恢复，禁止盲目重发。
+- **安全边界：** 本地fake/SQLite仅作合成参考实现；不得宣称生产quorum、WORM、跨主机线性一致性或独立故障域。不得删除源proof rows或自动GC归档对象。
+- **设计文档：** `docs/17-operation-maintenance-and-repair/provider-status-proof-archive-external-head-authority.md`，同步副本位于`resouces/17-operation-maintenance-and-repair/`。
+- **状态：** PLANNED / DESIGN BASELINE ONLY；下一实施增量完成后再登记矩阵、实体和CI证据。
