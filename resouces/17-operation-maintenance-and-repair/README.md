@@ -1260,3 +1260,8 @@ python scripts/spare_parts_fixture_validator.py --root . \
 新增 [Root-of-Roots Typed v2参考实现](./provider-status-proof-archive-root-of-roots-typed-v2-reference.md) 与 [BTR-001～BTR-015验收矩阵](./provider-status-proof-archive-root-of-roots-typed-v2-v1.csv)。新增typed request/record/receipt v2、ROOT_CONTINUITY与STATUS_PROOF_ARCHIVE_HEAD显式路由、独立archive membership registry、namespace kind/archive scope pin、request ID幂等、CAS及nonce-bound GetHead/GetRequest/GetRecord。Root/Continuity仍调用既有v1 quorum verifier；Archive Head仅接受D3D-B1 archive quorum certificate。强化非genesis双前驱与Archive checkpoint predecessor一致性、operation/outcome语义校验。Knowledge Quality Run 47129071534 completed/success：全库2005 tests / 41 skipped，CH12 143 tests success，CH17 fixture 0 errors / 5 warnings，离线模拟30/30、failed=0，strict lint 0 errors。
 
 当前为InMemoryRootOfRootsTypedService本地参考，不具备跨节点、rollback resistance或生产服务端持久性。Archive External Floor与端到端Coordinator仍未实现。
+
+
+## Round148-TAI-43 Phase D3D-B3 — Archive External Floor typed Authority设计
+
+新增 [Archive External Floor typed Authority设计](./provider-status-proof-archive-external-floor-typed-authority-design.md)。B3将新增六字段StatusProofArchiveExternalFloor与独立Authority trust pin，固定Root-of-Roots typed service、archive quorum membership、Provider/archive scope和namespace；只接受D3D-B2 STATUS_PROOF_ARCHIVE_HEAD typed v2 receipt。推进校验manifest/object/Archive checkpoint/Root record四类前驱，支持原request ID unknown-outcome恢复与逐代catch-up。当前仅DESIGN / NOT_IMPLEMENTED，不复用RootOfRootsExternalFloor四字段。

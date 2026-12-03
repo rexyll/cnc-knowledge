@@ -2250,3 +2250,12 @@
 - Archive kind只接受D3D-B1独立archive quorum certificate；固定archive membership registry、namespace kind/archive_id scope、request ID/digest幂等、CAS及nonce-bound只读receipt。
 - 强化typed record前驱链与receipt operation/outcome约束；15项专项测试方法，ASSET-000157 / BTR-001～BTR-015；Knowledge Quality Run 47129071534 completed/success，2005 tests / 41 skipped，CH12 143 tests success，fixture 0 errors / 5 warnings，offline 30/30，strict lint 0 errors。
 - 当前仅InMemory本地合成服务，未实现持久化Root-of-Roots服务、跨节点共识或anti-rollback。下一阶段B3实现StatusProofArchiveExternalFloor typed authority。
+
+
+### Round148-TAI-43 Phase D3D-B3 — Archive External Floor typed Authority（设计门禁）
+
+- 新增独立六字段StatusProofArchiveExternalFloor，禁止映射旧RootOfRootsExternalFloor四字段。
+- 固定Root-of-Roots typed service trust pin、archive quorum membership pin、Provider/archive scope与namespace；只接受D3D-B2 Archive Head typed v2签名receipt。
+- 六字段CAS必须同时检查manifest/object/Archive checkpoint/Root record前驱；支持原request ID unknown-outcome恢复、逐代GetRecord catch-up及caller域外minimum floor。
+- B3-A～B3-E依次完成协议、SQLite本地reference、读取/恢复、负向测试、知识登记与CI。
+- **当前状态：** DESIGN / NOT_IMPLEMENTED。

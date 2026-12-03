@@ -153,3 +153,12 @@ D3D-B2 Root-of-Roots typed checkpoint kind/record v2、B3 Archive External Floor
 - **矩阵：** resouces/17-operation-maintenance-and-repair/provider-status-proof-archive-root-of-roots-typed-v2-v1.csv；ASSET-000157；BTR-001～BTR-015。
 - **限制：** 当前仅InMemoryRootOfRootsTypedService，local_reference_only=true、cross_node_supported=false、rollback_resistant=false；没有持久化服务端journal、远端线性一致CAS或生产服务身份故障域。
 - **下一阶段：** D3D-B3 StatusProofArchiveExternalFloor typed authority与独立floor receipt/CAS/GetRequest/逐代catch-up；之后再做B4 coordinator与B5恢复矩阵。
+
+
+## 13. D3D-B3 Archive External Floor typed Authority设计门禁
+
+B3独立新增StatusProofArchiveExternalFloor，不复用RootOfRootsExternalFloor四字段。archive floor固定external_sequence、archive_generation、manifest_digest、object_sha256、archive_checkpoint_digest、root_record_digest六字段；推进必须同时验证external sequence、archive generation、manifest/object双前驱、Archive checkpoint前驱及Root typed record前驱。Authority trust pin同时固定Root-of-Roots typed service、archive quorum membership ID/epoch/digest、Provider/account/authority/lookup contract/archive scope与namespace。
+
+Mutation只接受D3D-B2 STATUS_PROOF_ARCHIVE_HEAD typed v2 COMMITTED receipt；拒绝Root/Continuity v1 receipt、错误kind、跨archive scope、membership drift和伪造record mapping。签名receipt绑定source typed receipt/record digest、request ID/digest、nonce、完整六字段floor。GetRequest使用原request ID/digest与新nonce恢复；catch-up逐条GetRecord并逐代推进；caller仍须提供域外minimum archive floor。
+
+B3实施切片：A schema/trust pin/typed receipt verifier；B SQLite本地reference与六字段CAS/journal；C GetFloor/GetRequest/GetRecord与catch-up；D安全负向/并发/回滚测试；E资源登记和CI。当前仅设计门禁，NOT IMPLEMENTED。

@@ -259,3 +259,14 @@
 - **文档：** docs/resouces专题双份；同步Root TaskPlan、章节TaskPlan、CH17 README、资源README、ASSET-INDEX、ENTITY-REGISTRY和relationship README。
 - **CI：** Knowledge Quality Run 47129071534 / tested head 7f4728cf7ed79fe0179b93a265ff196cccefb847 completed/success；全库2005 tests / 41 skipped，CH12 143 tests success，两个必需Job success，CH17 fixture 0 errors / 5 warnings，离线模拟30/30、failed=0、external_connections=NO、writes=NO，strict lint 0 errors。
 - **边界：** 当前仅InMemoryRootOfRootsTypedService本地参考，local_reference_only=true、cross_node_supported=false、rollback_resistant=false；没有生产持久服务、远端线性一致CAS、Archive External Floor或端到端Coordinator。
+
+
+## Round148-TAI-43 Phase D3D-B3 — Archive External Floor typed Authority设计门禁
+
+- **前置：** D3D-B2 Root-of-Roots typed record v2通过Run 47130865887；2005 tests / 41 skipped，CH12 143 tests success，CH17 fixture 0 errors / 5 warnings，离线30/30，strict lint 0 errors。
+- **类型决策：** 新增StatusProofArchiveExternalFloor六字段（external_sequence、archive_generation、manifest_digest、object_sha256、archive_checkpoint_digest、root_record_digest），不复用RootOfRootsExternalFloor四字段。
+- **Authority pin：** 固定Root-of-Roots typed service trust pin、archive quorum membership ID/epoch/digest、Provider/account/authority/lookup contract/archive scope及namespace。
+- **证据门禁：** mutation只接受D3D-B2 STATUS_PROOF_ARCHIVE_HEAD typed v2 COMMITTED receipt；receipt绑定source receipt/record digest、request ID/digest、nonce及完整floor；验证manifest/object/Archive checkpoint/Root record四类前驱。
+- **恢复门禁：** 原request ID/digest加新nonce执行GetRequest；catch-up逐条GetRecord与CAS；caller提供域外minimum archive floor。共同快照回滚且无域外floor时不得声称可检测。
+- **设计文档：** docs/resouces专题同步；B3-A～B3-E实施切片已登记。
+- **状态：** DESIGN / NOT_IMPLEMENTED；本轮未新增代码、quorum或anti-rollback生产能力。

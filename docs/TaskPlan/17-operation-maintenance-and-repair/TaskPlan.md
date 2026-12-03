@@ -3050,3 +3050,12 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **测试/资源：** 15项专项测试方法；ASSET-000157 / BTR-001～BTR-015；专题docs/resouces双份。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；Run 47129071534 completed/success，2005 tests / 41 skipped，CH12 143 tests success，fixture 0 errors / 5 warnings，offline 30/30，strict lint 0 errors。InMemoryRootOfRootsTypedService仅本地合成参考，非持久化、非跨节点、非rollback-resistant。
 - **下一步：** D3D-B3 StatusProofArchiveExternalFloor typed authority；B4 publisher coordinator/catch-up；B5故障、并发、恢复及namespace/membership矩阵。
+
+
+### Round148-TAI-43 Phase D3D-B3 — Archive External Floor typed Authority（设计门禁）
+
+- 新增StatusProofArchiveExternalFloor六字段：external_sequence、archive_generation、manifest_digest、object_sha256、archive_checkpoint_digest、root_record_digest；明确与旧RootOfRootsExternalFloor四字段完全隔离。
+- Authority trust pin固定Root-of-Roots typed service pin、archive quorum membership ID/epoch/digest、Provider/account/authority/lookup contract/archive scope及namespace。
+- 仅接受D3D-B2 STATUS_PROOF_ARCHIVE_HEAD typed v2 COMMITTED receipt；校验manifest/object/Archive checkpoint/Root record四类前驱，signed receipt绑定source receipt/record digest、request ID/digest和nonce。
+- 实施切片B3-A schema/receipt verifier；B3-B SQLite本地reference与CAS/journal；B3-C GetFloor/GetRequest/GetRecord及逐代catch-up；B3-D故障/并发/回滚测试；B3-E矩阵登记与CI。
+- **状态：** DESIGN / NOT_IMPLEMENTED。生产远端线性一致服务、独立故障域、HSM/KMS和WORM不在本地reference承诺范围。
