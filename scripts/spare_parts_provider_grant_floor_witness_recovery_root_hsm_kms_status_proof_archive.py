@@ -31,6 +31,7 @@ from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_stat
     StatusAuthorityKeyLifecyclePin,
     StatusAuthorityPinSet,
     StatusAuthorityPinSetCheckpoint,
+    StatusAuthorityPinSetJournal,
     StatusAuthorityPinSetTrustAnchor,
     StatusLifecycleError,
     verify_pinset_update,
