@@ -214,3 +214,8 @@
 - ASSET-000149 — Recovery Root HSM/KMS签名操作journal与unknown-outcome恢复验收矩阵v1（CH17；RHOJ-001～RHOJ-012共12项场景映射；CI_PENDING / NOT_PRODUCTION_VALIDATION）。
 - REL-000258 — KNOW-000085使用ASSET-000149登记Provider签名操作journal与unknown-outcome恢复验收矩阵（CH17 / Round145-TAI-40 Phase C4）。
 - REL-000259 — KNOW-000085扩展KNOW-000084在线Recovery Root HSM/KMS签名调用链，增加持久化operation ID和未知结果协调（CH17 / Round145-TAI-40 Phase C4）。
+
+- KNOW-000086 — Recovery Root HSM/KMS Provider Operation Lookup资格合同与状态响应绑定（CH17，Round146-TAI-41 Phase D1；out-of-band ProviderOperationLookupContractPin固定provider/account、persistent operation-ID幂等、consistency model、terminal NOT_FOUND策略及retention；ProviderOperationStatus绑定operation ID、provider/account、contract ID、key ID/version/epoch和message SHA-256；journal schema v2固定contract ID，v1不自动迁移；ROLC-001～ROLC-010，8项新增专项测试；Knowledge Quality Run 47063874149 / tested head 428752d7d3ce75b4a4c81229f4822c4477fb2a96 completed/success；全库1903 tests / 41 skipped，两个必需Job success，fixture 0 errors / 5 warnings，CH17离线30/30，strict lint 0 errors；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；状态对象不是Provider签名证明，真实供应商一致性/幂等/retention尚未验收）。
+- ASSET-000150 — Recovery Root HSM/KMS Provider Operation Lookup资格合同与状态响应绑定矩阵v1（CH17；ROLC-001～ROLC-010共10项场景映射8项新增专项测试方法；Knowledge Quality Run 47063874149 / tested head 428752d7d3ce75b4a4c81229f4822c4477fb2a96 completed/success；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
+- REL-000260 — KNOW-000086使用ASSET-000150登记Provider Operation Lookup资格合同与状态响应绑定验收矩阵（CH17 / Round146-TAI-41 Phase D1）。
+- REL-000261 — KNOW-000086基于KNOW-000085扩展Provider状态查询资格pin、响应上下文绑定和journal schema v2合同固定（CH17 / Round146-TAI-41 Phase D1）。

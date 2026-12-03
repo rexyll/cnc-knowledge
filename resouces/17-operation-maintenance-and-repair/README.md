@@ -1169,3 +1169,14 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - **边界：** journal是本地SQLite参考实现，synthetic provider status仅为内存Fake；不证明真实Provider持久幂等、强一致NOT_FOUND、生产独立故障域、WORM/加密或防篡改审计。
 - **验收：** [Knowledge Quality Run 47061735380](https://github.com/rexyll/cnc-knowledge/actions/runs/47061735380) completed/success；tested head `50de023cb7688258d43749326ef6684722fd56c1`；全库1895 tests / 41 skipped；两个必需Job success；CH12 success；fixture validator 0 errors / 5 warnings；CH17离线30/30；strict lint 0 errors。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round146-TAI-41 Phase D1 — Provider Operation Lookup资格合同与状态响应绑定
+
+- 新增专题文档：`provider-grant-floor-witness-recovery-root-hsm-kms-operation-lookup-contract.md`，与docs专题同步。
+- 新增矩阵：`provider-grant-floor-witness-recovery-root-hsm-kms-operation-lookup-contract-v1.csv`（ASSET-000150，ROLC-001～ROLC-010）。
+- 实现：新增ProviderOperationLookupContractPin；Provider状态响应绑定operation/provider/account/lookup-contract/key/version/epoch/message摘要；journal schema v2固定lookup contract ID。
+- 新增8项专项测试方法；旧journal schema v1缺少合同信息，拒绝自动迁移并fail-closed。
+- **验收：** [Knowledge Quality Run 47063874149](https://github.com/rexyll/cnc-knowledge/actions/runs/47063874149) completed/success；全库1903 tests / 41 skipped；两个必需Job成功；fixture validator 0 errors / 5 warnings；CH17离线30/30；strict lint 0 errors。
+- **边界：** 当前归一化状态响应不是Provider签名证明；pin是域外供应商资格配置。真实供应商一致性、持久幂等、状态保留及API身份认证尚未生产验证。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

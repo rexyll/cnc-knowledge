@@ -1393,3 +1393,12 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 **最终验收：** [Knowledge Quality Run 47061735380](https://github.com/rexyll/cnc-knowledge/actions/runs/47061735380) completed/success；全库1895 tests / 41 skipped，两个必需Job success；CH12成功，fixture validator 0 errors / 5 warnings，CH17离线30/30、failed=0、external_connections=NO、writes=NO，strict lint 0 errors。**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 **边界：** 本地SQLite journal不等于跨故障域账本；Synthetic Provider不证明真实供应商幂等或强一致operation lookup。真实Provider、独立journal服务、生产加密/防篡改审计、rotation/revoke和生产故障域仍未验证。
+
+
+## Round146-TAI-41 Phase D1 — Provider Operation Lookup资格合同与状态响应绑定
+
+新增 [Provider Operation Lookup资格合同与状态响应绑定](./provider-grant-floor-witness-recovery-root-hsm-kms-operation-lookup-contract.md) 和 [ROLC-001～ROLC-010矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-hsm-kms-operation-lookup-contract-v1.csv)。本阶段在HSM/KMS signer侧增加out-of-band Provider lookup contract pin，将Provider状态响应绑定operation ID、provider/account、contract ID、key version/epoch和message SHA-256；journal schema v2固定lookup contract ID，schema v1缺少合同记录时fail-closed，不自动迁移。
+
+**最终验收：** [Knowledge Quality Run 47063874149](https://github.com/rexyll/cnc-knowledge/actions/runs/47063874149) completed/success；全库1903 tests / 41 skipped，两个必需Job成功；CH12成功，fixture validator 0 errors / 5 warnings，CH17离线30/30、failed=0、external_connections=NO、writes=NO，strict lint 0 errors。**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+**生产边界：** out-of-band pin不是自动供应商证明；状态响应尚无独立Provider签名证明，真实API身份认证、线性一致查询、持久幂等及保留窗口仍需供应商资格证据。Synthetic Provider与本地SQLite不代表生产验证/独立故障域。

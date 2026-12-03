@@ -2919,3 +2919,15 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **测试资源：** ASSET-000149 / RHOJ-001～RHOJ-012；KNOW-000085；专题文档及资源副本、CSV矩阵、章节README、资源README、ASSET-INDEX、ENTITY-REGISTRY、TaskHistory同步更新。
 - **生产限制：** 当前journal是本地独立SQLite文件，不代表独立主机/磁盘/管理员故障域，亦不具备WORM/外部防回滚/加密或生产高可用；Synthetic Provider的操作状态为内存Fake，不证明供应商侧持久幂等或强一致NOT_FOUND语义。journal audit timestamp仅供审计，不是TrustedUtcSource。未连接真实HSM/KMS SDK或生产账本。
 - **最终验收：** [Knowledge Quality Run 47061735380](https://github.com/rexyll/cnc-knowledge/actions/runs/47061735380) / tested head `50de023cb7688258d43749326ef6684722fd56c1` completed/success；两个必需Job均completed/success；全库1895 tests / 41 skipped；CH12 numerical resource tests success；CH17 fixture validator 0 errors / 5 warnings；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO；strict knowledge lint 0 errors。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+### Round146-TAI-41 Phase D1 — Provider Operation Lookup资格合同与状态响应绑定（2026-12-03）
+
+- **目标：** 补强Round145 operation journal的Provider状态查询信任边界，阻止未绑定provider/account/key/epoch/message上下文的PENDING/FAILED/NOT_FOUND响应被错误解释；仅允许经过域外资格pin确认的线性一致终态NOT_FOUND进入人工rearm流程。
+- **新增资格pin：** 在`scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_signer.py`新增`ProviderOperationLookupContractPin`，固定provider/account、contract ID、persistent operation-ID idempotency、LINEARIZABLE/EVENTUAL一致性、terminal NOT_FOUND策略，以及idempotency/status保留窗口。终态NOT_FOUND必须LINEARIZABLE；idempotency retention不得短于status retention。
+- **状态响应绑定：** `ProviderOperationStatus`要求返回operation ID、provider/account、lookup contract ID、key ID/version/epoch及message SHA-256。adapter逐字段与immutable key pin/lookup contract/本次message比较；SUCCEEDED签名重新使用固定Ed25519公钥验证；非终态NOT_FOUND保持UNKNOWN，Provider未经pin授权声明terminal NOT_FOUND时拒绝。
+- **Journal schema v2：** journal_config和每条signing_operations记录均持久化operation_lookup_contract_id；Coordinator reopen时检查合同ID一致，合同漂移fail-closed。旧schema v1缺少合同固定信息，明确拒绝自动升级并返回`LEGACY_JOURNAL_V1_REQUIRES_LOOKUP_CONTRACT_RECONCILIATION`，须人工对账后另行处理。
+- **专项测试/矩阵：** 新增8项专门测试方法；ASSET-000150 / ROLC-001～ROLC-010共10项场景，覆盖provider/account pin、持久幂等、linearizable NOT_FOUND、保留窗口关系、响应逐字段错配、未授权finality、旧journal v1与合同重启漂移。
+- **文档/登记：** KNOW-000086、ASSET-000150、REL-000260/000261；专题文档及resouces副本、CSV矩阵、章节README、资源README、ASSET-INDEX、ENTITY-REGISTRY、关系README和TaskHistory同步。
+- **生产限制：** 当前Provider状态对象不是Provider签名的状态票据；响应真实性仍依赖真实SDK/API认证传输、端点身份校验和已资格化的供应商一致性合同。Synthetic Provider不证明供应商幂等、查询线性一致或保留窗口；未连接真实HSM/KMS/生产服务。journal本地SQLite亦不是WORM或独立故障域。
+- **最终验收：** [Knowledge Quality Run 47063874149](https://github.com/rexyll/cnc-knowledge/actions/runs/47063874149) / tested head `428752d7d3ce75b4a4c81229f4822c4477fb2a96` completed/success；两个必需Job success；全库1903 tests / 41 skipped；CH12成功；CH17 fixture validator 0 errors / 5 warnings；离线模拟30/30、failed=0、external_connections=NO、writes=NO；strict knowledge lint 0 errors。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

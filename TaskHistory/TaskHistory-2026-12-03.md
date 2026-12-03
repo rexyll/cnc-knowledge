@@ -123,3 +123,14 @@
 - **CH17门禁：** fixture validator 0 errors / 5 warnings；离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO；strict knowledge lint 0 errors。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **边界：** 本地SQLite journal不是生产外部审计账本或独立故障域；Synthetic Provider内存状态不证明真实供应商幂等/状态查询；不声明生产HSM/KMS、WORM、加密、密钥轮换/吊销或灾备能力。
+
+
+## Round146-TAI-41 Phase D1 — Provider Operation Lookup资格合同与状态响应绑定
+
+- **基线：** Round145最终metadata main head `10a3df70fc1f35c4dc01acf2b0fcc268a4ef76bc`；Round146实现提交`f882bf1`，负向测试参数修复及legacy journal错误码提交`428752d`。
+- **实现：** 新增`ProviderOperationLookupContractPin`；限定`PERSISTENT_BY_OPERATION_ID`，并绑定provider/account、consistency model、terminal NOT_FOUND策略及两个retention窗口。ProviderOperationStatus响应绑定operation ID、provider/account、contract ID、key ID/version/epoch和message SHA-256。
+- **Journal：** schema v2在journal_config和每条operation中固定lookup contract ID；schema v1不自动迁移，返回`LEGACY_JOURNAL_V1_REQUIRES_LOOKUP_CONTRACT_RECONCILIATION`。
+- **测试/资源：** 新增8项专项测试方法，ASSET-000150 / ROLC-001～ROLC-010。
+- **CI：** [Knowledge Quality Run 47063874149](https://github.com/rexyll/cnc-knowledge/actions/runs/47063874149)验证tested head `428752d7d3ce75b4a4c81229f4822c4477fb2a96` completed/success；两个必需Job success；全库1903 tests / 41 skipped；CH12成功；CH17 fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **边界：** 查询资格pin是域外配置；当前状态响应不是Provider签名状态证明。真实Provider endpoint身份、幂等语义、LINEARIZABLE查询与状态保留仍需供应商证据/生产验收；本地SQLite不证明独立故障域或WORM。
