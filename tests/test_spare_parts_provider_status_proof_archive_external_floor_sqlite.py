@@ -223,11 +223,15 @@ class SQLiteArchiveExternalFloorAuthorityTests(unittest.TestCase):
         ]
         def submit(request):
             try:
-                return self._call(request)["outcome"]
+                return self.service.initialize_floor(request)["outcome"]
             except StatusProofArchiveExternalFloorConflict:
                 return "CONFLICT"
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            outcomes = list(pool.map(submit, requests))
+        with patch(
+            "scripts.spare_parts_provider_status_proof_archive_external_floor_sqlite.verify_archive_floor_source_receipt",
+            side_effect=self._source,
+        ):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                outcomes = list(pool.map(submit, requests))
         self.assertEqual(sorted(outcomes), ["COMMITTED", "CONFLICT"])
         with sqlite3.connect(self.database) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM archive_floor_records").fetchone()[0], 1)
