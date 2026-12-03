@@ -1116,7 +1116,7 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 新增矩阵：`provider-grant-floor-witness-recovery-root-mtls-v1.csv`（ERRM-001～ERRM-018）。
 - 新增实现：`scripts/spare_parts_provider_grant_floor_witness_recovery_root_service.py`；扩展Recovery Root receipt signer，并使Round140 wrapper接收契约化远程适配器。每份回执均显式签署Witness ID，避免空head read时scope丢失。
 - 新增测试：`tests/test_spare_parts_provider_grant_floor_witness_recovery_root_service.py`（12项测试方法）。
-- **状态：** IN_PROGRESS / LOCAL_SYNTHETIC_TEST_PENDING / NOT_PRODUCTION_VALIDATION。必须以CI结果更新矩阵；loopback mTLS不证明真实生产故障域独立。
+- **验收：** Knowledge Quality Run 47028924629 / head b12700316f632464c633ae40b1eb3c6c45bb7bc7通过；全库1797 tests / 41 skipped，两个必需Job success，12项专项测试通过并映射ERRM-001～018。**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。Loopback mTLS、临时CA与软件签名key不证明真实生产故障域独立。
 
 
 ## Round141-TAI-36 Phase B2 — Recovery Root离线OTR签名备份与只读验证

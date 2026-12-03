@@ -47,9 +47,18 @@
 - **API：** `read/bootstrap/advance`；advance仍由Root SQLite adapter执行sequence/predecessor/request-id/CAS验证。客户端要求TLS CA/hostname校验与带外Root公钥pin，无自动重试/本地fallback。
 - **测试：** 新增12个专项测试方法，覆盖空head读取、显式bootstrap、远程advance、远程wrapper集成、wrong Root pin、unknown/missing client certificate、namespace/operation拒绝、身份Header拒绝、POST-only和TLS校验。
 - **矩阵/登记：** 新增ASSET-000144 / ERRM-001～ERRM-018、KNOW-000080、REL-000252；相应专题文档及资源副本、章节README、资源README、ASSET-INDEX和TaskPlan已更新。
-- **状态：** 当前为LOCAL_SYNTHETIC_TEST_PENDING；本记录不是测试通过声明。需本次提交后Knowledge Quality CI实际完成并根据失败结果修复。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。B1最终验收见紧随其后的CI记录。
 - **生产边界：** loopback mTLS、临时CA、SQLite和软件Ed25519 signer不构成生产PKI、HSM/KMS/WORM或独立主机/管理员/存储/备份故障域；未证明跨主机共识、RPO/RTO或生产恢复能力。
 
+
+### Round141 Phase B1 — 最终CI验收记录
+
+- **最终验证head：** `b12700316f632464c633ae40b1eb3c6c45bb7bc7`（main）。
+- **最终CI：** [Knowledge Quality Run 47028924629](https://github.com/rexyll/cnc-knowledge/actions/runs/47028924629) completed/success；Knowledge structure and data quality、CH12 numerical resource tests两个必需Job均completed/success。
+- **全库测试：** 1797 tests / 41 skipped；12项Recovery Root mTLS专项测试全部通过，ERRM-001～ERRM-018逐项映射完成。
+- **质量门禁：** knowledge structure/data validator RESULT PASS (0 errors)；strict knowledge lint RESULT PASS (0 errors)；CH12 numerical resource tests success；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **失败修正记录：** 首次提交导入路径错误（Run 47027137600）；导入修复后Run 47027828271暴露Round137 TimeAuthority并发终态事件竞态。通过同一BEGIN IMMEDIATE事务内的终态保护及迟到恢复事件回归测试修复；最终Run 47028924629通过。中间失败Run不作为验收证据。
+- **生产边界：** loopback mTLS与临时证书只验证本地合成协议；未部署生产PKI、HSM/KMS、WORM或独立主机/管理员/存储/备份故障域。无真实生产恢复演练或机床业务写操作。
 
 ## Round141-TAI-36 — Recovery Root签名备份与只读恢复验证器（阶段B2实施候选）
 

@@ -1352,7 +1352,7 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 
 ## Round141-TAI-36 Phase B1 — Recovery Root远程mTLS服务
 
-新增 [Recovery Root远程mTLS服务与独立客户端适配器专题](./provider-grant-floor-witness-recovery-root-mtls-service.md) 与 [ERRM-001～ERRM-018场景矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-mtls-v1.csv)。当前实现候选包含Root/Witness/namespace/operation多层授权、client certificate fingerprint allowlist、POST-only canonical JSON API、显式绑定Witness ID的nonce-bound Ed25519 receipt、HTTPS client及Round140 anchored wrapper接口化。12项专项测试方法已写入，但验收状态仍为LOCAL_SYNTHETIC_TEST_PENDING，待CI执行。
+新增 [Recovery Root远程mTLS服务与独立客户端适配器专题](./provider-grant-floor-witness-recovery-root-mtls-service.md) 与 [ERRM-001～ERRM-018场景矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-mtls-v1.csv)。当前实现候选包含Root/Witness/namespace/operation多层授权、client certificate fingerprint allowlist、POST-only canonical JSON API、显式绑定Witness ID的nonce-bound Ed25519 receipt、HTTPS client及Round140 anchored wrapper接口化。12项专项测试方法通过Knowledge Quality Run 47028924629（head b12700316f632464c633ae40b1eb3c6c45bb7bc7）；全库1797 tests / 41 skipped，Knowledge structure and data quality、CH12 numerical resource tests两个必需Job均success，strict lint 0 errors，CH17 offline 30/30、failed=0，business_test_status=NOT_RUN、external_connections=NO、writes=NO。状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 
 **边界：** loopback mTLS与软件Ed25519签名只验证协议参考实现，不代表真实生产PKI、HSM/KMS、跨主机共识、WORM或独立管理/存储/备份故障域已经部署。
 
