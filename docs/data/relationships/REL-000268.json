@@ -1,0 +1,20 @@
+{
+  "relation_id": "REL-000268",
+  "subject_id": "KNOW-000090",
+  "predicate": "HAS_ASSET",
+  "object_id": "ASSET-000154",
+  "qualifiers": {
+    "asset_role": "round148_d3c_provider_status_proof_archive_and_pinset_history_recovery_matrix",
+    "article_path": "docs/17-operation-maintenance-and-repair/provider-status-proof-archive-and-pinset-history-recovery.md",
+    "version": "1.0",
+    "scope": "PHR-001～PHR-005; PPA-001～PPA-012; JRN-001～JRN-003; local synthetic reference only"
+  },
+  "source_ids": [],
+  "verification_status": "in_review",
+  "confidence": "medium",
+  "valid_from": null,
+  "valid_to": null,
+  "created_at": "2026-12-03T18:25:00+08:00",
+  "updated_at": "2026-12-03T18:25:00+08:00",
+  "notes": "登记D3C PinSet history export/restore、status proof manifest archive及schema v5 Journal快照的20项本地合成验收场景。"
+}
