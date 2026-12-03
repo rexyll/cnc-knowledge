@@ -409,6 +409,11 @@ class StatusAuthorityPinSetJournal:
             trust_anchor.provider_id, trust_anchor.provider_account_id, trust_anchor.authority_id
         ):
             raise StatusLifecycleError("PINSET_GENESIS_TRUST_ANCHOR_MISMATCH")
+        if any(
+            key.public_key == trust_anchor.update_signer_public_key
+            for key in genesis_pinset.keys
+        ):
+            raise StatusLifecycleError("PINSET_UPDATE_SIGNER_MUST_BE_INDEPENDENT")
         if checkpoint != StatusAuthorityPinSetCheckpoint(genesis_pinset.sequence, genesis_pinset.digest) and checkpoint.sequence == 0:
             raise StatusLifecycleError("PINSET_GENESIS_CHECKPOINT_MISMATCH")
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -484,6 +489,15 @@ class StatusAuthorityPinSetJournal:
             current = proposed
         if self.checkpoint != StatusAuthorityPinSetCheckpoint(current.sequence, current.digest):
             raise StatusLifecycleError("PINSET_EXTERNAL_CHECKPOINT_MISMATCH")
+        return current
+
+    def refresh(self, checkpoint: StatusAuthorityPinSetCheckpoint) -> StatusAuthorityPinSet:
+        """Reload and re-verify the complete chain against a newly fetched external floor."""
+        if not isinstance(checkpoint, StatusAuthorityPinSetCheckpoint):
+            raise StatusLifecycleError("PINSET_EXTERNAL_CHECKPOINT_REQUIRED")
+        self.checkpoint = checkpoint
+        current = self._load_and_check_checkpoint()
+        self.current = current
         return current
 
     def append_update(self, proposed: StatusAuthorityPinSet, envelope: Mapping[str, Any]) -> StatusAuthorityPinSetCheckpoint:
