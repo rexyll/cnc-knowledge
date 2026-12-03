@@ -20,6 +20,7 @@ from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_sign
 from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_status_lifecycle import (
     StatusAuthorityKeyLifecyclePin,
     StatusAuthorityPinSet,
+    StatusAuthorityPinSetCheckpoint,
     StatusAuthorityPinSetTrustAnchor,
     build_pinset_update_envelope,
 )
@@ -206,25 +207,35 @@ class StatusProofArchiveTests(unittest.TestCase):
             "legal_hold": False,
         }
 
+    def _checkpoint(self, history=None):
+        value = history or self.ctx["history"]
+        return StatusAuthorityPinSetCheckpoint(
+            sequence=value["head_sequence"],
+            digest=value["head_digest"],
+        )
+
     def _append(self, records, *, previous_head=None, batch="archive-batch-1", history=None):
+        value = history or self.ctx["history"]
         return self.writer.append_batch(
             records,
-            pinset_history=history or self.ctx["history"],
+            pinset_history=value,
             archive_batch_id=batch,
             created_at_utc="2026-01-02T01:00:00Z",
             retention_policy=self.retention_policy,
+            pinset_checkpoint=self._checkpoint(value),
             previous_head=previous_head,
             max_records=10,
             max_batch_bytes=1_000_000,
         )
 
-    def _verify(self, head, verifier=None):
+    def _verify(self, head, verifier=None, history=None):
         return (verifier or self.verifier).verify_chain(
             head,
             expected_provider_id=PROVIDER,
             expected_provider_account_id=ACCOUNT,
             expected_authority_id=AUTHORITY,
             expected_lookup_contract_id=CONTRACT,
+            expected_pinset_checkpoint=self._checkpoint(history),
         )
 
     def test_signed_archive_round_trip_preserves_exact_proof_bytes_and_is_read_only(self):
@@ -321,7 +332,7 @@ class StatusProofArchiveTests(unittest.TestCase):
         history["head_digest"] = proposed.digest
         record = _record(self.ctx, "proof-before-revocation", "5" * 64)
         head = self._append((record,), history=history)
-        report, _rows = self._verify(head)
+        report, _rows = self._verify(head, history=history)
         self.assertEqual(report.proof_count, 1)
 
     def test_archived_proof_cannot_claim_a_key_after_its_revocation(self):
@@ -413,6 +424,7 @@ class StatusProofArchiveTests(unittest.TestCase):
                 archive_batch_id="archive-key-collision",
                 created_at_utc="2026-01-02T01:00:00Z",
                 retention_policy=self.retention_policy,
+                pinset_checkpoint=self._checkpoint(),
             )
 
     def test_retention_policy_does_not_invent_an_unapproved_expiry(self):
@@ -433,6 +445,7 @@ class StatusProofArchiveTests(unittest.TestCase):
                 archive_batch_id="archive-retention",
                 created_at_utc="2026-01-02T01:00:00Z",
                 retention_policy=bad_policy,
+                pinset_checkpoint=self._checkpoint(),
             )
 
     def test_archive_requires_independent_business_and_attestation_key_pins(self):
