@@ -44,7 +44,7 @@
   "attributes": {
     "document_path": "docs/17-operation-maintenance-and-repair/provider-status-authority-key-lifecycle-and-shared-nonce-ledger.md",
     "resource_document_path": "resouces/17-operation-maintenance-and-repair/provider-status-authority-key-lifecycle-and-shared-nonce-ledger.md",
-    "test_matrix": "resouces/17-operation-maintenance-and-shared-nonce-ledger-v1.csv",
+    "test_matrix": "resouces/17-operation-maintenance-and-repair/provider-status-authority-lifecycle-and-shared-nonce-ledger-v1.csv",
     "implementation": "scripts/spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_status_lifecycle.py",
     "test_file": "tests/test_spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_status_lifecycle.py",
     "matrix_scenario_count": 16,
