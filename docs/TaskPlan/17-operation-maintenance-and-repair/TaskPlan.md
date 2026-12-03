@@ -2815,3 +2815,17 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **专项测试：** 37个Round139测试方法覆盖ETSR-001～ETSR-020全部场景映射；全库1762 tests / 41 skipped。
 - **最终CI：** [Knowledge Quality Run 46922825096](https://github.com/rexyll/cnc-knowledge/actions/runs/46922825096)，代码head f3d8b74ca605236544705f147db80b63725c138f；两个必需Job completed/success；CH12 numerical resource job success；knowledge structure/data quality 0 errors / 5 warnings；strict knowledge lint 0 errors；CH17 offline 30/30、failed=0、external_connections=NO、writes=NO。
 - **结项状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。SQLite + loopback mTLS未验证生产独立故障域或Witness自身anti-rollback。
+
+
+## 6.26 Round140-TAI-35 — Witness自身防回滚与第二层恢复根
+
+- **问题与背景：** Round139已把Witness记录链持久化到SQLite并通过mTLS提供远程访问，但Witness数据库/WAL/普通备份自身若恢复到内部一致的旧快照，Round139的本地链、签名receipt和mTLS身份仍可能无法单独证明其高水位没有回退。
+- **目标：** 为Round139 Witness增加第二层显式引导、独立持久化的Recovery Root；Recovery Root记录Witness自己的sequence、record digest及双前驱链，所有Witness读写均先比对恢复根，且仅在恢复根确认后对上层返回成功。
+- **新增实现：** scripts/spare_parts_provider_grant_floor_witness_recovery_root.py，提供SQLiteWitnessRecoveryRoot及RecoveryRootAnchoredTrustedUtcSourceSequenceCheckpointWitness。恢复根使用独立root ID/key pin、WAL/FULL、append-only签名记录、root sequence CAS和完整历史/签名重验；恢复根namespace须先显式bootstrap为零高水位，禁止TOFU。
+- **安全状态机：** 1）本地Witness与恢复根sequence/digest一致，允许读取/推进；2）本地恰好多一条且previous digest等于恢复根已锚digest时，允许用稳定request ID补锚以覆盖Witness提交后响应丢失窗口；3）本地落后、同序列不同digest、前驱不符或多条未锚定记录均fail-closed；4）恢复根不可用时不得先修改Witness；5）恢复根未显式bootstrap时不得自动创建信任。
+- **一致性边界：** Witness与Recovery Root是两个独立SQLite文件，adapter拒绝相同数据库路径；SQLite BEGIN IMMEDIATE只在单个数据库文件内提供本机CAS语义，不是跨主机共识。两个文件同机、同管理员、同存储阵列或同备份域，仍可同时回滚；恢复根自身还必须由更高层离线OTR/多方签名/WORM/独立外部高水位保护。
+- **验收矩阵：** ASSET-000143 / ERRT-001～ERRT-022，覆盖显式恢复根bootstrap、零高水位、文件持久化、数据库路径隔离、Witness Genesis/advance ack-before-return、重启、旧快照回滚、Witness文件丢失/重建、同序列fork、单条pending恢复、多条gap拒绝、恢复根outage零变更、root request幂等/冲突、并发CAS、签名/规范化JSON/Head篡改、key drift、schema fail-closed、内存数据库拒绝及namespace绑定。
+- **交付物：** 新增恢复根实现与22项unittest；专题文档docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-anti-rollback.md；矩阵resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-anti-rollback-v1.csv；登记KNOW-000079 / ASSET-000143 / REL-000251；更新章节README、资源README、ASSET-INDEX、ENTITY-REGISTRY和TaskHistory。
+- **生产边界：** 本轮只做本地synthetic reference验证，不部署第二台独立主机、生产mTLS Recovery Root transport、HSM/KMS、WORM、OTR恢复根或独立备份域；不得将“两个文件路径不同”写成“生产独立故障域已成立”。机床现场连接、真实时间源验证及生产业务写入均不在本轮范围。
+- **验收标准：** 22项ERRT场景逐项映射自动化测试；Witness本地快照回滚/删除/分叉可被仍然存在的Recovery Root检测；单事件commit-response-loss可恢复且exact retry不重复推进；多事件gap、根不可用和根未bootstrap均fail-closed；全库Knowledge Quality、CH12数值资源和strict lint通过。
+- **状态：** IN_PROGRESS；CI与最终证据待归档。

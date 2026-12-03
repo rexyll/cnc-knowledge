@@ -1093,3 +1093,11 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 最终验收：[Knowledge Quality Run 46922825096](https://github.com/rexyll/cnc-knowledge/actions/runs/46922825096)，head f3d8b74ca605236544705f147db80b63725c138f；37个专项测试方法覆盖ETSR-001～ETSR-020；全库1762 tests / 41 skipped；CH12成功；知识质量0 errors / 5 warnings；strict lint 0 errors；CH17离线30/30。
 - 状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - 边界：仅local SQLite + loopback mTLS，不证明真正独立主机、管理员/备份故障域或生产anti-rollback。
+
+
+## ASSET-000143 — Witness第二层Recovery Root自身防回滚验收矩阵（2026-12-03）
+
+- provider-grant-floor-witness-recovery-root-anti-rollback-v1.csv：项目原创22项ERRT场景，覆盖Recovery Root显式bootstrap、独立文件路径、签名append-only root chain、旧Witness快照回滚/分叉检测、single-pending catch-up、多事件gap拒绝、outage fail-closed、幂等和CAS。
+- 配套专题：docs/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-anti-rollback.md；计划见CH17 TaskPlan 6.26。
+- 当前状态：IN_PROGRESS / NOT_RUN；需待Knowledge Quality CI完成后写入实际run/head和逐项验收结论。
+- 边界：仅本地合成双SQLite文件；不证明生产独立管理/存储/网络/备份故障域或Recovery Root自身防回滚。

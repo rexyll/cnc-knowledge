@@ -184,3 +184,8 @@
 
 - KNOW-000078 — TrustedUtcSource序列Witness持久化服务与mTLS远程接口（CH17，Round139-TAI-34；SQLite durable append-only store、BEGIN IMMEDIATE CAS、mTLS namespace/operation authorization、out-of-band Ed25519 receipt pin与remote client；37个专项测试方法通过Knowledge Quality Run 46922825096；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，不代表生产独立故障域）。
 - ASSET-000142 — TrustedUtcSource序列Witness持久化与mTLS远程服务验收矩阵v1（CH17；ETSR-001～ETSR-020全部逐项测试映射通过Knowledge Quality Run 46922825096；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION，不代表生产独立故障域或Witness自身anti-rollback）。
+
+
+- KNOW-000079 — TrustedUtcSource序列Witness第二层Recovery Root与自身防回滚（CH17，Round140-TAI-35；独立Recovery Root高水位、签名append-only root chain、双层sequence/digest比对、single-pending catch-up及rollback/fork/multi-gap fail-closed；22项专项测试待CI，IN_PROGRESS / NOT_PRODUCTION_VALIDATION；本地SQLite参考实现不证明生产独立故障域或Recovery Root自身防回滚）。
+- ASSET-000143 — TrustedUtcSource序列Witness Recovery Root自身防回滚验收矩阵v1（CH17；ERRT-001～ERRT-022共22项逐项自动化测试映射，当前NOT_RUN，等待Knowledge Quality CI）。
+- REL-000251 — KNOW-000079采用ASSET-000143进行第二层Recovery Root自身防回滚验证（CH17 / Round140-TAI-35）。
