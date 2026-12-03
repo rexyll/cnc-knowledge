@@ -699,10 +699,20 @@ class NonExportableEd25519HsmKmsSigningAdapter:
                 != operation_lookup_contract_pin.status_authority_pin.authority_id
             ):
                 raise HsmKmsProviderSignatureError("STATUS_AUTHORITY_PINSET_CONTEXT_MISMATCH")
+            update_signer_public_key = (
+                status_authority_pinset_journal.trust_anchor.update_signer_public_key
+            )
+            if update_signer_public_key in {
+                key_pin.public_key,
+                attestation_authority_pin.public_key,
+            }:
+                raise HsmKmsProviderSignatureError(
+                    "STATUS_PINSET_UPDATE_SIGNER_MUST_BE_INDEPENDENT"
+                )
             independent_public_keys = {
                 key_pin.public_key,
                 attestation_authority_pin.public_key,
-                status_authority_pinset_journal.trust_anchor.update_signer_public_key,
+                update_signer_public_key,
             }
             if any(item.public_key in independent_public_keys for item in pinset.keys):
                 raise HsmKmsProviderSignatureError(
