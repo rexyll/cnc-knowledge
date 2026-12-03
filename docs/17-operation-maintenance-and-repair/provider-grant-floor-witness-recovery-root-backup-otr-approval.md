@@ -3,7 +3,7 @@
 **知识编号：** KNOW-000082  
 **章节：** CH17 操作、维护与维修  
 **轮次：** Round142-TAI-37 / Phase C1  
-**状态：** IN_PROGRESS / LOCAL_SYNTHETIC_TEST_PENDING / NOT_PRODUCTION_VALIDATION
+**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION
 
 ## 1. 目标与范围
 
@@ -61,10 +61,16 @@
 
 时间采用严格UTC格式，审批必须已经生效且未过期，且有效窗口不得超过域外固定策略的最大期限。可信UTC不可用、OTR head不可用或策略未能固定时必须fail-closed，不允许退回本机时间。
 
-## 6. 场景矩阵与限制
+## 6. 测试覆盖与CI验收
 
-验收矩阵ASSET-000146包含OTRA-001～OTRA-027，覆盖有效2-of-3阈值签名、低阈值、重复/未知成员、错误签名、requester分离、Root Set/策略pin、序列/前驱/摘要、备份和namespace绑定、时间、canonical JSON以及归档用途隔离。
+验收矩阵ASSET-000146包含OTRA-001～OTRA-027，27项均逐项映射到独立专项测试方法，覆盖有效2-of-3阈值签名、低阈值、重复/未知成员、错误签名、requester分离、Root Set/策略pin、序列/前驱/摘要、备份与namespace绑定、时间、canonical JSON及归档用途隔离。
+
+最终Knowledge Quality Run 47035664045 / head 77eb79e72368aaccbd31b01ded28163f25410714 completed/success；Knowledge structure and data quality与CH12 numerical resource tests两个必需Job全部成功。全库1845 tests / 41 skipped；本模块27项专项测试方法全部通过；fixture validator RESULT PASS (0 errors, 5 warnings)；strict knowledge lint RESULT PASS (0 errors)；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。状态：DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+首次Run 47032612628在两项原始JSON负向测试中暴露测试helper把bytes当字典读取的问题（2 errors）；验证器拒绝逻辑和其余25项专项测试均通过。修复helper后Run 47035664045 全库复跑成功；首次失败Run不计入验收证据。
+
+## 7. 明确未实现/未证明事项
 
 当前测试只使用合成Ed25519密钥和合成备份验证报告。该模块不生成/持有OTR私钥，不实现真实人员身份认证、可信签名工作站、持久化审批journal、HSM/KMS、加密/WORM或独立管理员/存储故障域。它不执行restore，也不把BACKUP_ARCHIVE审批提升为RESTORE授权。
 
-**当前结论：** 本阶段提供本地可测试的OTR阈值审批声明与验证参考实现；真实离线custody、组织级双人/多方审批、独立审批账本和WORM仍需单独部署验收。
+**最终结论：** 本阶段提供已通过本地合成CI的OTR阈值审批声明与验证参考实现；真实离线custody、组织级双人/多方审批、独立审批账本和WORM仍需单独部署验收。

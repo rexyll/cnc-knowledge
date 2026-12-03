@@ -75,11 +75,15 @@
 - **生产边界：** 未实现快照加密、WORM/对象锁、HSM/KMS/远端OTR、OTR多方审批、生产故障域隔离或写入式restore；未证明RPO/RTO或生产恢复能力。
 
 
-## Round142-TAI-37 Phase C1 — Recovery Root备份OTR多方审批声明与签名验证（实施中）
+## Round142-TAI-37 Phase C1 — Recovery Root备份OTR多方审批声明与签名验证（完成）
 
 - **基线与分支：** 在`main`继续；不创建新分支。基线Round141最终main HEAD `b8ca1bc4662596f0912ef04ee4aae48efa862e33`，Phase B2核心验收Run 47029828453成功，最终文档状态Run 47030842139成功。
 - **设计复用：** 复用Round132 `TrustRootPinSet`、`OTRMemberPin`和Root Set严格多数阈值；不接受审批封套携带的新公钥。
 - **实现：** 新增`scripts/spare_parts_provider_grant_floor_witness_recovery_root_backup_otr_approval.py`，基于已只读验证的`RecoveryRootBackupVerificationReport`构建审批body，提供domain-separated signing bytes/digest与阈值验证；OTR私钥不传入模块。
 - **绑定/控制：** 精确绑定Manifest/previous digest、snapshot digest、Root身份与全namespace high-water；要求外部固定Root Set/policy/approval digest/sequence/predecessor/trusted UTC；默认requester不得同时计入approver。purpose固定BACKUP_ARCHIVE，restore_authorized=false。
 - **测试/资源：** 新增`tests/test_spare_parts_provider_grant_floor_witness_recovery_root_backup_otr_approval.py`、ASSET-000146 / OTRA-001～OTRA-027、KNOW-000082、REL-000254和docs/resouces完整文档副本。
-- **当前验收状态：** LOCAL_SYNTHETIC_TEST_PENDING；待本轮Knowledge Quality CI完成后更新矩阵和历史。该实现不证明离线OTR custody、人员身份认证、持久审批账本、HSM/KMS、WORM或生产独立故障域。
+- **最终CI：** [Knowledge Quality Run 47035664045](https://github.com/rexyll/cnc-knowledge/actions/runs/47035664045)验证head `77eb79e72368aaccbd31b01ded28163f25410714`；Knowledge structure and data quality与CH12 numerical resource tests两个必需Job均completed/success。
+- **专项与全库测试：** 27项OTR审批专项测试方法全部通过；OTRA-001～OTRA-027全部逐项映射；全库1845 tests / 41 skipped。
+- **质量门禁：** CH17 fixture validator RESULT PASS (0 errors, 5 warnings)；strict knowledge lint RESULT PASS (0 errors)；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。
+- **首次CI失败与修复：** Run 47032612628的全库测试为1845 tests / 41 skipped，其中两项raw JSON负向测试报TypeError，原因是测试helper在传入bytes时提前按字典访问approval_digest。调整helper使bytes输入走独立测试fixture的域外digest后，Run 47035664045完整复跑成功。首次失败Run不计入验收证据。
+- **完成状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。仅证明合成密钥/备份报告下的本地协议参考行为；不证明OTR离线custody、真实人员身份、多方审批组织流程、持久审批账本、HSM/KMS、WORM或独立故障域。

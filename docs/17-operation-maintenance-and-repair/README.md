@@ -1370,4 +1370,4 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 
 新增 [Recovery Root备份OTR多方审批声明与签名验证](./provider-grant-floor-witness-recovery-root-backup-otr-approval.md) 与 [OTRA-001～OTRA-027矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-otr-approval-v1.csv)。实现复用既有TrustRootPinSet，增加备份Manifest/快照/namespace high-water绑定、策略digest、OTR审批序列/前驱、trusted UTC、签名成员唯一性和requester/approver逻辑分离。
 
-**当前状态：** IN_PROGRESS / LOCAL_SYNTHETIC_TEST_PENDING / NOT_PRODUCTION_VALIDATION。用途固定为BACKUP_ARCHIVE，不授权restore；真实离线custody、人员身份认证、审批账本、WORM和生产多方控制仍需外部部署。
+**最终验收：** [Knowledge Quality Run 47035664045](https://github.com/rexyll/cnc-knowledge/actions/runs/47035664045) completed/success；两个必需Job成功，全库1845 tests / 41 skipped，27项审批专项测试通过，fixture validator 0 errors / 5 warnings，strict lint 0 errors，CH17离线30/30。OTRA-001～027全部有自动化测试映射。**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。真实OTR离线custody、人员身份认证、持久审批账本、WORM及生产多方控制仍未部署。

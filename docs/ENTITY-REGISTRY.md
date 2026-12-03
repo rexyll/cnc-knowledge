@@ -197,6 +197,6 @@
 - ASSET-000145 — Recovery Root签名备份与只读恢复验证场景矩阵v1（CH17；ERRB-001～ERRB-020逐项映射21项专项测试方法并通过Knowledge Quality Run 47029828453 / head 88b46a7bac6bdb3f87c88d33f6f2ed584369c3db；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
 - REL-000253 — KNOW-000081采用ASSET-000145验证Recovery Root离线签名备份、Manifest完整性与只读恢复门禁（CH17 / Round141-TAI-36 Phase B2）。
 
-- KNOW-000082 — Recovery Root备份OTR多方审批声明与签名验证（CH17，Round142-TAI-37 Phase C1；复用Round132 TrustRootPinSet/OTRMemberPin，为已验证备份绑定Manifest/previous digest、snapshot digest、全namespace high-water、Root identity、policy/root-set digest与approval sequence；固定BACKUP_ARCHIVE用途，restore_authorized=false；当前LOCAL_SYNTHETIC_TEST_PENDING，不证明真实OTR离线custody/人员身份/审批账本/WORM）。
-- ASSET-000146 — Recovery Root备份OTR多方审批验收矩阵v1（CH17；OTRA-001～OTRA-027，当前NOT_RUN / LOCAL_SYNTHETIC_TEST_PENDING）。
-- REL-000254 — KNOW-000082复用KNOW-000071的TrustRootPinSet验证KNOW-000081已核验备份的OTR阈值审批（CH17 / Round142-TAI-37 Phase C1）。
+- KNOW-000082 — Recovery Root备份OTR多方审批声明与签名验证（CH17，Round142-TAI-37 Phase C1；复用Round132 TrustRootPinSet/OTRMemberPin，为已验证备份绑定Manifest/previous digest、snapshot digest、全namespace high-water、Root identity、policy/root-set digest与approval sequence；固定BACKUP_ARCHIVE用途，restore_authorized=false；27项专项测试方法通过Knowledge Quality Run 47035664045 / head 77eb79e72368aaccbd31b01ded28163f25410714，全库1845 tests / 41 skipped；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；不证明真实OTR离线custody/人员身份/审批账本/WORM）。
+- ASSET-000146 — Recovery Root备份OTR多方审批验收矩阵v1（CH17；OTRA-001～OTRA-027共27项逐项映射测试全部通过Knowledge Quality Run 47035664045 / head 77eb79e72368aaccbd31b01ded28163f25410714；DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION）。
+- REL-000254 — KNOW-000082复用KNOW-000071的TrustRootPinSet验证KNOW-000081已核验备份的OTR阈值审批（CH17 / Round142-TAI-37 Phase C1；本地合成阈值签名测试通过，不代表生产独立身份/审批域）。

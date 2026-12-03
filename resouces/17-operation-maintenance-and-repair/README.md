@@ -1136,4 +1136,6 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 新增矩阵：`provider-grant-floor-witness-recovery-root-otr-approval-v1.csv`（ASSET-000146，OTRA-001～OTRA-027）。
 - 新增实现/测试：`scripts/spare_parts_provider_grant_floor_witness_recovery_root_backup_otr_approval.py` 与 `tests/test_spare_parts_provider_grant_floor_witness_recovery_root_backup_otr_approval.py`。
 - **边界：** 复用既有TrustRootPinSet；OTR私钥不会进入模块；必须注入域外Root Set/policy/approval sequence/predecessor/digest与trusted UTC。BACKUP_ARCHIVE approval不是restore许可。
-- **验收状态：** LOCAL_SYNTHETIC_TEST_PENDING；未证明真实离线custody、人员双人控制、持久审批账本、WORM或生产故障域。
+- **验收：** [Knowledge Quality Run 47035664045](https://github.com/rexyll/cnc-knowledge/actions/runs/47035664045) completed/success；全库1845 tests / 41 skipped，27项专项测试通过，两个必需Job成功，strict lint 0 errors，CH17离线30/30，fixture validator 0 errors / 5 warnings。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **生产边界：** 未证明真实离线custody、人员身份认证、持久审批账本、WORM、HSM/KMS或生产独立故障域。

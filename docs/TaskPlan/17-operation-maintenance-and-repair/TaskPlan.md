@@ -2883,4 +2883,4 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **防重放：** verifier必须从备份包/审批封套外接收Root Set digest、policy digest、approval digest、expected sequence、previous approval digest及trusted UTC。审批封套不能建立自己的latest high-water。
 - **用途隔离：** purpose固定`BACKUP_ARCHIVE`；报告`restore_authorized=false`。不允许将归档审批解释为数据库restore、Root推进或站点解封许可。
 - **新增测试/资源：** 新增`tests/test_spare_parts_provider_grant_floor_witness_recovery_root_backup_otr_approval.py`；ASSET-000146 / OTRA-001～OTRA-027；KNOW-000082、REL-000254及docs/resouces文档副本。
-- **生产限制：** 未部署OTR离线密钥custody、人员身份认证、可信签名工作站、持久审批journal、HSM/KMS、WORM或独立故障域。当前等待CI验收，不声明生产多方审批已实现。
+- **最终验收：** Knowledge Quality Run 47035664045 / head 77eb79e72368aaccbd31b01ded28163f25410714 completed/success；两个必需Job均成功；全库1845 tests / 41 skipped，27项新增OTR审批专项测试方法全部通过并映射OTRA-001～027；CH12 numerical resource tests success；fixture validator 0 errors / 5 warnings；CH17离线模拟30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO；strict knowledge lint 0 errors。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
