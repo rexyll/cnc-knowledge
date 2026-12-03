@@ -18,6 +18,7 @@ from scripts.spare_parts_provider_grant_floor_witness_root_of_roots_typed import
 )
 from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_status_proof_archive_quorum import (
     StatusProofArchiveHeadQuorumMembership,
+    archive_head_checkpoint_digest,
     normalize_archive_head_checkpoint,
 )
 
@@ -306,6 +307,139 @@ def verify_archive_floor_source_receipt(
         floor=floor,
         record=MappingProxyType(record),
     )
+
+
+
+def verify_archive_floor_root_typed_catch_up(
+    head_receipt: Mapping[str, Any] | bytes | str,
+    record_receipts: list[Mapping[str, Any] | bytes | str] | tuple[Mapping[str, Any] | bytes | str, ...],
+    root_pin: RootOfRootsTrustPin,
+    membership: StatusProofArchiveHeadQuorumMembership,
+    starting_floor: StatusProofArchiveExternalFloor,
+    *,
+    expected_head_nonce: str,
+    record_nonces: list[str] | tuple[str, ...],
+    witness_id: str,
+    namespace_id: str,
+    namespace_generation: str,
+    archive_id: str,
+) -> StatusProofArchiveExternalFloor:
+    """Verify every signed typed Root record between a pinned floor and signed head.
+
+    This is a verifier only: it does not persist or advance an external floor.
+    Callers may CAS the returned floor only after this function succeeds.
+    """
+    if not isinstance(membership, StatusProofArchiveHeadQuorumMembership):
+        raise StatusProofArchiveExternalFloorIntegrityError("ARCHIVE_QUORUM_MEMBERSHIP_REQUIRED")
+    if not isinstance(starting_floor, StatusProofArchiveExternalFloor):
+        raise StatusProofArchiveExternalFloorIntegrityError("TYPED_STARTING_FLOOR_REQUIRED")
+    if not isinstance(record_receipts, (list, tuple)) or not isinstance(record_nonces, (list, tuple)):
+        raise StatusProofArchiveExternalFloorIntegrityError("CATCH_UP_RECEIPT_LISTS_REQUIRED")
+    if len(record_receipts) != len(record_nonces):
+        raise StatusProofArchiveExternalFloorIntegrityError("CATCH_UP_NONCE_COUNT_MISMATCH")
+    try:
+        verified_head = verify_root_of_roots_typed_receipt(
+            head_receipt, root_pin,
+            expected_nonce=expected_head_nonce,
+            expected_operation="GET_HEAD",
+            expected_checkpoint_kind="STATUS_PROOF_ARCHIVE_HEAD",
+            expected_witness_id=witness_id,
+            expected_namespace_id=namespace_id,
+            expected_namespace_generation=namespace_generation,
+            expected_archive_id=archive_id,
+        )
+    except RootOfRootsTypedError as exc:
+        raise StatusProofArchiveExternalFloorIntegrityError("ROOT_TYPED_HEAD_RECEIPT_REJECTED") from exc
+    if verified_head.outcome != "HEAD" or verified_head.head is None:
+        if verified_head.outcome == "NOT_INITIALIZED" and starting_floor.external_sequence == 0:
+            if record_receipts:
+                raise StatusProofArchiveExternalFloorIntegrityError("CATCH_UP_RECORDS_WITHOUT_HEAD")
+            return starting_floor
+        raise StatusProofArchiveExternalFloorIntegrityError("ROOT_TYPED_HEAD_REQUIRED")
+    head = dict(verified_head.head)
+    if head["checkpoint_kind"] != "STATUS_PROOF_ARCHIVE_HEAD" or head["archive_id"] != archive_id:
+        raise StatusProofArchiveExternalFloorIntegrityError("ROOT_TYPED_HEAD_SCOPE_MISMATCH")
+    head_sequence = head["external_sequence"]
+    if head_sequence < starting_floor.external_sequence:
+        raise StatusProofArchiveExternalFloorIntegrityError("ROOT_TYPED_HEAD_BELOW_EXTERNAL_FLOOR")
+    if head_sequence == starting_floor.external_sequence:
+        if (
+            head["record_digest"] != starting_floor.root_record_digest
+            or head["checkpoint_digest"] != starting_floor.archive_checkpoint_digest
+            or head["checkpoint_position"] != starting_floor.archive_generation
+        ):
+            raise StatusProofArchiveExternalFloorIntegrityError("ROOT_TYPED_HEAD_FORK_AT_EXTERNAL_FLOOR")
+        if record_receipts:
+            raise StatusProofArchiveExternalFloorIntegrityError("UNEXPECTED_CATCH_UP_RECORDS")
+        return starting_floor
+    required_count = head_sequence - starting_floor.external_sequence
+    if len(record_receipts) != required_count:
+        raise StatusProofArchiveExternalFloorIntegrityError("CATCH_UP_MUST_INCLUDE_EVERY_INTERMEDIATE_RECORD")
+
+    current = starting_floor
+    for offset, (receipt, nonce) in enumerate(zip(record_receipts, record_nonces), start=1):
+        expected_sequence = starting_floor.external_sequence + offset
+        try:
+            verified = verify_root_of_roots_typed_receipt(
+                receipt, root_pin,
+                expected_nonce=nonce,
+                expected_operation="GET_RECORD",
+                expected_checkpoint_kind="STATUS_PROOF_ARCHIVE_HEAD",
+                expected_witness_id=witness_id,
+                expected_namespace_id=namespace_id,
+                expected_namespace_generation=namespace_generation,
+                expected_archive_id=archive_id,
+            )
+        except RootOfRootsTypedError as exc:
+            raise StatusProofArchiveExternalFloorIntegrityError(
+                f"ROOT_TYPED_RECORD_RECEIPT_REJECTED_AT_SEQUENCE_{expected_sequence}"
+            ) from exc
+        record = dict(verified.record) if verified.record is not None else None
+        receipt_head = dict(verified.head) if verified.head is not None else None
+        if verified.outcome != "RECORD" or record is None or receipt_head is None:
+            raise StatusProofArchiveExternalFloorIntegrityError("ROOT_TYPED_RECORD_AND_HEAD_REQUIRED")
+        if (
+            record["external_sequence"] != expected_sequence
+            or record["checkpoint_position"] != expected_sequence
+            or receipt_head["record_digest"] != head["record_digest"]
+            or receipt_head["external_sequence"] != head_sequence
+        ):
+            raise StatusProofArchiveExternalFloorIntegrityError("CATCH_UP_SEQUENCE_OR_HEAD_BINDING_MISMATCH")
+        if (
+            record["previous_record_digest"] != current.root_record_digest
+            or record["previous_checkpoint_digest"] != current.archive_checkpoint_digest
+        ):
+            raise StatusProofArchiveExternalFloorIntegrityError("CATCH_UP_RECORD_PREDECESSOR_MISMATCH")
+        checkpoint = normalize_archive_head_checkpoint(record["checkpoint"])
+        if (
+            record["membership_id"] != membership.membership_id
+            or record["membership_epoch"] != membership.membership_epoch
+            or checkpoint["membership_id"] != membership.membership_id
+            or checkpoint["membership_epoch"] != membership.membership_epoch
+            or checkpoint["archive_id"] != archive_id
+            or checkpoint["generation"] != current.archive_generation + 1
+            or checkpoint["previous_manifest_digest"] != current.manifest_digest
+            or checkpoint["previous_object_sha256"] != current.object_sha256
+            or checkpoint["previous_archive_checkpoint_digest"] != current.archive_checkpoint_digest
+            or record["checkpoint_digest"] != archive_head_checkpoint_digest(checkpoint)
+        ):
+            raise StatusProofArchiveExternalFloorIntegrityError("CATCH_UP_ARCHIVE_CHECKPOINT_CHAIN_INVALID")
+        current = StatusProofArchiveExternalFloor(
+            external_sequence=record["external_sequence"],
+            archive_generation=checkpoint["generation"],
+            manifest_digest=checkpoint["manifest_digest"],
+            object_sha256=checkpoint["object_sha256"],
+            archive_checkpoint_digest=record["checkpoint_digest"],
+            root_record_digest=record["record_digest"],
+        )
+    if (
+        current.external_sequence != head_sequence
+        or current.root_record_digest != head["record_digest"]
+        or current.archive_checkpoint_digest != head["checkpoint_digest"]
+        or current.archive_generation != head["checkpoint_position"]
+    ):
+        raise StatusProofArchiveExternalFloorIntegrityError("CATCH_UP_DID_NOT_REACH_SIGNED_HEAD")
+    return current
 
 
 def archive_external_floor_request_digest(request: Mapping[str, Any]) -> str:
