@@ -1,0 +1,69 @@
+{
+  "entity_id": "ASSET-000152",
+  "entity_type": "asset_file",
+  "canonical_name": "Recovery Root HSM/KMS Provider状态Authority密钥生命周期与Nonce共享账本矩阵v1",
+  "english_name": "Recovery Root HSM/KMS Provider Status Authority Key Lifecycle and Shared Nonce Ledger Matrix v1",
+  "aliases": [
+    "SAL-001～SAL-016",
+    "ASSET-000152"
+  ],
+  "description": "16项Round148 Phase D3A验收场景，映射17项专项unittest方法，覆盖签名pin-set演进、key epoch和state不可回滚、双截止重叠窗口、暂停/撤销拒绝、外部checkpoint回滚检测、SQLite nonce事务唯一性和unknown timeout不回收。",
+  "primary_chapter": "CH17",
+  "related_chapters": [
+    "CH17"
+  ],
+  "classification_path": [
+    "数控机床运行维护",
+    "维修与备件管理",
+    "审计信任链与防回滚",
+    "测试矩阵"
+  ],
+  "tags": [
+    "CH17",
+    "Round148-TAI-43",
+    "SAL",
+    "Status Authority",
+    "Nonce Ledger",
+    "Test Matrix"
+  ],
+  "lifecycle_status": "active",
+  "verification_status": "in_review",
+  "created_at": "2026-12-03T17:12:44+08:00",
+  "updated_at": "2026-12-03T17:12:44+08:00",
+  "verified_at": null,
+  "valid_from": null,
+  "valid_to": null,
+  "source_ids": [],
+  "attributes": {
+    "file_path": "resouces/17-operation-maintenance-and-repair/provider-status-authority-lifecycle-and-shared-nonce-ledger-v1.csv",
+    "file_name": "provider-status-authority-lifecycle-and-shared-nonce-ledger-v1.csv",
+    "media_type": "data",
+    "mime_type": "text/csv",
+    "license_status": "project_original",
+    "chapter_owner": "CH17",
+    "related_knowledge_id": "KNOW-000088",
+    "generated_on": "2026-12-03",
+    "version": "1.0",
+    "authoring_method": "Project-authored conformance matrix mapped to local synthetic unittest cases",
+    "scenario_count": 16,
+    "dedicated_test_method_count": 17,
+    "approval_status": "NOT_PRODUCTION_APPROVED",
+    "execution_status": "LOCAL_SYNTHETIC_TEST_PASS",
+    "synthetic_only": true,
+    "production_validation": false,
+    "ci_run_id": 47072911879,
+    "ci_head_sha": "dd92841b5eff188d90b5898e990984fe9bf336bb",
+    "ci_url": "https://github.com/rexyll/cnc-knowledge/actions/runs/47072911879",
+    "ci_status": "completed/success",
+    "repository_test_count": 1928,
+    "repository_test_skipped": 41,
+    "required_jobs_status": "success",
+    "fixture_validator_status": "PASS",
+    "fixture_errors": 0,
+    "fixture_warnings": 5,
+    "offline_simulated_scenarios": 30,
+    "offline_simulation_failed": 0,
+    "strict_knowledge_lint_errors": 0
+  },
+  "notes": "矩阵验证PinSet/Nonce参考实现，不代表Round147现有Adapter或journal已集成轮换，也不代表多主机共享强一致Nonce服务、生产防回滚或HSM/KMS已部署。"
+}
