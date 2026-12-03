@@ -1790,7 +1790,7 @@ class WitnessRecoveryRootTests(unittest.TestCase):
         self.assertTrue(journal.claim_dispatch(operation_id))
         journal.mark_unknown(operation_id, "synthetic restart")
         old, _overlap, _new, _new_private, pinset = self._rotate_status_pinset(signer)
-        provider.status_private_key = signer.adapter.operation_lookup_contract_pin.status_authority_pin.public_key and _round147_status_private_key()
+        provider.status_private_key = _round147_status_private_key()
         provider.status_authority_pin = ProviderOperationStatusAuthorityPin(
             provider_id=old.provider_id,
             provider_account_id=old.provider_account_id,
