@@ -118,7 +118,8 @@ class TypedRootOfRootsTests(unittest.TestCase):
 
     def _request(self, certificate, *, operation="INITIALIZE", kind=ARCHIVE_KIND,
                  archive_id="archive-1", request_id="request-1", nonce="1" * 64,
-                 expected=(0, ZERO, 0, ZERO), witness=None, namespace=None):
+                 expected=(0, ZERO, 0, ZERO), witness=None, namespace=None,
+                 namespace_generation=None):
         return {
             "format": "cnc-root-of-roots-typed-request-v2",
             "operation": operation,
@@ -126,7 +127,7 @@ class TypedRootOfRootsTests(unittest.TestCase):
             "archive_id": archive_id if kind == ARCHIVE_KIND else None,
             "witness_id": witness or self.witness,
             "namespace_id": namespace or self.namespace,
-            "namespace_generation": self.namespace_generation,
+            "namespace_generation": namespace_generation or self.namespace_generation,
             "request_id": request_id,
             "nonce": nonce,
             "expected_external_sequence": expected[0],
@@ -232,6 +233,7 @@ class TypedRootOfRootsTests(unittest.TestCase):
         request = self._request(
             certificate, kind=ROOT_KIND, archive_id=None,
             witness="root-witness-1", namespace="/cnc/migration/isolated/root-continuity-v1/",
+            namespace_generation="root-generation-v1",
         )
         receipt = self.service.initialize_typed(request)
         verified = verify_root_of_roots_typed_receipt(
