@@ -728,7 +728,7 @@ class SQLiteStatusProofArchiveExternalFloorAuthority:
         digest = archive_external_floor_request_digest(request)
         read_receipt = self.get_request(request["request_id"], digest, recovery_nonce)
         verified = verify_archive_external_floor_read_receipt(
-            read_receipt, self.pin, expected_operation="GET_REQUEST",
+            _canonical(read_receipt), self.pin, expected_operation="GET_REQUEST",
             expected_nonce=recovery_nonce, expected_request_id=request["request_id"],
             expected_request_digest=digest,
         )
@@ -762,7 +762,7 @@ def verify_archive_external_floor_read_receipt(
     expected_request_id: str | None = None,
     expected_request_digest: str | None = None,
 ) -> Mapping[str, Any]:
-    receipt = _decode_object(value, "archive_floor_read_receipt")
+    receipt = dict(value) if isinstance(value, Mapping) else _decode_object(value, "archive_floor_read_receipt")
     signature_text = receipt.pop("signature_base64", None)
     required = {
         "format", "authority_id", "authority_epoch", "cluster_id", "key_id", "trust_revision",
@@ -826,7 +826,7 @@ def verify_archive_external_floor_read_receipt(
         if archive_external_floor_request_digest(request) != receipt["request_digest"]:
             raise StatusProofArchiveExternalFloorIntegrityError("READ_RECEIPT_REQUEST_DIGEST_MISMATCH")
         verify_archive_external_floor_receipt(
-            receipt["mutation_receipt"], pin, expected_nonce=request["nonce"],
+            _canonical(receipt["mutation_receipt"]), pin, expected_nonce=request["nonce"],
             expected_operation=request["operation"], expected_request_id=request["request_id"],
             expected_request_digest=receipt["request_digest"],
         )
