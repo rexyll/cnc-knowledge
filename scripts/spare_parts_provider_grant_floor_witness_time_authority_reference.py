@@ -528,6 +528,13 @@ class SQLiteTimeAuthorityJournal:
             if row is None:
                 raise TimeAuthorityError("time request not found")
             self._verify_integrity_locked(request_id)
+            # Recovery workers may have performed a provider lookup while a
+            # competing worker durably archived the same idempotent token.
+            # Once the request reaches a terminal state, a stale worker's
+            # observational event must not be appended after the terminal
+            # TOKEN_ARCHIVED_AND_READ_BACK event (or after quarantine).
+            if row["state"] in {"TOKEN_DURABLE", "QUARANTINED"}:
+                return self._row_to_record(row)
             self._append_event(
                 db, request_id, event_type, str(row["state"]), details
             )
