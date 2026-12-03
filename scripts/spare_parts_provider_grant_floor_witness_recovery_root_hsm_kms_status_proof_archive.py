@@ -30,6 +30,7 @@ from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_sign
 from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_status_lifecycle import (
     StatusAuthorityKeyLifecyclePin,
     StatusAuthorityPinSet,
+    StatusAuthorityPinSetCheckpoint,
     StatusAuthorityPinSetTrustAnchor,
     StatusLifecycleError,
     verify_pinset_update,
@@ -512,6 +513,7 @@ class StatusProofArchiveWriter:
         archive_batch_id: str,
         created_at_utc: str,
         retention_policy: Mapping[str, Any],
+        pinset_checkpoint: StatusAuthorityPinSetCheckpoint,
         previous_head: StatusProofArchiveHead | None = None,
         max_records: int = 10_000,
         max_batch_bytes: int = 32 * 1024 * 1024,
@@ -529,6 +531,13 @@ class StatusProofArchiveWriter:
             raise StatusProofArchivePolicyError("ARCHIVE_MAX_RECORDS_EXCEEDED")
 
         pinsets = _verify_pinset_history(pinset_history, self.trust_anchor)
+        if not isinstance(pinset_checkpoint, StatusAuthorityPinSetCheckpoint) or (
+            pinset_checkpoint.sequence != pinset_history["head_sequence"]
+            or pinset_checkpoint.digest != pinset_history["head_digest"]
+        ):
+            raise StatusProofArchiveIntegrityError(
+                "ARCHIVE_PINSET_EXTERNAL_CHECKPOINT_MISMATCH"
+            )
         if any(
             key.public_key == self.archive_public_key
             for pinset in pinsets.values()
@@ -650,6 +659,10 @@ class StatusProofArchiveWriter:
             "pinset_history": dict(pinset_history),
             "pinset_head_sequence": pinset_history["head_sequence"],
             "pinset_head_digest": pinset_history["head_digest"],
+            "pinset_checkpoint": {
+                "sequence": pinset_checkpoint.sequence,
+                "digest": pinset_checkpoint.digest,
+            },
             "retention_policy": retention,
             "created_at_utc": created_at_utc,
             "record_count": len(archived_records),
@@ -753,9 +766,12 @@ class StatusProofArchiveVerifier:
         expected_provider_account_id: str,
         expected_authority_id: str,
         expected_lookup_contract_id: str,
+        expected_pinset_checkpoint: StatusAuthorityPinSetCheckpoint,
     ) -> tuple[StatusProofArchiveVerificationReport, tuple[dict[str, Any], ...]]:
         if not isinstance(head, StatusProofArchiveHead):
             raise StatusProofArchiveIntegrityError("ARCHIVE_HEAD_REQUIRED")
+        if not isinstance(expected_pinset_checkpoint, StatusAuthorityPinSetCheckpoint):
+            raise StatusProofArchiveIntegrityError("ARCHIVE_EXTERNAL_PINSET_CHECKPOINT_REQUIRED")
         expected_scope = {
             "provider_id": _identity(expected_provider_id, "expected_provider_id"),
             "provider_account_id": _identity(expected_provider_account_id, "expected_provider_account_id"),
