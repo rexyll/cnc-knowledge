@@ -55,6 +55,11 @@ from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_oper
     HsmKmsOperationJournalError,
     HsmKmsSigningOperationJournal,
 )
+from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_status_proof_archive import (
+    InMemoryImmutableStatusProofArchiveStore,
+    StatusProofArchiveVerifier,
+    StatusProofArchiveWriter,
+)
 from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_status_lifecycle import (
     SQLiteStatusProofNonceLedger,
     StatusAuthorityKeyLifecyclePin,
@@ -1928,6 +1933,84 @@ class WitnessRecoveryRootTests(unittest.TestCase):
         self.assertEqual(proofs[0].verified_at_utc, "2026-12-03T05:01:00Z")
         self.assertEqual(proofs[0].status_pinset_sequence, 0)
         self.assertEqual(proofs[0].status_pinset_digest, signer.adapter.status_authority_pinset_journal.current.digest)
+
+    def test_schema_v5_journal_snapshot_archives_proofs_and_pinset_history_read_only(self):
+        signer, provider, pin, journal = _root_hsm_adapter(
+            self.directory / "round148-journal-to-proof-archive.sqlite3",
+            status_lifecycle=True,
+        )
+        message = b"round148 journal snapshot archive end-to-end"
+        operation_id = "recovery-root-record-" + hashlib.sha256(message).hexdigest()
+        provider.operation_status_override = {
+            "status": "NOT_FOUND",
+            "not_found_is_final": True,
+        }
+        journal.prepare(operation_id, "record", message)
+        self.assertTrue(journal.claim_dispatch(operation_id))
+        journal.mark_unknown(operation_id, "synthetic restart")
+        with self.assertRaises(HsmKmsProviderOutcomeUnknown):
+            signer.sign(
+                message,
+                operation_id=operation_id,
+                trusted_now_utc="2026-12-03T05:02:00Z",
+            )
+
+        pinset_journal = journal.status_authority_pinset_journal
+        checkpoint = journal.status_authority_pinset_checkpoint_provider()
+        archive_key = _key("round148 independent proof archive signer")
+        store = InMemoryImmutableStatusProofArchiveStore()
+        writer = StatusProofArchiveWriter(
+            store,
+            archive_signer_id="round148-independent-proof-archive",
+            archive_signing_key=archive_key,
+            trust_anchor=pinset_journal.trust_anchor,
+            additional_forbidden_public_keys=(
+                pin.public_key,
+                signer.adapter._authority_pin.public_key,
+            ),
+        )
+        retention_policy = {
+            "policy_id": "not-approved-yet",
+            "policy_version": "draft-1",
+            "approval_status": "NOT_APPROVED",
+            "retain_until_utc": None,
+            "legal_hold": False,
+        }
+        head = writer.append_journal_snapshot(
+            journal,
+            pinset_checkpoint=checkpoint,
+            archive_batch_id="round148-journal-archive-001",
+            created_at_utc="2026-12-03T05:03:00Z",
+            retention_policy=retention_policy,
+        )
+        verifier = StatusProofArchiveVerifier(
+            store,
+            archive_signer_id="round148-independent-proof-archive",
+            archive_signer_public_key=archive_key.public_key().public_bytes(
+                serialization.Encoding.Raw, serialization.PublicFormat.Raw
+            ),
+            trust_anchor=pinset_journal.trust_anchor,
+            additional_forbidden_public_keys=(
+                pin.public_key,
+                signer.adapter._authority_pin.public_key,
+            ),
+        )
+        report, records = verifier.verify_chain(
+            head,
+            expected_provider_id=journal.provider_id,
+            expected_provider_account_id=journal.provider_account_id,
+            expected_authority_id=journal.status_authority_id,
+            expected_lookup_contract_id=journal.operation_lookup_contract_id,
+            expected_pinset_checkpoint=checkpoint,
+        )
+        self.assertEqual(report.proof_count, 1)
+        self.assertEqual(records[0]["status"], "NOT_FOUND")
+        self.assertEqual(
+            records[0]["verified_at_utc"], "2026-12-03T05:02:00Z"
+        )
+        self.assertEqual(len(journal.all_status_proofs()), 1)
+        self.assertFalse(writer.deletes_source_rows)
+        self.assertFalse(writer.commits_external_head)
 
     def test_schema_v4_journal_requires_explicit_archive_time_reconciliation(self):
         path = self.directory / "round148-v4-to-v5-archive-reconciliation.sqlite3"
