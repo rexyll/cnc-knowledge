@@ -14,7 +14,13 @@ import json
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Mapping, Protocol, runtime_checkable
+from typing import Any, Callable, Mapping, Protocol, runtime_checkable
+
+from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_status_lifecycle import (
+    StatusAuthorityPinSetCheckpoint,
+    StatusAuthorityPinSetJournal,
+    StatusLifecycleError,
+)
 
 import rfc8785
 from cryptography.exceptions import InvalidSignature
@@ -361,6 +367,12 @@ class VerifiedProviderOperationStatus:
     proof_issued_at_utc: str = ""
     proof_expires_at_utc: str = ""
     status_authority_id: str = ""
+    status_key_id: str = ""
+    status_key_version: str = ""
+    status_key_epoch: int = 0
+    status_pinset_sequence: int = 0
+    status_pinset_digest: str = ""
+    verified_at_utc: str = ""
 
 
 @runtime_checkable
@@ -623,6 +635,10 @@ class NonExportableEd25519HsmKmsSigningAdapter:
         attestation_authority_pin: AttestationAuthorityPin,
         attestation_verifier: SigningKeyAttestationVerifier,
         operation_lookup_contract_pin: ProviderOperationLookupContractPin | None = None,
+        status_authority_pinset_journal: StatusAuthorityPinSetJournal | None = None,
+        status_authority_pinset_checkpoint_provider: Callable[
+            [], StatusAuthorityPinSetCheckpoint
+        ] | None = None,
         max_message_bytes: int = 1_048_576,
     ) -> None:
         self._provider = provider
@@ -655,15 +671,66 @@ class NonExportableEd25519HsmKmsSigningAdapter:
                 }
             ):
                 raise HsmKmsProviderSignatureError("STATUS_PROOF_AUTHORITY_MUST_BE_INDEPENDENT")
+        if status_authority_pinset_journal is None:
+            if status_authority_pinset_checkpoint_provider is not None:
+                raise HsmKmsProviderSignatureError(
+                    "STATUS_PINSET_CHECKPOINT_PROVIDER_WITHOUT_JOURNAL"
+                )
+        else:
+            if not isinstance(status_authority_pinset_journal, StatusAuthorityPinSetJournal):
+                raise HsmKmsProviderSignatureError("STATUS_AUTHORITY_PINSET_JOURNAL_REQUIRED")
+            if not callable(status_authority_pinset_checkpoint_provider):
+                raise HsmKmsProviderSignatureError(
+                    "STATUS_AUTHORITY_PINSET_EXTERNAL_CHECKPOINT_PROVIDER_REQUIRED"
+                )
+            try:
+                pinset = status_authority_pinset_journal.refresh(
+                    status_authority_pinset_checkpoint_provider()
+                )
+            except Exception as exc:
+                raise HsmKmsProviderSignatureError(
+                    "STATUS_AUTHORITY_PINSET_CHECKPOINT_VALIDATION_FAILED"
+                ) from exc
+            if (
+                operation_lookup_contract_pin is None
+                or pinset.provider_id != key_pin.provider_id
+                or pinset.provider_account_id != key_pin.provider_account_id
+                or pinset.authority_id
+                != operation_lookup_contract_pin.status_authority_pin.authority_id
+            ):
+                raise HsmKmsProviderSignatureError("STATUS_AUTHORITY_PINSET_CONTEXT_MISMATCH")
+            independent_public_keys = {
+                key_pin.public_key,
+                attestation_authority_pin.public_key,
+                status_authority_pinset_journal.trust_anchor.update_signer_public_key,
+            }
+            if any(item.public_key in independent_public_keys for item in pinset.keys):
+                raise HsmKmsProviderSignatureError(
+                    "STATUS_AUTHORITY_PINSET_KEY_DOMAIN_COLLISION"
+                )
         self._key_pin = key_pin
         self._authority_pin = attestation_authority_pin
         self._attestation_verifier = attestation_verifier
         self._operation_lookup_contract_pin = operation_lookup_contract_pin
+        self._status_authority_pinset_journal = status_authority_pinset_journal
+        self._status_authority_pinset_checkpoint_provider = (
+            status_authority_pinset_checkpoint_provider
+        )
         self._max_message_bytes = _integer(max_message_bytes, "max_message_bytes", 1)
 
     @property
     def operation_lookup_contract_pin(self) -> ProviderOperationLookupContractPin | None:
         return self._operation_lookup_contract_pin
+
+    @property
+    def status_authority_pinset_journal(self) -> StatusAuthorityPinSetJournal | None:
+        return self._status_authority_pinset_journal
+
+    @property
+    def status_authority_pinset_checkpoint_provider(
+        self,
+    ) -> Callable[[], StatusAuthorityPinSetCheckpoint] | None:
+        return self._status_authority_pinset_checkpoint_provider
 
     @property
     def provider_id(self) -> str:
@@ -743,6 +810,8 @@ class NonExportableEd25519HsmKmsSigningAdapter:
                 "OUT_OF_BAND_OPERATION_LOOKUP_CONTRACT_PIN_REQUIRED"
             )
         status_pin = contract.status_authority_pin
+        pinset_sequence = 0
+        pinset_digest = ""
         lookup = getattr(self._provider, "get_operation_status", None)
         if not callable(lookup):
             raise HsmKmsProviderOutcomeUnknown("PROVIDER_OPERATION_LOOKUP_UNSUPPORTED")
@@ -813,6 +882,44 @@ class NonExportableEd25519HsmKmsSigningAdapter:
         body_message_digest = _digest(body.get("message_sha256"), "status_proof_message_sha256")
         if body_message_digest != message_sha256:
             raise HsmKmsProviderSignatureError("STATUS_PROOF_MESSAGE_BINDING_MISMATCH")
+
+        if self._status_authority_pinset_journal is not None:
+            try:
+                pinset = self._status_authority_pinset_journal.refresh(
+                    self._status_authority_pinset_checkpoint_provider()
+                )
+                lifecycle_key = pinset.authorize_key(
+                    key_id=body.get("status_key_id"),
+                    key_version=body.get("status_key_version"),
+                    key_epoch=body.get("status_key_epoch"),
+                    proof_issued_at_utc=body.get("issued_at_utc"),
+                    trusted_now_utc=trusted_now_utc,
+                )
+            except (StatusLifecycleError, Exception) as exc:
+                raise HsmKmsProviderSignatureError(
+                    "STATUS_AUTHORITY_PINSET_KEY_OR_CHECKPOINT_REJECTED"
+                ) from exc
+            if lifecycle_key.public_key in {
+                self._key_pin.public_key,
+                self._authority_pin.public_key,
+                self._status_authority_pinset_journal.trust_anchor.update_signer_public_key,
+            }:
+                raise HsmKmsProviderSignatureError(
+                    "STATUS_AUTHORITY_PINSET_KEY_DOMAIN_COLLISION"
+                )
+            status_pin = ProviderOperationStatusAuthorityPin(
+                provider_id=lifecycle_key.provider_id,
+                provider_account_id=lifecycle_key.provider_account_id,
+                authority_id=lifecycle_key.authority_id,
+                key_id=lifecycle_key.key_id,
+                key_version=lifecycle_key.key_version,
+                key_epoch=lifecycle_key.key_epoch,
+                algorithm=lifecycle_key.algorithm,
+                public_key=lifecycle_key.public_key,
+                max_validity_seconds=lifecycle_key.max_validity_seconds,
+            )
+            pinset_sequence = pinset.sequence
+            pinset_digest = pinset.digest
 
         expected_body = {
             "authority_id": status_pin.authority_id,
@@ -910,6 +1017,12 @@ class NonExportableEd25519HsmKmsSigningAdapter:
             "proof_issued_at_utc": body["issued_at_utc"],
             "proof_expires_at_utc": body["expires_at_utc"],
             "status_authority_id": status_pin.authority_id,
+            "status_key_id": status_pin.key_id,
+            "status_key_version": status_pin.key_version,
+            "status_key_epoch": status_pin.key_epoch,
+            "status_pinset_sequence": pinset_sequence,
+            "status_pinset_digest": pinset_digest,
+            "verified_at_utc": trusted_now_utc,
         }
         if body["status"] == "PENDING":
             if result is not None or body["failure_code"] is not None:
