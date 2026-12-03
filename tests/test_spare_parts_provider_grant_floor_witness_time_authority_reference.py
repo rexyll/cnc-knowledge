@@ -560,6 +560,27 @@ class TimeAuthorityReferenceTests(unittest.TestCase):
         finally:
             second_journal.close()
 
+    def test_late_recovery_event_cannot_extend_durable_token_terminal_head(self):
+        record = self._reserve("late-recovery-event-c1")
+        provider = self._provider(ProviderCapability.C1_NATIVE_IDEMPOTENCY)
+        durable = self.service.advance(record.request_id, provider)
+        before = self.journal.get_request(record.request_id)
+        self.assertEqual(durable.state, "TOKEN_DURABLE")
+
+        observed = self.journal.record_event(
+            record.request_id,
+            "PROVIDER_LOOKUP_UNKNOWN",
+            {"exception_type": "StaleConcurrentWorker"},
+        )
+
+        self.assertEqual(observed.state, "TOKEN_DURABLE")
+        self.assertEqual(observed.event_count, before.event_count)
+        self.assertEqual(
+            self.journal.get_request(record.request_id).event_count,
+            before.event_count,
+        )
+        self.assertEqual(self.journal.verify_integrity(record.request_id), 1)
+
     def test_get_request_verifies_row_and_audit_chain_in_one_snapshot(self):
         record = self._reserve("read-snapshot")
         original = self.journal._verify_integrity_locked
