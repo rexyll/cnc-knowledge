@@ -158,3 +158,17 @@
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
 - **明确遗留：** Round147 Adapter与Coordinator未切换到PinSet/nonce ledger，operation journal schema v3保持原样；未实现多主机共享强一致nonce服务、真实外部checkpoint服务、proof retention/compaction/WORM、生产Status Authority PKI/HSM/KMS及独立故障域灾备。下一步Phase D3B完成端到端集成和恢复演练。
 - **完成时间（项目时区）：** 2026-12-03T17:12:43.992+08:00。
+
+
+
+## Round148-TAI-43 Phase D3B — Provider Status Authority PinSet与Nonce账本端到端集成
+
+- **基线：** Round148 D3A代码与文档已完成；本阶段继续只在`main`执行，未创建新分支。
+- **代码提交：** `2dbb1a6`为PinSet Journal增加外部checkpoint refresh和genesis update signer独立性检查；`fc9ddcc`使Adapter按动态PinSet key ID/version/epoch与Trusted UTC验证status proof；`88f1742`新增Operation Journal schema v4、proof PinSet上下文二次验证及Coordinator nonce reservation/dispatch/verified流程；`20d1478`增加生命周期/nonce测试fixture；`efe20cb`增加轮换、overlap、撤销、nonce流程与v3迁移测试；`b666810`和`9cca69c`强化Update Signer与业务/attestation密钥域隔离及回归测试。
+- **Adapter：** 每次status proof按外部checkpoint刷新完整PinSet历史链，按proof key identity授权ACTIVE/OVERLAP状态；SUSPENDED/REVOKED fail-closed；Update Signer、Status Authority、业务签名和Attestation Authority公钥不得复用。
+- **Journal：** 动态模式使用schema v4；固定PinSet genesis digest及Update Signer fingerprint；proof记录status key identity和PinSet sequence/digest；持久化入口再次refresh、授权和验签。v3不自动转v4，必须显式对账。
+- **Coordinator：** nonce ledger顺序为RESERVED→DISPATCHED→proof verified/durable→VERIFIED；任何unknown/failure不回收已DISPATCHED nonce，后续查询必须使用新nonce。
+- **矩阵/实体：** 新增KNOW-000089、ASSET-000153、REL-000266/000267；SLI-001～SLI-006共6项场景映射6项新增专项测试方法；新增专题文档与resouces同步副本及CSV矩阵。
+- **CI：** [Knowledge Quality Run 47077236247](https://github.com/rexyll/cnc-knowledge/actions/runs/47077236247)测试head `9cca69c90f0e4f8ac19223dbf08f82a8efb73a62` completed/success；两个必需Job均success；全库1934 tests / 41 skipped；CH12 success；CH17 fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+- **明确遗留：** 尚未连接生产外部checkpoint服务、跨主机共享强一致nonce ledger、真实Status Authority PKI/HSM/KMS、WORM或独立灾备故障域；proof retention/归档/压缩与恢复演练仍待D3C。SQLite ledger不可视为生产多节点全局防重放服务。
