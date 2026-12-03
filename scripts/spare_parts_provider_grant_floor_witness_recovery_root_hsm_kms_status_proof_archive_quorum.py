@@ -104,16 +104,27 @@ def _raw_public_key(key: Ed25519PrivateKey) -> bytes:
     )
 
 
+def _unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON object key")
+        result[key] = value
+    return result
+
+
 def _decode_object(value: Mapping[str, Any] | bytes | str, field: str) -> dict[str, Any]:
     if isinstance(value, Mapping):
         return dict(value)
     try:
         raw = value.encode("utf-8") if isinstance(value, str) else value
-        parsed = json.loads(raw.decode("utf-8"))
-    except (AttributeError, UnicodeError, json.JSONDecodeError, TypeError) as exc:
+        parsed = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs)
+    except (AttributeError, UnicodeError, json.JSONDecodeError, TypeError, ValueError) as exc:
         raise StatusProofArchiveHeadQuorumIntegrityError(f"{field.upper()}_INVALID_JSON") from exc
     if not isinstance(parsed, dict):
         raise StatusProofArchiveHeadQuorumIntegrityError(f"{field.upper()}_MUST_BE_OBJECT")
+    if not isinstance(raw, bytes) or _canonical(parsed) != raw:
+        raise StatusProofArchiveHeadQuorumIntegrityError(f"{field.upper()}_NONCANONICAL_JSON")
     return parsed
 
 
@@ -191,7 +202,7 @@ class ArchiveHeadCheckpoint:
         _digest(self.object_sha256, "object_sha256", allow_zero=False)
         _digest(self.previous_manifest_digest, "previous_manifest_digest")
         _digest(self.previous_object_sha256, "previous_object_sha256")
-        _integer(self.pinset_checkpoint_sequence, "pinset_checkpoint_sequence", 1)
+        _integer(self.pinset_checkpoint_sequence, "pinset_checkpoint_sequence", 0)
         _digest(self.pinset_checkpoint_digest, "pinset_checkpoint_digest", allow_zero=False)
         _digest(self.archive_signer_public_key_sha256, "archive_signer_public_key_sha256", allow_zero=False)
         _digest(self.retention_policy_digest, "retention_policy_digest", allow_zero=False)
@@ -303,7 +314,7 @@ def build_archive_head_checkpoint_from_verified_manifest(
     expected_pinset_checkpoint: Any,
     archive_id: str,
     membership: StatusProofArchiveHeadQuorumMembership,
-    previous_archive_checkpoint_digest: str,
+    previous_archive_checkpoint: ArchiveHeadCheckpoint | Mapping[str, Any] | None = None,
 ) -> tuple[ArchiveHeadCheckpoint, StatusProofArchiveVerificationReport]:
     if not isinstance(head, StatusProofArchiveHead):
         raise StatusProofArchiveHeadQuorumIntegrityError("VERIFIED_ARCHIVE_HEAD_REQUIRED")
@@ -358,14 +369,33 @@ def build_archive_head_checkpoint_from_verified_manifest(
     previous_manifest = body.get("previous_manifest_digest") or _ZERO
     previous_object = body.get("previous_object_sha256") or _ZERO
     if report.previous_head is None:
-        if head.generation != 1:
+        if head.generation != 1 or previous_archive_checkpoint is not None:
             raise StatusProofArchiveHeadQuorumIntegrityError("ARCHIVE_VERIFIER_PREVIOUS_HEAD_MISSING")
-    elif (
-        report.previous_head.generation != head.generation - 1
-        or report.previous_head.manifest_digest != previous_manifest
-        or report.previous_head.object_sha256 != previous_object
-    ):
-        raise StatusProofArchiveHeadQuorumIntegrityError("ARCHIVE_VERIFIER_PREVIOUS_HEAD_MISMATCH")
+        previous_archive_checkpoint_digest = _ZERO
+    else:
+        if (
+            report.previous_head.generation != head.generation - 1
+            or report.previous_head.manifest_digest != previous_manifest
+            or report.previous_head.object_sha256 != previous_object
+            or previous_archive_checkpoint is None
+        ):
+            raise StatusProofArchiveHeadQuorumIntegrityError("ARCHIVE_VERIFIER_PREVIOUS_HEAD_MISMATCH")
+        previous = normalize_archive_head_checkpoint(previous_archive_checkpoint)
+        previous_digest = archive_head_checkpoint_digest(previous)
+        if (
+            previous["generation"] + 1 != head.generation
+            or previous["manifest_digest"] != previous_manifest
+            or previous["object_sha256"] != previous_object
+            or previous["provider_id"] != expected_provider_id
+            or previous["provider_account_id"] != expected_provider_account_id
+            or previous["authority_id"] != expected_authority_id
+            or previous["lookup_contract_id"] != expected_lookup_contract_id
+            or previous["archive_id"] != archive_id
+            or previous["membership_id"] != membership.membership_id
+            or previous["membership_epoch"] != membership.membership_epoch
+        ):
+            raise StatusProofArchiveHeadQuorumConflict("PREVIOUS_ARCHIVE_CHECKPOINT_SCOPE_OR_HEAD_MISMATCH")
+        previous_archive_checkpoint_digest = previous_digest
     checkpoint = ArchiveHeadCheckpoint(
         provider_id=expected_provider_id,
         provider_account_id=expected_provider_account_id,
@@ -496,10 +526,26 @@ class SQLiteStatusProofArchiveHeadQuorumReplica:
                 "membership_id TEXT NOT NULL, membership_epoch INTEGER NOT NULL, checkpoint_digest TEXT NOT NULL, "
                 "vote_json TEXT NOT NULL, PRIMARY KEY (archive_id, generation, membership_id, membership_epoch))"
             )
+            membership_digest = _domain_digest(
+                b"MCA/CH17/STATUS-PROOF-ARCHIVE-HEAD/MEMBERSHIP/v1\x00",
+                {
+                    "membership_id": self.membership.membership_id,
+                    "membership_epoch": self.membership.membership_epoch,
+                    "threshold": self.membership.threshold,
+                    "members": [
+                        {
+                            "member_id": member_id,
+                            "public_key_sha256": hashlib.sha256(public_key).hexdigest(),
+                        }
+                        for member_id, public_key in self.membership.member_public_keys.items()
+                    ],
+                },
+            )
             config = {
                 "member_id": self.member_id,
                 "membership_id": self.membership.membership_id,
                 "membership_epoch": str(self.membership.membership_epoch),
+                "membership_digest": membership_digest,
                 "public_key_sha256": self.fingerprint,
             }
             for key, value in config.items():
@@ -589,6 +635,7 @@ def verify_archive_head_quorum_certificate(
     minimum_generation: int,
     minimum_checkpoint_digest: str,
     expected_archive_id: str | None = None,
+    minimum_checkpoint: ArchiveHeadCheckpoint | Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     if not isinstance(membership, StatusProofArchiveHeadQuorumMembership):
         raise StatusProofArchiveHeadQuorumIntegrityError("ARCHIVE_QUORUM_MEMBERSHIP_REQUIRED")
@@ -612,14 +659,37 @@ def verify_archive_head_quorum_certificate(
         raise StatusProofArchiveHeadQuorumIntegrityError("QUORUM_CERTIFICATE_MEMBERSHIP_MISMATCH")
     minimum = _integer(minimum_generation, "minimum_generation")
     previous = _digest(minimum_checkpoint_digest, "minimum_checkpoint_digest")
+    if minimum == 0:
+        if previous != _ZERO or minimum_checkpoint is not None:
+            raise StatusProofArchiveHeadQuorumIntegrityError("GENESIS_MINIMUM_CHECKPOINT_INVALID")
+    else:
+        if minimum_checkpoint is None:
+            raise StatusProofArchiveHeadQuorumIntegrityError("TYPED_MINIMUM_ARCHIVE_CHECKPOINT_REQUIRED")
+        minimum_body = normalize_archive_head_checkpoint(minimum_checkpoint)
+        calculated_minimum = archive_head_checkpoint_digest(minimum_body)
+        if (
+            calculated_minimum != previous
+            or minimum_body["generation"] != minimum
+        ):
+            raise StatusProofArchiveHeadQuorumIntegrityError("TYPED_MINIMUM_ARCHIVE_CHECKPOINT_MISMATCH")
     if checkpoint["generation"] != minimum + 1:
         raise StatusProofArchiveHeadQuorumConflict("ARCHIVE_CHECKPOINT_MUST_ADVANCE_EXACTLY_ONE")
     if checkpoint["previous_archive_checkpoint_digest"] != previous:
         raise StatusProofArchiveHeadQuorumConflict("ARCHIVE_CHECKPOINT_PREDECESSOR_MISMATCH")
+    if minimum_checkpoint is not None:
+        if (
+            checkpoint["previous_manifest_digest"] != minimum_body["manifest_digest"]
+            or checkpoint["previous_object_sha256"] != minimum_body["object_sha256"]
+            or any(checkpoint[field] != minimum_body[field] for field in (
+                "provider_id", "provider_account_id", "authority_id",
+                "lookup_contract_id", "archive_id", "membership_id", "membership_epoch",
+            ))
+        ):
+            raise StatusProofArchiveHeadQuorumConflict("ARCHIVE_MANIFEST_OR_OBJECT_PREDECESSOR_MISMATCH")
     if expected_archive_id is not None and checkpoint["archive_id"] != _identity(expected_archive_id, "expected_archive_id"):
         raise StatusProofArchiveHeadQuorumIntegrityError("ARCHIVE_ID_SCOPE_MISMATCH")
-    if not isinstance(value["votes"], list):
-        raise StatusProofArchiveHeadQuorumIntegrityError("QUORUM_VOTES_MUST_BE_ARRAY")
+    if not isinstance(value["votes"], list) or len(value["votes"]) > 5:
+        raise StatusProofArchiveHeadQuorumIntegrityError("QUORUM_VOTES_MUST_BE_ARRAY_OR_EXCEED_MEMBERSHIP")
     verified: list[dict[str, Any]] = []
     seen: set[str] = set()
     for raw_vote in value["votes"]:

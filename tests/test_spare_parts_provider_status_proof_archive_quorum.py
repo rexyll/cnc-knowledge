@@ -5,6 +5,7 @@ import json
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -161,6 +162,11 @@ class ArchiveHeadQuorumTests(unittest.TestCase):
                 member_public_keys={f"member-{i}": _raw_public(key) for i in range(5)},
             )
 
+    def test_pinset_genesis_sequence_zero_is_supported(self):
+        checkpoint = replace(self.checkpoint, pinset_checkpoint_sequence=0)
+        normalized = normalize_archive_head_checkpoint(checkpoint)
+        self.assertEqual(normalized["pinset_checkpoint"]["sequence"], 0)
+
     def test_checkpoint_has_independent_kind_and_digest_domain(self):
         normalized = normalize_archive_head_checkpoint(self.checkpoint)
         self.assertEqual(normalized["checkpoint_kind"], "STATUS_PROOF_ARCHIVE_HEAD")
@@ -225,6 +231,43 @@ class ArchiveHeadQuorumTests(unittest.TestCase):
                 self.membership,
                 minimum_generation=1,
                 minimum_checkpoint_digest=archive_head_checkpoint_digest(self.checkpoint),
+                minimum_checkpoint=self.checkpoint,
+            )
+
+    def test_typed_minimum_checkpoint_requires_both_manifest_and_object_predecessors(self):
+        previous_digest = archive_head_checkpoint_digest(self.checkpoint)
+        candidate = replace(
+            self.checkpoint,
+            generation=2,
+            manifest_digest="8" * 64,
+            object_sha256="9" * 64,
+            previous_manifest_digest=self.checkpoint.manifest_digest,
+            previous_object_sha256=self.checkpoint.object_sha256,
+            previous_archive_checkpoint_digest=previous_digest,
+        )
+        certificate = build_archive_head_quorum_certificate(
+            candidate, self._votes(candidate), self.membership
+        )
+        verified = verify_archive_head_quorum_certificate(
+            certificate,
+            self.membership,
+            minimum_generation=1,
+            minimum_checkpoint_digest=previous_digest,
+            minimum_checkpoint=self.checkpoint,
+        )
+        self.assertEqual(verified["checkpoint"]["generation"], 2)
+
+        fork = replace(candidate, previous_manifest_digest="7" * 64)
+        fork_certificate = build_archive_head_quorum_certificate(
+            fork, self._votes(fork), self.membership
+        )
+        with self.assertRaises(StatusProofArchiveHeadQuorumConflict):
+            verify_archive_head_quorum_certificate(
+                fork_certificate,
+                self.membership,
+                minimum_generation=1,
+                minimum_checkpoint_digest=previous_digest,
+                minimum_checkpoint=self.checkpoint,
             )
 
     def test_archive_id_scope_is_pinned(self):
@@ -317,7 +360,7 @@ class ArchiveHeadQuorumTests(unittest.TestCase):
             expected_pinset_checkpoint=SimpleNamespace(sequence=4, digest="4" * 64),
             archive_id="archive-1",
             membership=self.membership,
-            previous_archive_checkpoint_digest=ZERO,
+            previous_archive_checkpoint=None,
         )
         self.assertEqual(report.head, head)
         self.assertEqual(checkpoint.archive_id, "archive-1")
@@ -354,7 +397,7 @@ class ArchiveHeadQuorumTests(unittest.TestCase):
                 expected_pinset_checkpoint=SimpleNamespace(sequence=4, digest="4" * 64),
                 archive_id="archive-1",
                 membership=self.membership,
-                previous_archive_checkpoint_digest=ZERO,
+                previous_archive_checkpoint=None,
             )
 
 
