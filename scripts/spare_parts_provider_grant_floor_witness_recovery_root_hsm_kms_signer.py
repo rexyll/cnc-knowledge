@@ -27,6 +27,36 @@ _B64_RE = re.compile(r"[A-Za-z0-9+/]+={0,2}\Z")
 _UTC_RE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z")
 
 _ATTESTATION_FORMAT = "cnc-hsm-kms-ed25519-key-attestation-v1"
+_OPERATION_STATUS_PROOF_FORMAT = "cnc-hsm-kms-provider-operation-status-proof-v1"
+_OPERATION_STATUS_PROOF_DOMAIN = (
+    b"cnc-hsm-kms-provider-operation-status-proof-signature-v1\x00"
+)
+_OPERATION_STATUS_PROOF_DIGEST_DOMAIN = (
+    b"cnc-hsm-kms-provider-operation-status-proof-digest-v1\x00"
+)
+_OPERATION_STATUS_PROOF_BODY_FIELDS = frozenset({
+    "format",
+    "proof_id",
+    "authority_id",
+    "status_key_id",
+    "status_key_version",
+    "status_key_epoch",
+    "provider_id",
+    "provider_account_id",
+    "lookup_contract_id",
+    "operation_id",
+    "key_id",
+    "key_version",
+    "key_epoch",
+    "message_sha256",
+    "status",
+    "failure_code",
+    "not_found_is_final",
+    "result_signature_sha256",
+    "request_nonce",
+    "issued_at_utc",
+    "expires_at_utc",
+})
 _ATTESTATION_SIGNATURE_DOMAIN = b"cnc-hsm-kms-ed25519-key-attestation-signature-v1\x00"
 _ATTESTATION_DIGEST_DOMAIN = b"cnc-hsm-kms-ed25519-key-attestation-digest-v1\x00"
 _ATTESTATION_BODY_FIELDS = frozenset({
@@ -204,6 +234,42 @@ class VerifiedHsmKmsSignature:
 
 
 @dataclass(frozen=True)
+class ProviderOperationStatusAuthorityPin:
+    """Out-of-band Ed25519 public-key pin for signed operation-status proofs."""
+
+    provider_id: str
+    provider_account_id: str
+    authority_id: str
+    key_id: str
+    key_version: str
+    key_epoch: int
+    algorithm: str
+    public_key: bytes
+    max_validity_seconds: int = 300
+
+    def __post_init__(self) -> None:
+        _identity(self.provider_id, "status_provider_id")
+        _identity(self.provider_account_id, "status_provider_account_id")
+        _identity(self.authority_id, "status_authority_id")
+        _identity(self.key_id, "status_key_id")
+        _identity(self.key_version, "status_key_version")
+        _integer(self.key_epoch, "status_key_epoch", 1)
+        if self.algorithm != "Ed25519":
+            raise HsmKmsProviderSignatureError("STATUS_PROOF_ALGORITHM_UNSUPPORTED")
+        if not isinstance(self.public_key, bytes) or len(self.public_key) != 32:
+            raise HsmKmsProviderSignatureError("STATUS_PROOF_PUBLIC_KEY_INVALID")
+        try:
+            Ed25519PublicKey.from_public_bytes(self.public_key)
+        except ValueError as exc:
+            raise HsmKmsProviderSignatureError("STATUS_PROOF_PUBLIC_KEY_INVALID") from exc
+        max_validity = _integer(
+            self.max_validity_seconds, "status_proof_max_validity_seconds", 1
+        )
+        if max_validity > 3_600:
+            raise HsmKmsProviderSignatureError("STATUS_PROOF_MAX_VALIDITY_EXCEEDS_POLICY")
+
+
+@dataclass(frozen=True)
 class ProviderOperationLookupContractPin:
     """Out-of-band qualification pin for one provider/account operation API."""
 
@@ -215,11 +281,19 @@ class ProviderOperationLookupContractPin:
     terminal_not_found: bool
     idempotency_retention_seconds: int
     operation_status_retention_seconds: int
+    status_authority_pin: ProviderOperationStatusAuthorityPin
 
     def __post_init__(self) -> None:
         _identity(self.provider_id, "provider_id")
         _identity(self.provider_account_id, "provider_account_id")
         _identity(self.contract_id, "contract_id")
+        if not isinstance(self.status_authority_pin, ProviderOperationStatusAuthorityPin):
+            raise HsmKmsProviderSignatureError("STATUS_PROOF_AUTHORITY_PIN_REQUIRED")
+        if (
+            self.status_authority_pin.provider_id != self.provider_id
+            or self.status_authority_pin.provider_account_id != self.provider_account_id
+        ):
+            raise HsmKmsProviderSignatureError("STATUS_PROOF_AUTHORITY_PROVIDER_PIN_MISMATCH")
         if self.idempotency_model != "PERSISTENT_BY_OPERATION_ID":
             raise HsmKmsProviderSignatureError("OPERATION_ID_IDEMPOTENCY_NOT_QUALIFIED")
         if self.consistency_model not in {"LINEARIZABLE", "EVENTUAL"}:
@@ -262,6 +336,7 @@ class ProviderOperationStatus:
     result: ProviderSignature | None = None
     failure_code: str | None = None
     not_found_is_final: bool = False
+    proof_envelope: Mapping[str, Any] | bytes | str | None = None
 
 
 @dataclass(frozen=True)
@@ -278,6 +353,14 @@ class VerifiedProviderOperationStatus:
     signature: VerifiedHsmKmsSignature | None = None
     failure_code: str | None = None
     not_found_is_final: bool = False
+    proof_id: str = ""
+    proof_digest: str = ""
+    proof_body: bytes = b""
+    proof_signature: bytes = b""
+    request_nonce: str = ""
+    proof_issued_at_utc: str = ""
+    proof_expires_at_utc: str = ""
+    status_authority_id: str = ""
 
 
 @runtime_checkable
@@ -291,9 +374,14 @@ class HsmKmsSigningProvider(Protocol):
         """Sign the exact bytes once; do not substitute another key or software fallback."""
 
     def get_operation_status(
-        self, key_ref: str, *, operation_id: str, message_sha256: str
+        self,
+        key_ref: str,
+        *,
+        operation_id: str,
+        message_sha256: str,
+        request_nonce: str,
     ) -> ProviderOperationStatus:
-        """Look up an operation ID bound to its exact message and key identity."""
+        """Return a signed status proof bound to the lookup request nonce and payload."""
 
 
 @runtime_checkable
@@ -398,6 +486,23 @@ def signing_key_attestation_digest(body: Mapping[str, Any]) -> str:
     if body.get("format") != _ATTESTATION_FORMAT:
         raise HsmKmsAttestationError("ATTESTATION_FORMAT_INVALID")
     return hashlib.sha256(_ATTESTATION_DIGEST_DOMAIN + _canonical(dict(body))).hexdigest()
+
+
+def provider_operation_status_proof_signing_bytes(body: Mapping[str, Any]) -> bytes:
+    """Canonical domain-separated bytes signed by the independent status key."""
+    if not isinstance(body, Mapping) or set(body) != _OPERATION_STATUS_PROOF_BODY_FIELDS:
+        raise HsmKmsProviderSignatureError("STATUS_PROOF_BODY_FIELDS_INVALID")
+    if body.get("format") != _OPERATION_STATUS_PROOF_FORMAT:
+        raise HsmKmsProviderSignatureError("STATUS_PROOF_FORMAT_INVALID")
+    return _OPERATION_STATUS_PROOF_DOMAIN + _canonical(dict(body))
+
+
+def provider_operation_status_proof_digest(body: Mapping[str, Any]) -> str:
+    """Digest the canonical status proof body under its independent digest domain."""
+    return hashlib.sha256(
+        _OPERATION_STATUS_PROOF_DIGEST_DOMAIN
+        + provider_operation_status_proof_signing_bytes(body)
+    ).hexdigest()
 
 
 class Ed25519SigningKeyAttestationVerifier:
@@ -540,6 +645,16 @@ class NonExportableEd25519HsmKmsSigningAdapter:
                 or operation_lookup_contract_pin.provider_account_id != key_pin.provider_account_id
             ):
                 raise HsmKmsProviderSignatureError("OPERATION_LOOKUP_CONTRACT_PROVIDER_PIN_MISMATCH")
+            status_pin = operation_lookup_contract_pin.status_authority_pin
+            if (
+                status_pin.public_key in {key_pin.public_key, attestation_authority_pin.public_key}
+                or status_pin.key_id == key_pin.key_id
+                or status_pin.authority_id in {
+                    key_pin.attestation_authority_id,
+                    attestation_authority_pin.authority_id,
+                }
+            ):
+                raise HsmKmsProviderSignatureError("STATUS_PROOF_AUTHORITY_MUST_BE_INDEPENDENT")
         self._key_pin = key_pin
         self._authority_pin = attestation_authority_pin
         self._attestation_verifier = attestation_verifier
@@ -606,26 +721,28 @@ class NonExportableEd25519HsmKmsSigningAdapter:
         *,
         operation_id: str,
         trusted_now_utc: str,
+        request_nonce: str,
     ) -> VerifiedProviderOperationStatus:
-        """Reconcile an operation using an out-of-band provider lookup qualification pin.
+        """Verify a nonce-bound status proof signed by an independent pinned status key.
 
-        A provider status object is not self-authenticating. Its provider/account,
-        contract, key epoch and message binding must match the deployment's
-        out-of-band qualification pin. Terminal NOT_FOUND is accepted only for
-        a pinned LINEARIZABLE lookup contract with persistent operation-ID
-        idempotency and sufficient retention.
+        The normalized status object is untrusted input. No status transition is
+        accepted until the canonical proof verifies, its request nonce matches,
+        its validity window contains trusted_now_utc, and all fields bind to the
+        pinned provider/account/key/contract and exact message bytes.
         """
         if not isinstance(message, bytes) or not message:
             raise HsmKmsSigningError("SIGNING_MESSAGE_MUST_BE_NONEMPTY_BYTES")
         if len(message) > self._max_message_bytes:
             raise HsmKmsSigningError("SIGNING_MESSAGE_EXCEEDS_LIMIT")
         op_id = _identity(operation_id, "operation_id")
-        _parse_utc(trusted_now_utc, "trusted_now_utc")
+        nonce = _digest(request_nonce, "request_nonce")
+        now = _parse_utc(trusted_now_utc, "trusted_now_utc")
         contract = self._operation_lookup_contract_pin
         if contract is None:
             raise HsmKmsProviderOutcomeUnknown(
                 "OUT_OF_BAND_OPERATION_LOOKUP_CONTRACT_PIN_REQUIRED"
             )
+        status_pin = contract.status_authority_pin
         lookup = getattr(self._provider, "get_operation_status", None)
         if not callable(lookup):
             raise HsmKmsProviderOutcomeUnknown("PROVIDER_OPERATION_LOOKUP_UNSUPPORTED")
@@ -664,26 +781,117 @@ class NonExportableEd25519HsmKmsSigningAdapter:
             self._key_ref,
             operation_id=op_id,
             message_sha256=message_sha256,
+            request_nonce=nonce,
         )
         if not isinstance(status, ProviderOperationStatus):
             raise HsmKmsProviderSignatureError("PROVIDER_OPERATION_STATUS_INVALID")
-        expected_status = {
-            "operation_id": op_id,
+        if status.proof_envelope is None:
+            raise HsmKmsProviderSignatureError("PROVIDER_STATUS_PROOF_REQUIRED")
+        try:
+            decoded = _decode_attestation_envelope(status.proof_envelope)
+        except HsmKmsAttestationError as exc:
+            raise HsmKmsProviderSignatureError(
+                f"PROVIDER_STATUS_PROOF_ENVELOPE_INVALID:{exc}"
+            ) from exc
+        body = decoded["body"]
+        if not isinstance(body, dict) or set(body) != _OPERATION_STATUS_PROOF_BODY_FIELDS:
+            raise HsmKmsProviderSignatureError("STATUS_PROOF_BODY_FIELDS_INVALID")
+        if body.get("format") != _OPERATION_STATUS_PROOF_FORMAT:
+            raise HsmKmsProviderSignatureError("STATUS_PROOF_FORMAT_INVALID")
+        _identity(body.get("proof_id"), "proof_id")
+        if body.get("request_nonce") != nonce:
+            raise HsmKmsProviderSignatureError("STATUS_PROOF_REQUEST_NONCE_MISMATCH")
+        if body.get("status") not in {"SUCCEEDED", "PENDING", "FAILED", "NOT_FOUND"}:
+            raise HsmKmsProviderSignatureError("STATUS_PROOF_STATUS_INVALID")
+        if not isinstance(body.get("not_found_is_final"), bool):
+            raise HsmKmsProviderSignatureError("STATUS_PROOF_NOT_FOUND_FINALITY_INVALID")
+        if body.get("failure_code") is not None and (
+            not isinstance(body.get("failure_code"), str)
+            or not body.get("failure_code")
+        ):
+            raise HsmKmsProviderSignatureError("STATUS_PROOF_FAILURE_CODE_INVALID")
+        body_message_digest = _digest(body.get("message_sha256"), "status_proof_message_sha256")
+        if body_message_digest != message_sha256:
+            raise HsmKmsProviderSignatureError("STATUS_PROOF_MESSAGE_BINDING_MISMATCH")
+
+        expected_body = {
+            "authority_id": status_pin.authority_id,
+            "status_key_id": status_pin.key_id,
+            "status_key_version": status_pin.key_version,
+            "status_key_epoch": status_pin.key_epoch,
             "provider_id": self._key_pin.provider_id,
             "provider_account_id": self._key_pin.provider_account_id,
             "lookup_contract_id": contract.contract_id,
+            "operation_id": op_id,
             "key_id": self._key_pin.key_id,
             "key_version": self._key_pin.key_version,
             "key_epoch": self._key_pin.key_epoch,
             "message_sha256": message_sha256,
+            "request_nonce": nonce,
         }
-        for field, expected_value in expected_status.items():
-            if getattr(status, field, None) != expected_value:
+        for field, expected_value in expected_body.items():
+            if body.get(field) != expected_value:
                 raise HsmKmsProviderSignatureError(
-                    f"PROVIDER_OPERATION_STATUS_BINDING_MISMATCH:{field}"
+                    f"STATUS_PROOF_BINDING_MISMATCH:{field}"
                 )
-        if not isinstance(status.not_found_is_final, bool):
-            raise HsmKmsProviderSignatureError("PROVIDER_NOT_FOUND_FINALITY_TYPE_INVALID")
+
+        issued = _parse_utc(body.get("issued_at_utc"), "status_proof_issued_at_utc")
+        expires = _parse_utc(body.get("expires_at_utc"), "status_proof_expires_at_utc")
+        if not issued < expires:
+            raise HsmKmsProviderSignatureError("STATUS_PROOF_TIME_WINDOW_INVALID")
+        if (expires - issued).total_seconds() > status_pin.max_validity_seconds:
+            raise HsmKmsProviderSignatureError("STATUS_PROOF_VALIDITY_EXCEEDS_POLICY")
+        if now < issued or now >= expires:
+            raise HsmKmsProviderSignatureError("STATUS_PROOF_NOT_CURRENT")
+
+        signature_text = decoded["signature_base64"]
+        if not isinstance(signature_text, str) or not _B64_RE.fullmatch(signature_text):
+            raise HsmKmsProviderSignatureError("STATUS_PROOF_SIGNATURE_ENCODING_INVALID")
+        try:
+            proof_signature = base64.b64decode(signature_text, validate=True)
+            if (
+                len(proof_signature) != 64
+                or base64.b64encode(proof_signature).decode("ascii") != signature_text
+            ):
+                raise ValueError("noncanonical status proof signature")
+            Ed25519PublicKey.from_public_bytes(status_pin.public_key).verify(
+                proof_signature,
+                provider_operation_status_proof_signing_bytes(body),
+            )
+        except (InvalidSignature, ValueError) as exc:
+            raise HsmKmsProviderSignatureError("STATUS_PROOF_SIGNATURE_INVALID") from exc
+
+        result = status.result
+        result_signature_digest = (
+            hashlib.sha256(result.signature).hexdigest()
+            if isinstance(result, ProviderSignature) and isinstance(result.signature, bytes)
+            else None
+        )
+        if (
+            status.operation_id != op_id
+            or status.provider_id != self._key_pin.provider_id
+            or status.provider_account_id != self._key_pin.provider_account_id
+            or status.lookup_contract_id != contract.contract_id
+            or status.key_id != self._key_pin.key_id
+            or status.key_version != self._key_pin.key_version
+            or status.key_epoch != self._key_pin.key_epoch
+            or status.message_sha256 != message_sha256
+            or status.status != body["status"]
+            or status.failure_code != body["failure_code"]
+            or status.not_found_is_final is not body["not_found_is_final"]
+            or result_signature_digest != body["result_signature_sha256"]
+        ):
+            raise HsmKmsProviderSignatureError("PROVIDER_STATUS_OBJECT_PROOF_MISMATCH")
+
+        if body["status"] == "NOT_FOUND":
+            if result is not None or body["failure_code"] is not None:
+                raise HsmKmsProviderSignatureError("PROVIDER_NOT_FOUND_STATUS_INVALID")
+            if body["not_found_is_final"] and not contract.terminal_not_found:
+                raise HsmKmsProviderSignatureError(
+                    "PROVIDER_NOT_FOUND_FINALITY_NOT_AUTHORIZED_BY_PIN"
+                )
+        elif body["not_found_is_final"]:
+            raise HsmKmsProviderSignatureError("PROVIDER_NOT_FOUND_FLAG_ON_NON_NOT_FOUND_STATUS")
 
         base = {
             "operation_id": op_id,
@@ -694,39 +902,34 @@ class NonExportableEd25519HsmKmsSigningAdapter:
             "key_version": self._key_pin.key_version,
             "key_epoch": self._key_pin.key_epoch,
             "message_sha256": message_sha256,
+            "proof_id": body["proof_id"],
+            "proof_digest": provider_operation_status_proof_digest(body),
+            "proof_body": _canonical(body),
+            "proof_signature": proof_signature,
+            "request_nonce": nonce,
+            "proof_issued_at_utc": body["issued_at_utc"],
+            "proof_expires_at_utc": body["expires_at_utc"],
+            "status_authority_id": status_pin.authority_id,
         }
-        if status.status == "NOT_FOUND":
-            if status.result is not None or status.failure_code is not None:
-                raise HsmKmsProviderSignatureError("PROVIDER_NOT_FOUND_STATUS_INVALID")
-            if status.not_found_is_final and not contract.terminal_not_found:
-                raise HsmKmsProviderSignatureError(
-                    "PROVIDER_NOT_FOUND_FINALITY_NOT_AUTHORIZED_BY_PIN"
-                )
-            return VerifiedProviderOperationStatus(
-                **base,
-                status="NOT_FOUND",
-                not_found_is_final=status.not_found_is_final,
-            )
-        if status.not_found_is_final:
-            raise HsmKmsProviderSignatureError("PROVIDER_NOT_FOUND_FLAG_ON_NON_NOT_FOUND_STATUS")
-        if status.status == "PENDING":
-            if status.result is not None or status.failure_code is not None:
+        if body["status"] == "PENDING":
+            if result is not None or body["failure_code"] is not None:
                 raise HsmKmsProviderSignatureError("PROVIDER_PENDING_STATUS_INVALID")
             return VerifiedProviderOperationStatus(**base, status="PENDING")
-        if status.status == "FAILED":
-            if status.result is not None or not isinstance(status.failure_code, str) or not status.failure_code:
+        if body["status"] == "FAILED":
+            if result is not None or not isinstance(body["failure_code"], str) or not body["failure_code"]:
                 raise HsmKmsProviderSignatureError("PROVIDER_FAILED_STATUS_INVALID")
             return VerifiedProviderOperationStatus(
-                **base, status="FAILED", failure_code=status.failure_code
+                **base, status="FAILED", failure_code=body["failure_code"]
             )
-        if (
-            status.status != "SUCCEEDED"
-            or status.failure_code is not None
-            or not isinstance(status.result, ProviderSignature)
-        ):
+        if body["status"] == "NOT_FOUND":
+            return VerifiedProviderOperationStatus(
+                **base, status="NOT_FOUND", not_found_is_final=body["not_found_is_final"]
+            )
+        if body["status"] != "SUCCEEDED" or body["failure_code"] is not None:
             raise HsmKmsProviderSignatureError("PROVIDER_OPERATION_STATUS_INVALID")
+        if not isinstance(result, ProviderSignature):
+            raise HsmKmsProviderSignatureError("PROVIDER_OPERATION_STATUS_RESULT_INVALID")
 
-        provider_result = status.result
         expected_response = {
             "provider_id": self._key_pin.provider_id,
             "provider_account_id": self._key_pin.provider_account_id,
@@ -737,15 +940,17 @@ class NonExportableEd25519HsmKmsSigningAdapter:
             "operation_id": op_id,
         }
         for field, expected_value in expected_response.items():
-            if getattr(provider_result, field) != expected_value:
+            if getattr(result, field) != expected_value:
                 raise HsmKmsProviderSignatureError(
                     f"PROVIDER_SIGNATURE_RESPONSE_MISMATCH:{field}"
                 )
-        if not isinstance(provider_result.signature, bytes) or len(provider_result.signature) != 64:
+        if not isinstance(result.signature, bytes) or len(result.signature) != 64:
             raise HsmKmsProviderSignatureError("PROVIDER_SIGNATURE_BYTES_INVALID")
+        if result_signature_digest != body["result_signature_sha256"]:
+            raise HsmKmsProviderSignatureError("STATUS_PROOF_RESULT_DIGEST_MISMATCH")
         try:
             Ed25519PublicKey.from_public_bytes(self._key_pin.public_key).verify(
-                provider_result.signature, message
+                result.signature, message
             )
         except (InvalidSignature, ValueError) as exc:
             raise HsmKmsProviderSignatureError("PROVIDER_SIGNATURE_INVALID") from exc
@@ -762,8 +967,8 @@ class NonExportableEd25519HsmKmsSigningAdapter:
                 public_key_sha256=self._key_pin.public_key_sha256,
                 operation_id=op_id,
                 message_sha256=message_sha256,
-                signature_sha256=hashlib.sha256(provider_result.signature).hexdigest(),
-                signature=provider_result.signature,
+                signature_sha256=result_signature_digest,
+                signature=result.signature,
                 attestation_id=attestation.attestation_id,
                 attestation_digest=attestation.attestation_digest,
                 attestation_authority_id=attestation.authority_id,

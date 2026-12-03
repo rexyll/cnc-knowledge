@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -25,10 +26,13 @@ from scripts.spare_parts_provider_grant_floor_witness_recovery_root_hsm_kms_sign
     HsmKmsSigningError,
     NonExportableEd25519HsmKmsSigningAdapter,
     VerifiedHsmKmsSignature,
+    VerifiedProviderOperationStatus,
+    provider_operation_status_proof_digest,
+    provider_operation_status_proof_signing_bytes,
 )
 
 _APPLICATION_ID = 0x43484A31
-_SCHEMA_VERSION = 2
+_SCHEMA_VERSION = 3
 _ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}\Z")
 _DIGEST_RE = re.compile(r"[0-9a-f]{64}\Z")
 _ALLOWED_PURPOSES = frozenset({"record", "receipt"})
@@ -46,6 +50,8 @@ class SigningOperationRecord:
     operation_id: str
     root_id: str
     purpose: str
+    provider_id: str
+    provider_account_id: str
     operation_lookup_contract_id: str
     key_id: str
     key_version: str
@@ -60,6 +66,21 @@ class SigningOperationRecord:
     last_error_code: str | None
     created_at_utc: str
     updated_at_utc: str
+
+
+@dataclass(frozen=True)
+class SigningOperationStatusProofRecord:
+    proof_id: str
+    operation_id: str
+    request_nonce: str
+    proof_digest: str
+    status: str
+    status_authority_id: str
+    proof_body: bytes
+    proof_signature: bytes
+    issued_at_utc: str
+    expires_at_utc: str
+    recorded_at_utc: str
 
 
 def _identity(value: Any, field: str) -> str:
@@ -104,22 +125,45 @@ class HsmKmsSigningOperationJournal:
         database: str | Path,
         *,
         root_id: str,
+        provider_id: str,
+        provider_account_id: str,
         key_id: str,
         key_version: str,
         key_epoch: int,
         public_key: bytes,
         operation_lookup_contract_id: str,
+        status_authority_id: str,
+        status_key_id: str,
+        status_key_version: str,
+        status_key_epoch: int,
+        status_public_key: bytes,
         timeout: float = 5.0,
     ) -> None:
         self.path = Path(database).expanduser().resolve()
         if str(database) == ":memory:" or not self.path.name:
             raise HsmKmsOperationJournalError("FILE_DATABASE_REQUIRED")
         self.root_id = _identity(root_id, "root_id")
+        self.provider_id = _identity(provider_id, "provider_id")
+        self.provider_account_id = _identity(provider_account_id, "provider_account_id")
         self.key_id = _identity(key_id, "key_id")
         self.key_version = _identity(key_version, "key_version")
         self.operation_lookup_contract_id = _identity(
             operation_lookup_contract_id, "operation_lookup_contract_id"
         )
+        self.status_authority_id = _identity(status_authority_id, "status_authority_id")
+        self.status_key_id = _identity(status_key_id, "status_key_id")
+        self.status_key_version = _identity(status_key_version, "status_key_version")
+        if isinstance(status_key_epoch, bool) or not isinstance(status_key_epoch, int) or status_key_epoch < 1:
+            raise HsmKmsOperationJournalError("STATUS_KEY_EPOCH_INVALID")
+        if not isinstance(status_public_key, bytes) or len(status_public_key) != 32:
+            raise HsmKmsOperationJournalError("STATUS_PUBLIC_KEY_INVALID")
+        try:
+            Ed25519PublicKey.from_public_bytes(status_public_key)
+        except ValueError as exc:
+            raise HsmKmsOperationJournalError("STATUS_PUBLIC_KEY_INVALID") from exc
+        self.status_key_epoch = status_key_epoch
+        self.status_public_key = status_public_key
+        self.status_public_key_sha256 = hashlib.sha256(status_public_key).hexdigest()
         if isinstance(key_epoch, bool) or not isinstance(key_epoch, int) or key_epoch < 1:
             raise HsmKmsOperationJournalError("KEY_EPOCH_INVALID")
         if not isinstance(public_key, bytes) or len(public_key) != 32:
@@ -170,18 +214,27 @@ class HsmKmsSigningOperationJournal:
                     BEGIN EXCLUSIVE;
                     CREATE TABLE journal_config (
                         singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+                        provider_id TEXT NOT NULL,
+                        provider_account_id TEXT NOT NULL,
                         root_id TEXT NOT NULL,
                         key_id TEXT NOT NULL,
                         key_version TEXT NOT NULL,
                         key_epoch INTEGER NOT NULL,
                         public_key_sha256 TEXT NOT NULL,
                         operation_lookup_contract_id TEXT NOT NULL,
+                        status_authority_id TEXT NOT NULL,
+                        status_key_id TEXT NOT NULL,
+                        status_key_version TEXT NOT NULL,
+                        status_key_epoch INTEGER NOT NULL,
+                        status_public_key_sha256 TEXT NOT NULL,
                         schema_version INTEGER NOT NULL
                     );
                     CREATE TABLE signing_operations (
                         operation_id TEXT PRIMARY KEY,
                         root_id TEXT NOT NULL,
                         purpose TEXT NOT NULL,
+                        provider_id TEXT NOT NULL,
+                        provider_account_id TEXT NOT NULL,
                         operation_lookup_contract_id TEXT NOT NULL,
                         key_id TEXT NOT NULL,
                         key_version TEXT NOT NULL,
@@ -205,8 +258,24 @@ class HsmKmsSigningOperationJournal:
                         detail_code TEXT NOT NULL,
                         occurred_at_utc TEXT NOT NULL
                     );
+                    CREATE TABLE operation_status_proofs (
+                        proof_id TEXT PRIMARY KEY,
+                        operation_id TEXT NOT NULL REFERENCES signing_operations(operation_id),
+                        request_nonce TEXT NOT NULL UNIQUE,
+                        proof_digest TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        status_authority_id TEXT NOT NULL,
+                        proof_body BLOB NOT NULL,
+                        proof_signature BLOB NOT NULL,
+                        issued_at_utc TEXT NOT NULL,
+                        expires_at_utc TEXT NOT NULL,
+                        recorded_at_utc TEXT NOT NULL,
+                        UNIQUE(operation_id, request_nonce)
+                    );
                     CREATE INDEX signing_operations_state_idx
                         ON signing_operations(state, updated_at_utc);
+                    CREATE INDEX operation_status_proofs_operation_idx
+                        ON operation_status_proofs(operation_id, recorded_at_utc);
                     CREATE TRIGGER operation_events_no_update
                         BEFORE UPDATE ON operation_events BEGIN
                             SELECT RAISE(ABORT,'operation events are append-only');
@@ -219,32 +288,53 @@ class HsmKmsSigningOperationJournal:
                         BEFORE DELETE ON signing_operations BEGIN
                             SELECT RAISE(ABORT,'signing operations are retained');
                         END;
+                    CREATE TRIGGER operation_status_proofs_no_update
+                        BEFORE UPDATE ON operation_status_proofs BEGIN
+                            SELECT RAISE(ABORT,'operation status proofs are append-only');
+                        END;
+                    CREATE TRIGGER operation_status_proofs_no_delete
+                        BEFORE DELETE ON operation_status_proofs BEGIN
+                            SELECT RAISE(ABORT,'operation status proofs are retained');
+                        END;
                     CREATE TRIGGER signing_operations_identity_immutable
-                        BEFORE UPDATE OF operation_id,root_id,purpose,
-                                         operation_lookup_contract_id,key_id,key_version,
+                        BEFORE UPDATE OF operation_id,root_id,purpose,provider_id,
+                                         provider_account_id,operation_lookup_contract_id,
+                                         key_id,key_version,
                                          key_epoch,public_key_sha256,message_sha256,message,
                                          created_at_utc
                         ON signing_operations BEGIN
                             SELECT RAISE(ABORT,'signing operation identity is immutable');
                         END;
-                    INSERT INTO journal_config VALUES(1,'','','',1,'','',2);
+                    INSERT INTO journal_config(
+                        singleton,provider_id,provider_account_id,root_id,key_id,
+                        key_version,key_epoch,public_key_sha256,
+                        operation_lookup_contract_id,status_authority_id,status_key_id,
+                        status_key_version,status_key_epoch,status_public_key_sha256,
+                        schema_version
+                    ) VALUES(1,'','','','','',1,'','','','','',1,'',3);
                     PRAGMA application_id=1128811057;
-                    PRAGMA user_version=2;
+                    PRAGMA user_version=3;
                     COMMIT;
                 """)
                 connection.execute(
-                    "UPDATE journal_config SET root_id=?,key_id=?,key_version=?,"
-                    "key_epoch=?,public_key_sha256=?,operation_lookup_contract_id=? "
+                    "UPDATE journal_config SET provider_id=?,provider_account_id=?,"
+                    "root_id=?,key_id=?,key_version=?,key_epoch=?,public_key_sha256=?,"
+                    "operation_lookup_contract_id=?,status_authority_id=?,status_key_id=?,"
+                    "status_key_version=?,status_key_epoch=?,status_public_key_sha256=? "
                     "WHERE singleton=1",
                     (
-                        self.root_id, self.key_id, self.key_version, self.key_epoch,
+                        self.provider_id, self.provider_account_id, self.root_id,
+                        self.key_id, self.key_version, self.key_epoch,
                         self.public_key_sha256, self.operation_lookup_contract_id,
+                        self.status_authority_id, self.status_key_id,
+                        self.status_key_version, self.status_key_epoch,
+                        self.status_public_key_sha256,
                     ),
                 )
                 connection.commit()
-            elif version == 1 and app_id == _APPLICATION_ID:
+            elif version in {1, 2} and app_id == _APPLICATION_ID:
                 raise HsmKmsOperationJournalError(
-                    "LEGACY_JOURNAL_V1_REQUIRES_LOOKUP_CONTRACT_RECONCILIATION"
+                    f"LEGACY_JOURNAL_V{version}_REQUIRES_STATUS_PROOF_RECONCILIATION"
                 )
             elif version != _SCHEMA_VERSION or app_id != _APPLICATION_ID:
                 raise HsmKmsOperationJournalError("SCHEMA_OR_APPLICATION_ID_INVALID")
@@ -262,12 +352,19 @@ class HsmKmsSigningOperationJournal:
             "SELECT * FROM journal_config WHERE singleton=1"
         ).fetchone()
         if row is None or (
-            row["root_id"] != self.root_id
+            row["provider_id"] != self.provider_id
+            or row["provider_account_id"] != self.provider_account_id
+            or row["root_id"] != self.root_id
             or row["key_id"] != self.key_id
             or row["key_version"] != self.key_version
             or int(row["key_epoch"]) != self.key_epoch
             or row["public_key_sha256"] != self.public_key_sha256
             or row["operation_lookup_contract_id"] != self.operation_lookup_contract_id
+            or row["status_authority_id"] != self.status_authority_id
+            or row["status_key_id"] != self.status_key_id
+            or row["status_key_version"] != self.status_key_version
+            or int(row["status_key_epoch"]) != self.status_key_epoch
+            or row["status_public_key_sha256"] != self.status_public_key_sha256
             or int(row["schema_version"]) != _SCHEMA_VERSION
         ):
             raise HsmKmsOperationJournalError("PINNED_JOURNAL_IDENTITY_DRIFT")
@@ -298,6 +395,8 @@ class HsmKmsSigningOperationJournal:
                 operation_id=row["operation_id"],
                 root_id=row["root_id"],
                 purpose=row["purpose"],
+                provider_id=row["provider_id"],
+                provider_account_id=row["provider_account_id"],
                 operation_lookup_contract_id=row["operation_lookup_contract_id"],
                 key_id=row["key_id"],
                 key_version=row["key_version"],
@@ -346,9 +445,10 @@ class HsmKmsSigningOperationJournal:
             ).fetchone()
             if row is None:
                 connection.execute(
-                    "INSERT INTO signing_operations VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "INSERT INTO signing_operations VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (
                         operation_id, self.root_id, purpose,
+                        self.provider_id, self.provider_account_id,
                         self.operation_lookup_contract_id, self.key_id, self.key_version,
                         self.key_epoch, self.public_key_sha256, message_sha256, message,
                         "PREPARED", 0, None, None, None, now, now,
@@ -359,6 +459,9 @@ class HsmKmsSigningOperationJournal:
                 if (
                     row["root_id"] != self.root_id
                     or row["purpose"] != purpose
+                    or row["provider_id"] != self.provider_id
+                    or row["provider_account_id"] != self.provider_account_id
+                    or row["operation_lookup_contract_id"] != self.operation_lookup_contract_id
                     or row["key_id"] != self.key_id
                     or row["key_version"] != self.key_version
                     or int(row["key_epoch"]) != self.key_epoch
@@ -450,6 +553,8 @@ class HsmKmsSigningOperationJournal:
             raise HsmKmsOperationJournalError("VERIFIED_SIGNATURE_RESULT_REQUIRED")
         if (
             result.operation_id != operation_id
+            or result.provider_id != self.provider_id
+            or result.provider_account_id != self.provider_account_id
             or result.key_id != self.key_id
             or result.key_version != self.key_version
             or result.key_epoch != self.key_epoch
@@ -504,6 +609,172 @@ class HsmKmsSigningOperationJournal:
             if connection.in_transaction:
                 connection.execute("ROLLBACK")
             raise
+        finally:
+            connection.close()
+
+    def record_status_proof(
+        self,
+        operation_id: str,
+        status: VerifiedProviderOperationStatus,
+    ) -> SigningOperationStatusProofRecord:
+        """Persist a successfully verified, nonce-bound Provider status proof."""
+        operation_id = _identity(operation_id, "operation_id")
+        if not isinstance(status, VerifiedProviderOperationStatus):
+            raise HsmKmsOperationJournalError("VERIFIED_PROVIDER_STATUS_PROOF_REQUIRED")
+        if (
+            status.operation_id != operation_id
+            or status.provider_id != self.provider_id
+            or status.provider_account_id != self.provider_account_id
+            or status.status_authority_id != self.status_authority_id
+            or status.lookup_contract_id != self.operation_lookup_contract_id
+            or status.key_id != self.key_id
+            or status.key_version != self.key_version
+            or status.key_epoch != self.key_epoch
+            or not _DIGEST_RE.fullmatch(status.request_nonce)
+            or not _DIGEST_RE.fullmatch(status.proof_digest)
+            or not isinstance(status.proof_signature, bytes)
+            or len(status.proof_signature) != 64
+            or not isinstance(status.proof_body, bytes)
+            or not status.proof_body
+        ):
+            raise HsmKmsOperationJournalError("STATUS_PROOF_JOURNAL_BINDING_MISMATCH")
+        try:
+            body = json.loads(status.proof_body.decode("utf-8"))
+            digest = provider_operation_status_proof_digest(body)
+        except (UnicodeError, json.JSONDecodeError, TypeError, ValueError) as exc:
+            raise HsmKmsOperationJournalError("STATUS_PROOF_BODY_INVALID") from exc
+        if (
+            digest != status.proof_digest
+            or body.get("proof_id") != status.proof_id
+            or body.get("request_nonce") != status.request_nonce
+            or body.get("status") != status.status
+            or body.get("message_sha256") != status.message_sha256
+            or body.get("authority_id") != status.status_authority_id
+            or body.get("provider_id") != self.provider_id
+            or body.get("provider_account_id") != self.provider_account_id
+            or body.get("lookup_contract_id") != self.operation_lookup_contract_id
+            or body.get("operation_id") != operation_id
+            or body.get("key_id") != self.key_id
+            or body.get("key_version") != self.key_version
+            or body.get("key_epoch") != self.key_epoch
+            or body.get("issued_at_utc") != status.proof_issued_at_utc
+            or body.get("expires_at_utc") != status.proof_expires_at_utc
+        ):
+            raise HsmKmsOperationJournalError("STATUS_PROOF_BODY_DIGEST_MISMATCH")
+        try:
+            Ed25519PublicKey.from_public_bytes(self.status_public_key).verify(
+                status.proof_signature,
+                provider_operation_status_proof_signing_bytes(body),
+            )
+        except Exception as exc:
+            raise HsmKmsOperationJournalError(
+                "STATUS_PROOF_SIGNATURE_REVERIFICATION_FAILED"
+            ) from exc
+        recorded = _now_utc()
+        connection = self._connect()
+        try:
+            connection.execute("BEGIN IMMEDIATE")
+            self._validate_config(connection)
+            operation = connection.execute(
+                "SELECT state,root_id,provider_id,provider_account_id,message_sha256,"
+                "operation_lookup_contract_id,key_id,key_version,key_epoch "
+                "FROM signing_operations WHERE operation_id=?",
+                (operation_id,),
+            ).fetchone()
+            if operation is None or operation["state"] not in {"DISPATCHING", "UNKNOWN"}:
+                raise HsmKmsOperationJournalError("STATUS_PROOF_OPERATION_STATE_INVALID")
+            if (
+                operation["root_id"] != self.root_id
+                or operation["provider_id"] != self.provider_id
+                or operation["provider_account_id"] != self.provider_account_id
+                or operation["message_sha256"] != status.message_sha256
+                or operation["operation_lookup_contract_id"] != self.operation_lookup_contract_id
+                or operation["key_id"] != self.key_id
+                or operation["key_version"] != self.key_version
+                or int(operation["key_epoch"]) != self.key_epoch
+            ):
+                raise HsmKmsOperationJournalError("STATUS_PROOF_OPERATION_CONTEXT_MISMATCH")
+            connection.execute(
+                "INSERT INTO operation_status_proofs VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    status.proof_id,
+                    operation_id,
+                    status.request_nonce,
+                    status.proof_digest,
+                    status.status,
+                    status.status_authority_id,
+                    status.proof_body,
+                    status.proof_signature,
+                    status.proof_issued_at_utc,
+                    status.proof_expires_at_utc,
+                    recorded,
+                ),
+            )
+            self._event(
+                connection,
+                operation_id,
+                operation["state"],
+                operation["state"],
+                f"STATUS_PROOF_RECORDED:{status.status}:{status.proof_id}",
+            )
+            connection.execute("COMMIT")
+        except Exception:
+            if connection.in_transaction:
+                connection.execute("ROLLBACK")
+            raise
+        finally:
+            connection.close()
+            self._restrict_permissions()
+        result = self.status_proof(status.proof_id)
+        if result is None:
+            raise HsmKmsOperationJournalError("STATUS_PROOF_NOT_DURABLE")
+        return result
+
+    def status_proof(
+        self, proof_id: str
+    ) -> SigningOperationStatusProofRecord | None:
+        proof_id = _identity(proof_id, "proof_id")
+        connection = self._connect()
+        try:
+            self._validate_config(connection)
+            row = connection.execute(
+                "SELECT * FROM operation_status_proofs WHERE proof_id=?",
+                (proof_id,),
+            ).fetchone()
+            if row is None:
+                return None
+            return SigningOperationStatusProofRecord(
+                proof_id=row["proof_id"],
+                operation_id=row["operation_id"],
+                request_nonce=row["request_nonce"],
+                proof_digest=row["proof_digest"],
+                status=row["status"],
+                status_authority_id=row["status_authority_id"],
+                proof_body=bytes(row["proof_body"]),
+                proof_signature=bytes(row["proof_signature"]),
+                issued_at_utc=row["issued_at_utc"],
+                expires_at_utc=row["expires_at_utc"],
+                recorded_at_utc=row["recorded_at_utc"],
+            )
+        finally:
+            connection.close()
+
+    def status_proofs_for_operation(
+        self, operation_id: str
+    ) -> tuple[SigningOperationStatusProofRecord, ...]:
+        operation_id = _identity(operation_id, "operation_id")
+        connection = self._connect()
+        try:
+            self._validate_config(connection)
+            rows = connection.execute(
+                "SELECT proof_id FROM operation_status_proofs "
+                "WHERE operation_id=? ORDER BY recorded_at_utc,proof_id",
+                (operation_id,),
+            ).fetchall()
+            return tuple(
+                proof for row in rows
+                if (proof := self.status_proof(row["proof_id"])) is not None
+            )
         finally:
             connection.close()
 
@@ -585,11 +856,20 @@ class DurableHsmKmsSigningCoordinator:
         if (
             adapter.operation_lookup_contract_pin is None
             or journal.root_id != self.root_id
+            or journal.provider_id != adapter.provider_id
+            or journal.provider_account_id != adapter.provider_account_id
             or journal.operation_lookup_contract_id != adapter.operation_lookup_contract_pin.contract_id
             or journal.key_id != adapter.key_id
             or journal.key_version != adapter.key_version
             or journal.key_epoch != adapter.key_epoch
             or journal.public_key_sha256 != hashlib.sha256(adapter.public_key).hexdigest()
+            or journal.status_authority_id != adapter.operation_lookup_contract_pin.status_authority_pin.authority_id
+            or journal.status_key_id != adapter.operation_lookup_contract_pin.status_authority_pin.key_id
+            or journal.status_key_version != adapter.operation_lookup_contract_pin.status_authority_pin.key_version
+            or journal.status_key_epoch != adapter.operation_lookup_contract_pin.status_authority_pin.key_epoch
+            or journal.status_public_key_sha256 != hashlib.sha256(
+                adapter.operation_lookup_contract_pin.status_authority_pin.public_key
+            ).hexdigest()
         ):
             raise HsmKmsOperationJournalError("ADAPTER_JOURNAL_PIN_MISMATCH")
         self.provider_id = adapter.provider_id
@@ -663,11 +943,14 @@ class DurableHsmKmsSigningCoordinator:
             raise HsmKmsSigningError("JOURNALED_OPERATION_FAILED_FINAL")
 
         if prepared.state in {"DISPATCHING", "UNKNOWN"}:
+            request_nonce = secrets.token_hex(32)
             status = self.adapter.get_operation_status(
                 message,
                 operation_id=operation_id,
                 trusted_now_utc=trusted_now_utc,
+                request_nonce=request_nonce,
             )
+            self.journal.record_status_proof(operation_id, status)
             if status.status == "SUCCEEDED":
                 assert status.signature is not None
                 self.journal.mark_signed(operation_id, status.signature)
@@ -712,11 +995,14 @@ class DurableHsmKmsSigningCoordinator:
         confirmed_not_found: bool,
         approval_ref: str,
     ) -> None:
+        request_nonce = secrets.token_hex(32)
         status = self.adapter.get_operation_status(
             message,
             operation_id=operation_id,
             trusted_now_utc=trusted_now_utc,
+            request_nonce=request_nonce,
         )
+        self.journal.record_status_proof(operation_id, status)
         if status.status != "NOT_FOUND" or status.not_found_is_final is not True:
             raise HsmKmsOperationJournalError("PROVIDER_NOT_FOUND_NOT_CONFIRMED")
         self.journal.rearm_after_confirmed_not_found(
