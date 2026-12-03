@@ -3,7 +3,7 @@
 **编号：** KNOW-000080  
 **章节：** CH17 操作、维护与维修  
 **轮次：** Round141-TAI-36 / Phase B1  
-**状态：** IN_PROGRESS / LOCAL_SYNTHETIC_TEST_PENDING / NOT_PRODUCTION_VALIDATION
+**状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION
 
 ## 1. 背景与目标
 
@@ -59,7 +59,7 @@ Recovery Root本地适配器增加 `sign_receipt`，使用独立于root ledger�
 - 错误带外Root公钥pin拒绝；
 - HTTPS证书验证策略和Round140 wrapper通过远程Root完成Witness bootstrap/advance。
 
-自动化矩阵结果必须等CI实际完成后更新。当前代码/测试已提交候选实现，但未将任何未运行的本地或生产行为标为通过。
+最终验收：Knowledge Quality Run 47028924629 / head b12700316f632464c633ae40b1eb3c6c45bb7bc7 completed/success；全库1797 tests / 41 skipped，12项专项测试方法通过并映射ERRM-001～ERRM-018，两个必需Job success，strict lint 0 errors，CH17离线30/30、failed=0、business_test_status=NOT_RUN、external_connections=NO、writes=NO。该结果仅为loopback mTLS本地合成验收，不证明生产PKI或独立故障域。
 
 ## 5. 生产边界
 
