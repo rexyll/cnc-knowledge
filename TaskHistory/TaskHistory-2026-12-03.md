@@ -49,3 +49,14 @@
 - **矩阵/登记：** 新增ASSET-000144 / ERRM-001～ERRM-018、KNOW-000080、REL-000252；相应专题文档及资源副本、章节README、资源README、ASSET-INDEX和TaskPlan已更新。
 - **状态：** 当前为LOCAL_SYNTHETIC_TEST_PENDING；本记录不是测试通过声明。需本次提交后Knowledge Quality CI实际完成并根据失败结果修复。
 - **生产边界：** loopback mTLS、临时CA、SQLite和软件Ed25519 signer不构成生产PKI、HSM/KMS/WORM或独立主机/管理员/存储/备份故障域；未证明跨主机共识、RPO/RTO或生产恢复能力。
+
+
+## Round141-TAI-36 — Recovery Root签名备份与只读恢复验证器（阶段B2实施候选）
+
+- **基线与分支：** 在`main`继续；无新分支。
+- **实现：** 新增`scripts/spare_parts_provider_grant_floor_witness_recovery_root_backup.py`。采用SQLite Online Backup API生成一致性快照；Manifest绑定Root ID/key ID/key fingerprint、OTR key ID/fingerprint、schema/application ID、快照长度/SHA-256、previous Manifest digest及全namespace Root/Witness high-water。
+- **信任分离：** Manifest必须由独立OTR Ed25519 key签名；代码拒绝OTR signer与Root online signer复用公钥。只读Verifier不从包内学习OTR key，要求域外精确Manifest digest、predecessor digest、Root key pin及逐namespace精确high-water。
+- **恢复边界：** 验证器只读取固定包文件与SQLite数据库，重新验证Root append-only记录链/签名/前驱/request digest/head；报告`restore_performed=false`。没有数据库恢复写入、服务启动或高水位自动重置。
+- **测试/资源：** 新增20项ERRB场景矩阵（ASSET-000145）、KNOW-000081、REL-000253、专题文档和资源副本、章节/资源README与ENTITY/ASSET索引。
+- **当前状态：** LOCAL_SYNTHETIC_TEST_PENDING；代码和专项测试已写入main，等待最终Knowledge Quality CI实际结果。此处不是PASS声明。
+- **生产边界：** 未实现快照加密、WORM/对象锁、HSM/KMS/远端OTR、OTR多方审批、生产故障域隔离或写入式restore；未证明RPO/RTO或生产恢复能力。

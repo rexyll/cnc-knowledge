@@ -1117,3 +1117,12 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 新增实现：`scripts/spare_parts_provider_grant_floor_witness_recovery_root_service.py`；扩展Recovery Root receipt signer，并使Round140 wrapper接收契约化远程适配器。每份回执均显式签署Witness ID，避免空head read时scope丢失。
 - 新增测试：`tests/test_spare_parts_provider_grant_floor_witness_recovery_root_service.py`（12项测试方法）。
 - **状态：** IN_PROGRESS / LOCAL_SYNTHETIC_TEST_PENDING / NOT_PRODUCTION_VALIDATION。必须以CI结果更新矩阵；loopback mTLS不证明真实生产故障域独立。
+
+
+## Round141-TAI-36 Phase B2 — Recovery Root离线OTR签名备份与只读验证
+
+- 新增完整文档：`provider-grant-floor-witness-recovery-root-signed-backup-and-read-only-verifier.md`，与docs正文同步。
+- 新增场景矩阵：`provider-grant-floor-witness-recovery-root-backup-v1.csv`（ASSET-000145，ERRB-001～ERRB-020）。
+- 新增实现：`scripts/spare_parts_provider_grant_floor_witness_recovery_root_backup.py`；新增测试：`tests/test_spare_parts_provider_grant_floor_witness_recovery_root_backup.py`。
+- 设计要求：备份Manifest使用独立OTR Ed25519 signer；恢复验证必须接收域外Manifest digest、前序digest、Root公钥pin和逐namespace精确高水位。
+- **边界：** 当前为LOCAL_SYNTHETIC_TEST_PENDING；不加密、不提供WORM、不执行restore、不代表生产OTR/双人审批/独立故障域。

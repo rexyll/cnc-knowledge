@@ -1355,3 +1355,10 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 新增 [Recovery Root远程mTLS服务与独立客户端适配器专题](./provider-grant-floor-witness-recovery-root-mtls-service.md) 与 [ERRM-001～ERRM-018场景矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-mtls-v1.csv)。当前实现候选包含Root/Witness/namespace/operation多层授权、client certificate fingerprint allowlist、POST-only canonical JSON API、显式绑定Witness ID的nonce-bound Ed25519 receipt、HTTPS client及Round140 anchored wrapper接口化。12项专项测试方法已写入，但验收状态仍为LOCAL_SYNTHETIC_TEST_PENDING，待CI执行。
 
 **边界：** loopback mTLS与软件Ed25519签名只验证协议参考实现，不代表真实生产PKI、HSM/KMS、跨主机共识、WORM或独立管理/存储/备份故障域已经部署。
+
+
+## Round141-TAI-36 Phase B2 — Recovery Root离线OTR签名备份与只读恢复验证器
+
+新增 [Recovery Root签名备份与只读恢复验证器专题](./provider-grant-floor-witness-recovery-root-signed-backup-and-read-only-verifier.md) 与 [ERRB-001～ERRB-020矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-backup-v1.csv)。实现采用SQLite Online Backup API，一致性快照由独立OTR Ed25519 key签署Manifest；只读验证器要求域外OTR key pin、精确Manifest digest、前序digest及全部namespace高水位，不执行恢复、不改写Root状态。
+
+**当前状态：** LOCAL_SYNTHETIC_TEST_PENDING / NOT_PRODUCTION_VALIDATION。工具不执行加密、不提供WORM/对象锁、不证明OTR离线保管或双人审批，也不执行写入式restore。

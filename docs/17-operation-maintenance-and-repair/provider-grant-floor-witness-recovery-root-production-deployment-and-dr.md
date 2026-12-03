@@ -113,3 +113,10 @@ OTR是Recovery Root自身的更高层信任来源，不应在线自动重建。�
 ## Phase B1补充：远程Recovery Root访问层
 
 已增加Recovery Root mTLS HTTPS服务与远程客户端参考实现，服务端按证书指纹授权Root/Witness/namespace/operation，客户端校验带外Root Ed25519 pin及nonce-bound回执。远程适配器已可接入Round140 wrapper的接口契约。当前仅为代码与loopback测试候选，CI待运行；真实独立部署、HSM/KMS、WORM和DR演练仍未验证。
+
+
+## Phase B2补充：签名备份与只读恢复核验
+
+新增Recovery Root备份参考工具：通过SQLite Online Backup API创建一致性快照；Manifest绑定Root身份/key fingerprint、OTR key、snapshot SHA-256、schema/application ID、前序Manifest digest和逐namespace Root/Witness高水位；Manifest由独立OTR Ed25519 key签名。只读验证器必须从包外接收OTR公钥pin、精确Manifest digest、前序摘要及namespace high-water授权，重新验证SQLite内部Root签名链和head。
+
+当前仅为本地合成参考实现。工具不加密、不提供WORM、不证明OTR私钥真实离线、不执行restore；有效Manifest签名不自动证明备份最新。生产恢复仍须依赖独立OTR授权、加密WORM存储、双人审批、旧站点fencing和只读对账证据。

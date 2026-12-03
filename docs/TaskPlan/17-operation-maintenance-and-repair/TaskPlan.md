@@ -2859,3 +2859,16 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **专项测试：** 新增`tests/test_spare_parts_provider_grant_floor_witness_recovery_root_service.py`，12项测试方法；新增ERRM-001～ERRM-018矩阵（18项场景，部分由同一测试覆盖）。
 - **文档：** `provider-grant-floor-witness-recovery-root-mtls-service.md`，与`resouces/17-operation-maintenance-and-repair/`同步归档。
 - **当前验收状态：** LOCAL_SYNTHETIC_TEST_PENDING；必须等待本次提交触发的Knowledge Quality CI结果后，才可更新实际测试计数/矩阵状态。未宣称生产mTLS、HSM/KMS、WORM或独立故障域验收。
+
+
+### Phase B2 — Recovery Root离线OTR签名备份与只读恢复验证器（2026-12-03）
+
+- **实现目标：** 为Recovery Root增加一致性数据库快照、独立OTR签名Manifest和只读恢复前验证；明确签名有效不等于备份最新，备份内容不能成为自己的信任根。
+- **新增模块：** `scripts/spare_parts_provider_grant_floor_witness_recovery_root_backup.py`，使用SQLite Online Backup API生成快照包；Manifest绑定backup ID、previous manifest digest、Root identity/key fingerprint、OTR key ID/fingerprint、schema/application ID、snapshot size/SHA-256和每个namespace的Root/Witness双层高水位。
+- **双层签名：** Root记录链保持在线Root Ed25519 signer；Manifest由调用方显式注入的独立OTR Ed25519 signer签名，代码拒绝Root signer与OTR signer使用相同公钥。Manifest签名域与Root record签名域隔离。
+- **只读验证：** `verify_recovery_root_backup()`要求调用方从备份包外提供OTR public-key pin、准确的Manifest digest、previous manifest digest、Root identity/key pin和完整namespace精确高水位。只执行只读文件/SQLite验证，不恢复、不启动服务、不改写高水位。
+- **安全语义：** Manifest签名/摘要、SQLite完整性、schema/application ID、append-only trigger、Root record签名/前驱/request index/head以及namespace集合均重新核验。旧快照低于外部OTR high-water、超前于授权head、分叉或缺少namespace均fail-closed；不自动取最大值/重置为零。
+- **明确限制：** 当前工具不做加密，不提供WORM/对象锁，不实现离线OTR custody或双人审批系统，不执行写入式restore；encryption key ID只是外部引用，不能作为加密证据。
+- **专项测试：** 新增 `tests/test_spare_parts_provider_grant_floor_witness_recovery_root_backup.py`，ERRB-001～ERRB-020矩阵，覆盖双层签名、key分离、Manifest链、SQLite snapshot、内部Root链、外部high-water、no-overwrite和只读行为。
+- **文档/登记：** KNOW-000081、ASSET-000145、REL-000253；专题文档与资源副本、CSV矩阵、章节README、资源README、ASSET-INDEX和ENTITY-REGISTRY同步。
+- **当前验收状态：** LOCAL_SYNTHETIC_TEST_PENDING；必须等最终Knowledge Quality CI完成后再更新矩阵与TaskHistory，不声称生产签名备份/恢复就绪。

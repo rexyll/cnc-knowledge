@@ -350,9 +350,13 @@ def create_recovery_root_backup(
     The OTR signing key must be obtained through an independent offline approval
     process. This function cannot prove that custody or approval happened.
     """
-    source = Path(source_database).expanduser().resolve()
-    destination = Path(destination_directory).expanduser().resolve()
-    if not source.is_file() or source.is_symlink():
+    source_input = Path(source_database).expanduser()
+    destination_input = Path(destination_directory).expanduser()
+    if source_input.is_symlink() or destination_input.is_symlink():
+        raise RecoveryRootBackupError("SOURCE_OR_DESTINATION_SYMLINK_REJECTED")
+    source = source_input.resolve()
+    destination = destination_input.resolve()
+    if not source.is_file():
         raise RecoveryRootBackupError("SOURCE_DATABASE_INVALID")
     if destination.exists():
         raise RecoveryRootBackupError("DESTINATION_ALREADY_EXISTS")
@@ -463,8 +467,11 @@ def verify_recovery_root_backup(
     All expected pins and floors must come from an independent OTR control
     plane, not from the package being verified.
     """
-    directory = Path(backup_directory).expanduser().resolve()
-    if not directory.is_dir() or directory.is_symlink():
+    directory_input = Path(backup_directory).expanduser()
+    if directory_input.is_symlink():
+        raise RecoveryRootBackupError("BACKUP_DIRECTORY_SYMLINK_REJECTED")
+    directory = directory_input.resolve()
+    if not directory.is_dir():
         raise RecoveryRootBackupError("BACKUP_DIRECTORY_INVALID")
     if {item.name for item in directory.iterdir()} != _PACKAGE_FILES:
         raise RecoveryRootBackupError("BACKUP_PACKAGE_FILE_SET_INVALID")

@@ -192,3 +192,7 @@
 - KNOW-000080 — TrustedUtcSource序列Witness Recovery Root远程mTLS服务与HTTPS适配器（CH17，Round141-TAI-36 Phase B1；Root/Witness/namespace/operation授权、显式绑定Witness ID的nonce-bound Ed25519 receipt、带外Root public-key pin和远程Root read/bootstrap/advance接口；当前LOCAL_SYNTHETIC_TEST_PENDING，待CI验收；不代表生产独立故障域）。
 - ASSET-000144 — Recovery Root远程mTLS服务与HTTPS适配器验收矩阵v1（CH17；ERRM-001～ERRM-018共18项loopback合成场景；当前NOT_RUN / LOCAL_SYNTHETIC_TEST_PENDING，CI完成后更新）。
 - REL-000252 — KNOW-000080采用ASSET-000144进行Recovery Root远程mTLS协议与适配器验证（CH17 / Round141-TAI-36 Phase B1）。
+
+- KNOW-000081 — Recovery Root离线OTR签名备份与只读恢复验证器（CH17，Round141-TAI-36 Phase B2；SQLite Online Backup API快照、独立OTR Ed25519 Manifest、精确Manifest/previous digest和逐namespace双层high-water域外pin、只读内部Root链重验；当前LOCAL_SYNTHETIC_TEST_PENDING，待CI验收；不执行加密/WORM/restore，不代表生产OTR离线保管或独立故障域）。
+- ASSET-000145 — Recovery Root签名备份与只读恢复验证场景矩阵v1（CH17；ERRB-001～ERRB-020，当前NOT_RUN / LOCAL_SYNTHETIC_TEST_PENDING）。
+- REL-000253 — KNOW-000081采用ASSET-000145验证Recovery Root离线签名备份、Manifest完整性与只读恢复门禁（CH17 / Round141-TAI-36 Phase B2）。
