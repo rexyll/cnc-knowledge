@@ -184,3 +184,19 @@ B3-C3新增`compare_archive_external_floor_to_minimum(observed_floor, minimum_fl
 4. 只有完整追赶到签名head且observed floor确实位于该链上，才返回head floor供调用方后续CAS。
 
 新增正向测试验证observed中间floor位于完整链上，负向测试验证相同sequence但manifest digest被替换的observed floor被拒绝。此入口仍是纯验证函数：不读取SQLite、不持久化、不执行CAS，也不能证明minimum来源独立；部署方必须从独立保护域提供minimum。
+
+## 16. B3-C3 signed local floor read integration and SQLite CAS boundary
+
+新增SQLite侧组合入口 **verify_signed_local_floor_and_minimum_catch_up(...)**，把本地Authority读回执与前述minimum-bound Root typed chain verifier连接起来：
+
+1. 先使用Authority trust pin、GET_FLOOR operation和调用方nonce验证独立签名的read receipt；不直接信任SQLite裸行或未签名floor。
+2. 对NOT_INITIALIZED结果严格要求genesis六字段、零digest及空mutation/request/source evidence；对FLOOR结果重新规范化原始request，重算request digest，并核对request ID、sequence、source typed receipt、mutation receipt及六字段floor。
+3. 重新验证Authority mutation receipt的签名、nonce、operation、request ID/digest，并检查floor、previous_floor、source receipt digest和source record digest之间的绑定。
+4. 将经验证的observed floor交给 **verify_archive_floor_minimum_and_catch_up(...)**，从调用方独立提供的minimum开始逐代验证Root typed GET_HEAD/GET_RECORD，只有observed floor确实位于已验签链上才返回签名head floor。
+5. 此入口只负责验证与组合，不持久化catch-up结果、不自动生成Root mutation request、不执行CAS。调用方必须基于验证结果构造带有准确expected_floor和稳定request ID/digest的CAS请求。
+
+**SQLite CAS边界：** Authority的 _mutate 在 BEGIN IMMEDIATE 事务内重新读取并验证当前floor，再比较request.expected_floor与事务内current floor；检查、追加record/request/journal和更新head在同一SQLite事务内提交。并发请求若基于同一expected floor，单机SQLite参考实现应只允许一个请求提交，另一个以CAS conflict失败。该保证仅覆盖同一SQLite数据库/主机的事务竞争，不覆盖多节点、独立故障域或数据库快照回滚。
+
+新增测试覆盖：有效签名本地floor读回执进入minimum-bound链验证；读回执字段篡改时在调用Root链验证器前拒绝；以及两个advance请求竞争同一expected floor时只有一个COMMITTED、另一个CONFLICT，record/journal/head保持一致。
+
+**能力声明保持不变：** rollback_resistant=false、cross_node_supported=false。不得将本地CAS原子性描述为生产级防回滚或跨节点线性一致性。
