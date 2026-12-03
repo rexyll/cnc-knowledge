@@ -17,6 +17,7 @@ from typing import Any, Mapping, Sequence
 
 import rfc8785
 from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey,
     Ed25519PublicKey,
@@ -315,7 +316,11 @@ def _verify_proof_record(
         body = json.loads(proof_body_bytes.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise StatusProofArchiveIntegrityError("ARCHIVE_PROOF_BODY_INVALID") from exc
-    if not isinstance(body, dict) or set(body) != _PROOF_BODY_FIELDS:
+    if (
+        not isinstance(body, dict)
+        or set(body) != _PROOF_BODY_FIELDS
+        or body.get("format") != "cnc-hsm-kms-provider-operation-status-proof-v1"
+    ):
         raise StatusProofArchiveIntegrityError("ARCHIVE_PROOF_BODY_FIELDS_INVALID")
     if _canonical(body) != proof_body_bytes:
         raise StatusProofArchiveIntegrityError("ARCHIVE_PROOF_BODY_NOT_CANONICAL")
@@ -345,6 +350,12 @@ def _verify_proof_record(
     message_digest = _digest(body.get("message_sha256"), "proof_message_sha256")
     del message_digest
 
+    if (
+        isinstance(record["status_key_epoch"], bool)
+        or not isinstance(record["status_key_epoch"], int)
+        or record["status_key_epoch"] < 1
+    ):
+        raise StatusProofArchiveIntegrityError("ARCHIVE_PROOF_STATUS_KEY_EPOCH_INVALID")
     sequence = record["status_pinset_sequence"]
     if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 0:
         raise StatusProofArchiveIntegrityError("ARCHIVE_PROOF_PINSET_SEQUENCE_INVALID")
@@ -453,17 +464,11 @@ class StatusProofArchiveWriter:
         *,
         archive_signer_id: str,
         archive_signing_key: Ed25519PrivateKey,
-        trust_anchor: StatusAuthorityKeyLifecyclePin | StatusAuthorityPinSetTrustAnchor,
-        pinset_trust_anchor: StatusAuthorityPinSetTrustAnchor | None = None,
+        trust_anchor: StatusAuthorityPinSetTrustAnchor,
         additional_forbidden_public_keys: Sequence[bytes] = (),
     ) -> None:
-        # The two-argument form is accepted only to produce a clearer error on misconfiguration.
-        if isinstance(trust_anchor, StatusAuthorityKeyLifecyclePin):
-            raise StatusProofArchivePolicyError("PINSET_TRUST_ANCHOR_REQUIRED")
         if not isinstance(trust_anchor, StatusAuthorityPinSetTrustAnchor):
             raise StatusProofArchivePolicyError("PINSET_TRUST_ANCHOR_REQUIRED")
-        if pinset_trust_anchor is not None:
-            raise StatusProofArchivePolicyError("DUPLICATE_PINSET_TRUST_ANCHOR")
         if not isinstance(store, InMemoryImmutableStatusProofArchiveStore):
             raise StatusProofArchivePolicyError("IMMUTABLE_ARCHIVE_STORE_REQUIRED")
         if not isinstance(archive_signing_key, Ed25519PrivateKey):
@@ -471,7 +476,9 @@ class StatusProofArchiveWriter:
         self.store = store
         self.archive_signer_id = _identity(archive_signer_id, "archive_signer_id")
         self.archive_signing_key = archive_signing_key
-        self.archive_public_key = archive_signing_key.public_key().public_bytes_raw()
+        self.archive_public_key = archive_signing_key.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        )
         self.archive_public_key_sha256 = hashlib.sha256(self.archive_public_key).hexdigest()
         self.trust_anchor = trust_anchor
         forbidden = [trust_anchor.update_signer_public_key]
@@ -479,6 +486,12 @@ class StatusProofArchiveWriter:
             if not isinstance(key, bytes) or len(key) != 32:
                 raise StatusProofArchivePolicyError("ARCHIVE_FORBIDDEN_PUBLIC_KEY_INVALID")
             forbidden.append(key)
+        if len(additional_forbidden_public_keys) < 2:
+            raise StatusProofArchivePolicyError(
+                "ARCHIVE_BUSINESS_AND_ATTESTATION_KEY_PINS_REQUIRED"
+            )
+        if len(set(forbidden)) != len(forbidden):
+            raise StatusProofArchivePolicyError("ARCHIVE_FORBIDDEN_PUBLIC_KEYS_NOT_DISTINCT")
         if self.archive_public_key in forbidden:
             raise StatusProofArchivePolicyError("ARCHIVE_SIGNER_KEY_DOMAIN_COLLISION")
         self.additional_forbidden_public_keys = tuple(forbidden)
@@ -526,16 +539,25 @@ class StatusProofArchiveWriter:
                     "proof_issued_at_utc", "proof_expires_at_utc", "verified_at_utc",
                     "recorded_at_utc", "status_key_id", "status_key_version",
                     "status_key_epoch", "status_pinset_sequence", "status_pinset_digest",
-                    "lookup_contract_id", "provider_id", "provider_account_id",
                 )
             }
+            if not isinstance(values["proof_body"], bytes) or not isinstance(
+                values["proof_signature"], bytes
+            ):
+                raise StatusProofArchiveIntegrityError("ARCHIVE_PROOF_RAW_BYTES_REQUIRED")
+            try:
+                signed_body = json.loads(values["proof_body"].decode("utf-8"))
+            except (UnicodeError, json.JSONDecodeError) as exc:
+                raise StatusProofArchiveIntegrityError("ARCHIVE_PROOF_BODY_INVALID") from exc
+            if not isinstance(signed_body, dict):
+                raise StatusProofArchiveIntegrityError("ARCHIVE_PROOF_BODY_INVALID")
             if (
-                values["provider_id"] != scope["provider_id"]
-                or values["provider_account_id"] != scope["provider_account_id"]
+                signed_body.get("provider_id") != scope["provider_id"]
+                or signed_body.get("provider_account_id") != scope["provider_account_id"]
                 or values["status_authority_id"] != scope["authority_id"]
             ):
                 raise StatusProofArchiveIntegrityError("ARCHIVE_PROOF_RECORD_SCOPE_MISMATCH")
-            lookup_id = _identity(values["lookup_contract_id"], "lookup_contract_id")
+            lookup_id = _identity(signed_body.get("lookup_contract_id"), "lookup_contract_id")
             if scope["lookup_contract_id"] and lookup_id != scope["lookup_contract_id"]:
                 raise StatusProofArchiveIntegrityError("ARCHIVE_BATCH_LOOKUP_CONTRACT_MISMATCH")
             scope["lookup_contract_id"] = lookup_id
@@ -625,13 +647,29 @@ class StatusProofArchiveWriter:
             "signature_base64": base64.b64encode(signature).decode("ascii"),
         }
         raw = _canonical(envelope)
+        expected_object_sha256 = hashlib.sha256(raw).hexdigest()
         try:
             object_sha256 = self.store.put_immutable(raw)
-            readback = self.store.read(object_sha256)
-        except StatusProofArchiveUnavailableError:
-            raise
+        except StatusProofArchiveUnavailableError as exc:
+            # A put may have committed before its response was lost. Reconcile
+            # by content address; never infer failure or repeat with new bytes.
+            try:
+                readback = self.store.read(expected_object_sha256)
+            except Exception:
+                raise exc
+            if readback != raw:
+                raise StatusProofArchiveIntegrityError(
+                    "ARCHIVE_PUT_OUTCOME_READBACK_MISMATCH"
+                ) from exc
+            object_sha256 = expected_object_sha256
         except Exception as exc:
-            raise StatusProofArchiveUnavailableError("ARCHIVE_OBJECT_PUT_OR_READBACK_FAILED") from exc
+            raise StatusProofArchiveUnavailableError("ARCHIVE_OBJECT_PUT_FAILED") from exc
+        try:
+            readback = self.store.read(object_sha256)
+        except Exception as exc:
+            raise StatusProofArchiveUnavailableError(
+                "ARCHIVE_OBJECT_READBACK_UNAVAILABLE"
+            ) from exc
         if readback != raw or hashlib.sha256(readback).hexdigest() != object_sha256:
             raise StatusProofArchiveIntegrityError("ARCHIVE_OBJECT_READBACK_MISMATCH")
         return StatusProofArchiveHead(
@@ -674,6 +712,12 @@ class StatusProofArchiveVerifier:
             if not isinstance(key, bytes) or len(key) != 32:
                 raise StatusProofArchivePolicyError("ARCHIVE_FORBIDDEN_PUBLIC_KEY_INVALID")
             forbidden.append(key)
+        if len(additional_forbidden_public_keys) < 2:
+            raise StatusProofArchivePolicyError(
+                "ARCHIVE_BUSINESS_AND_ATTESTATION_KEY_PINS_REQUIRED"
+            )
+        if len(set(forbidden)) != len(forbidden):
+            raise StatusProofArchivePolicyError("ARCHIVE_FORBIDDEN_PUBLIC_KEYS_NOT_DISTINCT")
         if archive_signer_public_key in forbidden:
             raise StatusProofArchivePolicyError("ARCHIVE_SIGNER_KEY_DOMAIN_COLLISION")
         self.additional_forbidden_public_keys = tuple(forbidden)
@@ -758,6 +802,14 @@ class StatusProofArchiveVerifier:
                 raise StatusProofArchiveIntegrityError("ARCHIVE_MANIFEST_SCOPE_OR_SIGNER_MISMATCH")
             _validate_retention_policy(body["retention_policy"])
             pinsets = _verify_pinset_history(body["pinset_history"], self.trust_anchor)
+            if any(
+                key.public_key == self.archive_signer_public_key
+                for pinset in pinsets.values()
+                for key in pinset.keys
+            ):
+                raise StatusProofArchiveIntegrityError(
+                    "ARCHIVE_SIGNER_COLLIDES_WITH_STATUS_AUTHORITY_KEY"
+                )
             if (
                 body["pinset_head_sequence"] != body["pinset_history"]["head_sequence"]
                 or body["pinset_head_digest"] != body["pinset_history"]["head_digest"]
