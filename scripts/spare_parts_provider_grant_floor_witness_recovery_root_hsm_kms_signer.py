@@ -488,6 +488,11 @@ class NonExportableEd25519HsmKmsSigningAdapter:
         return self._key_pin.provider_account_id
 
     @property
+    def key_version(self) -> str:
+        """Immutable provider key version from the out-of-band pin."""
+        return self._key_pin.key_version
+
+    @property
     def key_id(self) -> str:
         """Public identifier for the immutable signing-key pin."""
         return self._key_pin.key_id
