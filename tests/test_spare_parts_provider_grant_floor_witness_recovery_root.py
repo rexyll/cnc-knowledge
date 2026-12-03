@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 from dataclasses import replace
 import hashlib
+import json
 import os
 import shutil
 import sqlite3
@@ -551,7 +552,7 @@ class WitnessRecoveryRootTests(unittest.TestCase):
         self.assertEqual(journal.get(operation_id).state, "COMMITTED")
         self.assertEqual(
             [event["to_state"] for event in journal.events(operation_id)],
-            ["PREPARED", "DISPATCHING", "UNKNOWN", "SIGNED", "COMMITTED"],
+            ["PREPARED", "DISPATCHING", "UNKNOWN", "UNKNOWN", "SIGNED", "COMMITTED"],
         )
 
     def test_hsm_provider_call_occurs_outside_recovery_root_write_transaction(self):
@@ -988,6 +989,12 @@ class WitnessRecoveryRootTests(unittest.TestCase):
             "STATUS_PROOF_SIGNATURE_REVERIFICATION_FAILED",
         ):
             journal.record_status_proof(operation_id, forged)
+        forged_finality = replace(verified, not_found_is_final=False)
+        with self.assertRaisesRegex(
+            HsmKmsOperationJournalError,
+            "STATUS_PROOF_BODY_DIGEST_MISMATCH",
+        ):
+            journal.record_status_proof(operation_id, forged_finality)
         self.assertEqual(journal.status_proofs_for_operation(operation_id), ())
         journal.record_status_proof(operation_id, verified)
         persisted = journal.status_proofs_for_operation(operation_id)

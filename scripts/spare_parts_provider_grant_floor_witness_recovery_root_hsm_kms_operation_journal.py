@@ -657,6 +657,13 @@ class HsmKmsSigningOperationJournal:
             or body.get("key_id") != self.key_id
             or body.get("key_version") != self.key_version
             or body.get("key_epoch") != self.key_epoch
+            or body.get("failure_code") != status.failure_code
+            or body.get("not_found_is_final") is not status.not_found_is_final
+            or body.get("result_signature_sha256") != (
+                status.signature.signature_sha256
+                if isinstance(status.signature, VerifiedHsmKmsSignature)
+                else None
+            )
             or body.get("issued_at_utc") != status.proof_issued_at_utc
             or body.get("expires_at_utc") != status.proof_expires_at_utc
         ):
