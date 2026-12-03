@@ -1215,3 +1215,15 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - Coordinator集成：状态查询按RESERVED→DISPATCHED→proof durable→VERIFIED顺序接入nonce ledger；任一unknown/failure不回收DISPATCHED nonce，重试必须使用新nonce。
 - **验收：** [Knowledge Quality Run 47077236247](https://github.com/rexyll/cnc-knowledge/actions/runs/47077236247) tested head `9cca69c90f0e4f8ac19223dbf08f82a8efb73a62` completed/success；全库1934 tests / 41 skipped；两个必需Job成功；CH12成功；fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
 - **边界：** 仅本地Synthetic Provider/SQLite集成；未连接生产外部checkpoint、多主机共享强一致nonce服务、WORM或独立灾备故障域。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
+
+
+## Round148-TAI-43 Phase D3C — Status Proof归档与PinSet历史恢复
+
+- 新增专题文档：`provider-status-proof-archive-and-pinset-history-recovery.md`，与docs正文同步。
+- 新增矩阵：`provider-status-proof-archive-and-pinset-recovery-v1.csv`，ASSET-000154，PHR-001～005、PPA-001～012、JRN-001～003及FS-001～002，共22项场景/22项专项测试方法。
+- PinSet History支持完整签名更新链导出、out-of-band Trust Anchor验证，并在外部checkpoint精确匹配后恢复到全新空Journal；schema v5 Operation Journal提供可信verified_at_utc和只读proof inventory。
+- StatusProofArchiveWriter逐条复核proof签名、PinSet身份/历史、nonce唯一性和外部checkpoint，生成独立Ed25519签名manifest追加链；Verifier只读校验完整归档链。源proof rows不删除，Writer不发布外部archive head。
+- 新增`FileSystemImmutableStatusProofArchiveStore`：内容寻址、create-only、0700目录/0600文件、fsync/read-back和SHA-256篡改检测；支持新实例重开后验证归档对象和完整manifest链。InMemory Store继续保留为测试替身。
+- **验收：** [Knowledge Quality Run 47084936051](https://github.com/rexyll/cnc-knowledge/actions/runs/47084936051) tested head `34e4cc21f8c48193874c230fb9f8e2b7fadd15fd` completed/success；全库1956 tests / 41 skipped，两个必需Job success，CH12 success，fixture 0 errors / 5 warnings，离线30/30，strict lint 0 errors。
+- **边界：** 本地文件Store不是WORM/Object Lock或rollback-resistant；不提供跨节点共享、外部archive head CAS/Quorum、真实对象存储、自动保留/清理、Proof Archive回写Operation Journal或生产灾备。
+- **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。

@@ -173,6 +173,9 @@ Manifest显式保存policy ID/version、approval status、retain-until UTC和leg
 - PinSet lifecycle测试中的export/tamper/restore/checkpoint/nonempty-target 5项；
 - test_spare_parts_provider_status_proof_archive.py中的12项archive writer/verifier测试；
 - test_spare_parts_provider_grant_floor_witness_recovery_root.py中的inventory、schema v5 snapshot和schema v4 migration gate 3项。
+- 同一Journal集成测试文件中的Filesystem Store持久对象篡改检测、跨实例重开和完整manifest链复验2项（FS-001/FS-002）。
+
+合计22项矩阵场景映射22项专项测试方法。
 
 ## 9. CI验收
 
