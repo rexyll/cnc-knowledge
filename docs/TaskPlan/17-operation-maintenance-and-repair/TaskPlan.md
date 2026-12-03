@@ -2848,3 +2848,14 @@ REV-018标记`LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION`；REV-001�
 - **生产边界：** 当前只有文档与本地代码参考，不连接真实云、机房、HSM/KMS、WORM或生产PKI；不执行任何外部写入，不生成可用于生产的密钥或证书，不声称RPO/RTO达标。
 - **验收标准：** 威胁模型覆盖管理面、控制面、数据面和备份面；每个灾难场景具备检测/隔离/授权/恢复/验证步骤；备份manifest字段与签名/高水位校验规则无歧义；明确双活禁用与leader fencing；所有生产前置条件可追踪到责任角色和证据，不把架构建议写成已部署能力。
 - **当前状态：** IN_PROGRESS / DESIGN_ONLY / NOT_PRODUCTION_VALIDATION。阶段A只完成生产架构、DR runbook和验收门禁；后续阶段再实现远程Recovery Root mTLS服务与可验证备份工具。
+
+
+### Phase B1 — Recovery Root远程mTLS服务与客户端适配器（2026-12-03）
+
+- **实现目标：** 在Round140本地Recovery Root之上建立远程HTTPS/mTLS访问层，允许Round140 wrapper接入另一个主机上的Root adapter，不把本地SQLite文件误作生产故障域。
+- **新增模块：** `scripts/spare_parts_provider_grant_floor_witness_recovery_root_service.py`，新增Root-scoped客户端证书指纹授权、Root/Witness/namespace/operation四层白名单、POST-only服务、strict canonical JSON与请求体上限、nonce-bound Ed25519 receipt（回执显式签署Witness ID，包括空head读取）和HTTPS client。
+- **接口：** `read/bootstrap/advance`；`advance`携带Witness record、expected Root sequence/digest及稳定request ID。客户端验证TLS CA/hostname和带外Recovery Root公钥pin；传输结果未知时不自动重试。
+- **兼容修正：** `RecoveryRootAnchoredTrustedUtcSourceSequenceCheckpointWitness`从SQLite具体类型检查改为固定的root身份/公钥/read/bootstrap/advance接口契约；本地同路径防误配检查仍保留。
+- **专项测试：** 新增`tests/test_spare_parts_provider_grant_floor_witness_recovery_root_service.py`，12项测试方法；新增ERRM-001～ERRM-018矩阵（18项场景，部分由同一测试覆盖）。
+- **文档：** `provider-grant-floor-witness-recovery-root-mtls-service.md`，与`resouces/17-operation-maintenance-and-repair/`同步归档。
+- **当前验收状态：** LOCAL_SYNTHETIC_TEST_PENDING；必须等待本次提交触发的Knowledge Quality CI结果后，才可更新实际测试计数/矩阵状态。未宣称生产mTLS、HSM/KMS、WORM或独立故障域验收。

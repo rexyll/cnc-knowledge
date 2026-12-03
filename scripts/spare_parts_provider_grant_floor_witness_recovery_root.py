@@ -40,6 +40,7 @@ _ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 _HEX_RE = re.compile(r"[0-9a-f]{64}\Z")
 _ROOT_DOMAIN = b"cnc-trusted-utc-source-sequence-recovery-root-v1\x00"
 _ROOT_FORMAT = "cnc-trusted-utc-source-sequence-recovery-root-record-v1"
+_ROOT_RECEIPT_DOMAIN = bytes.fromhex("636e632d7769746e6573732d7265636f766572792d726f6f742d726563656970742d763100")
 
 
 def _identity(value: Any, field: str) -> str:
@@ -598,6 +599,13 @@ class SQLiteWitnessRecoveryRoot:
         assert head is not None
         return head
 
+    def sign_receipt(self, body: dict[str, Any]) -> str:
+        """Sign a canonical transport receipt with the pinned Recovery Root key."""
+        signature = self._signing_key.sign(
+            _ROOT_RECEIPT_DOMAIN + rfc8785.dumps(dict(body))
+        )
+        return base64.b64encode(signature).decode("ascii")
+
 
 class RecoveryRootAnchoredTrustedUtcSourceSequenceCheckpointWitness:
     """Round139 Witness Protocol decorator enforcing a separately stored root head."""
@@ -606,13 +614,22 @@ class RecoveryRootAnchoredTrustedUtcSourceSequenceCheckpointWitness:
     durable = True
     independent_fault_domain = False
 
-    def __init__(self, witness, recovery_root: SQLiteWitnessRecoveryRoot) -> None:
-        if not isinstance(recovery_root, SQLiteWitnessRecoveryRoot):
+    def __init__(self, witness, recovery_root) -> None:
+        required = ("root_id", "signing_key_id", "public_key", "read", "bootstrap", "advance")
+        if any(not hasattr(recovery_root, name) for name in required) or any(
+            not callable(getattr(recovery_root, name, None))
+            for name in ("read", "bootstrap", "advance")
+        ):
             raise TrustedUtcSourceSequenceWitnessIntegrityError(
-                "RECOVERY_ROOT_ADAPTER_REQUIRED"
+                "RECOVERY_ROOT_ADAPTER_CONTRACT_REQUIRED"
             )
         witness_path = getattr(witness, "path", None)
-        if witness_path is not None and Path(witness_path).resolve() == recovery_root.path.resolve():
+        recovery_root_path = getattr(recovery_root, "path", None)
+        if (
+            witness_path is not None
+            and recovery_root_path is not None
+            and Path(witness_path).resolve() == Path(recovery_root_path).resolve()
+        ):
             raise TrustedUtcSourceSequenceWitnessIntegrityError(
                 "WITNESS_AND_RECOVERY_ROOT_DATABASES_MUST_DIFFER"
             )

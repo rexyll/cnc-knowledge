@@ -109,3 +109,7 @@ OTR是Recovery Root自身的更高层信任来源，不应在线自动重建。�
 本轮只定义架构和操作门禁。后续阶段应分别实现并测试：Recovery Root远程mTLS API与nonce-bound receipt、HSM/KMS签名provider接口、签名/加密备份manifest工具、只读恢复验证器、OTR审批声明验证、active epoch/fencing协议和DR自动化演练。每个组件必须有明确的生产外部依赖及失败语义。
 
 **当前结论：** 本文是生产设计基线，不是部署证明。状态保持 \`IN_PROGRESS / DESIGN_ONLY / NOT_PRODUCTION_VALIDATION\`。
+
+## Phase B1补充：远程Recovery Root访问层
+
+已增加Recovery Root mTLS HTTPS服务与远程客户端参考实现，服务端按证书指纹授权Root/Witness/namespace/operation，客户端校验带外Root Ed25519 pin及nonce-bound回执。远程适配器已可接入Round140 wrapper的接口契约。当前仅为代码与loopback测试候选，CI待运行；真实独立部署、HSM/KMS、WORM和DR演练仍未验证。

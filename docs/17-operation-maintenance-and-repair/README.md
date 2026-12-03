@@ -1349,3 +1349,9 @@ Round129增加ETRM-015：模拟AdvanceCAS已提交但HTTP响应丢失，Gateway�
 新增 [Recovery Root生产部署、安全域隔离与灾难恢复专题](./provider-grant-floor-witness-recovery-root-production-deployment-and-dr.md)。本阶段定义在线Witness域、独立在线Recovery Root域和离线OTR/备份恢复域，明确Root signer、mTLS CA、备份加密key和OTR审批key分离；规定签名/WORM备份manifest、高水位恢复门禁、双人审批、leader fencing、RPO=0（已确认推进目标）和DR演练证据。该文档属于设计基线，不代表HSM/KMS、WORM、独立云账户或生产故障域已经部署。
 
 **当前状态：** IN_PROGRESS / DESIGN_ONLY / NOT_PRODUCTION_VALIDATION。
+
+## Round141-TAI-36 Phase B1 — Recovery Root远程mTLS服务
+
+新增 [Recovery Root远程mTLS服务与独立客户端适配器专题](./provider-grant-floor-witness-recovery-root-mtls-service.md) 与 [ERRM-001～ERRM-018场景矩阵](../../resouces/17-operation-maintenance-and-repair/provider-grant-floor-witness-recovery-root-mtls-v1.csv)。当前实现候选包含Root/Witness/namespace/operation多层授权、client certificate fingerprint allowlist、POST-only canonical JSON API、显式绑定Witness ID的nonce-bound Ed25519 receipt、HTTPS client及Round140 anchored wrapper接口化。12项专项测试方法已写入，但验收状态仍为LOCAL_SYNTHETIC_TEST_PENDING，待CI执行。
+
+**边界：** loopback mTLS与软件Ed25519签名只验证协议参考实现，不代表真实生产PKI、HSM/KMS、跨主机共识、WORM或独立管理/存储/备份故障域已经部署。

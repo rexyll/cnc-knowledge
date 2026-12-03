@@ -1109,3 +1109,11 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - 完整文档：\`provider-grant-floor-witness-recovery-root-production-deployment-and-dr.md\`，与\`docs/17-operation-maintenance-and-repair/\`专题文档同步。
 - 内容包括三安全域、离线OTR、密钥分权、WORM备份manifest、恢复高水位门禁、split-brain fencing、故障处置、RPO/RTO与生产放行证据。
 - 状态：IN_PROGRESS / DESIGN_ONLY / NOT_PRODUCTION_VALIDATION；这是设计材料，不是生产部署证明。
+
+## Round141-TAI-36 Phase B1 — Recovery Root远程mTLS服务与适配器
+
+- 新增文档：`provider-grant-floor-witness-recovery-root-mtls-service.md`。
+- 新增矩阵：`provider-grant-floor-witness-recovery-root-mtls-v1.csv`（ERRM-001～ERRM-018）。
+- 新增实现：`scripts/spare_parts_provider_grant_floor_witness_recovery_root_service.py`；扩展Recovery Root receipt signer，并使Round140 wrapper接收契约化远程适配器。每份回执均显式签署Witness ID，避免空head read时scope丢失。
+- 新增测试：`tests/test_spare_parts_provider_grant_floor_witness_recovery_root_service.py`（12项测试方法）。
+- **状态：** IN_PROGRESS / LOCAL_SYNTHETIC_TEST_PENDING / NOT_PRODUCTION_VALIDATION。必须以CI结果更新矩阵；loopback mTLS不证明真实生产故障域独立。

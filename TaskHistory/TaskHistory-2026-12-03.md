@@ -39,3 +39,13 @@
 - **关键安全要求：** RPO=0仅作为已确认推进的目标；若无法证明Root确认写入持久化且不会在故障切换中丢失，必须停写。业务RTO尚未确认，不自行编造。禁止无共识/quorum的双活写入和静默降级到本地Witness。
 - **阶段边界：** 当前只有设计文档，不连接真实云/HSM/KMS/WORM/PKI，不执行外部业务写入，不生成生产密钥，不声称生产独立故障域或RPO/RTO已达标。
 - **状态：** IN_PROGRESS / DESIGN_ONLY / NOT_PRODUCTION_VALIDATION；待继续补充远程Recovery Root API、签名备份manifest与只读恢复验证器的实现计划。
+
+## Round141-TAI-36 — Recovery Root远程mTLS服务与客户端适配器（阶段B1）
+
+- **基线：** main head `e2e2e97f93c625096b8b555948e6937f34f51798`；Round141阶段A文档归档Run 47023535098已completed/success。仅在main工作，不创建新分支。
+- **实现：** 新增`scripts/spare_parts_provider_grant_floor_witness_recovery_root_service.py`，实现mTLS服务端、客户端证书SHA-256指纹授权、Root/Witness/namespace/operation白名单、POST-only接口、canonical JSON、请求/响应大小上限、显式绑定Witness ID（包括空head read）的nonce-bound Ed25519 receipt与HTTPS远程client。Root本地适配器增加独立receipt签名domain；Round140 wrapper改为依赖固定root adapter方法/身份/公钥契约，支持远程client。
+- **API：** `read/bootstrap/advance`；advance仍由Root SQLite adapter执行sequence/predecessor/request-id/CAS验证。客户端要求TLS CA/hostname校验与带外Root公钥pin，无自动重试/本地fallback。
+- **测试：** 新增12个专项测试方法，覆盖空head读取、显式bootstrap、远程advance、远程wrapper集成、wrong Root pin、unknown/missing client certificate、namespace/operation拒绝、身份Header拒绝、POST-only和TLS校验。
+- **矩阵/登记：** 新增ASSET-000144 / ERRM-001～ERRM-018、KNOW-000080、REL-000252；相应专题文档及资源副本、章节README、资源README、ASSET-INDEX和TaskPlan已更新。
+- **状态：** 当前为LOCAL_SYNTHETIC_TEST_PENDING；本记录不是测试通过声明。需本次提交后Knowledge Quality CI实际完成并根据失败结果修复。
+- **生产边界：** loopback mTLS、临时CA、SQLite和软件Ed25519 signer不构成生产PKI、HSM/KMS/WORM或独立主机/管理员/存储/备份故障域；未证明跨主机共识、RPO/RTO或生产恢复能力。
