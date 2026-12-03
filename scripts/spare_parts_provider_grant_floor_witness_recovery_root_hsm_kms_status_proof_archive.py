@@ -322,6 +322,14 @@ def _verify_proof_record(
         or body.get("format") != "cnc-hsm-kms-provider-operation-status-proof-v1"
     ):
         raise StatusProofArchiveIntegrityError("ARCHIVE_PROOF_BODY_FIELDS_INVALID")
+    if (
+        isinstance(body.get("status_key_epoch"), bool)
+        or not isinstance(body.get("status_key_epoch"), int)
+        or body["status_key_epoch"] < 1
+        or not isinstance(body.get("status_key_id"), str)
+        or not isinstance(body.get("status_key_version"), str)
+    ):
+        raise StatusProofArchiveIntegrityError("ARCHIVE_PROOF_STATUS_KEY_IDENTITY_INVALID")
     if _canonical(body) != proof_body_bytes:
         raise StatusProofArchiveIntegrityError("ARCHIVE_PROOF_BODY_NOT_CANONICAL")
     calculated_digest = provider_operation_status_proof_digest(body)
@@ -521,6 +529,14 @@ class StatusProofArchiveWriter:
             raise StatusProofArchivePolicyError("ARCHIVE_MAX_RECORDS_EXCEEDED")
 
         pinsets = _verify_pinset_history(pinset_history, self.trust_anchor)
+        if any(
+            key.public_key == self.archive_public_key
+            for pinset in pinsets.values()
+            for key in pinset.keys
+        ):
+            raise StatusProofArchivePolicyError(
+                "ARCHIVE_SIGNER_COLLIDES_WITH_STATUS_AUTHORITY_KEY"
+            )
         scope = {
             "provider_id": pinset_history["provider_id"],
             "provider_account_id": pinset_history["provider_account_id"],
