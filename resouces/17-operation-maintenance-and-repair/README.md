@@ -1204,3 +1204,14 @@ python scripts/spare_parts_fixture_validator.py --root . \
 - **验收：** [Knowledge Quality Run 47072911879](https://github.com/rexyll/cnc-knowledge/actions/runs/47072911879) tested head `dd92841b5eff188d90b5898e990984fe9bf336bb` completed/success；全库1928 tests / 41 skipped；两个必需Job成功；CH12成功；fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
 - **边界：** D3A组件尚未接入Round147 Adapter、Durable Coordinator或journal schema v3；本地SQLite不是多主机共享强一致服务，外部checkpoint也未接入生产Root-of-Roots/Quorum/External Floor。未验证生产Status Authority密钥托管、Provider PKI/HSM/KMS、WORM或灾备。
 - **状态：** DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION；D3B端到端集成待继续。
+
+
+## Round148-TAI-43 Phase D3B — Provider Status Authority PinSet与Nonce账本端到端集成
+
+- 新增专题文档：`provider-status-authority-lifecycle-and-nonce-ledger-coordinator-integration.md`，与docs专题同步。
+- 新增矩阵：`provider-status-authority-pinset-and-nonce-coordinator-integration-v1.csv`（ASSET-000153，SLI-001～SLI-006，6项场景/6项专项测试方法）。
+- Adapter集成：可选注入StatusAuthorityPinSetJournal与外部checkpoint provider；每次状态proof按proof声明的key ID/version/epoch，在最新验签PinSet中授权ACTIVE/OVERLAP key；SUSPENDED/REVOKED即时拒绝；Update Signer须独立于Status Authority、业务签名与Attestation Authority key。
+- Journal集成：动态生命周期模式使用schema v4，配置固定PinSet genesis digest与Update Signer fingerprint；proof记录status key身份、PinSet sequence/digest；持久化入口刷新PinSet并二次验签。旧schema v3不自动升级，显式reconciliation后另建v4 journal。
+- Coordinator集成：状态查询按RESERVED→DISPATCHED→proof durable→VERIFIED顺序接入nonce ledger；任一unknown/failure不回收DISPATCHED nonce，重试必须使用新nonce。
+- **验收：** [Knowledge Quality Run 47077236247](​https://github.com/rexyll/cnc-knowledge/actions/runs/47077236247) tested head `9cca69c90f0e4f8ac19223dbf08f82a8efb73a62` completed/success；全库1934 tests / 41 skipped；两个必需Job成功；CH12成功；fixture 0 errors / 5 warnings；离线30/30、failed=0、external_connections=NO、writes=NO；strict lint 0 errors。
+- **边界：** 仅本地Synthetic Provider/SQLite集成；未连接生产外部checkpoint、多主机共享强一致nonce服务、WORM或独立灾备故障域。DONE / LOCAL_SYNTHETIC_TEST_PASS / NOT_PRODUCTION_VALIDATION。
