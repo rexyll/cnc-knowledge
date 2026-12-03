@@ -1,5 +1,4 @@
 {
-  "relationship_id": "REL-000264",
   "subject_id": "KNOW-000088",
   "predicate": "HAS_ASSET",
   "object_id": "ASSET-000152",
@@ -16,5 +15,6 @@
   "valid_to": null,
   "created_at": "2026-12-03T17:12:44+08:00",
   "updated_at": "2026-12-03T17:12:44+08:00",
-  "notes": "表示Round148 Phase D3A专题与自动化验收矩阵的索引关系，不表示生产HSM/KMS、跨节点共享账本或外部anti-rollback服务已部署。"
+  "notes": "表示Round148 Phase D3A专题与自动化验收矩阵的索引关系，不表示生产HSM/KMS、跨节点共享账本或外部anti-rollback服务已部署。",
+  "relation_id": "REL-000264"
 }

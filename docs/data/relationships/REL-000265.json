@@ -1,5 +1,4 @@
 {
-  "relationship_id": "REL-000265",
   "subject_id": "KNOW-000088",
   "predicate": "DERIVED_FROM",
   "object_id": "KNOW-000087",
@@ -16,5 +15,6 @@
   "valid_to": null,
   "created_at": "2026-12-03T17:12:44+08:00",
   "updated_at": "2026-12-03T17:12:44+08:00",
-  "notes": "表示Round148在Round147签名状态证明与per-query nonce基础上的知识规则扩展，不表示真实Provider密钥轮换/撤销或多节点共享强一致防重放已验收。"
+  "notes": "表示Round148在Round147签名状态证明与per-query nonce基础上的知识规则扩展，不表示真实Provider密钥轮换/撤销或多节点共享强一致防重放已验收。",
+  "relation_id": "REL-000265"
 }
