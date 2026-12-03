@@ -260,9 +260,10 @@ def verify_status_proof_archive_head_witness_receipt(
     fields = {
         "format", "service_id", "service_epoch", "cluster_id", "key_id",
         "trust_revision", "operation", "provider_id", "provider_account_id",
-        "authority_id", "lookup_contract_id", "request_id", "request_digest",
-        "nonce", "outcome", "head", "observed_head", "event_sequence",
-        "event_digest", "audit_events", "trust_status", "signature_base64",
+        "authority_id", "lookup_contract_id", "archive_id", "request_id",
+        "request_digest", "nonce", "outcome", "head", "observed_head",
+        "event_sequence", "event_digest", "audit_events", "trust_status",
+        "signature_base64",
     }
     if not isinstance(receipt, dict) or set(receipt) != fields:
         raise StatusProofArchiveHeadWitnessIntegrityError("RECEIPT_FIELDS_INVALID")

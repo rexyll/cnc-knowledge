@@ -307,6 +307,7 @@ class StatusProofArchiveHeadWitnessTests(unittest.TestCase):
                 signing_key=Ed25519PrivateKey.from_private_bytes(bytes.fromhex("11" * 32)),
                 provider_id="provider-test", provider_account_id="account-test",
                 authority_id="status-authority-test", lookup_contract_id="lookup-contract-test",
+                archive_id="provider-status-proof-archive-v1",
             )
 
     def test_audit_chain_tampering_is_detected(self):
