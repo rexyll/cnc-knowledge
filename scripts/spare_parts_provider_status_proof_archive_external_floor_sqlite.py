@@ -4,6 +4,7 @@ import base64
 import hashlib
 import re
 import sqlite3
+from types import MappingProxyType
 from pathlib import Path
 from threading import RLock
 from typing import Any, Mapping
