@@ -27,6 +27,7 @@ from scripts.spare_parts_provider_status_proof_archive_external_floor import (
 from scripts.spare_parts_provider_status_proof_archive_external_floor_sqlite import (
     SQLiteStatusProofArchiveExternalFloorAuthority,
     verify_archive_external_floor_read_receipt,
+    verify_signed_local_floor_and_minimum_catch_up,
 )
 
 ZERO = "0" * 64
@@ -397,6 +398,60 @@ class SQLiteArchiveExternalFloorAuthorityTests(unittest.TestCase):
             "scripts.spare_parts_provider_status_proof_archive_external_floor",
             fromlist=["_canonical"],
         )._canonical(request))
+
+
+    def test_signed_local_floor_read_is_bound_before_minimum_chain_verification(self):
+        request = self._request("INITIALIZE_FLOOR", "minimum-bound-local-read")
+        self._call(request)
+        with patch(
+            "scripts.spare_parts_provider_status_proof_archive_external_floor_sqlite.verify_archive_floor_source_receipt",
+            side_effect=self._source,
+        ):
+            read_receipt = self.service.get_floor("d" * 64)
+        expected_head = StatusProofArchiveExternalFloor(
+            external_sequence=2, archive_generation=2,
+            manifest_digest=f"{2:064x}", object_sha256=f"{12:064x}",
+            archive_checkpoint_digest=f"{22:064x}", root_record_digest=f"{32:064x}",
+        )
+        with patch(
+            "scripts.spare_parts_provider_status_proof_archive_external_floor_sqlite.verify_archive_floor_minimum_and_catch_up",
+            return_value=expected_head,
+        ) as chain_verifier:
+            result = verify_signed_local_floor_and_minimum_catch_up(
+                read_receipt, self.pin, StatusProofArchiveExternalFloor(),
+                {"signed": "root-head"}, ({"signed": "root-record"},),
+                self.root_pin, self.membership,
+                expected_read_nonce="d" * 64, expected_head_nonce="e" * 64,
+                record_nonces=("f" * 64,), witness_id=self.pin.witness_id,
+                namespace_id=self.pin.namespace_id,
+                namespace_generation=self.pin.namespace_generation,
+                archive_id=self.pin.archive_id,
+            )
+        self.assertEqual(result, expected_head)
+        args, kwargs = chain_verifier.call_args
+        self.assertEqual(args[0].external_sequence, 1)
+        self.assertEqual(args[1], StatusProofArchiveExternalFloor())
+        self.assertEqual(kwargs["expected_head_nonce"], "e" * 64)
+
+    def test_tampered_signed_local_floor_read_never_reaches_root_chain_verifier(self):
+        receipt = self.service.get_floor("1" * 64)
+        tampered = dict(receipt, floor_record_digest="f" * 64)
+        with patch(
+            "scripts.spare_parts_provider_status_proof_archive_external_floor_sqlite.verify_archive_floor_minimum_and_catch_up"
+        ) as chain_verifier:
+            with self.assertRaisesRegex(
+                StatusProofArchiveExternalFloorIntegrityError, "READ_RECEIPT_SIGNATURE_INVALID"
+            ):
+                verify_signed_local_floor_and_minimum_catch_up(
+                    tampered, self.pin, StatusProofArchiveExternalFloor(),
+                    {"signed": "root-head"}, (), self.root_pin, self.membership,
+                    expected_read_nonce="1" * 64, expected_head_nonce="2" * 64,
+                    record_nonces=(), witness_id=self.pin.witness_id,
+                    namespace_id=self.pin.namespace_id,
+                    namespace_generation=self.pin.namespace_generation,
+                    archive_id=self.pin.archive_id,
+                )
+        chain_verifier.assert_not_called()
 
 
 if __name__ == "__main__":
