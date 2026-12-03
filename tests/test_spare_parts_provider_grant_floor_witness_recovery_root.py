@@ -1902,6 +1902,43 @@ class WitnessRecoveryRootTests(unittest.TestCase):
         proof = journal.status_proofs_for_operation(operation_id)[0]
         self.assertEqual(events[-1]["proof_digest"], proof.proof_digest)
 
+    def test_pinset_update_signer_must_be_independent_from_attestation_authority(self):
+        signer, provider, pin, _journal = _root_hsm_adapter(
+            self.directory / "round148-update-key-domain.sqlite3",
+            status_lifecycle=True,
+        )
+        existing = signer.adapter.status_authority_pinset_journal
+        authority_key = signer.adapter._authority_pin.public_key
+        bad_anchor = StatusAuthorityPinSetTrustAnchor(
+            provider_id=pin.provider_id,
+            provider_account_id=pin.provider_account_id,
+            authority_id=existing.genesis.authority_id,
+            update_signer_id="round148-misconfigured-update-signer",
+            update_signer_public_key=authority_key,
+        )
+        bad_journal = StatusAuthorityPinSetJournal(
+            self.directory / "round148-update-key-domain-pinset.sqlite3",
+            trust_anchor=bad_anchor,
+            genesis_pinset=existing.genesis,
+            checkpoint=StatusAuthorityPinSetCheckpoint(
+                0, existing.genesis.digest
+            ),
+        )
+        with self.assertRaisesRegex(
+            HsmKmsProviderSignatureError,
+            "STATUS_PINSET_UPDATE_SIGNER_MUST_BE_INDEPENDENT",
+        ):
+            NonExportableEd25519HsmKmsSigningAdapter(
+                provider=provider,
+                key_ref="kms://round145/root/signing-key/1",
+                key_pin=pin,
+                attestation_authority_pin=signer.adapter._authority_pin,
+                attestation_verifier=signer.adapter._attestation_verifier,
+                operation_lookup_contract_pin=signer.adapter.operation_lookup_contract_pin,
+                status_authority_pinset_journal=bad_journal,
+                status_authority_pinset_checkpoint_provider=lambda: bad_journal.checkpoint,
+            )
+
     def test_schema_v3_journal_requires_explicit_pinset_reconciliation(self):
         path = self.directory / "round148-v3-to-v4-reconciliation.sqlite3"
         _signer, _provider, _pin, _journal = _root_hsm_adapter(path)
